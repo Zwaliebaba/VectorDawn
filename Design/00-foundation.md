@@ -1,6 +1,6 @@
 # Vector:Dawn — Design Foundation
 
-This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents will follow as numbered files in this directory.
+This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; the first is [the Dawn cycle](01-dawn-cycle.md).
 
 This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under [`Design/ADR/`](ADR/).
 
@@ -25,7 +25,8 @@ Everything in this table is **Decided**.
 | Area | Decision |
 |---|---|
 | Ambition | A small team, with the intent to ship a public release |
-| Team | Two to three people. The first release is sized for that (section 7) |
+| Team | Two to three people |
+| First-release scope | The cut in section 7, as a ceiling |
 | Population | Must already be fun at 50–200 concurrent players per world |
 | Technology | Custom C++ / DirectX 12 engine, Windows-native client |
 | Server platform | Windows x64, on the client's toolchain and rules. Each exception to the no-third-party rule is its own engineering decision record ([ADR-001](ADR/ADR-001-server-platform.md)) |
@@ -33,8 +34,8 @@ Everything in this table is **Decided**.
 | Art direction | Stylized low-poly with emissive accents, as in the first environment concept (section 6) |
 | Fiction | Everything is a print. A vector is the stored pattern a person or object is rebuilt from (section 5.1) |
 | Names | The island is Tessel. The regime is the Canon. The resistance is the Apocrypha |
-| World model | Dawn cycles: campaigns of 8–12 weeks, after which territory resets and characters persist (section 5.3) |
-| Faction model | Earned standing, with no faction choice at character creation (section 5.2) |
+| World model | Dawn cycles: campaigns of eight weeks with a week of Dusk between them. Territory resets; characters, skills, blueprints, one vault and one capped purse cross ([the Dawn cycle](01-dawn-cycle.md)) |
+| Faction model | Earned standing, with no faction choice at character creation: a permanent reputation and a per-Dawn contribution record (section 5.2) |
 | Skill acquisition | Experience is earned from any activity and spent on skills |
 | Player vehicles | None at launch |
 
@@ -101,7 +102,7 @@ The brief's model of contested territory balanced by guarded high-security zones
 | Patrolled (middle ring) | Allowed, but a crime under local law; guards respond with a delay | Drop carried cargo, keep equipped gear |
 | Contested (outer territories) | Set by whoever holds the territory | Drop everything; a share is destroyed, the rest is lootable |
 
-**Faction is standing, not a creation choice.** *Decided.* Three hard factions split 150 players into groups too small to function, and players drift to the winning side. Standing with the Canon and the Apocrypha is earned by acts and can change.
+**Faction is standing, not a creation choice.** *Decided.* Three hard factions split 150 players into groups too small to function, and players drift to the winning side. Standing with the Canon and the Apocrypha is earned by acts and can change. It has two layers: a slow, permanent reputation that opens licences and access, and a contribution record that starts empty every Dawn and decides which side's victory a character shares in.
 
 **"Criminal" is a wanted status, not a faction.** *Decided.* It applies in a specific jurisdiction. How far local law goes is *Proposed*: the Canon's law applies in Canon territory, a guild's law in guild territory, and none in unheld land. This implements the brief's "guilds imposing their own local rules" directly, and it lets one character be a citizen in one valley and an outlaw in the next.
 
@@ -109,9 +110,9 @@ The brief's model of contested territory balanced by guarded high-security zones
 
 ### 5.3 Player-driven economy and territory control
 
-**Dawn cycles.** *Decided.* Territory control at low population tends to end with one guild owning the map and everyone else leaving. So the world runs in campaigns of 8–12 weeks, each called a Dawn, with a victory condition. At the end, territory ownership and structures reset. Characters, skills, blueprints and assets banked in secured storage persist. The details are Open (section 9). A Dawn is also the natural moment to add or change territories, which lets a small team grow the island in steps.
+**Dawn cycles.** *Decided.* Territory control at low population tends to end with one guild owning the map and everyone else leaving. So the world runs in campaigns of eight weeks, each called a Dawn, with a week of Dusk between them. A Dawn is won by a side — the Canon, the Apocrypha or the independents — on points for territory held, with later weeks counting more, and guilds are ranked inside that result. Winning gives prestige only. When the next Dawn opens, territory ownership and structures reset, and each territory's resource specialty, production bonus and NPC garrison are reshuffled. Characters, skills and blueprints persist; of everything else, one fixed-size vault and one capped purse cross. A Dawn is also the natural moment to add a territory, which lets a small team grow the island in steps. The full specification is [the Dawn cycle](01-dawn-cycle.md).
 
-**Few contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. The first release has five or six, growing to about ten. Each has one capture objective, one resource specialty and one production bonus. *Proposed.*
+**Few contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. The first release has five or six, growing to about ten (section 7). Each has one capture objective, one resource specialty and one production bonus; the last two are reshuffled every Dawn. *Proposed.*
 
 **Guild alignment carries a real trade.** A guild holds territory under a Canon charter, as an Apocrypha cell, or independently. Chartered and cell guilds receive an NPC garrison and pay a tithe. Independents get nothing and owe nothing. *Proposed.*
 
@@ -169,7 +170,7 @@ Players have no vehicles at launch. *Decided.* The aircraft in the concept are w
 
 ## 7. First-release scope and build order
 
-The team is two to three people. The scope first drafted for this document was not buildable at that size, so the first release carries roughly half the content, and several systems ship in a simpler first form. The second column is where later Dawns take it. The cut is *Proposed*; both columns are ceilings, not targets.
+The team is two to three people. The scope first drafted for this document was not buildable at that size, so the first release carries roughly half the content, and several systems ship in a simpler first form. The second column is where later Dawns take it. The cut is *Decided*. Both columns are ceilings, not targets, and the mechanics they count stay as proposed in section 5.
 
 | Area | First public release | Grown over later Dawns |
 |---|---|---|
@@ -200,7 +201,7 @@ The team is two to three people. The scope first drafted for this document was n
 | Key-person dependency | With two or three people, one departure can end the project | Decisions are written down here and as ADRs; no subsystem is understood by one person only |
 | Empty-world spiral | The failure mode of the whole genre | Pillar zero |
 | Cheating | Aimbots and wallhacks are profitable under full loot | Server authority, visibility filtering, anti-cheat from the first milestone; an account that costs something, if the business model allows |
-| Snowballing dominance | One guild owns the map and the rest leave | Dawn cycles, growing upkeep, vulnerability windows |
+| Snowballing dominance | One guild owns the map and the rest leave | Dawn cycles in which nothing that wins fights crosses in bulk; growing upkeep; vulnerability windows |
 | Faction imbalance | Players join the winner | Standing instead of hard factions; the losing NPC side is reinforced |
 | Illiquid market | 150 players cannot fill thousands of listings | NPC floor and ceiling, few goods, few markets |
 | Off-hours raiding | Small guilds cannot defend around the clock | Defender-set windows |
@@ -212,10 +213,9 @@ The team is two to three people. The scope first drafted for this document was n
 
 Listed in the order they block other work.
 
-1. **The first-release cut.** Confirm or change the cut in section 7. It decides what the two or three people build first.
-2. **Dawn details.** The length within 8–12 weeks, the victory condition, how much banked wealth carries into the next Dawn, and whether the map changes between Dawns. Carry-over decides whether the economy inflates across cycles.
-3. **Business model.** Buy-to-play, subscription or free-to-play. Deferred by the owner. It must be settled before the economy is tuned and before the account and anti-abuse rules are designed. The recommendation is buy-to-play, because an account that costs money deters cheaters and throwaway alts in a full-loot economy.
-4. **Worlds and the first region.** One capped world per region with a queue, or several parallel worlds; and where the first world is hosted. Deferred by the owner. It must be settled before the first public playtest, because it decides hosting.
+1. **Business model.** Buy-to-play, subscription or free-to-play. Deferred by the owner. It must be settled before the economy is tuned and before the account and anti-abuse rules are designed. The recommendation is buy-to-play, because an account that costs money deters cheaters and throwaway alts in a full-loot economy.
+2. **Worlds and the first region.** One capped world per region with a queue, or several parallel worlds; and where the first world is hosted. Deferred by the owner. It must be settled before the first public playtest, because it decides hosting.
+3. **Dawn details.** Three smaller questions are listed in [the Dawn cycle](01-dawn-cycle.md), section 9. The first of them, whether the vault is per character or per account, waits on the business model.
 
 ## 10. References
 
