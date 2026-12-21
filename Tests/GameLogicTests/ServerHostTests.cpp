@@ -1,0 +1,123 @@
+#include "pch.h"
+
+#include "ServerHost.h"
+
+#include "Protocol.h"
+#include "QuicApi.h"
+#include "QuicConnection.h"
+
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <thread>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameLogicTests
+{
+
+namespace
+{
+
+// The network and the server run on threads of their own, so a test asks and then waits, up to ten seconds.
+template <typename Fn> bool Eventually(Fn&& _condition)
+{
+  for (int attempt = 0; attempt < 1000; ++attempt)
+  {
+    if (_condition())
+    {
+      return true;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  return false;
+}
+
+} // namespace
+
+TEST_CLASS(ServerHostTests)
+{
+public:
+  // The server as the game starts it, reached the way the game reaches it: over QUIC on localhost.
+  TEST_METHOD(AClientIsLetIntoTheFightOverLocalhost)
+  {
+    const Neuron::QuicApi api;
+    Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
+
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    Assert::IsTrue(host != nullptr, L"the server did not start");
+    Assert::IsTrue(host->Port() != 0, L"the server has no port");
+
+    const std::unique_ptr<Neuron::QuicConnection> client =
+      Neuron::QuicConnection::Connect(api, "localhost", host->Port(), Neuron::ServerTrust::DevelopmentSkipValidation);
+    Assert::IsTrue(client != nullptr, L"the client did not start connecting");
+    Assert::IsTrue(Eventually([&] { return client->IsConnected(); }), L"the handshake did not finish");
+
+    std::vector<std::byte> bytes;
+    Game::Encode(Game::HelloMessage{}, bytes);
+    client->Send(Neuron::Delivery::Reliable, bytes);
+
+    // The welcome, and then a second's worth of the fight.
+    constexpr int SNAPSHOTS_WANTED = 30;
+    Game::WelcomeMessage welcome;
+    bool welcomed = false;
+    int snapshots = 0;
+    std::uint32_t firstTick = 0;
+    std::uint32_t lastTick = 0;
+    std::chrono::steady_clock::time_point firstAt;
+    std::chrono::steady_clock::time_point lastAt;
+    Assert::IsTrue(Eventually(
+                     [&]
+                     {
+                       Neuron::Message message;
+                       while (client->Receive(message))
+                       {
+                         Game::MessageKind kind = Game::MessageKind::Hello;
+                         if (!Game::PeekKind(message.bytes, kind))
+                         {
+                           continue;
+                         }
+                         if (kind == Game::MessageKind::Welcome)
+                         {
+                           welcomed = Game::Decode(message.bytes, welcome);
+                         }
+                         else if (kind == Game::MessageKind::Snapshot)
+                         {
+                           Game::SnapshotMessage snapshot;
+                           if (Game::Decode(message.bytes, snapshot) && snapshot.serverTick > lastTick)
+                           {
+                             lastTick = snapshot.serverTick;
+                             lastAt = std::chrono::steady_clock::now();
+                             if (snapshots == 0)
+                             {
+                               firstTick = lastTick;
+                               firstAt = lastAt;
+                             }
+                             ++snapshots;
+                           }
+                         }
+                       }
+                       return welcomed && snapshots >= SNAPSHOTS_WANTED;
+                     }),
+                   L"the fight was not shown");
+    Assert::IsTrue(welcome.version == Game::PROTOCOL_VERSION && welcome.soldier != 0);
+
+    // The fight runs at thirty ticks a second by the clock, give or take what a loaded build machine does to a thread.
+    const double seconds = std::chrono::duration<double>(lastAt - firstAt).count();
+    const double ticksPerSecond = static_cast<double>(lastTick - firstTick) / seconds;
+    Assert::IsTrue(ticksPerSecond > 20.0 && ticksPerSecond < 40.0, L"the fight does not keep time");
+  }
+
+  TEST_METHOD(AServerWithNobodyToServeStopsCleanly)
+  {
+    const Neuron::QuicApi api;
+    Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
+    std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    Assert::IsTrue(host != nullptr, L"the server did not start");
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    host.reset();
+  }
+};
+
+} // namespace GameLogicTests

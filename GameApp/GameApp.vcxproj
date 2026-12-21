@@ -78,6 +78,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="ArenaMesh.h" />
+    <ClInclude Include="ChaseCamera.h" />
     <ClInclude Include="GameClient.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="CombatAudio.h" />
@@ -94,6 +95,7 @@
     <ClCompile Include="Hud.cpp" />
     <ClCompile Include="SoundCue.cpp" />
     <ClCompile Include="ArenaMesh.cpp" />
+    <ClCompile Include="ChaseCamera.cpp" />
     <ClCompile Include="GameClient.cpp" />
   </ItemGroup>
   <ItemGroup>

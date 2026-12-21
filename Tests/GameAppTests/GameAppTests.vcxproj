@@ -89,6 +89,7 @@
     <ClCompile Include="HudTests.cpp" />
     <ClCompile Include="SoundCueTests.cpp" />
     <ClCompile Include="ArenaMeshTests.cpp" />
+    <ClCompile Include="ChaseCameraTests.cpp" />
     <ClCompile Include="GameClientTests.cpp" />
   </ItemGroup>
   <ItemGroup>

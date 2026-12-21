@@ -44,7 +44,7 @@ GameClient::GameClient(Arena _arena)
 {
 }
 
-void GameClient::Step(const MoveInput& _input, WeaponKind _weapon)
+void GameClient::Step(const PlayerInput& _input)
 {
   m_events.clear();
   if (m_server == nullptr || !m_server->IsOpen())
@@ -67,10 +67,12 @@ void GameClient::Step(const MoveInput& _input, WeaponKind _weapon)
   ++m_clientTick;
   const double viewTick = std::floor(m_viewTicks);
   // The input as the server will read it, so that the step taken here is the step it takes.
-  const InputFrame frame{.move = Quantized(_input),
-                         .weapon = _weapon,
+  const InputFrame frame{.move = Quantized(_input.move),
+                         .weapon = _input.weapon,
                          .viewTick = static_cast<std::uint32_t>(viewTick),
-                         .viewFraction = static_cast<float>(m_viewTicks - viewTick)};
+                         .viewFraction = static_cast<float>(m_viewTicks - viewTick),
+                         .aimYawOffsetRadians = _input.aimYawOffsetRadians,
+                         .aimPitchOffsetRadians = _input.aimPitchOffsetRadians};
 
   m_feetBeforeStep = m_motion.feet;
   // The server does not move the dead, so neither does the prediction.

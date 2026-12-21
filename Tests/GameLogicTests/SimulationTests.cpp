@@ -227,6 +227,31 @@ public:
     }
   }
 
+  TEST_METHOD(AShotLeavesAlongTheAimAndNotAlongTheFacing)
+  {
+    // The target stands half a meter aside of where the shooter faces, as it does for a camera at the shoulder.
+    for (const bool aimed : {true, false})
+    {
+      Game::Simulation simulation(LevelArena());
+      const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+      simulation.Spawn(100.6f, 120.0f, 0.0f);
+      Game::SoldierCommand command = Firing(Game::WeaponKind::Autorifle);
+      command.aimYawOffsetRadians = aimed ? std::atan2(0.6f, 20.0f) : 0.0f;
+      command.aimPitchOffsetRadians = aimed ? -0.02f : 0.0f;
+      simulation.Command(shooter, command);
+      simulation.Step();
+      Assert::AreEqual(aimed ? 1 : 0, CountEvents(simulation, Game::CombatEventKind::Hit));
+      for (const Game::CombatEvent& event : simulation.Events())
+      {
+        if (event.kind == Game::CombatEventKind::Fired)
+        {
+          // What the client is told is the way the shot went, for the tracer it draws.
+          Assert::AreEqual(aimed ? 0.03f : 0.0f, event.direction.x, 1.0e-3f);
+        }
+      }
+    }
+  }
+
   TEST_METHOD(TheServerLooksBackNoFurtherThanItsLimit)
   {
     Game::Simulation simulation(LevelArena());

@@ -139,7 +139,7 @@ struct Table
     server.Step();
     nowMilliseconds += 17;
     dial.Advance(nowMilliseconds);
-    client.Step(_input, Game::WeaponKind::PulseRifle);
+    client.Step({.move = _input, .aimYawOffsetRadians = 0.01f});
   }
 
   Neuron::LoopbackTransport::Pair wire;
@@ -280,6 +280,7 @@ public:
     // The newest frame the server holds was played a trip ago; the client's clock has moved on by about three ticks since.
     const double said = static_cast<double>(table.server.lastFrame.viewTick) + static_cast<double>(table.server.lastFrame.viewFraction);
     Assert::IsTrue(said > 80.0);
+    Assert::AreEqual(0.01f, table.server.lastFrame.aimYawOffsetRadians, 1.0e-4f); // the aim travels with it
     const double sinceTicks = table.client.ViewTicks() - said;
     Assert::IsTrue(sinceTicks > 0.5 && sinceTicks < 4.0);
   }
