@@ -79,6 +79,7 @@
       <LanguageStandard Condition="'$(VisualStudioVersion)' &gt;= '18.0'">stdcpplatest</LanguageStandard>
       <LanguageStandard Condition="'$(VisualStudioVersion)' &lt; '18.0'">stdcpp17</LanguageStandard>
       <AdditionalOptions>%(AdditionalOptions) /bigobj</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;$(SolutionDir)NeuronServer;$(SolutionDir)NeuronClient;$(SolutionDir)GameCommon;$(SolutionDir)GameLogic;$(SolutionDir)GameApp;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
@@ -119,6 +120,26 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">
+      <Project>{e824a74d-c895-51e9-981a-77b5ecd95460}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\NeuronServer\NeuronServer.vcxproj">
+      <Project>{7c19cdc1-4cbd-5374-b9d4-7022343b0a13}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\NeuronClient\NeuronClient.vcxproj">
+      <Project>{e430ed83-6198-5cae-aa57-e338c86b3e36}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\GameCommon\GameCommon.vcxproj">
+      <Project>{a158207a-0393-5bbc-a3ce-fef275b64f25}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\GameLogic\GameLogic.vcxproj">
+      <Project>{f61ba057-cda4-5533-93ad-a9dfe565809a}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\GameApp\GameApp.vcxproj">
+      <Project>{423a3f79-67e0-5ea9-8f5e-f709b5cb4955}</Project>
+    </ProjectReference>
   </ItemGroup>
   <!--
     Defining the "Msix" ProjectCapability here allows the Single-project MSIX Packaging
