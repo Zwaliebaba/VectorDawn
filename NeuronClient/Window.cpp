@@ -15,7 +15,40 @@ namespace
 constexpr wchar_t CLASS_NAME[] = L"NeuronWindow";
 // The window finds its object through a property, which holds a pointer as a pointer.
 constexpr wchar_t OWNER_PROPERTY[] = L"NeuronWindowOwner";
-constexpr DWORD STYLE = WS_OVERLAPPEDWINDOW;
+
+constexpr DWORD FRAMED_STYLE = WS_OVERLAPPEDWINDOW;
+// A window without a frame that covers a monitor exactly is what the system treats as full screen:
+// it goes over the taskbar, and the swap chain can hand its frames straight to the display.
+constexpr DWORD BORDERLESS_STYLE = WS_POPUP;
+
+[[nodiscard]] DWORD StyleBitsOf(Window::Style _style) noexcept
+{
+  return _style == Window::Style::Borderless ? BORDERLESS_STYLE : FRAMED_STYLE;
+}
+
+// The whole area of a monitor, taskbar included.
+[[nodiscard]] RECT AreaOf(HMONITOR _monitor)
+{
+  MONITORINFO monitor{};
+  monitor.cbSize = sizeof(monitor);
+  if (GetMonitorInfoW(_monitor, &monitor) == FALSE)
+  {
+    throw std::runtime_error("The monitor could not be measured.");
+  }
+  return monitor.rcMonitor;
+}
+
+// A framed window with a client area of the size asked for, in the middle of an area.
+[[nodiscard]] RECT FramedBoundsIn(const RECT& _area, std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept
+{
+  RECT bounds{0, 0, static_cast<LONG>(_widthPixels), static_cast<LONG>(_heightPixels)};
+  AdjustWindowRectEx(&bounds, FRAMED_STYLE, FALSE, 0);
+  const LONG widthPixels = bounds.right - bounds.left;
+  const LONG heightPixels = bounds.bottom - bounds.top;
+  const LONG left = _area.left + (_area.right - _area.left - widthPixels) / 2;
+  const LONG top = _area.top + (_area.bottom - _area.top - heightPixels) / 2;
+  return {left, top, left + widthPixels, top + heightPixels};
+}
 
 [[nodiscard]] std::int32_t SignedLow(LPARAM _lParam) noexcept
 {
@@ -30,6 +63,7 @@ constexpr DWORD STYLE = WS_OVERLAPPEDWINDOW;
 } // namespace
 
 Window::Window(const Desc& _desc)
+  : m_style(_desc.style)
 {
   const HINSTANCE instance = GetModuleHandleW(nullptr);
 
@@ -45,11 +79,12 @@ Window::Window(const Desc& _desc)
     throw std::runtime_error("The window class could not be registered.");
   }
 
-  // The size asked for is the client area's, so the frame is added around it.
-  RECT bounds{0, 0, static_cast<LONG>(_desc.widthPixels), static_cast<LONG>(_desc.heightPixels)};
-  AdjustWindowRectEx(&bounds, STYLE, FALSE, 0);
-
-  m_handle = CreateWindowExW(0, CLASS_NAME, _desc.title.c_str(), STYLE, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right - bounds.left,
+  // The window starts on the primary monitor. The framed bounds are worked out either way, so that a
+  // window that starts borderless has somewhere to go when it is given a frame.
+  const RECT area = AreaOf(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
+  m_framedBounds = FramedBoundsIn(area, _desc.widthPixels, _desc.heightPixels);
+  const RECT& bounds = m_style == Style::Borderless ? area : m_framedBounds;
+  m_handle = CreateWindowExW(0, CLASS_NAME, _desc.title.c_str(), StyleBitsOf(m_style), bounds.left, bounds.top, bounds.right - bounds.left,
                              bounds.bottom - bounds.top, nullptr, nullptr, instance, nullptr);
   if (m_handle == nullptr)
   {
@@ -67,7 +102,7 @@ Window::Window(const Desc& _desc)
   m_widthPixels = static_cast<std::uint32_t>(client.right - client.left);
   m_heightPixels = static_cast<std::uint32_t>(client.bottom - client.top);
 
-  ShowWindow(m_handle, SW_SHOWDEFAULT);
+  ShowWindow(m_handle, SW_SHOW);
 }
 
 Window::~Window()
@@ -104,6 +139,29 @@ Window::MouseDelta Window::TakeMouseDelta() noexcept
   const MouseDelta delta = m_mouseDelta;
   m_mouseDelta = {};
   return delta;
+}
+
+void Window::SetStyle(Style _style)
+{
+  if (_style == m_style || m_handle == nullptr)
+  {
+    return;
+  }
+
+  RECT bounds = m_framedBounds;
+  if (_style == Style::Borderless)
+  {
+    // Remember where the frame was, and cover the monitor the window is mostly on.
+    GetWindowRect(m_handle, &m_framedBounds);
+    bounds = AreaOf(MonitorFromWindow(m_handle, MONITOR_DEFAULTTONEAREST));
+  }
+  m_style = _style;
+
+  // The new frame only takes effect when the window is told that its frame changed. The size it ends
+  // up with arrives as WM_SIZE, like any other.
+  SetWindowLongPtrW(m_handle, GWL_STYLE, static_cast<LONG_PTR>(StyleBitsOf(_style) | WS_VISIBLE));
+  SetWindowPos(m_handle, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
+               SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
 }
 
 void Window::Close() noexcept

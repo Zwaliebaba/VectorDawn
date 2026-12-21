@@ -72,12 +72,21 @@ void Run()
   frame.fogPerMeter = FOG_PER_METER;
 
   std::chrono::steady_clock::time_point lastFrame = std::chrono::steady_clock::now();
+  bool styleKeyWasDown = false;
   while (window.PumpMessages())
   {
     if (window.IsKeyDown(VK_ESCAPE))
     {
       window.Close();
     }
+    // F11 goes between borderless and a framed window, once for each press.
+    const bool styleKeyIsDown = window.IsKeyDown(VK_F11);
+    if (styleKeyIsDown && !styleKeyWasDown)
+    {
+      window.SetStyle(window.CurrentStyle() == Neuron::Window::Style::Borderless ? Neuron::Window::Style::Framed
+                                                                                 : Neuron::Window::Style::Borderless);
+    }
+    styleKeyWasDown = styleKeyIsDown;
     if (window.IsMinimized())
     {
       // Nothing to draw into: sleep until the system has something to say.
