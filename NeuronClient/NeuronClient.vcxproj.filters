@@ -4,6 +4,12 @@
     <Filter Include="Precompiled">
       <UniqueIdentifier>{eafb221b-683f-5218-afaf-3f80e299f48e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Rendering">
+      <UniqueIdentifier>{3b8e6f14-7a2d-5e9c-b1f0-6c4a8d2e7f51}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Windowing">
+      <UniqueIdentifier>{a94c1d73-2e5b-5f08-8d6a-0b3f7e9c4a26}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -11,6 +17,21 @@
     </ClInclude>
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
+    </ClCompile>
+    <ClInclude Include="GraphicsDevice.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="GraphicsDevice.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="GraphicsFault.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Window.h">
+      <Filter>Windowing</Filter>
+    </ClInclude>
+    <ClCompile Include="Window.cpp">
+      <Filter>Windowing</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

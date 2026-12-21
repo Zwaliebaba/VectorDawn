@@ -83,6 +83,7 @@
     <ClInclude Include="DelayedTransport.h" />
     <ClInclude Include="LoopbackTransport.h" />
     <ClInclude Include="Transport.h" />
+    <ClInclude Include="WindowsHeaders.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">

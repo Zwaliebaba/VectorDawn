@@ -10,6 +10,9 @@
     <Filter Include="Network">
       <UniqueIdentifier>{44db9bd7-de30-5360-95f9-d7c915dac3dd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Platform">
+      <UniqueIdentifier>{7420f2e3-a260-53fd-969f-2687a1df0dd8}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -35,6 +38,9 @@
     </ClInclude>
     <ClInclude Include="Transport.h">
       <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="WindowsHeaders.h">
+      <Filter>Platform</Filter>
     </ClInclude>
     <ClCompile Include="DelayedTransport.cpp">
       <Filter>Network</Filter>
