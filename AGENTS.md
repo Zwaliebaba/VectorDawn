@@ -11,7 +11,7 @@ This repository is the home of **Vector:Dawn**, a greenfield C++23 game built by
 **What is authoritative, in order:**
 
 1. **This file** — conformance: naming, style, build settings, and how to work here.
-2. **`Design/ADR/`** — engineering decisions taken while building, one file per decision (§6). **There are none yet**; numbering starts at `ADR-001` in this repository and does not continue another's.
+2. **`Design/ADR/`** — engineering decisions taken while building, one file per decision (§6). Numbering starts at `ADR-001` in this repository and does not continue another's.
 3. **The surrounding code** — for anything neither of the above covers, match the file you are editing.
 
 The design sits alongside rather than above: it says what is built and this file says how. Every statement in a design document carries a status, and only one marked **Decided** is design authority. A **Proposed** or **Open** item settles nothing — a task that depends on one asks the owner and gets the answer written down before the code is.
@@ -160,7 +160,7 @@ The concrete layout — the solution, the projects and the edges between them �
 
 ## 3. Build and verify
 
-**x64 is the only platform.** No Win32/x86 configuration in any project or solution; do not add one, and do not write code that only works at 32 bits.
+**x64 is the only platform.** No Win32/x86 configuration in any project or solution; do not add one, and do not write code that only works at 32 bits. The game's server is a Windows x64 program built from this tree under the same settings ([ADR-001](Design/ADR/ADR-001-server-platform.md)).
 
 **The compiler settings are the settings.** Toolset `v145` (Visual Studio 2026), `/std:c++latest`, `/permissive-`, `/W4` with **warnings as errors**, `/fp:precise`, `/arch:AVX2` (R16). There is no CMake. If a build error tempts you to change the toolset, lower the language standard, turn off `/permissive-` or silence a warning — **stop and report instead.**
 
