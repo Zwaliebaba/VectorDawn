@@ -1,0 +1,338 @@
+#include "pch.h"
+
+#include "SoldierAi.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameLogicTests
+{
+
+namespace
+{
+
+Game::Arena LevelArena(std::vector<Game::Box> _cover = {})
+{
+  return {Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), std::move(_cover)};
+}
+
+// A soldier that never misses by more than its own delay.
+Game::SoldierAiTuning SteadyHands()
+{
+  Game::SoldierAiTuning tuning;
+  tuning.aimErrorRadians = 0.0f;
+  return tuning;
+}
+
+// One AI soldier and the soldier it fights, which the test plays.
+struct Duel
+{
+  explicit Duel(const Game::SoldierAiTuning& _tuning, float _apartMeters = 25.0f, std::vector<Game::Box> _cover = {})
+    : simulation(LevelArena(std::move(_cover))),
+      mind(_tuning),
+      player(simulation.Spawn(100.0f, 100.0f, 0.0f)),
+      soldier(simulation.Spawn(100.0f, 100.0f + _apartMeters, 3.14159265f))
+  {
+  }
+
+  void Step()
+  {
+    simulation.Command(soldier, mind.Think(simulation.World(), Soldier(), simulation.Find(player), random));
+    simulation.Step();
+    for (const Game::CombatEvent& event : simulation.Events())
+    {
+      shotsFired += event.kind == Game::CombatEventKind::Fired && event.source == soldier ? 1 : 0;
+      shotsLanded += event.kind == Game::CombatEventKind::Hit && event.source == soldier ? 1 : 0;
+    }
+  }
+
+  // The player holds the trigger of the autorifle on the middle of the soldier, or lets go of it.
+  void PlayerShoots(bool _fire)
+  {
+    const Neuron::Vec3 line = Soldier().motion.feet - Player().motion.feet;
+    Game::SoldierCommand command = Player().command;
+    command.weapon = Game::WeaponKind::Autorifle;
+    command.move.yawRadians = std::atan2(line.x, line.z);
+    command.move.pitchRadians = std::atan2(-0.4f, std::sqrt(line.x * line.x + line.z * line.z));
+    command.move.buttons = _fire ? Game::Button::FIRE : std::uint8_t{0};
+    simulation.Command(player, command);
+  }
+
+  [[nodiscard]] const Game::Soldier& Player() const
+  {
+    return *simulation.Find(player);
+  }
+  [[nodiscard]] const Game::Soldier& Soldier() const
+  {
+    return *simulation.Find(soldier);
+  }
+  [[nodiscard]] float ApartMeters() const
+  {
+    const Neuron::Vec3 line = Soldier().motion.feet - Player().motion.feet;
+    return std::sqrt(line.x * line.x + line.z * line.z);
+  }
+
+  Game::Simulation simulation;
+  Game::SoldierAi mind;
+  Game::Random random{7};
+  Game::SoldierId player;
+  Game::SoldierId soldier;
+  int shotsFired = 0;
+  int shotsLanded = 0;
+};
+
+// What part of the soldier's shots land in ten seconds on a player that runs across its line of fire,
+// turning round every `_ticksPerLeg` ticks. The player comes back each time it is killed.
+float PartLandedOnARunner(int _ticksPerLeg)
+{
+  Duel duel(SteadyHands());
+  for (int tick = 0; tick < 300; ++tick)
+  {
+    const float side = (tick / _ticksPerLeg) % 2 == 0 ? 1.0f : -1.0f;
+    duel.simulation.Command(duel.player, {.move = {.right = side}});
+    if (!Game::IsAlive(duel.Player().vitals))
+    {
+      duel.simulation.Restore(duel.player);
+    }
+    duel.Step();
+  }
+  return static_cast<float>(duel.shotsLanded) / static_cast<float>(duel.shotsFired);
+}
+
+} // namespace
+
+TEST_CLASS(SoldierAiTests)
+{
+public:
+  TEST_METHOD(ItStandsStillWithNobodyToFight)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId soldier = simulation.Spawn(100.0f, 100.0f, 1.0f);
+    Game::SoldierAi mind;
+    Game::Random random(1);
+    const Game::SoldierCommand command = mind.Think(simulation.World(), *simulation.Find(soldier), nullptr, random);
+    Assert::IsTrue(mind.Mode() == Game::SoldierAiMode::Idle);
+    Assert::AreEqual(0, static_cast<int>(command.move.buttons));
+    Assert::AreEqual(0.0f, command.move.forward, 1.0e-6f);
+    Assert::AreEqual(0.0f, command.move.right, 1.0e-6f);
+    Assert::AreEqual(1.0f, command.move.yawRadians, 1.0e-6f);
+  }
+
+  TEST_METHOD(ItMovesToItsPlaceAtFightingDistance)
+  {
+    // It starts 55 meters out and closes to its ring of 25, give or take the meter that counts as there.
+    Duel duel(SteadyHands(), 55.0f);
+    for (int tick = 0; tick < 300; ++tick)
+    {
+      duel.simulation.Restore(duel.player); // the player is kept alive: this is about the walking
+      duel.Step();
+    }
+    Assert::AreEqual(25.0f, duel.ApartMeters(), 2.0f);
+    Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Engage);
+  }
+
+  TEST_METHOD(ItHoldsItsFirstShotForItsReactionDelay)
+  {
+    Game::SoldierAiTuning tuning = SteadyHands();
+    tuning.reactionTicks = 12;
+    Duel duel(tuning);
+    for (int tick = 1; tick < 12; ++tick)
+    {
+      duel.Step();
+      Assert::AreEqual(0, duel.shotsFired);
+    }
+    duel.Step();
+    Assert::AreEqual(1, duel.shotsFired);
+  }
+
+  TEST_METHOD(ItHitsAStandingTargetWithEveryShotWhenItsAimIsTrue)
+  {
+    Duel duel(SteadyHands());
+    for (int tick = 0; tick < 90; ++tick)
+    {
+      duel.Step();
+    }
+    // The last bolts are still in the air.
+    Assert::IsTrue(duel.shotsFired >= 15);
+    Assert::IsTrue(duel.shotsLanded >= duel.shotsFired - 2);
+  }
+
+  TEST_METHOD(AimErrorMakesItMiss)
+  {
+    Game::SoldierAiTuning tuning;
+    tuning.aimErrorRadians = 0.1f; // two and a half meters at this distance
+    Duel duel(tuning);
+    for (int tick = 0; tick < 300; ++tick)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.Step();
+    }
+    Assert::IsTrue(duel.shotsFired >= 40);
+    Assert::IsTrue(duel.shotsLanded > 0);
+    Assert::IsTrue(duel.shotsLanded * 2 < duel.shotsFired);
+  }
+
+  TEST_METHOD(ItLeadsARunnerAndIsDodgedByOneThatTurns)
+  {
+    // A player that runs one way is led and hit by nearly every shot. One that turns round every two thirds of
+    // a second is not where the shots were sent, and that is what makes the fight a thing of movement. It
+    // shakes off about half and not all of them, because a turn takes a third of a second at the light
+    // frame's acceleration. 54 of 56 and 20 of 69 when this was written.
+    const float onSteadyRunner = PartLandedOnARunner(1000);
+    const float onTurningRunner = PartLandedOnARunner(20);
+    Assert::IsTrue(onSteadyRunner > 0.9f);
+    Assert::IsTrue(onTurningRunner < 0.7f);
+    Assert::IsTrue(onTurningRunner > 0.2f);
+  }
+
+  TEST_METHOD(ItBreaksTheShieldWithBoltsAndThePlatingWithSlugs)
+  {
+    Duel duel(SteadyHands());
+    bool shieldWasDown = false;
+    int ticksWithoutAShot = 0;
+    int longestGapTicks = 0;
+    int tick = 0;
+    for (; tick < 400 && Game::IsAlive(duel.Player().vitals); ++tick)
+    {
+      const int firedBefore = duel.shotsFired;
+      duel.Step();
+      ticksWithoutAShot = duel.shotsFired == firedBefore ? ticksWithoutAShot + 1 : 0;
+      longestGapTicks = shieldWasDown ? std::max(longestGapTicks, ticksWithoutAShot) : 0;
+      for (const Game::CombatEvent& event : duel.simulation.Events())
+      {
+        if (event.kind == Game::CombatEventKind::Fired && event.source == duel.soldier)
+        {
+          // A bolt still in the air may be what breaks the shield, so only a shot fired after it is down must be a slug.
+          Assert::IsTrue(shieldWasDown ? event.weapon == Game::WeaponKind::Autorifle : event.weapon == Game::WeaponKind::PulseRifle);
+        }
+      }
+      shieldWasDown = duel.Player().vitals.shieldPoints <= 0.0f;
+    }
+    Assert::IsFalse(Game::IsAlive(duel.Player().vitals));
+    // A player that stands still and does nothing lasts three to five seconds against one soldier, the band
+    // Design/03-mvp.md gives a duel. 3.8 s when this was written.
+    Assert::IsTrue(tick >= 90 && tick <= 150);
+    // Changing weapons cost it half a second.
+    Assert::IsTrue(longestGapTicks >= 15);
+  }
+
+  TEST_METHOD(ItFallsBackWhenItsShieldBreaksAndThenFightsOn)
+  {
+    Duel duel(SteadyHands());
+    int tick = 0;
+    for (; tick < 300 && duel.Soldier().vitals.shieldPoints > 0.0f; ++tick)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.PlayerShoots(true);
+      duel.Step();
+    }
+    Assert::IsTrue(duel.Soldier().vitals.shieldPoints <= 0.0f);
+    duel.PlayerShoots(false);
+
+    const float brokeAtMeters = duel.ApartMeters();
+    duel.Step();
+    Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::FallBack);
+    // It dashes away first.
+    Assert::IsTrue(duel.Soldier().motion.dashTicksLeft > 0);
+
+    int ticksFallingBack = 1;
+    while (duel.mind.Mode() == Game::SoldierAiMode::FallBack && ticksFallingBack < 300)
+    {
+      const int firedBefore = duel.shotsFired;
+      duel.simulation.Restore(duel.player);
+      duel.Step();
+      ++ticksFallingBack;
+      if (duel.mind.Mode() == Game::SoldierAiMode::FallBack)
+      {
+        Assert::AreEqual(firedBefore, duel.shotsFired);
+      }
+    }
+    // Fifteen meters with a dash and a sprint is well inside the five seconds it allows itself.
+    Assert::IsTrue(ticksFallingBack < 100);
+    Assert::IsTrue(duel.ApartMeters() > brokeAtMeters + 10.0f);
+    Assert::AreEqual(40.0f, duel.ApartMeters(), 2.0f);
+
+    // From there it shoots again, and it does not run a second time for the same broken shield.
+    const int firedBefore = duel.shotsFired;
+    for (int more = 0; more < 60; ++more)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.Step();
+      Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Engage);
+    }
+    Assert::IsTrue(duel.shotsFired > firedBefore);
+  }
+
+  TEST_METHOD(ItGivesUpFallingBackWhenItTakesTooLong)
+  {
+    Game::SoldierAiTuning tuning = SteadyHands();
+    tuning.fallBackMeters = 200.0f; // further than it can get
+    tuning.fallBackMaxTicks = 20;
+    Duel duel(tuning);
+    for (int tick = 0; tick < 300 && duel.Soldier().vitals.shieldPoints > 0.0f; ++tick)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.PlayerShoots(true);
+      duel.Step();
+    }
+    duel.PlayerShoots(false);
+    for (int tick = 0; tick < 20; ++tick)
+    {
+      duel.Step();
+      Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::FallBack);
+    }
+    duel.Step();
+    Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Engage);
+  }
+
+  TEST_METHOD(ItDoesNotShootAtWhatItCannotSeeAndWalksRoundCover)
+  {
+    // A wall four meters wide and taller than a soldier, square across the line between the two.
+    Duel duel(SteadyHands(), 25.0f, {Game::Box{.min = {98.0f, -1.0f, 111.0f}, .max = {102.0f, 3.0f, 112.0f}}});
+    duel.Step();
+    Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Advance);
+    int ticksUntilSeen = 1;
+    while (duel.mind.Mode() == Game::SoldierAiMode::Advance && ticksUntilSeen < 600)
+    {
+      duel.Step();
+      ++ticksUntilSeen;
+      if (duel.mind.Mode() == Game::SoldierAiMode::Advance)
+      {
+        Assert::AreEqual(0, duel.shotsFired);
+      }
+    }
+    // It walked into the wall, stepped aside until it was clear of it, and saw the player. Two seconds to the
+    // wall and under one along it: without the step aside it stands there.
+    Assert::IsTrue(ticksUntilSeen < 120);
+    Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Engage);
+    for (int tick = 0; tick < 60; ++tick)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.Step();
+    }
+    Assert::IsTrue(duel.shotsLanded > 0);
+  }
+
+  TEST_METHOD(TheSameSeedGivesTheSameFight)
+  {
+    Duel first{Game::SoldierAiTuning{}};
+    Duel second{Game::SoldierAiTuning{}};
+    for (int tick = 0; tick < 300; ++tick)
+    {
+      first.Step();
+      second.Step();
+    }
+    Assert::IsTrue(first.Soldier().motion.feet.x == second.Soldier().motion.feet.x);
+    Assert::IsTrue(first.Soldier().motion.feet.z == second.Soldier().motion.feet.z);
+    Assert::AreEqual(first.shotsFired, second.shotsFired);
+    Assert::AreEqual(first.shotsLanded, second.shotsLanded);
+    Assert::IsTrue(first.shotsFired > 0);
+  }
+};
+
+} // namespace GameLogicTests
