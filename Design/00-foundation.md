@@ -1,0 +1,228 @@
+# Vector:Dawn — Design Foundation
+
+This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md) and [combat and the arena](02-combat-and-arena.md).
+
+This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under [`Design/ADR/`](ADR/).
+
+Every statement carries one of three statuses:
+
+- **Decided** — settled by the project owner. Changing it reopens everything downstream.
+- **Proposed** — a recommendation that has not been challenged yet. Treat it as a position to attack, not as agreed design.
+- **Open** — needs a decision before dependent work can start.
+
+All numbers are starting hypotheses for tuning unless marked Decided.
+
+## 1. Premise
+
+Vector:Dawn is a compact sandbox MMO shooter. On Tessel, a single war-scarred island, a few hundred players fight, build and trade under the Canon, a totalitarian regime, against it, or outside both. Combat is truly aimed third-person shooting in power armor. Nearly everything players use is made by players, wears out, and can be taken from them.
+
+The systems are inspired by the genre that Earthrise belonged to: open-world full-loot PvP, territory control, and a crafted economy. The fiction, names, art and world are our own.
+
+## 2. Decisions
+
+Everything in this table is **Decided**.
+
+| Area | Decision |
+|---|---|
+| Ambition | A small team, with the intent to ship a public release |
+| Team | Two to three people |
+| First-release scope | The cut in section 7, as a ceiling |
+| Population | Must already be fun at 50–200 concurrent players per world |
+| Technology | Custom C++ / DirectX 12 engine, Windows-native client |
+| Server platform | Windows x64, on the client's toolchain and rules. Each exception to the no-third-party rule is its own engineering decision record ([ADR-001](ADR/ADR-001-server-platform.md)) |
+| Combat model | True aim: shots go where the crosshair points, validated by the server. Grounded movement with burst mobility from modules, 3–5 seconds to kill, a shield over plating, two damage types, friendly fire always on, mouse and keyboard only ([combat and the arena](02-combat-and-arena.md)) |
+| First build | A PvE proving ground: orders against NPC soldiers and misprints, paid in XP and money |
+| Art direction | Stylized low-poly with emissive accents, as in the first environment concept (section 6) |
+| Fiction | Everything is a print. A vector is the stored pattern a person or object is rebuilt from (section 5.1) |
+| Names | The island is Tessel. The regime is the Canon. The resistance is the Apocrypha |
+| World model | Dawn cycles: campaigns of eight weeks with a week of Dusk between them. Territory resets; characters, skills, blueprints, one vault and one capped purse cross ([the Dawn cycle](01-dawn-cycle.md)) |
+| Faction model | Earned standing, with no faction choice at character creation: a permanent reputation and a per-Dawn contribution record (section 5.2) |
+| Skill acquisition | Experience is earned from any activity and spent on skills |
+| Player vehicles | None at launch |
+| Business model | Buy-to-play: one purchase, and nothing is sold that competes with earned prestige cosmetics |
+| Characters | One character per account per world |
+| Worlds | One capped world per region, with a queue when it is full. The first world is hosted in Europe |
+
+## 3. What the decisions force
+
+**One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to a small team. It only holds while the population target stays small. Growth means more worlds, not bigger ones: one capped world per region, with a queue when it is full, starting in Europe.
+
+**World size follows from density, not from lore.** A full-loot world is only tense if you actually meet people. Hosting guides for Rust, a full-loot game at the same population, recommend square maps of 3.5–4.5 km for roughly 100–250 players. Proposed: Tessel grows toward 15–20 km² of playable land, crossable on foot in about ten minutes. The first release is smaller (section 7).
+
+**True aim caps and shapes warfare.** Aimed combat needs a high server tick rate and lag compensation, so fights are designed for 5v5 up to about 30v30. Territory objectives must be sized so that 8–15 defenders can hold one. It also means a world serves one geographic region, because latency above roughly 120 ms makes aimed combat unfair.
+
+**Content must be systemic, not authored.** A custom engine and a team of two or three cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small.
+
+**Cheating is economically motivated.** True aim on PC combined with full loot means an aimbot or wallhack steals real player time. Server authority, server-side visibility filtering (never send what the client should not see) and an anti-cheat plan are design requirements from the first milestone, not a later operations task.
+
+## 4. Pillar zero: the world is alive at 50 players
+
+The original five pillars miss the dependency that decides whether they work at all. Full loot, a player-made economy and guild territory each need a dense population, and each of them drives population away when the world is thin. Predators farm the gatherers, the gatherers leave, the economy starves, the predators leave. Earthrise launched in February 2011 and closed in February 2012; its director said it was released too early and did not meet expectations. A sandbox with too few people in it has no content.
+
+So the first pillar is this: **the world must feel inhabited, the market must clear, and a fight must be findable when only 50 people are online.** Five mechanisms are proposed.
+
+1. **The war runs without you.** The Canon and the Apocrypha are simulated NPC forces that contest the same territories players do, with patrols, convoys and raids. Players tilt the war rather than constitute it. Off-peak the map still moves, and the same system serves both the PvE and the PvP audience. The first release ships a simpler form of this (section 7). *Proposed.*
+2. **An NPC floor and ceiling under the economy.** A quartermaster always buys raw materials at a floor price and always sells plain issue gear at a ceiling price. Player-made goods compete in between by being better or cheaper. A new player at 3 a.m. can always gear up and always sell. *Proposed.*
+3. **Convergent geography.** Few markets, few chokepoints and rotating hot-spots (a convoy departing, a deposit surfacing, an outpost under attack) pull whoever is online toward the same places. *Proposed.*
+4. **Asynchronous presence.** Market orders, production queues, contracts, bounties and territory structures keep acting while their owners are offline, so 50 concurrent players leave the footprint of 500 accounts. *Proposed.*
+5. **Loss is priced in minutes.** A standard combat loadout costs about 20–30 minutes of average income, and the best gear a few hours. Nobody quits over a loss they can replace before the evening ends. *Proposed.*
+
+## 5. The five pillars, revised
+
+### 5.1 Setting
+
+The brief describes cloned survivors of World War III on an island, under a totalitarian government, with a resistance and independent criminals. As written, that is Earthrise's premise with the names removed, so the setting has its own central idea.
+
+**Everything is a print.** *Decided.* The war destroyed nearly everything except an automated reconstruction system: an Archive of stored patterns, called vectors, and the fabricators that rebuild matter from them. Everyone alive was instanced from a vector, and nobody remembers the war first-hand. Whoever controls the Archive controls who comes back.
+
+**A vector is a stored pattern.** *Decided.* That is the meaning of the word in the title: the pattern a person or an object is rebuilt from.
+
+This one idea explains most of the mechanics:
+
+| Mechanic | In-world explanation |
+|---|---|
+| Tessel | The island, named for the tessellated surface of a printed world |
+| Respawn | You are re-instanced from your vector at a fabricator you are registered with |
+| Full loot | Your body and kit stay where they fell; you come back in standard issue |
+| Blueprints | Vectors of objects; originals and limited-run copies are licensed and pirated patterns |
+| Gear degradation | Prints lose fidelity with use, and repair never restores the original |
+| The Canon | The regime. It owns the Archive and every licensed fabricator, and only canonical patterns may be printed |
+| The Apocrypha | The resistance: what was left out of the canon. It runs unlicensed fabricators from stolen Archive shards |
+| Criminals | Forge, steal and fence vectors |
+| Misprints | Prints that came out wrong. They roam Tessel and belong to neither side |
+| The art style | The faceted low-poly look is the resolution the fabricators print at |
+| "Dawn" | The name of each campaign cycle (see 5.3) |
+
+One similarity remains and was accepted knowingly: a regime that controls resurrection still rhymes with Earthrise, where the government controlled cloning. The differences are that everything is fabricated rather than people being cloned, that the art style is part of the fiction, and the cycle structure.
+
+### 5.2 Open-world, high-stakes PvP
+
+The brief's model of contested territory balanced by guarded high-security zones is sound. It is extended in three ways.
+
+**Three security bands on one seamless island.** *Proposed.*
+
+| Band | PvP | On death |
+|---|---|---|
+| Secured (capital and surroundings) | Consensual duels only | Keep everything; gear takes a condition hit |
+| Patrolled (middle ring) | Allowed, but a crime under local law; guards respond with a delay | Drop carried cargo, keep equipped gear |
+| Contested (outer territories) | Set by whoever holds the territory | Drop everything; a share is destroyed, the rest is lootable |
+
+Friendly fire is always on (*Decided*, in [combat and the arena](02-combat-and-arena.md)), so "consensual duels only" cannot mean that shots do no damage in secured land. How the secured band protects players is Open, and is settled in the death and law documents.
+
+**Faction is standing, not a creation choice.** *Decided.* Three hard factions split 150 players into groups too small to function, and players drift to the winning side. Standing with the Canon and the Apocrypha is earned by acts and can change. It has two layers: a slow, permanent reputation that opens licences and access, and a contribution record that starts empty every Dawn and decides which side's victory a character shares in.
+
+**"Criminal" is a wanted status, not a faction.** *Decided.* It applies in a specific jurisdiction. How far local law goes is *Proposed*: the Canon's law applies in Canon territory, a guild's law in guild territory, and none in unheld land. This implements the brief's "guilds imposing their own local rules" directly, and it lets one character be a citizen in one valley and an outlaw in the next.
+
+**The losing side is reinforced.** The NPC side that is losing gets reinforcements and pays better, which gives players a reason to join the underdog. *Proposed.*
+
+### 5.3 Player-driven economy and territory control
+
+**Dawn cycles.** *Decided.* Territory control at low population tends to end with one guild owning the map and everyone else leaving. So the world runs in campaigns of eight weeks, each called a Dawn, with a week of Dusk between them. A Dawn is won by a side — the Canon, the Apocrypha or the independents — on points for territory held, with later weeks counting more, and guilds are ranked inside that result. Winning gives prestige only. When the next Dawn opens, territory ownership and structures reset, and each territory's resource specialty, production bonus and NPC garrison are reshuffled. Characters, skills and blueprints persist; of everything else, one fixed-size vault and one capped purse cross. A Dawn is also the natural moment to add a territory, which lets a small team grow the island in steps. The full specification is [the Dawn cycle](01-dawn-cycle.md).
+
+**Few contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. The first release has five or six, growing to about ten (section 7). Each has one capture objective, one resource specialty and one production bonus; the last two are reshuffled every Dawn. *Proposed.*
+
+**Guild alignment carries a real trade.** A guild holds territory under a Canon charter, as an Apocrypha cell, or independently. Chartered and cell guilds receive an NPC garrison and pay a tithe. Independents get nothing and owe nothing. *Proposed.*
+
+**Three rule levers for the holder:** tax rate, access policy (open, allies only, closed) and PvP law. More levers can come later. *Proposed.*
+
+**Defender-set vulnerability windows.** A territory can only be captured during a daily window its holder chooses within prime time. This prevents 4 a.m. raids against an empty guild, which small populations cannot absorb. *Proposed.*
+
+**Upkeep that grows faster than holdings.** Each additional territory costs disproportionately more to maintain, which caps empire size without a hard limit. *Proposed.*
+
+**Few markets, few goods.** The target is three markets: the capital, the Apocrypha haven and a black market in contested land. The first release has two, with the haven and the black market as one unlicensed market. Hauling between markets is smuggling gameplay. The economy trades few distinct goods, because 150 players cannot keep thousands of listings liquid. *Proposed.*
+
+### 5.4 Blueprint crafting and gear degradation
+
+Degradation and full loot are two sinks on the same gear, and stacked naively they punish twice. The proposal is to make them one system.
+
+**One condition track, two ways to spend it.** Every item has a condition value. Use wears it slowly. Repair restores it but lowers the maximum, so every item eventually dies. Death in secured or patrolled land takes a chunk of condition. Death in contested land destroys a share of what you dropped outright; the reference point is EVE Online, which destroys roughly half. Wear is the sink for players who do not die, and destruction is the sink for players who do. *Proposed.*
+
+**Chassis plus parts.** A blueprint defines a chassis with part slots. A rifle might have barrel, receiver, magazine and optic. Parts are standardized, tradeable commodities, and customization happens at assembly within the chassis's fitting limits. This gives real variety while keeping the market small. *Proposed.*
+
+**Blueprint originals and limited copies.** Originals are rare, researchable and improvable. Copies have a fixed number of runs and are a crafter's product in their own right. *Proposed, and deferred until after the first release.*
+
+**Three tiers on a flat curve.** Issue, Field and Prototype gear. The top tier gives at most about 20% raw advantage over issue gear, plus more fitting room. With true aim, skill should beat gear, and a flat curve keeps new players relevant. *Proposed.*
+
+### 5.5 Classless progression and true-aim combat
+
+"Over 100 skills" is a content promise rather than a design. Without hard constraints it collapses into three meta builds and a balancing bill a small team cannot pay.
+
+**Experience is earned from any activity and spent on skills.** *Decided.* Fighting, fabricating, hauling and trading all earn it.
+
+**The loadout is the class.** A build is what you have equipped: an armor frame, modules and weapons, limited by the frame's power budget. Active abilities come from equipped modules, not from the skill list. Changing role means changing kit at a fabricator, not rerolling a character. *Proposed.*
+
+**About twenty skills at the first release, growing to forty.** Skills unlock equipment and give modest efficiency bonuses, capped near 15%. Progression buys breadth of options, not vertical power. One hundred skills is a destination for the live game. Skills are never lost on death. *Proposed.*
+
+**Combat shape.** Specified in [combat and the arena](02-combat-and-arena.md). *Decided:* third person and truly aimed; 3–5 seconds to kill; a regenerating shield over plating that needs consumables to repair; two damage types; grounded movement with burst mobility from modules; friendly fire always on. *Proposed:* six inputs in a fight (two weapons, three modules, one consumable), and no hard crowd control such as stuns and roots.
+
+## 6. What the concept art commits us to
+
+![First environment concept](Art/EnvironmentConcept01.png)
+
+The first environment concept is the committed art direction. *Decided.* It shows a faceted low-poly base with green emissive trim, small blocky soldiers, a wireframe hologram in a light beam, aircraft overhead and red-lit towers on a nearby ridge. That has consequences for gameplay, all of them *Proposed*.
+
+- **Emissive color means ownership.** Trim lights show who holds a structure or territory, readable from a distance. In the concept, the hostile towers are identifiable by color alone.
+- **The front line is visible from home.** Seeing enemy-held ground from the safe plaza is a compact-world feature worth designing the island around.
+- **Blocky characters make fair hitboxes.** Simple body shapes let the server's hit volumes match what the player sees, which matters for true aim.
+- **Readable silhouettes.** Clean shapes against dark surfaces suit aimed combat at range.
+- **Low-poly is the scope plan.** It is what makes a custom engine and one artist viable.
+- **Tone.** The concept is clean and almost cheerful, which contrasts with a totalitarian setting. That contrast can be the identity: a bright, orderly, printed world with something wrong underneath.
+
+Players have no vehicles at launch. *Decided.* The aircraft in the concept are world dressing and NPC transport.
+
+## 7. First-release scope and build order
+
+The team is two to three people. The scope first drafted for this document was not buildable at that size, so the first release carries roughly half the content, and several systems ship in a simpler first form. The second column is where later Dawns take it. The cut is *Decided*. Both columns are ceilings, not targets, and the mechanics they count stay as proposed in section 5.
+
+| Area | First public release | Grown over later Dawns |
+|---|---|---|
+| World | Tessel at about 9 km² (3 km square), sized for the low end of the population target; the capital and one unlicensed haven; five or six contestable territories | 15–20 km²; a separate Apocrypha haven and black market; about ten territories |
+| Weapons | Four families in three tiers | Six families |
+| Armor | Two frames (light, heavy) in three tiers | Three frames |
+| Modules | About ten | About twenty |
+| Skills | About twenty | About forty, then more |
+| Raw materials | Five, with the best grades only in contested land | About eight |
+| NPC types | Six | About twelve |
+| Tradeable goods | Fewer than about a hundred | Fewer than about two hundred |
+| The NPC war | Garrisons, patrols, and scheduled convoys and raids | A simulated front line |
+| Blueprints | Fixed blueprints; chassis-and-parts assembly | Originals, copies and research |
+| Player vehicles | None | None |
+
+**Build order.** *Proposed.* Each step is playable on its own, and public playtests start at the first one, because population and feedback are the scarcest resources.
+
+1. **Arena.** *Decided.* A PvE proving ground: up to sixteen players on one small map complete orders against NPC soldiers and misprints for XP and money. Friendly fire is on, so players can fight each other, but no PvP mode is built. Saves are simple files that can be wiped. It proves true aim, the netcode, the feel of power armor and the order loop, and the team can play it alone, which a PvP arena would not allow. If this is not fun, nothing after it matters.
+2. **Loop.** Accounts and real persistence, the three security bands on a first slice of Tessel, and the death and loot rules.
+3. **Economy.** Fabrication with chassis and parts, the markets, and the floor and ceiling prices.
+4. **Territory.** Capture objectives, holder rules, garrisons and patrols, and the first Dawn.
+
+## 8. Risks
+
+| Risk | Why it matters | Mitigation |
+|---|---|---|
+| Custom engine plus MMO plus a team of two or three | The largest single threat to shipping. Years can go into technology before anyone knows whether the game is fun. | The build order in section 7: prove the combat loop in an arena first, and keep every step playable. The first-release cut. Each Dawn adds content instead of the launch carrying all of it. |
+| Key-person dependency | With two or three people, one departure can end the project | Decisions are written down here and as ADRs; no subsystem is understood by one person only |
+| Fairness between players is proven late | The first build is PvE, so the riskiest test in the project waits | NPCs and players share one hit test, friendly fire is on from day one, and every milestone includes a session in which two parties contest the same orders |
+| Empty-world spiral | The failure mode of the whole genre | Pillar zero |
+| Cheating | Aimbots and wallhacks are profitable under full loot | Server authority, visibility filtering, anti-cheat from the first milestone; under buy-to-play a banned account costs a new purchase |
+| Snowballing dominance | One guild owns the map and the rest leave | Dawn cycles in which nothing that wins fights crosses in bulk; growing upkeep; vulnerability windows |
+| Faction imbalance | Players join the winner | Standing instead of hard factions; the losing NPC side is reinforced |
+| Illiquid market | 150 players cannot fill thousands of listings | NPC floor and ceiling, few goods, few markets |
+| Off-hours raiding | Small guilds cannot defend around the clock | Defender-set windows |
+| Throwaway accounts, spies, real-money trading | Cheap accounts make all three cheap | Buy-to-play, and one character per account per world. That reduces spying and real-money trading; it does not remove them |
+| Success outgrows the world | Buy-to-play sells accounts without limit, but a world seats 200 at once, which serves an active population of perhaps ten times that. Beyond it, paying players queue | *Proposed:* sell access in batches matched to what a world can seat, raise the cap as Tessel grows, and reopen the parallel-worlds decision if queues persist |
+| Skill bloat and meta convergence | Balancing cost | The loadout is the class; twenty skills at first, not a hundred |
+| Latency | True aim is unfair across continents | A world serves one region |
+
+## 9. Open decisions
+
+No owner decision is open at this level. Open questions now live in the system documents; [combat and the arena](02-combat-and-arena.md) lists four in its section 13. The remaining system documents are *Proposed* in the order the build needs them (section 7):
+
+1. **Death, loot and condition.** The three security bands in detail, how secured land protects players while friendly fire is on, whether there is a downed state, and the single condition track.
+2. **Fabrication and the economy.** Chassis and parts, the markets, the floor and ceiling prices, the purse, and what NPCs drop.
+3. **Territory and law.** Capture, vulnerability windows, upkeep and the holder's rules.
+4. **Standing and the NPC war.** Reputation, contribution, the Apocrypha as an issuer of orders, garrisons, patrols, convoys and raids.
+
+## 10. References
+
+- Earthrise timeline and closure: [Engadget, "Earthrise shutting down today"](https://www.engadget.com/2012-02-09-earthrise-shutting-down-today.html); [Wikipedia, Earthrise (video game)](https://www.wikipedia.org/wiki/Earthrise_(video_game)); [Delisted Games](https://delistedgames.com/?p=26476).
+- Rust map size against population: [XGamingServer, map size guide](https://xgamingserver.com/blog/rust-map-size-and-best-seeds/); [BerryByte, map sizes explained](https://blog.berrybyte.net/rust-map-sizes-explained-which-one-is-right-for-your-server/).
