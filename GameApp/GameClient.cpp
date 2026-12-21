@@ -1,0 +1,237 @@
+#include "pch.h"
+
+#include "GameClient.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace Game
+{
+
+namespace
+{
+
+constexpr float PI = 3.14159265358979f;
+constexpr float TWO_PI = 2.0f * PI;
+// A prediction that is off by less than this is the same prediction: a millimeter, or a millimeter a second.
+constexpr float SAME_PREDICTION = 1.0e-3f;
+
+[[nodiscard]] bool IsNear(const Neuron::Vec3& _a, const Neuron::Vec3& _b) noexcept
+{
+  return Neuron::Length(_a - _b) < SAME_PREDICTION;
+}
+
+// From one yaw part of the way to another, the short way round.
+[[nodiscard]] float BlendYaw(float _fromRadians, float _toRadians, float _part) noexcept
+{
+  float turnRadians = std::fmod(_toRadians - _fromRadians, TWO_PI);
+  if (turnRadians > PI)
+  {
+    turnRadians -= TWO_PI;
+  }
+  else if (turnRadians < -PI)
+  {
+    turnRadians += TWO_PI;
+  }
+  return _fromRadians + turnRadians * _part;
+}
+
+} // namespace
+
+GameClient::GameClient(Arena _arena)
+  : m_arena(std::move(_arena))
+{
+}
+
+void GameClient::Step(const MoveInput& _input, WeaponKind _weapon)
+{
+  m_events.clear();
+  if (m_server == nullptr || !m_server->IsOpen())
+  {
+    return;
+  }
+  if (!m_saidHello)
+  {
+    Encode(HelloMessage{}, m_bytes);
+    m_server->Send(Neuron::Delivery::Reliable, m_bytes);
+    m_saidHello = true;
+  }
+  TakeMessages();
+  if (!IsPlaying())
+  {
+    return;
+  }
+  AdvanceView();
+
+  ++m_clientTick;
+  const double viewTick = std::floor(m_viewTicks);
+  // The input as the server will read it, so that the step taken here is the step it takes.
+  const InputFrame frame{.move = Quantized(_input),
+                         .weapon = _weapon,
+                         .viewTick = static_cast<std::uint32_t>(viewTick),
+                         .viewFraction = static_cast<float>(m_viewTicks - viewTick)};
+
+  m_feetBeforeStep = m_motion.feet;
+  // The server does not move the dead, so neither does the prediction.
+  if (IsAlive(m_vitals))
+  {
+    StepMotion(m_motion, frame.move, m_arena);
+  }
+
+  m_unconfirmed.push_back({.clientTick = m_clientTick, .frame = frame});
+  if (m_unconfirmed.size() > MAX_UNCONFIRMED_INPUTS)
+  {
+    m_unconfirmed.pop_front();
+  }
+  m_recent.push_front(frame);
+  if (m_recent.size() > MAX_INPUT_FRAMES)
+  {
+    m_recent.pop_back();
+  }
+  SendInput();
+}
+
+void GameClient::TakeMessages()
+{
+  Neuron::Message message;
+  while (m_server->Receive(message))
+  {
+    MessageKind kind = MessageKind::Hello;
+    if (!PeekKind(message.bytes, kind))
+    {
+      continue;
+    }
+    if (kind == MessageKind::Snapshot)
+    {
+      SnapshotMessage snapshot;
+      if (Decode(message.bytes, snapshot))
+      {
+        TakeSnapshot(snapshot);
+      }
+    }
+    else if (kind == MessageKind::Events)
+    {
+      EventsMessage events;
+      if (Decode(message.bytes, events))
+      {
+        m_events.insert(m_events.end(), events.events.begin(), events.events.end());
+      }
+    }
+    else if (kind == MessageKind::Welcome)
+    {
+      WelcomeMessage welcome;
+      if (Decode(message.bytes, welcome))
+      {
+        m_own = welcome.soldier;
+      }
+    }
+  }
+}
+
+void GameClient::TakeSnapshot(SnapshotMessage& _snapshot)
+{
+  // Datagrams overtake each other. One older than the newest held says nothing new.
+  if (!m_snapshots.empty() && _snapshot.serverTick <= m_snapshots.back().serverTick)
+  {
+    return;
+  }
+  m_own = _snapshot.ownId;
+  m_vitals = _snapshot.ownVitals;
+
+  // Start again from what the server says is so, and play again every input it had not yet played.
+  const MotionState predicted = m_motion;
+  m_motion = _snapshot.ownMotion;
+  while (!m_unconfirmed.empty() && m_unconfirmed.front().clientTick <= _snapshot.lastClientTickApplied)
+  {
+    m_unconfirmed.pop_front();
+  }
+  if (IsAlive(m_vitals))
+  {
+    for (const PlayedInput& played : m_unconfirmed)
+    {
+      StepMotion(m_motion, played.frame.move, m_arena);
+    }
+  }
+  if (!m_snapshots.empty() && (!IsNear(predicted.feet, m_motion.feet) || !IsNear(predicted.velocity, m_motion.velocity)))
+  {
+    ++m_corrections;
+  }
+
+  m_snapshots.push_back({.serverTick = _snapshot.serverTick, .others = std::move(_snapshot.others)});
+  if (m_snapshots.size() > MAX_KEPT_SNAPSHOTS)
+  {
+    m_snapshots.pop_front();
+  }
+}
+
+void GameClient::AdvanceView() noexcept
+{
+  const double targetTicks = std::max(static_cast<double>(m_snapshots.back().serverTick) - VIEW_DELAY_TICKS, 0.0);
+  if (!m_viewStarted)
+  {
+    m_viewTicks = targetTicks;
+    m_viewStarted = true;
+    return;
+  }
+  // The clock runs at the pace of the client's own ticks and is drawn toward where the snapshots say it
+  // should be, so that it neither drifts from the server's clock nor jumps with every late datagram.
+  m_viewTicks += 1.0;
+  const double errorTicks = targetTicks - m_viewTicks;
+  m_viewTicks = std::abs(errorTicks) > VIEW_SNAP_TICKS ? targetTicks : m_viewTicks + errorTicks * VIEW_PULL_PER_TICK;
+}
+
+void GameClient::SendInput()
+{
+  InputMessage message;
+  message.clientTick = m_clientTick;
+  message.lastServerTickSeen = m_snapshots.back().serverTick;
+  message.frames.assign(m_recent.begin(), m_recent.end());
+  Encode(message, m_bytes);
+  m_server->Send(Neuron::Delivery::Datagram, m_bytes);
+}
+
+Neuron::Vec3 GameClient::OwnFeet(float _stepFraction) const noexcept
+{
+  return m_feetBeforeStep + (m_motion.feet - m_feetBeforeStep) * std::clamp(_stepFraction, 0.0f, 1.0f);
+}
+
+void GameClient::Others(float _stepFraction, std::vector<SoldierView>& _outSoldiers) const
+{
+  _outSoldiers.clear();
+  if (m_snapshots.empty())
+  {
+    return;
+  }
+  const double viewTicks = m_viewTicks + static_cast<double>(std::clamp(_stepFraction, 0.0f, 1.0f));
+
+  // The last snapshot at or before the moment drawn, and the one after it. Before the oldest or after the
+  // newest there is only one, and the soldiers stand still there: guessing ahead is not done.
+  std::size_t later = 0;
+  while (later < m_snapshots.size() && static_cast<double>(m_snapshots[later].serverTick) <= viewTicks)
+  {
+    ++later;
+  }
+  const KeptSnapshot& from = m_snapshots[later > 0 ? later - 1 : 0];
+  _outSoldiers = from.others;
+  if (later == 0 || later == m_snapshots.size())
+  {
+    return;
+  }
+  const KeptSnapshot& to = m_snapshots[later];
+  const auto part =
+    static_cast<float>((viewTicks - static_cast<double>(from.serverTick)) / static_cast<double>(to.serverTick - from.serverTick));
+  for (SoldierView& soldier : _outSoldiers)
+  {
+    const auto next = std::ranges::find(to.others, soldier.id, &SoldierView::id);
+    if (next == to.others.end())
+    {
+      continue;
+    }
+    soldier.feet = soldier.feet + (next->feet - soldier.feet) * part;
+    soldier.yawRadians = BlendYaw(soldier.yawRadians, next->yawRadians, part);
+    soldier.pitchRadians = soldier.pitchRadians + (next->pitchRadians - soldier.pitchRadians) * part;
+  }
+}
+
+} // namespace Game

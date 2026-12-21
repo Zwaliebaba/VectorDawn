@@ -1,0 +1,128 @@
+#pragma once
+
+#include "Arena.h"
+#include "CombatEvent.h"
+#include "Motion.h"
+#include "Protocol.h"
+#include "Transport.h"
+#include "Vitals.h"
+#include "Weapon.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <vector>
+
+namespace Game
+{
+
+// How far behind the newest snapshot the other soldiers are drawn, so that there is nearly always a
+// snapshot on each side of the moment drawn to interpolate between. Two ticks rides out one lost datagram.
+inline constexpr double VIEW_DELAY_TICKS = 2.0;
+// The part of its error the view clock makes up each tick. Small, so that jitter in the arrival of
+// snapshots does not show as jitter in the soldiers drawn from them.
+inline constexpr double VIEW_PULL_PER_TICK = 0.1;
+// Past this error the view clock jumps: the connection stalled, and gliding back would take seconds.
+inline constexpr double VIEW_SNAP_TICKS = 4.0;
+// Inputs the server has not confirmed are kept to be played again. About two seconds; past that the oldest go.
+inline constexpr std::size_t MAX_UNCONFIRMED_INPUTS = 64;
+inline constexpr std::size_t MAX_KEPT_SNAPSHOTS = 32;
+
+/// The client's side of the fight, without anything that draws (ADR-016). It moves the player's own
+/// soldier at once, with the function the server will move it with, and puts right what the server saw
+/// differently. Everyone else it shows a little in the past, between two snapshots.
+///
+/// It belongs to one thread, which calls `Step` thirty times a second and may ask for the picture between steps.
+class GameClient
+{
+public:
+  explicit GameClient(Arena _arena);
+
+  /// The connection to the server. The caller keeps it alive for as long as the client is stepped.
+  void Attach(Neuron::Transport& _server) noexcept
+  {
+    m_server = &_server;
+  }
+
+  /// One tick: take in what the server sent, play this tick's input on the player's own soldier, and send it.
+  void Step(const MoveInput& _input, WeaponKind _weapon);
+
+  /// False until the server has shown this client the fight.
+  [[nodiscard]] bool IsPlaying() const noexcept
+  {
+    return !m_snapshots.empty();
+  }
+  [[nodiscard]] SoldierId Own() const noexcept
+  {
+    return m_own;
+  }
+  /// The player's own soldier as predicted, after the last step.
+  [[nodiscard]] const MotionState& OwnMotion() const noexcept
+  {
+    return m_motion;
+  }
+  /// The player's own health as of the newest snapshot. It is not predicted.
+  [[nodiscard]] const Vitals& OwnVitals() const noexcept
+  {
+    return m_vitals;
+  }
+  /// Where to draw the player's own soldier part of the way from the last step to the next, from 0 to 1.
+  [[nodiscard]] Neuron::Vec3 OwnFeet(float _stepFraction) const noexcept;
+
+  /// The other soldiers as they are to be drawn part of the way from the last step to the next. Replaces `_outSoldiers`.
+  void Others(float _stepFraction, std::vector<SoldierView>& _outSoldiers) const;
+
+  /// What the server reported since the step before the last one. Each event is here for one step.
+  [[nodiscard]] const std::vector<CombatEvent>& Events() const noexcept
+  {
+    return m_events;
+  }
+
+  /// The moment of the server's fight the others are drawn at, in server ticks, as of the last step.
+  [[nodiscard]] double ViewTicks() const noexcept
+  {
+    return m_viewTicks;
+  }
+  /// How often a snapshot disagreed with what was predicted. A measure of the network and of the code, for tuning.
+  [[nodiscard]] std::uint32_t Corrections() const noexcept
+  {
+    return m_corrections;
+  }
+
+private:
+  struct PlayedInput
+  {
+    std::uint32_t clientTick = 0;
+    InputFrame frame;
+  };
+
+  struct KeptSnapshot
+  {
+    std::uint32_t serverTick = 0;
+    std::vector<SoldierView> others;
+  };
+
+  void TakeMessages();
+  void TakeSnapshot(SnapshotMessage& _snapshot);
+  void AdvanceView() noexcept;
+  void SendInput();
+
+  Arena m_arena;
+  Neuron::Transport* m_server = nullptr;
+  SoldierId m_own = 0;
+  MotionState m_motion;
+  Vitals m_vitals;
+  Neuron::Vec3 m_feetBeforeStep;
+  std::deque<PlayedInput> m_unconfirmed; // oldest first
+  std::deque<InputFrame> m_recent;       // newest first, the frames the next datagram repeats
+  std::deque<KeptSnapshot> m_snapshots;  // oldest first
+  std::vector<CombatEvent> m_events;
+  std::vector<std::byte> m_bytes;
+  double m_viewTicks = 0.0;
+  std::uint32_t m_clientTick = 0;
+  std::uint32_t m_corrections = 0;
+  bool m_saidHello = false;
+  bool m_viewStarted = false;
+};
+
+} // namespace Game

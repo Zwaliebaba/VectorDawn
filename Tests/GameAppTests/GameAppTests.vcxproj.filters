@@ -15,6 +15,9 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
+    <ClCompile Include="GameClientTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="ArenaMeshTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
