@@ -56,6 +56,13 @@
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <FXCompile>
+      <ShaderModel>5.1</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <VariableName>g_%(Filename)</VariableName>
+      <ObjectFileOutput />
+    </FXCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
@@ -77,8 +84,12 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Camera.h" />
+    <ClInclude Include="FlatPipeline.h" />
     <ClInclude Include="GraphicsDevice.h" />
     <ClInclude Include="GraphicsFault.h" />
+    <ClInclude Include="Mesh.h" />
+    <ClInclude Include="MeshVertex.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="Window.h" />
   </ItemGroup>
@@ -86,8 +97,19 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="FlatPipeline.cpp" />
     <ClCompile Include="GraphicsDevice.cpp" />
+    <ClCompile Include="Mesh.cpp" />
     <ClCompile Include="Window.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <FXCompile Include="Shader\FlatPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\FlatVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">
