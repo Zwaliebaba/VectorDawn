@@ -16,6 +16,9 @@
 #include "QuicApi.h"
 #include "QuicConnection.h"
 #include "ServerHost.h"
+#include "SoldierCast.h"
+#include "SoldierRenderer.h"
+#include "SoldierRig.h"
 #include "SoldierShape.h"
 #include "SoundDevice.h"
 #include "Tuning.h"
@@ -26,7 +29,9 @@
 #include <chrono>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -144,6 +149,19 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
   return Game::MakeCoverVertices(boxes);
 }
 
+// The directory the executable is in. A packaged launch starts in a working directory of the system's choosing,
+// so the models are looked for from here.
+[[nodiscard]] std::filesystem::path ExecutableDirectory()
+{
+  std::array<wchar_t, 1024> path{};
+  const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+  if (length == 0 || length >= path.size())
+  {
+    return std::filesystem::current_path();
+  }
+  return std::filesystem::path(path.data()).parent_path();
+}
+
 void Run()
 {
   // The same arena the server computes (ADR-008), turned into triangles.
@@ -155,6 +173,17 @@ void Run()
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
   const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.Cover()));
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
+
+  // The skinned soldier, read from where the design keeps it (ADR-019). Run from outside the repository
+  // there is none to read, and the fight is drawn with the boxes instead of not at all.
+  Game::SoldierRig rig;
+  std::optional<Game::SoldierCast> cast;
+  std::optional<Game::SoldierRenderer> soldiers;
+  if (Game::SoldierRig::Load(Game::FindSoldierModelDirectory(ExecutableDirectory()), rig))
+  {
+    cast.emplace(rig);
+    soldiers.emplace(graphics, rig);
+  }
 
   // What tells the player how the fight stands: sounds made in code, and a HUD without text (ADR-021, ADR-022).
   Neuron::SoundDevice sound;
@@ -188,7 +217,7 @@ void Run()
   client.Attach(link);
 
   Neuron::FlatPipeline::FrameDesc frame;
-  frame.towardSun = Neuron::Normalize({0.45f, 0.8f, -0.4f});
+  frame.towardSun = Neuron::Normalize(Neuron::Vec3{0.45f, 0.8f, -0.4f});
   frame.sunColor = SUN_COLOR;
   frame.skyColor = SKY_LIGHT_COLOR;
   frame.groundColor = GROUND_LIGHT_COLOR;
@@ -227,7 +256,8 @@ void Run()
     }
 
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    secondsSinceTick += std::min(std::chrono::duration<float>(now - lastFrame).count(), LONGEST_FRAME_SECONDS);
+    const float frameSeconds = std::min(std::chrono::duration<float>(now - lastFrame).count(), LONGEST_FRAME_SECONDS);
+    secondsSinceTick += frameSeconds;
     lastFrame = now;
     link.Advance(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count()));
     TurnView(controls, window);
@@ -254,6 +284,10 @@ void Run()
         const Game::ChaseView ears = Game::PlaceChaseCamera(arena, client.OwnMotion().feet, controls.yawRadians, controls.pitchRadians);
         audio.Play(client.Events(), {.own = client.Own(), .positionMeters = ears.eyeMeters, .yawRadians = ears.yawRadians});
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
+        if (cast.has_value())
+        {
+          cast->Play(client.Events());
+        }
       }
     }
 
@@ -284,17 +318,31 @@ void Run()
     pipeline.Draw(commandList, cover, IDENTITY);
     if (client.IsPlaying())
     {
-      if (Game::IsAlive(client.OwnVitals()))
-      {
-        pipeline.Draw(commandList, soldier, MovedTo(ownFeet));
-      }
+      // Everyone to draw: the others as the client shows them, and the player's own soldier as predicted.
       client.Others(stepFraction, others);
-      for (const Game::SoldierView& other : others)
+      others.push_back({.id = client.Own(),
+                        .feet = ownFeet,
+                        .yawRadians = controls.yawRadians,
+                        .pitchRadians = controls.pitchRadians,
+                        .shieldPoints = client.OwnVitals().shieldPoints,
+                        .platingPoints = client.OwnVitals().platingPoints,
+                        .weapon = controls.weapon,
+                        .dashing = client.OwnMotion().dashTicksLeft > 0});
+      if (cast.has_value() && soldiers.has_value())
       {
-        // Zero plating is how a snapshot says a soldier has fallen.
-        if (other.platingPoints > 0.0f)
+        // The cast reads the gait from how far the feet moved, so it gets the feet as drawn and the frame's real time.
+        cast->Advance(frameSeconds, others);
+        soldiers->Draw(commandList, graphics.FrameIndex(), frame, *cast);
+      }
+      else
+      {
+        for (const Game::SoldierView& other : others)
         {
-          pipeline.Draw(commandList, soldier, MovedTo(other.feet));
+          // Zero plating is how a snapshot says a soldier has fallen.
+          if (other.platingPoints > 0.0f)
+          {
+            pipeline.Draw(commandList, soldier, MovedTo(other.feet));
+          }
         }
       }
     }
