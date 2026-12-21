@@ -39,6 +39,9 @@
     <ClInclude Include="Transport.h">
       <Filter>Network</Filter>
     </ClInclude>
+    <ClInclude Include="WindowsHeaders.h">
+      <Filter>Platform</Filter>
+    </ClInclude>
     <ClCompile Include="DelayedTransport.cpp">
       <Filter>Network</Filter>
     </ClCompile>
@@ -53,9 +56,6 @@
     </ClInclude>
     <ClInclude Include="QuicInternal.h">
       <Filter>Network</Filter>
-    </ClInclude>
-    <ClInclude Include="WindowsHeaders.h">
-      <Filter>Platform</Filter>
     </ClInclude>
     <ClCompile Include="QuicApi.cpp">
       <Filter>Network</Filter>

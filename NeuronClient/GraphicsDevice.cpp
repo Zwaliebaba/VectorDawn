@@ -1,0 +1,359 @@
+#include "pch.h"
+
+#include "GraphicsDevice.h"
+
+#include "GraphicsFault.h"
+
+#include <d3d12sdklayers.h>
+
+#include <cstring>
+
+#pragma comment(lib, "d3d12.lib")
+#pragma comment(lib, "dxgi.lib")
+
+using Microsoft::WRL::ComPtr;
+
+namespace Neuron
+{
+
+namespace
+{
+
+constexpr DXGI_FORMAT BACK_BUFFER_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
+constexpr D3D_FEATURE_LEVEL FEATURE_LEVEL = D3D_FEATURE_LEVEL_12_0;
+constexpr float FAR_DEPTH = 1.0f;
+
+[[nodiscard]] D3D12_HEAP_PROPERTIES HeapOf(D3D12_HEAP_TYPE _type) noexcept
+{
+  return {.Type = _type,
+          .CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
+          .MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN,
+          .CreationNodeMask = 1,
+          .VisibleNodeMask = 1};
+}
+
+[[nodiscard]] D3D12_RESOURCE_DESC BufferOf(std::uint64_t _bytes) noexcept
+{
+  return {.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER,
+          .Alignment = 0,
+          .Width = _bytes,
+          .Height = 1,
+          .DepthOrArraySize = 1,
+          .MipLevels = 1,
+          .Format = DXGI_FORMAT_UNKNOWN,
+          .SampleDesc = {.Count = 1, .Quality = 0},
+          .Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+          .Flags = D3D12_RESOURCE_FLAG_NONE};
+}
+
+[[nodiscard]] D3D12_RESOURCE_BARRIER TransitionOf(ID3D12Resource* _resource, D3D12_RESOURCE_STATES _before,
+                                                  D3D12_RESOURCE_STATES _after) noexcept
+{
+  D3D12_RESOURCE_BARRIER barrier{};
+  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  barrier.Transition.pResource = _resource;
+  barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  barrier.Transition.StateBefore = _before;
+  barrier.Transition.StateAfter = _after;
+  return barrier;
+}
+
+} // namespace
+
+void GraphicsDevice::HandleCloser::operator()(HANDLE _handle) const noexcept
+{
+  CloseHandle(_handle);
+}
+
+GraphicsDevice::GraphicsDevice(HWND _window, std::uint32_t _widthPixels, std::uint32_t _heightPixels)
+  : m_widthPixels(_widthPixels),
+    m_heightPixels(_heightPixels)
+{
+  CreateDevice();
+
+  const D3D12_COMMAND_QUEUE_DESC queueDesc{.Type = D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                           .Priority = D3D12_COMMAND_QUEUE_PRIORITY_NORMAL,
+                                           .Flags = D3D12_COMMAND_QUEUE_FLAG_NONE,
+                                           .NodeMask = 0};
+  RequireSuccess(m_device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue)), "The command queue could not be created.");
+
+  CreateSwapChain(_window);
+
+  const D3D12_DESCRIPTOR_HEAP_DESC renderTargetHeapDesc{
+    .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV, .NumDescriptors = FRAME_COUNT, .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE, .NodeMask = 0};
+  RequireSuccess(m_device->CreateDescriptorHeap(&renderTargetHeapDesc, IID_PPV_ARGS(&m_renderTargetHeap)),
+                 "The render target descriptor heap could not be created.");
+  m_renderTargetViewBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+
+  const D3D12_DESCRIPTOR_HEAP_DESC depthHeapDesc{
+    .Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV, .NumDescriptors = 1, .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE, .NodeMask = 0};
+  RequireSuccess(m_device->CreateDescriptorHeap(&depthHeapDesc, IID_PPV_ARGS(&m_depthHeap)),
+                 "The depth descriptor heap could not be created.");
+
+  for (ComPtr<ID3D12CommandAllocator>& allocator : m_allocators)
+  {
+    RequireSuccess(m_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator)),
+                   "A command allocator could not be created.");
+  }
+  RequireSuccess(
+    m_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_allocators[m_frameIndex].Get(), nullptr, IID_PPV_ARGS(&m_commandList)),
+    "The command list could not be created.");
+  // A command list is created open, and every use of this one starts with a Reset.
+  RequireSuccess(m_commandList->Close(), "The command list could not be closed.");
+
+  RequireSuccess(m_device->CreateFence(m_fenceValues[m_frameIndex], D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)),
+                 "The fence could not be created.");
+  ++m_fenceValues[m_frameIndex];
+  m_fenceEvent.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+  if (m_fenceEvent == nullptr)
+  {
+    throw GraphicsFault("The fence event could not be created.", HRESULT_FROM_WIN32(GetLastError()));
+  }
+
+  CreateTargets();
+}
+
+GraphicsDevice::~GraphicsDevice()
+{
+  // The GPU may still be reading what the members below are about to release. If the wait fails the
+  // device is already lost, and there is nothing left to protect.
+  if (m_queue != nullptr && m_fence != nullptr && m_fenceEvent != nullptr)
+  {
+    static_cast<void>(TryWaitForGpu());
+  }
+}
+
+void GraphicsDevice::CreateDevice()
+{
+  UINT factoryFlags = 0;
+#if defined(_DEBUG)
+  // The debug layer is an optional Windows feature (Graphics Tools). Without it the build still runs.
+  ComPtr<ID3D12Debug> debug;
+  if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debug))))
+  {
+    debug->EnableDebugLayer();
+    factoryFlags |= DXGI_CREATE_FACTORY_DEBUG;
+  }
+#endif
+  RequireSuccess(CreateDXGIFactory2(factoryFlags, IID_PPV_ARGS(&m_factory)), "The DXGI factory could not be created.");
+
+  // The fastest hardware adapter that runs Direct3D 12, as the system orders them.
+  ComPtr<IDXGIAdapter1> adapter;
+  for (UINT index = 0;
+       m_factory->EnumAdapterByGpuPreference(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&adapter)) != DXGI_ERROR_NOT_FOUND;
+       ++index)
+  {
+    DXGI_ADAPTER_DESC1 adapterDesc{};
+    if (SUCCEEDED(adapter->GetDesc1(&adapterDesc)) && (adapterDesc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 &&
+        SUCCEEDED(D3D12CreateDevice(adapter.Get(), FEATURE_LEVEL, IID_PPV_ARGS(&m_device))))
+    {
+      return;
+    }
+  }
+
+  // No hardware adapter: the software rasterizer draws the same picture, slowly. It keeps a virtual machine usable.
+  RequireSuccess(m_factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)), "No Direct3D 12 adapter was found.");
+  RequireSuccess(D3D12CreateDevice(adapter.Get(), FEATURE_LEVEL, IID_PPV_ARGS(&m_device)), "The Direct3D 12 device could not be created.");
+}
+
+void GraphicsDevice::CreateSwapChain(HWND _window)
+{
+  const DXGI_SWAP_CHAIN_DESC1 swapChainDesc{.Width = m_widthPixels,
+                                            .Height = m_heightPixels,
+                                            .Format = BACK_BUFFER_FORMAT,
+                                            .Stereo = FALSE,
+                                            .SampleDesc = {.Count = 1, .Quality = 0},
+                                            .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,
+                                            .BufferCount = FRAME_COUNT,
+                                            .Scaling = DXGI_SCALING_STRETCH,
+                                            .SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD,
+                                            .AlphaMode = DXGI_ALPHA_MODE_IGNORE,
+                                            .Flags = 0};
+  ComPtr<IDXGISwapChain1> swapChain;
+  RequireSuccess(m_factory->CreateSwapChainForHwnd(m_queue.Get(), _window, &swapChainDesc, nullptr, nullptr, &swapChain),
+                 "The swap chain could not be created.");
+  RequireSuccess(swapChain.As(&m_swapChain), "The swap chain does not support the interface the renderer needs.");
+  // Alt+Enter would switch to exclusive full screen, which ADR-012 leaves out.
+  RequireSuccess(m_factory->MakeWindowAssociation(_window, DXGI_MWA_NO_ALT_ENTER), "The window could not be associated.");
+  m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
+}
+
+void GraphicsDevice::CreateTargets()
+{
+  D3D12_RENDER_TARGET_VIEW_DESC renderTargetViewDesc{};
+  renderTargetViewDesc.Format = RENDER_TARGET_FORMAT;
+  renderTargetViewDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+  D3D12_CPU_DESCRIPTOR_HANDLE renderTargetView = m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart();
+  for (std::uint32_t index = 0; index < FRAME_COUNT; ++index)
+  {
+    RequireSuccess(m_swapChain->GetBuffer(index, IID_PPV_ARGS(&m_backBuffers[index])), "A back buffer could not be reached.");
+    m_device->CreateRenderTargetView(m_backBuffers[index].Get(), &renderTargetViewDesc, renderTargetView);
+    renderTargetView.ptr += m_renderTargetViewBytes;
+  }
+
+  const D3D12_HEAP_PROPERTIES heap = HeapOf(D3D12_HEAP_TYPE_DEFAULT);
+  const D3D12_RESOURCE_DESC depthDesc{.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                                      .Alignment = 0,
+                                      .Width = m_widthPixels,
+                                      .Height = m_heightPixels,
+                                      .DepthOrArraySize = 1,
+                                      .MipLevels = 1,
+                                      .Format = DEPTH_FORMAT,
+                                      .SampleDesc = {.Count = 1, .Quality = 0},
+                                      .Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN,
+                                      .Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL};
+  D3D12_CLEAR_VALUE depthClear{};
+  depthClear.Format = DEPTH_FORMAT;
+  depthClear.DepthStencil.Depth = FAR_DEPTH;
+  RequireSuccess(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &depthDesc, D3D12_RESOURCE_STATE_DEPTH_WRITE, &depthClear,
+                                                   IID_PPV_ARGS(&m_depthBuffer)),
+                 "The depth buffer could not be created.");
+  m_device->CreateDepthStencilView(m_depthBuffer.Get(), nullptr, m_depthHeap->GetCPUDescriptorHandleForHeapStart());
+}
+
+void GraphicsDevice::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPixels)
+{
+  if (_widthPixels == m_widthPixels && _heightPixels == m_heightPixels)
+  {
+    return;
+  }
+
+  // The swap chain cannot resize buffers that anything still refers to, the GPU included.
+  WaitForGpu();
+  for (ComPtr<ID3D12Resource>& backBuffer : m_backBuffers)
+  {
+    backBuffer.Reset();
+  }
+  m_depthBuffer.Reset();
+  m_fenceValues.fill(m_fenceValues[m_frameIndex]);
+
+  RequireSuccess(m_swapChain->ResizeBuffers(FRAME_COUNT, _widthPixels, _heightPixels, BACK_BUFFER_FORMAT, 0),
+                 "The swap chain could not be resized.");
+  m_widthPixels = _widthPixels;
+  m_heightPixels = _heightPixels;
+  m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
+  CreateTargets();
+}
+
+ID3D12GraphicsCommandList* GraphicsDevice::BeginFrame(const ClearColor& _clearColor)
+{
+  ID3D12CommandAllocator* const allocator = m_allocators[m_frameIndex].Get();
+  RequireSuccess(allocator->Reset(), "The command allocator could not be reset.");
+  RequireSuccess(m_commandList->Reset(allocator, nullptr), "The command list could not be reset.");
+
+  const D3D12_RESOURCE_BARRIER toRenderTarget =
+    TransitionOf(m_backBuffers[m_frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  m_commandList->ResourceBarrier(1, &toRenderTarget);
+
+  const D3D12_CPU_DESCRIPTOR_HANDLE renderTargetView = BackBufferView();
+  const D3D12_CPU_DESCRIPTOR_HANDLE depthView = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
+  m_commandList->OMSetRenderTargets(1, &renderTargetView, FALSE, &depthView);
+
+  const float clearColor[4] = {_clearColor.red, _clearColor.green, _clearColor.blue, 1.0f};
+  m_commandList->ClearRenderTargetView(renderTargetView, clearColor, 0, nullptr);
+  m_commandList->ClearDepthStencilView(depthView, D3D12_CLEAR_FLAG_DEPTH, FAR_DEPTH, 0, 0, nullptr);
+
+  const D3D12_VIEWPORT viewport{.TopLeftX = 0.0f,
+                                .TopLeftY = 0.0f,
+                                .Width = static_cast<float>(m_widthPixels),
+                                .Height = static_cast<float>(m_heightPixels),
+                                .MinDepth = 0.0f,
+                                .MaxDepth = 1.0f};
+  const D3D12_RECT scissor{0, 0, static_cast<LONG>(m_widthPixels), static_cast<LONG>(m_heightPixels)};
+  m_commandList->RSSetViewports(1, &viewport);
+  m_commandList->RSSetScissorRects(1, &scissor);
+
+  return m_commandList.Get();
+}
+
+void GraphicsDevice::EndFrame()
+{
+  const D3D12_RESOURCE_BARRIER toPresent =
+    TransitionOf(m_backBuffers[m_frameIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+  m_commandList->ResourceBarrier(1, &toPresent);
+  RequireSuccess(m_commandList->Close(), "The command list could not be closed.");
+
+  ID3D12CommandList* const lists[] = {m_commandList.Get()};
+  m_queue->ExecuteCommandLists(1, lists);
+
+  // An interval of one waits for the vertical blank. A removed device is reported here first.
+  RequireSuccess(m_swapChain->Present(1, 0), "The frame could not be presented.");
+
+  // Mark the end of this frame on the queue, and do not record over the next one until the GPU has let go of it.
+  const std::uint64_t submitted = m_fenceValues[m_frameIndex];
+  RequireSuccess(m_queue->Signal(m_fence.Get(), submitted), "The frame could not be marked on the queue.");
+  m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
+  if (m_fence->GetCompletedValue() < m_fenceValues[m_frameIndex])
+  {
+    RequireSuccess(m_fence->SetEventOnCompletion(m_fenceValues[m_frameIndex], m_fenceEvent.get()), "The frame could not be waited for.");
+    WaitForSingleObject(m_fenceEvent.get(), INFINITE);
+  }
+  m_fenceValues[m_frameIndex] = submitted + 1;
+}
+
+ComPtr<ID3D12Resource> GraphicsDevice::CreateStaticBuffer(std::span<const std::byte> _bytes)
+{
+  const D3D12_RESOURCE_DESC bufferDesc = BufferOf(_bytes.size());
+
+  // The bytes go into a buffer the CPU can write, and the GPU copies them into one that only it reads.
+  const D3D12_HEAP_PROPERTIES uploadHeap = HeapOf(D3D12_HEAP_TYPE_UPLOAD);
+  ComPtr<ID3D12Resource> staging;
+  RequireSuccess(m_device->CreateCommittedResource(&uploadHeap, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                   nullptr, IID_PPV_ARGS(&staging)),
+                 "A staging buffer could not be created.");
+  const D3D12_RANGE nothingRead{.Begin = 0, .End = 0};
+  void* mapped = nullptr;
+  RequireSuccess(staging->Map(0, &nothingRead, &mapped), "A staging buffer could not be mapped.");
+  std::memcpy(mapped, _bytes.data(), _bytes.size());
+  staging->Unmap(0, nullptr);
+
+  // A buffer starts in the common state, is promoted by the copy, and decays again when the list has run.
+  // The same holds when it is later read as a vertex buffer, so it needs no barrier at all.
+  const D3D12_HEAP_PROPERTIES defaultHeap = HeapOf(D3D12_HEAP_TYPE_DEFAULT);
+  ComPtr<ID3D12Resource> buffer;
+  RequireSuccess(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_COMMON, nullptr,
+                                                   IID_PPV_ARGS(&buffer)),
+                 "A static buffer could not be created.");
+
+  ID3D12CommandAllocator* const allocator = m_allocators[m_frameIndex].Get();
+  RequireSuccess(allocator->Reset(), "The command allocator could not be reset.");
+  RequireSuccess(m_commandList->Reset(allocator, nullptr), "The command list could not be reset.");
+  m_commandList->CopyBufferRegion(buffer.Get(), 0, staging.Get(), 0, _bytes.size());
+  RequireSuccess(m_commandList->Close(), "The command list could not be closed.");
+  ID3D12CommandList* const lists[] = {m_commandList.Get()};
+  m_queue->ExecuteCommandLists(1, lists);
+
+  // The staging buffer must outlive the copy, so the copy is waited for before it goes out of scope.
+  WaitForGpu();
+  return buffer;
+}
+
+void GraphicsDevice::WaitForGpu()
+{
+  if (!TryWaitForGpu())
+  {
+    throw GraphicsFault("The GPU could not be waited for.", m_device->GetDeviceRemovedReason());
+  }
+}
+
+bool GraphicsDevice::TryWaitForGpu() noexcept
+{
+  const std::uint64_t awaited = m_fenceValues[m_frameIndex];
+  if (FAILED(m_queue->Signal(m_fence.Get(), awaited)) || FAILED(m_fence->SetEventOnCompletion(awaited, m_fenceEvent.get())))
+  {
+    return false;
+  }
+  WaitForSingleObject(m_fenceEvent.get(), INFINITE);
+  ++m_fenceValues[m_frameIndex];
+  return true;
+}
+
+D3D12_CPU_DESCRIPTOR_HANDLE GraphicsDevice::BackBufferView() const noexcept
+{
+  D3D12_CPU_DESCRIPTOR_HANDLE view = m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart();
+  view.ptr += static_cast<SIZE_T>(m_frameIndex) * m_renderTargetViewBytes;
+  return view;
+}
+
+} // namespace Neuron
