@@ -13,6 +13,9 @@
     <Filter Include="Windowing">
       <UniqueIdentifier>{a94c1d73-2e5b-5f08-8d6a-0b3f7e9c4a26}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Animation">
+      <UniqueIdentifier>{8e0fef82-a69f-5a7e-8eb9-4756b782623a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -63,5 +66,47 @@
     <ClCompile Include="Window.cpp">
       <Filter>Windowing</Filter>
     </ClCompile>
+    <ClInclude Include="BonePose.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="BonePose.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="BoneTransform.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="BoneTransform.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="CmoModel.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="CmoModel.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="SkinnedMesh.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="SkinnedMesh.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="SkinnedMeshData.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="SkinnedMeshData.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="SkinnedPipeline.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="SkinnedPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <FXCompile Include="Shader\SkinnedPS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\SkinnedVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
   </ItemGroup>
 </Project>

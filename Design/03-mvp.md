@@ -39,7 +39,7 @@ The cut is *Decided*. The numbers in it are *Proposed*.
 | Enemies | AI soldiers on the light frame, arriving in waves | Misprints, the other soldier types, cover behavior |
 | Players | One | Other human players, parties, allied AI |
 | Network | The server behind the transport seam at thirty steps a second; MsQuic over localhost; a self-signed certificate; simulated latency; client prediction; rewind for instant hits; bolts simulated on the server | A server executable, a second machine, the line-of-sight filter, anti-cheat |
-| Characters | The skinned soldier with its four clips, holding the rifle | New clips beyond those section 6 lists; other models |
+| Characters | The skinned soldier with the clips section 6 lists, holding the rifle | New clips beyond those section 6 lists; other models |
 | Client | Third-person camera with shots from the muzzle; a minimal HUD; gunfire and hit sounds | Menus, the shoulder swap, final art |
 | Session | The player reappears in place, and the waves do not end | Orders, XP, money, the quartermaster, saves |
 
@@ -82,7 +82,7 @@ The player and AI share the [soldier and rifle](Art/Model/README.md). The soldie
 - On Killed, project the shot direction onto the victim's right and forward axes. Choose the dominant direction and play the corresponding fall once. Death overrides the upper-body actions.
 - The dash still relies on movement and a flare. A dedicated backward gait and diagonal blends remain open. Reload is available as an animation. The current simulation has no magazine timer.
 
-The asset tests exercise poses and weapon attachment on the CPU. The current free-camera client draws terrain and cover. Wiring combat events and skinned meshes into the second pipeline described in [ADR-012](ADR/ADR-012-renderer-shape.md) remains a renderer task.
+The asset tests exercise poses and weapon attachment on the CPU. The game's own reader, skinned pipeline and animation are in [ADR-019](ADR/ADR-019-skinned-meshes.md) and [ADR-020](ADR/ADR-020-soldier-animation.md): changes of gait are blended, and backing up is the Run clip played backward until there is a clip for it. Drawing the soldiers in the executable remains.
 
 ## 7. The AI soldier
 

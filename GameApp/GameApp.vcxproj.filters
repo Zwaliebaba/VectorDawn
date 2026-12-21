@@ -10,6 +10,9 @@
     <Filter Include="Rendering">
       <UniqueIdentifier>{6e3a9b25-8c4f-5d17-a2b6-4f0e7d1c9a38}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Animation">
+      <UniqueIdentifier>{94c2d822-adc3-571f-843f-352de67219f4}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -28,6 +31,30 @@
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClCompile Include="ArenaMesh.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierAnimator.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierAnimator.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierCast.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierCast.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierRig.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierRig.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierRenderer.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierRenderer.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
   </ItemGroup>

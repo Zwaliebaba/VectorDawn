@@ -79,6 +79,10 @@
   <ItemGroup>
     <ClInclude Include="ArenaMesh.h" />
     <ClInclude Include="GameClient.h" />
+    <ClInclude Include="SoldierAnimator.h" />
+    <ClInclude Include="SoldierCast.h" />
+    <ClInclude Include="SoldierRenderer.h" />
+    <ClInclude Include="SoldierRig.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -87,6 +91,10 @@
     </ClCompile>
     <ClCompile Include="ArenaMesh.cpp" />
     <ClCompile Include="GameClient.cpp" />
+    <ClCompile Include="SoldierAnimator.cpp" />
+    <ClCompile Include="SoldierCast.cpp" />
+    <ClCompile Include="SoldierRenderer.cpp" />
+    <ClCompile Include="SoldierRig.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameCommon\GameCommon.vcxproj">
