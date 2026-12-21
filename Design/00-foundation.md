@@ -1,6 +1,6 @@
 # Vector:Dawn — Design Foundation
 
-This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md) and [combat and the arena](02-combat-and-arena.md).
+This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md), [combat and the arena](02-combat-and-arena.md) and [the MVP](03-mvp.md).
 
 This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under [`Design/ADR/`](ADR/).
 
@@ -213,6 +213,7 @@ The team is two to three people. The scope first drafted for this document was n
 
 **Build order.** *Proposed.* Each step is playable on its own, and public playtests start at the first one, because population and feedback are the scarcest resources.
 
+0. **MVP.** *Decided.* One player in a gunfight against AI soldiers on one small chunk of terrain, with the client and the server in one executable talking over MsQuic on localhost. It answers whether a truly aimed gunfight feels good over the real network path, and nothing else. The arena was too large to be a first build. The full specification is [the MVP](03-mvp.md).
 1. **Arena.** *Decided.* A PvE proving ground: up to sixteen players on one small map complete orders against NPC soldiers and misprints for XP and money. Friendly fire is on, so players can fight each other, but no PvP mode is built. Saves are simple files that can be wiped. It proves true aim, the netcode, the feel of power armor and the order loop, and the team can play it alone, which a PvP arena would not allow. Its tests include a focused fight of five against five, to find out early whether support has time to act. If this is not fun, nothing after it matters.
 2. **Loop.** *Decided.* A thin slice of the whole game rather than a thick slice of one system. It adds accounts and real persistence, the three security bands on a first piece of Tessel, the death and loot rules, salvage sites in the wilderness, and a single recipe that turns salvage into equipment. Trade is hand to hand. It passes when a tester can do all of this in one session without accepting an order:
    1. leave the protected settlement;
