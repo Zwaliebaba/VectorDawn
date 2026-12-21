@@ -1,0 +1,49 @@
+#pragma once
+
+#include "Box.h"
+#include "Heightfield.h"
+#include "Vec3.h"
+
+#include <optional>
+#include <vector>
+
+namespace Game
+{
+
+/// Everything that does not move: the ground and the cover standing on it.
+class Arena
+{
+public:
+  Arena(Heightfield _ground, std::vector<Box> _cover);
+
+  [[nodiscard]] const Heightfield& Ground() const noexcept
+  {
+    return m_ground;
+  }
+  [[nodiscard]] const std::vector<Box>& Cover() const noexcept
+  {
+    return m_cover;
+  }
+
+  /// What a character with its feet at `_feet` stands on: the ground, or the top of a box it is over
+  /// and can step onto.
+  [[nodiscard]] float FloorMeters(const Neuron::Vec3& _feet) const noexcept;
+
+  /// Push a character out of the boxes it cannot step onto, and keep it inside the field.
+  [[nodiscard]] Neuron::Vec3 KeepClear(const Neuron::Vec3& _feet) const noexcept;
+
+  /// The distance along a ray to the ground or to cover, if either is within `_maxMeters`.
+  /// `_direction` has length one.
+  [[nodiscard]] std::optional<float> RayMeters(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction,
+                                               float _maxMeters) const noexcept;
+
+private:
+  Heightfield m_ground;
+  std::vector<Box> m_cover;
+};
+
+/// The one chunk of Tessel the MVP is fought on: about 250 meters across, rolling, with boxes as cover.
+/// It is computed, not loaded, so the server and the client cannot hold different ground (ADR-008).
+[[nodiscard]] Arena MakeMvpArena();
+
+} // namespace Game

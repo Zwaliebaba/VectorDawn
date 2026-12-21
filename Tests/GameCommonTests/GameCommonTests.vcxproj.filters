@@ -15,7 +15,13 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
-    <ClCompile Include="SuiteSmoke.cpp">
+    <ClCompile Include="ArenaTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="MotionTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="VitalsTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
   </ItemGroup>

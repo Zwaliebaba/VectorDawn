@@ -1,0 +1,44 @@
+#pragma once
+
+#include <cstdint>
+
+namespace Game
+{
+
+// Every number here is a starting hypothesis from Design/02-combat-and-arena.md and Design/03-mvp.md,
+// and is tuned in play. The simulation rate is the one both documents fix.
+
+inline constexpr std::uint32_t TICKS_PER_SECOND = 30;
+inline constexpr float TICK_SECONDS = 1.0f / 30.0f;
+
+// The light frame.
+inline constexpr float LIGHT_SHIELD_POINTS = 90.0f;
+inline constexpr float LIGHT_PLATING_POINTS = 110.0f;
+inline constexpr float LIGHT_RUN_METERS_PER_SECOND = 5.5f;
+inline constexpr float LIGHT_SPRINT_METERS_PER_SECOND = 7.5f;
+inline constexpr float LIGHT_ENERGY_POINTS = 120.0f;
+
+// The shield starts to refill six seconds after the last hit and is full four seconds later.
+inline constexpr std::uint32_t SHIELD_REFILL_DELAY_TICKS = 6 * TICKS_PER_SECOND;
+inline constexpr std::uint32_t SHIELD_REFILL_TICKS = 4 * TICKS_PER_SECOND;
+
+// A weapon deals 125% to the layer it is good against and 75% to the other.
+inline constexpr float FAVORED_LAYER_SCALE = 1.25f;
+inline constexpr float OTHER_LAYER_SCALE = 0.75f;
+inline constexpr float HEAD_PLATING_SCALE = 1.5f;
+
+// Movement. Full speed in about a quarter of a second, measured against the sprint speed.
+inline constexpr float GROUND_ACCELERATION_METERS_PER_SECOND_SQUARED = 30.0f;
+inline constexpr float GRAVITY_METERS_PER_SECOND_SQUARED = 9.81f;
+inline constexpr float JUMP_METERS_PER_SECOND = 4.5f;
+inline constexpr float STEP_HEIGHT_METERS = 0.3f;
+inline constexpr float CHARACTER_RADIUS_METERS = 0.35f;
+inline constexpr float CHARACTER_HEIGHT_METERS = 1.84f;
+
+// The dash: about six meters in about a quarter of a second for 40 energy. Eight ticks at 22.5 m/s is six meters.
+inline constexpr std::uint8_t DASH_TICKS = 8;
+inline constexpr float DASH_METERS_PER_SECOND = 22.5f;
+inline constexpr float DASH_ENERGY_POINTS = 40.0f;
+inline constexpr float ENERGY_REFILL_POINTS_PER_SECOND = 10.0f;
+
+} // namespace Game
