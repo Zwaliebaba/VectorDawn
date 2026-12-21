@@ -82,6 +82,7 @@
     <ClInclude Include="Box.h" />
     <ClInclude Include="Heightfield.h" />
     <ClInclude Include="Motion.h" />
+    <ClInclude Include="SoldierShape.h" />
     <ClInclude Include="Tuning.h" />
     <ClInclude Include="Vitals.h" />
     <ClInclude Include="Weapon.h" />

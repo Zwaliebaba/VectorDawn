@@ -28,6 +28,15 @@ inline constexpr double VIEW_SNAP_TICKS = 4.0;
 inline constexpr std::size_t MAX_UNCONFIRMED_INPUTS = 64;
 inline constexpr std::size_t MAX_KEPT_SNAPSHOTS = 32;
 
+/// What the player asks for in one tick: the move, the weapon in hand, and where its shot is to go.
+struct PlayerInput
+{
+  MoveInput move;
+  WeaponKind weapon = WeaponKind::PulseRifle;
+  float aimYawOffsetRadians = 0.0f; // from `AimThroughCrosshair`
+  float aimPitchOffsetRadians = 0.0f;
+};
+
 /// The client's side of the fight, without anything that draws (ADR-016). It moves the player's own
 /// soldier at once, with the function the server will move it with, and puts right what the server saw
 /// differently. Everyone else it shows a little in the past, between two snapshots.
@@ -45,7 +54,7 @@ public:
   }
 
   /// One tick: take in what the server sent, play this tick's input on the player's own soldier, and send it.
-  void Step(const MoveInput& _input, WeaponKind _weapon);
+  void Step(const PlayerInput& _input);
 
   /// False until the server has shown this client the fight.
   [[nodiscard]] bool IsPlaying() const noexcept

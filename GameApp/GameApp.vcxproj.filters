@@ -18,6 +18,12 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
+    <ClInclude Include="ChaseCamera.h">
+      <Filter>Session</Filter>
+    </ClInclude>
+    <ClCompile Include="ChaseCamera.cpp">
+      <Filter>Session</Filter>
+    </ClCompile>
     <ClInclude Include="GameClient.h">
       <Filter>Session</Filter>
     </ClInclude>

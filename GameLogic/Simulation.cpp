@@ -3,6 +3,7 @@
 #include "Simulation.h"
 
 #include "Box.h"
+#include "SoldierShape.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -13,32 +14,9 @@
 namespace Game
 {
 
-namespace
-{
-
-constexpr float SHOT_ORIGIN_HEIGHT_METERS = 1.4f;
-constexpr float HEAD_BASE_METERS = 1.5f;
-constexpr float HEAD_HALF_WIDTH_METERS = 0.16f;
-
-// The MVP starts with two hit volumes that do not turn with the soldier: a body and a head. The combat
-// document proposes six that match the model; they arrive with the skinned soldier.
-[[nodiscard]] Box BodyAt(const Neuron::Vec3& _feet) noexcept
-{
-  return {.min = {_feet.x - CHARACTER_RADIUS_METERS, _feet.y, _feet.z - CHARACTER_RADIUS_METERS},
-          .max = {_feet.x + CHARACTER_RADIUS_METERS, _feet.y + HEAD_BASE_METERS, _feet.z + CHARACTER_RADIUS_METERS}};
-}
-
-[[nodiscard]] Box HeadAt(const Neuron::Vec3& _feet) noexcept
-{
-  return {.min = {_feet.x - HEAD_HALF_WIDTH_METERS, _feet.y + HEAD_BASE_METERS, _feet.z - HEAD_HALF_WIDTH_METERS},
-          .max = {_feet.x + HEAD_HALF_WIDTH_METERS, _feet.y + CHARACTER_HEIGHT_METERS, _feet.z + HEAD_HALF_WIDTH_METERS}};
-}
-
-} // namespace
-
 Neuron::Vec3 ShotOriginOf(const Soldier& _soldier) noexcept
 {
-  return _soldier.motion.feet + Neuron::Vec3{0.0f, SHOT_ORIGIN_HEIGHT_METERS, 0.0f};
+  return ShotOriginAt(_soldier.motion.feet);
 }
 
 Simulation::Simulation(Arena _arena)
@@ -263,7 +241,9 @@ void Simulation::Fire(Soldier& _soldier)
   const WeaponKind weapon = _soldier.command.weapon;
   const WeaponSpec& spec = SpecOf(weapon);
   const Neuron::Vec3 origin = ShotOriginOf(_soldier);
-  const Neuron::Vec3 direction = AimOf(_soldier.command.move.yawRadians, _soldier.command.move.pitchRadians);
+  const SoldierCommand& command = _soldier.command;
+  const Neuron::Vec3 direction =
+    AimOf(command.move.yawRadians + command.aimYawOffsetRadians, command.move.pitchRadians + command.aimPitchOffsetRadians);
 
   _soldier.ticksUntilShot = spec.ticksBetweenShots;
   m_events.push_back({.kind = CombatEventKind::Fired,
