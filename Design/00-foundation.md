@@ -38,10 +38,13 @@ Everything in this table is **Decided**.
 | Faction model | Earned standing, with no faction choice at character creation: a permanent reputation and a per-Dawn contribution record (section 5.2) |
 | Skill acquisition | Experience is earned from any activity and spent on skills |
 | Player vehicles | None at launch |
+| Business model | Buy-to-play: one purchase, and nothing is sold that competes with earned prestige cosmetics |
+| Characters | One character per account per world |
+| Worlds | One capped world per region, with a queue when it is full. The first world is hosted in Europe |
 
 ## 3. What the decisions force
 
-**One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to a small team. It only holds while the population target stays small. Growth means more worlds, not bigger ones; how additional worlds are organized is Open.
+**One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to a small team. It only holds while the population target stays small. Growth means more worlds, not bigger ones: one capped world per region, with a queue when it is full, starting in Europe.
 
 **World size follows from density, not from lore.** A full-loot world is only tense if you actually meet people. Hosting guides for Rust, a full-loot game at the same population, recommend square maps of 3.5–4.5 km for roughly 100–250 players. Proposed: Tessel grows toward 15–20 km² of playable land, crossable on foot in about ten minutes. The first release is smaller (section 7).
 
@@ -200,22 +203,25 @@ The team is two to three people. The scope first drafted for this document was n
 | Custom engine plus MMO plus a team of two or three | The largest single threat to shipping. Years can go into technology before anyone knows whether the game is fun. | The build order in section 7: prove the combat loop in an arena first, and keep every step playable. The first-release cut. Each Dawn adds content instead of the launch carrying all of it. |
 | Key-person dependency | With two or three people, one departure can end the project | Decisions are written down here and as ADRs; no subsystem is understood by one person only |
 | Empty-world spiral | The failure mode of the whole genre | Pillar zero |
-| Cheating | Aimbots and wallhacks are profitable under full loot | Server authority, visibility filtering, anti-cheat from the first milestone; an account that costs something, if the business model allows |
+| Cheating | Aimbots and wallhacks are profitable under full loot | Server authority, visibility filtering, anti-cheat from the first milestone; under buy-to-play a banned account costs a new purchase |
 | Snowballing dominance | One guild owns the map and the rest leave | Dawn cycles in which nothing that wins fights crosses in bulk; growing upkeep; vulnerability windows |
 | Faction imbalance | Players join the winner | Standing instead of hard factions; the losing NPC side is reinforced |
 | Illiquid market | 150 players cannot fill thousands of listings | NPC floor and ceiling, few goods, few markets |
 | Off-hours raiding | Small guilds cannot defend around the clock | Defender-set windows |
-| Throwaway accounts, spies, real-money trading | Free accounts make all three free | Depends on the business model, which is Open |
+| Throwaway accounts, spies, real-money trading | Cheap accounts make all three cheap | Buy-to-play, and one character per account per world. That reduces spying and real-money trading; it does not remove them |
+| Success outgrows the world | Buy-to-play sells accounts without limit, but a world seats 200 at once, which serves an active population of perhaps ten times that. Beyond it, paying players queue | *Proposed:* sell access in batches matched to what a world can seat, raise the cap as Tessel grows, and reopen the parallel-worlds decision if queues persist |
 | Skill bloat and meta convergence | Balancing cost | The loadout is the class; twenty skills at first, not a hundred |
 | Latency | True aim is unfair across continents | A world serves one region |
 
 ## 9. Open decisions
 
-Listed in the order they block other work.
+No owner decision is open at this level. The next ones will come out of the system documents, which are *Proposed* in the order the build needs them (section 7):
 
-1. **Business model.** Buy-to-play, subscription or free-to-play. Deferred by the owner. It must be settled before the economy is tuned and before the account and anti-abuse rules are designed. The recommendation is buy-to-play, because an account that costs money deters cheaters and throwaway alts in a full-loot economy.
-2. **Worlds and the first region.** One capped world per region with a queue, or several parallel worlds; and where the first world is hosted. Deferred by the owner. It must be settled before the first public playtest, because it decides hosting.
-3. **Dawn details.** Three smaller questions are listed in [the Dawn cycle](01-dawn-cycle.md), section 9. The first of them, whether the vault is per character or per account, waits on the business model.
+1. **Combat and the arena.** Weapons, frames, modules, movement and time to kill. The arena is the first thing built, so this document comes first.
+2. **Death, loot and condition.** The three security bands in detail, and the single condition track.
+3. **Fabrication and the economy.** Chassis and parts, the markets, the floor and ceiling prices, and the purse.
+4. **Territory and law.** Capture, vulnerability windows, upkeep and the holder's rules.
+5. **Standing and the NPC war.** Reputation, contribution, garrisons, patrols, convoys and raids.
 
 ## 10. References
 

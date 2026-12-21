@@ -21,7 +21,12 @@ Everything in this table is **Decided**.
 | Gear and material | Each character keeps one fixed-size vault. Everything beyond it is lost |
 | Currency | A capped purse crosses. Currency above the cap, and surplus gear handed in, is rendered into a prestige currency that buys only cosmetics |
 | Standing | Two layers: a slow, permanent reputation that opens licences and access, and a per-Dawn contribution record that resets and decides which side's victory a character shares in |
-| Map | Geography stays. Each territory's resource specialty, production bonus and NPC starting forces are reshuffled every Dawn. New territories are added as the team finishes them |
+| Characters | One character per account per world. The vault and the purse belong to it, and the vault cannot be enlarged |
+| Guilds | A guild persists as an organization. Its storage does not cross |
+| Wanted status | Every wanted status is cleared when a Dawn opens |
+| Contribution | Counted flat across the Dawn, without the rising weight |
+| Dusk rules | Territory can still be captured and held during Dusk. Nothing scores |
+| Map | Geography stays. Each territory's resource specialty, production bonus and NPC starting forces are reshuffled every Dawn. The new values are shown only when the Dawn opens. New territories are added as the team finishes them |
 
 ## 2. The rule behind the decisions
 
@@ -41,12 +46,13 @@ Each Dawn is numbered and recorded with its winning side. *Proposed.*
 
 ## 4. Opening a Dawn
 
-When a Dawn opens, four things happen at once.
+When a Dawn opens, five things happen at once.
 
 - **The reset.** Territory ownership and structures from the previous Dawn are gone. *Decided.*
-- **The reshuffle.** Every contestable territory receives a new resource specialty and production bonus. *Decided.* The new values are revealed at the opening and not before, so nobody can stock a vault for a known map. *Proposed.*
+- **The reshuffle.** Every contestable territory receives a new resource specialty and production bonus. *Decided.* The new values are revealed at the opening and not before, so nobody can stock a vault for a known map. *Decided.*
 - **The garrisons.** NPC forces of the Canon and the Apocrypha each hold half of the contestable territories, in positions that differ from the last Dawn. *Decided.* With an odd number of territories, the odd one starts unheld. *Proposed.*
 - **The vaults and purses.** Everything outside them is lost. *Decided.*
+- **The amnesty.** Every wanted status is cleared. *Decided.* Wanted is the short-term layer of the law; lasting consequences live in permanent reputation.
 
 Guilds therefore take their first ground from NPC garrisons rather than from an empty map. The opening works with few players online, and it does not hand the map to whoever was awake at the opening hour.
 
@@ -68,7 +74,7 @@ The side with the most points wins the Dawn. The independents are rivals rather 
 
 **Guilds.** *Decided.* Every guild is ranked by the points its own territories scored. The ranking is the guilds' trophy, and it is separate from which side won.
 
-**Characters.** A character shares in a side's victory according to its contribution record for that Dawn. *Decided.* Contribution is counted flat, without the rising weight, so that joining the winning side in the last week earns little. *Proposed.*
+**Characters.** A character shares in a side's victory according to its contribution record for that Dawn. *Decided.* Contribution is counted flat, without the rising weight, so that joining the winning side in the last week earns little. *Decided.*
 
 **Rewards are prestige only.** *Decided.* Cosmetics, titles and a place in the permanent record, such as the winning side's colors and the top guild's banner in the capital during the next Dawn. Nothing a winner receives makes the next Dawn easier to win.
 
@@ -81,11 +87,11 @@ The side with the most points wins the Dawn. The independents are rivals rather 
 | One vault per character | Guild storage |
 | One capped purse | Currency above the cap |
 | Permanent reputation | The per-Dawn contribution record |
-| Prestige, cosmetics and the record of past Dawns | |
+| Prestige, cosmetics and the record of past Dawns | Wanted statuses |
 
-Everything in this table is *Decided* except guild storage, which is *Proposed* and follows from the rule in section 2.
+Everything in this table is *Decided*.
 
-**The vault.** Every character has one vault of the same fixed size. It cannot be enlarged by skill, standing or payment, because a larger vault would be a compounding advantage. The starting size is room for about three full loadouts and a small stock of material. *Proposed.*
+**The vault.** An account has one character per world, and that character has one vault of the same fixed size as everyone else's. It cannot be enlarged by skill, standing or payment, because a larger vault would be a compounding advantage. *Decided.* The starting size is room for about three full loadouts and a small stock of material. *Proposed.*
 
 **The purse.** A fixed amount of currency crosses. The cap is sized so that a returning character can re-equip a few times but cannot buy out a market. *Proposed.*
 
@@ -93,7 +99,7 @@ Everything in this table is *Decided* except guild storage, which is *Proposed* 
 
 **Reputation and contribution.** *Decided.* Reputation with the Canon and the Apocrypha is permanent and changes slowly. It opens licences and access, which is breadth rather than power. The contribution record measures what a character did for each side during one Dawn, decides whose victory it shares in, and starts empty at every opening.
 
-**Guilds.** A guild persists as an organization, with its name, members and ranking history. Its holdings and its storage do not. *Proposed.*
+**Guilds.** A guild persists as an organization, with its name, members and ranking history. Its holdings and its storage do not. *Decided.*
 
 **Open orders.** Market orders, production queues and contracts are closed when the next Dawn opens. Goods return to their owner and count against the vault like anything else. *Proposed.*
 
@@ -103,7 +109,7 @@ Dusk is the week between two Dawns. *Decided.* Scoring is closed and the result 
 
 That makes Dusk three things at once. It is a blow-out, because everything outside the vault is about to vanish and can be spent without regret. It is the rendering window for surplus currency and gear. And it is the patch window for the team, and a week in which newcomers can learn the island without stakes.
 
-Whether territory can still change hands during Dusk is *Open*; the recommendation is yes, without scoring, since it costs nothing to leave the rules running.
+Territory can still be captured and held during Dusk, and nothing scores. *Decided.* The rules simply keep running, which costs nothing to build and gives guilds a week of fights without stakes.
 
 ## 8. Risks
 
@@ -114,13 +120,9 @@ Whether territory can still change hands during Dusk is *Open*; the recommendati
 | The economy stalls before the reset | Goods that cannot cross lose their value as the end approaches | Rendering gives surplus a use until the last day; Dusk gives it a second one |
 | The same side wins every Dawn | The result stops being interesting | The losing NPC side is reinforced (foundation, section 5.2); the reshuffle changes which ground matters |
 | Players leave after a lost Dawn | A reset is also an exit point | The cycle is short, the vault softens the restart, and a new Dawn opens level |
-| Vaults multiplied through extra characters or accounts | Sidesteps the cap | Open; depends on the business model |
+| Vaults multiplied through extra accounts | Sidesteps the cap | One character per account per world, and under buy-to-play every extra vault costs a purchase |
 | Solved openings | Veterans repeat the same first week every Dawn | Values are reshuffled and revealed only at the opening |
 
 ## 9. Open questions
 
-1. **One vault per character or per account, and how many characters an account may hold.** This decides whether the cap can be sidestepped. It depends on the business model, which is Open in the foundation.
-2. **Wanted status at the reset.** The recommendation is that every wanted status is cleared when a Dawn opens.
-3. **Territory during Dusk.** See section 7.
-
-These are tuning values rather than owner decisions, and are set from playtest data: the vault size, the purse cap, the weight curve, the rendering rate and the exact length of Dusk.
+No owner decision is open. What remains are tuning values, set from playtest data: the vault size, the purse cap, the weight curve, the rendering rate and the exact length of Dusk.
