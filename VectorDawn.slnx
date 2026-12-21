@@ -2,7 +2,6 @@
   <Configurations>
     <Platform Name="ARM64" />
     <Platform Name="x64" />
-    <Platform Name="x86" />
   </Configurations>
   <Project Path="VectorDawn/VectorDawn.vcxproj" Id="86d44c81-4161-43a2-89d8-99c6848596c3">
     <Deploy />
