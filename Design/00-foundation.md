@@ -1,8 +1,8 @@
 # Vector:Dawn — Design Foundation
 
-This is the root design document. It fixes the constraints, derives what they force, and proposes a first coherent shape for each pillar. Detailed system documents will follow as numbered files in this directory.
+This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents will follow as numbered files in this directory.
 
-This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under `Design/ADR/`.
+This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under [`Design/ADR/`](ADR/).
 
 Every statement carries one of three statuses:
 
@@ -14,29 +14,39 @@ All numbers are starting hypotheses for tuning unless marked Decided.
 
 ## 1. Premise
 
-Vector:Dawn is a compact sandbox MMO shooter. On a single war-scarred island, a few hundred players fight, build and trade under a totalitarian regime, against it, or outside both. Combat is truly aimed third-person shooting in power armor. Nearly everything players use is made by players, wears out, and can be taken from them.
+Vector:Dawn is a compact sandbox MMO shooter. On Tessel, a single war-scarred island, a few hundred players fight, build and trade under the Canon, a totalitarian regime, against it, or outside both. Combat is truly aimed third-person shooting in power armor. Nearly everything players use is made by players, wears out, and can be taken from them.
 
 The systems are inspired by the genre that Earthrise belonged to: open-world full-loot PvP, territory control, and a crafted economy. The fiction, names, art and world are our own.
 
-## 2. Fixed constraints
+## 2. Decisions
 
-| Constraint | Decision | Status |
-|---|---|---|
-| Ambition | Small team, with the intent to ship a public release | Decided |
-| Population | Must already be fun at 50–200 concurrent players per world | Decided |
-| Technology | Custom C++ / DirectX 12 engine, Windows-native client | Decided |
-| Combat model | True aim: shots go where the crosshair points, validated by the server | Decided |
-| Art direction | Stylized low-poly with emissive accents, as in the first environment concept | Proposed |
+Everything in this table is **Decided**.
 
-## 3. What the constraints force
+| Area | Decision |
+|---|---|
+| Ambition | A small team, with the intent to ship a public release |
+| Team | Two to three people. The first release is sized for that (section 7) |
+| Population | Must already be fun at 50–200 concurrent players per world |
+| Technology | Custom C++ / DirectX 12 engine, Windows-native client |
+| Server platform | Windows x64, on the client's toolchain and rules. Each exception to the no-third-party rule is its own engineering decision record ([ADR-001](ADR/ADR-001-server-platform.md)) |
+| Combat model | True aim: shots go where the crosshair points, validated by the server |
+| Art direction | Stylized low-poly with emissive accents, as in the first environment concept (section 6) |
+| Fiction | Everything is a print. A vector is the stored pattern a person or object is rebuilt from (section 5.1) |
+| Names | The island is Tessel. The regime is the Canon. The resistance is the Apocrypha |
+| World model | Dawn cycles: campaigns of 8–12 weeks, after which territory resets and characters persist (section 5.3) |
+| Faction model | Earned standing, with no faction choice at character creation (section 5.2) |
+| Skill acquisition | Experience is earned from any activity and spent on skills |
+| Player vehicles | None at launch |
 
-**One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to a small team. It only holds while the population target stays small. Growth means more worlds, not bigger ones.
+## 3. What the decisions force
 
-**World size follows from density, not from lore.** A full-loot world is only tense if you actually meet people. Hosting guides for Rust, a full-loot game at the same population, recommend square maps of 3.5–4.5 km for roughly 100–250 players. Proposed: an island with 15–20 km² of playable land, crossable on foot in about ten minutes.
+**One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to a small team. It only holds while the population target stays small. Growth means more worlds, not bigger ones; how additional worlds are organized is Open.
 
-**True aim caps and shapes warfare.** Aimed combat needs a high server tick rate and lag compensation, so fights are designed for 5v5 up to about 30v30. Territory objectives must be sized so that 8–15 defenders can hold one. It also means one world per geographic region, because latency above roughly 120 ms makes aimed combat unfair.
+**World size follows from density, not from lore.** A full-loot world is only tense if you actually meet people. Hosting guides for Rust, a full-loot game at the same population, recommend square maps of 3.5–4.5 km for roughly 100–250 players. Proposed: Tessel grows toward 15–20 km² of playable land, crossable on foot in about ten minutes. The first release is smaller (section 7).
 
-**Content must be systemic, not authored.** A custom engine and a small team cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small.
+**True aim caps and shapes warfare.** Aimed combat needs a high server tick rate and lag compensation, so fights are designed for 5v5 up to about 30v30. Territory objectives must be sized so that 8–15 defenders can hold one. It also means a world serves one geographic region, because latency above roughly 120 ms makes aimed combat unfair.
+
+**Content must be systemic, not authored.** A custom engine and a team of two or three cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small.
 
 **Cheating is economically motivated.** True aim on PC combined with full loot means an aimbot or wallhack steals real player time. Server authority, server-side visibility filtering (never send what the client should not see) and an anti-cheat plan are design requirements from the first milestone, not a later operations task.
 
@@ -46,7 +56,7 @@ The original five pillars miss the dependency that decides whether they work at 
 
 So the first pillar is this: **the world must feel inhabited, the market must clear, and a fight must be findable when only 50 people are online.** Five mechanisms are proposed.
 
-1. **The war runs without you.** The regime and the resistance are simulated NPC forces that contest the same territories players do, with patrols, convoys and raids. Players tilt the war rather than constitute it. Off-peak the map still moves, and the same system serves both the PvE and the PvP audience. *Proposed.*
+1. **The war runs without you.** The Canon and the Apocrypha are simulated NPC forces that contest the same territories players do, with patrols, convoys and raids. Players tilt the war rather than constitute it. Off-peak the map still moves, and the same system serves both the PvE and the PvP audience. The first release ships a simpler form of this (section 7). *Proposed.*
 2. **An NPC floor and ceiling under the economy.** A quartermaster always buys raw materials at a floor price and always sells plain issue gear at a ceiling price. Player-made goods compete in between by being better or cheaper. A new player at 3 a.m. can always gear up and always sell. *Proposed.*
 3. **Convergent geography.** Few markets, few chokepoints and rotating hot-spots (a convoy departing, a deposit surfacing, an outpost under attack) pull whoever is online toward the same places. *Proposed.*
 4. **Asynchronous presence.** Market orders, production queues, contracts, bounties and territory structures keep acting while their owners are offline, so 50 concurrent players leave the footprint of 500 accounts. *Proposed.*
@@ -56,31 +66,32 @@ So the first pillar is this: **the world must feel inhabited, the market must cl
 
 ### 5.1 Setting
 
-The brief describes cloned survivors of World War III on an island, under a totalitarian government, with a resistance and independent criminals. As written, that is Earthrise's premise with the names removed. The setting needs its own central idea.
+The brief describes cloned survivors of World War III on an island, under a totalitarian government, with a resistance and independent criminals. As written, that is Earthrise's premise with the names removed, so the setting has its own central idea.
 
-**Proposed hook: everything is a print.** The war destroyed nearly everything except an automated reconstruction system: an Archive of stored patterns, called vectors, and the fabricators that rebuild matter from them. Everyone alive was instanced from a vector, and nobody remembers the war first-hand. Whoever controls the Archive controls who comes back.
+**Everything is a print.** *Decided.* The war destroyed nearly everything except an automated reconstruction system: an Archive of stored patterns, called vectors, and the fabricators that rebuild matter from them. Everyone alive was instanced from a vector, and nobody remembers the war first-hand. Whoever controls the Archive controls who comes back.
+
+**A vector is a stored pattern.** *Decided.* That is the meaning of the word in the title: the pattern a person or an object is rebuilt from.
 
 This one idea explains most of the mechanics:
 
 | Mechanic | In-world explanation |
 |---|---|
+| Tessel | The island, named for the tessellated surface of a printed world |
 | Respawn | You are re-instanced from your vector at a fabricator you are registered with |
 | Full loot | Your body and kit stay where they fell; you come back in standard issue |
 | Blueprints | Vectors of objects; originals and limited-run copies are licensed and pirated patterns |
 | Gear degradation | Prints lose fidelity with use, and repair never restores the original |
-| The regime | Owns the Archive and every licensed fabricator |
-| The resistance | Runs unlicensed fabricators from stolen Archive shards |
+| The Canon | The regime. It owns the Archive and every licensed fabricator, and only canonical patterns may be printed |
+| The Apocrypha | The resistance: what was left out of the canon. It runs unlicensed fabricators from stolen Archive shards |
 | Criminals | Forge, steal and fence vectors |
 | The art style | The faceted low-poly look is the resolution the fabricators print at |
 | "Dawn" | The name of each campaign cycle (see 5.3) |
 
-One caveat: a regime that controls resurrection still rhymes with Earthrise, where the government controlled cloning. The differences are that everything is fabricated rather than people being cloned, that the art style is part of the fiction, and the cycle structure. If more distance is wanted, the alternative is to drop World War III and Earth entirely.
-
-The names of the island and the regime are **Open**, as is what "Vector" means to the project owner.
+One similarity remains and was accepted knowingly: a regime that controls resurrection still rhymes with Earthrise, where the government controlled cloning. The differences are that everything is fabricated rather than people being cloned, that the art style is part of the fiction, and the cycle structure.
 
 ### 5.2 Open-world, high-stakes PvP
 
-The brief's model of contested territory balanced by guarded high-security zones is sound. Two additions are proposed.
+The brief's model of contested territory balanced by guarded high-security zones is sound. It is extended in three ways.
 
 **Three security bands on one seamless island.** *Proposed.*
 
@@ -90,15 +101,19 @@ The brief's model of contested territory balanced by guarded high-security zones
 | Patrolled (middle ring) | Allowed, but a crime under local law; guards respond with a delay | Drop carried cargo, keep equipped gear |
 | Contested (outer territories) | Set by whoever holds the territory | Drop everything; a share is destroyed, the rest is lootable |
 
-**Law belongs to territory, not to characters.** "Criminal" is not a faction chosen at character creation. It is a wanted status in a specific jurisdiction. The regime's law applies in regime territory, a guild's law in guild territory, and none in unheld land. This implements the brief's "guilds imposing their own local rules" directly, and it lets one character be a citizen in one valley and an outlaw in the next. *Proposed.*
+**Faction is standing, not a creation choice.** *Decided.* Three hard factions split 150 players into groups too small to function, and players drift to the winning side. Standing with the Canon and the Apocrypha is earned by acts and can change.
 
-**Faction is standing, not a creation choice.** Three hard factions split 150 players into groups too small to function, and players drift to the winning side. Standing with the regime and the resistance is earned by acts and can change. The NPC side that is losing gets reinforcements and pays better, which gives players a reason to join the underdog. *Proposed.*
+**"Criminal" is a wanted status, not a faction.** *Decided.* It applies in a specific jurisdiction. How far local law goes is *Proposed*: the Canon's law applies in Canon territory, a guild's law in guild territory, and none in unheld land. This implements the brief's "guilds imposing their own local rules" directly, and it lets one character be a citizen in one valley and an outlaw in the next.
+
+**The losing side is reinforced.** The NPC side that is losing gets reinforcements and pays better, which gives players a reason to join the underdog. *Proposed.*
 
 ### 5.3 Player-driven economy and territory control
 
-**About ten contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. Each territory has one capture objective, one resource specialty and one production bonus. *Proposed.*
+**Dawn cycles.** *Decided.* Territory control at low population tends to end with one guild owning the map and everyone else leaving. So the world runs in campaigns of 8–12 weeks, each called a Dawn, with a victory condition. At the end, territory ownership and structures reset. Characters, skills, blueprints and assets banked in secured storage persist. The details are Open (section 9). A Dawn is also the natural moment to add or change territories, which lets a small team grow the island in steps.
 
-**Guild alignment carries a real trade.** A guild holds territory under a regime charter, as a resistance cell, or independently. Chartered and cell guilds receive an NPC garrison and pay a tithe. Independents get nothing and owe nothing. *Proposed.*
+**Few contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. The first release has five or six, growing to about ten. Each has one capture objective, one resource specialty and one production bonus. *Proposed.*
+
+**Guild alignment carries a real trade.** A guild holds territory under a Canon charter, as an Apocrypha cell, or independently. Chartered and cell guilds receive an NPC garrison and pay a tithe. Independents get nothing and owe nothing. *Proposed.*
 
 **Three rule levers for the holder:** tax rate, access policy (open, allies only, closed) and PvP law. More levers can come later. *Proposed.*
 
@@ -106,9 +121,7 @@ The brief's model of contested territory balanced by guarded high-security zones
 
 **Upkeep that grows faster than holdings.** Each additional territory costs disproportionately more to maintain, which caps empire size without a hard limit. *Proposed.*
 
-**Dawn cycles.** This is the largest structural proposal in the document. Territory control at low population tends to end with one guild owning the map and everyone else leaving. The proposal is a campaign of 8–12 weeks, called a Dawn, with a victory condition. At the end, territory ownership and structures reset. Characters, skills, blueprints and assets banked in secured storage persist. The alternative is a permanent world that relies on upkeep and decay alone. *Proposed; needs its own session because it reshapes the economy.*
-
-**Three markets, few goods.** One market each in the capital, the resistance haven and a black market in contested land. Hauling between them is smuggling gameplay. The whole economy trades fewer than about 200 distinct goods at launch, because 150 players cannot keep thousands of listings liquid. *Proposed.*
+**Few markets, few goods.** The target is three markets: the capital, the Apocrypha haven and a black market in contested land. The first release has two, with the haven and the black market as one unlicensed market. Hauling between markets is smuggling gameplay. The economy trades few distinct goods, because 150 players cannot keep thousands of listings liquid. *Proposed.*
 
 ### 5.4 Blueprint crafting and gear degradation
 
@@ -116,9 +129,9 @@ Degradation and full loot are two sinks on the same gear, and stacked naively th
 
 **One condition track, two ways to spend it.** Every item has a condition value. Use wears it slowly. Repair restores it but lowers the maximum, so every item eventually dies. Death in secured or patrolled land takes a chunk of condition. Death in contested land destroys a share of what you dropped outright; the reference point is EVE Online, which destroys roughly half. Wear is the sink for players who do not die, and destruction is the sink for players who do. *Proposed.*
 
-**Chassis plus parts.** A blueprint defines a chassis with part slots. A rifle might have barrel, receiver, magazine and optic. Parts are standardized, tradeable commodities, and customization happens at assembly within the chassis's fitting limits. This gives real variety while keeping the market to a few hundred goods. *Proposed.*
+**Chassis plus parts.** A blueprint defines a chassis with part slots. A rifle might have barrel, receiver, magazine and optic. Parts are standardized, tradeable commodities, and customization happens at assembly within the chassis's fitting limits. This gives real variety while keeping the market small. *Proposed.*
 
-**Blueprint originals and limited copies.** Originals are rare, researchable and improvable. Copies have a fixed number of runs and are a crafter's product in their own right. *Proposed.*
+**Blueprint originals and limited copies.** Originals are rare, researchable and improvable. Copies have a fixed number of runs and are a crafter's product in their own right. *Proposed, and deferred until after the first release.*
 
 **Three tiers on a flat curve.** Issue, Field and Prototype gear. The top tier gives at most about 20% raw advantage over issue gear, plus more fitting room. With true aim, skill should beat gear, and a flat curve keeps new players relevant. *Proposed.*
 
@@ -126,9 +139,11 @@ Degradation and full loot are two sinks on the same gear, and stacked naively th
 
 "Over 100 skills" is a content promise rather than a design. Without hard constraints it collapses into three meta builds and a balancing bill a small team cannot pay.
 
+**Experience is earned from any activity and spent on skills.** *Decided.* Fighting, fabricating, hauling and trading all earn it.
+
 **The loadout is the class.** A build is what you have equipped: an armor frame, modules and weapons, limited by the frame's power budget. Active abilities come from equipped modules, not from the skill list. Changing role means changing kit at a fabricator, not rerolling a character. *Proposed.*
 
-**About 40 skills at launch.** Skills unlock equipment and give modest efficiency bonuses, capped near 15%. Progression buys breadth of options, not vertical power. One hundred skills is a destination for the live game. Skills are never lost on death. *Proposed.*
+**About twenty skills at the first release, growing to forty.** Skills unlock equipment and give modest efficiency bonuses, capped near 15%. Progression buys breadth of options, not vertical power. One hundred skills is a destination for the live game. Skills are never lost on death. *Proposed.*
 
 **Combat shape.** *Proposed.*
 
@@ -137,68 +152,70 @@ Degradation and full loot are two sinks on the same gear, and stacked naively th
 - Six inputs in a fight: two weapons, three modules, one consumable. No hotbars of thirty abilities.
 - Hard crowd control such as stuns and roots is avoided, because losing control in an aimed shooter with full loot is not fun.
 
-How skills are acquired (spending earned experience, training over time, or learning by use) is **Open**. The recommendation is spending experience earned from any activity.
-
 ## 6. What the concept art commits us to
 
 ![First environment concept](Art/EnvironmentConcept01.png)
 
-The first environment concept shows a faceted low-poly base with green emissive trim, small blocky soldiers, a wireframe hologram in a light beam, aircraft overhead and red-lit towers on a nearby ridge. If that is the direction, it has consequences for gameplay. All are *Proposed*.
+The first environment concept is the committed art direction. *Decided.* It shows a faceted low-poly base with green emissive trim, small blocky soldiers, a wireframe hologram in a light beam, aircraft overhead and red-lit towers on a nearby ridge. That has consequences for gameplay, all of them *Proposed*.
 
 - **Emissive color means ownership.** Trim lights show who holds a structure or territory, readable from a distance. In the concept, the hostile towers are identifiable by color alone.
 - **The front line is visible from home.** Seeing enemy-held ground from the safe plaza is a compact-world feature worth designing the island around.
 - **Blocky characters make fair hitboxes.** Simple body shapes let the server's hit volumes match what the player sees, which matters for true aim.
 - **Readable silhouettes.** Clean shapes against dark surfaces suit aimed combat at range.
-- **Low-poly is the scope plan.** It is what makes a custom engine and a small art team viable.
+- **Low-poly is the scope plan.** It is what makes a custom engine and one artist viable.
 - **Tone.** The concept is clean and almost cheerful, which contrasts with a totalitarian setting. That contrast can be the identity: a bright, orderly, printed world with something wrong underneath.
 
-Whether players get vehicles or aircraft at launch is **Open**. The recommendation is no: aircraft stay world dressing and NPC transport.
+Players have no vehicles at launch. *Decided.* The aircraft in the concept are world dressing and NPC transport.
 
-## 7. Launch scope budget
+## 7. First-release scope and build order
 
-*Proposed.* These are ceilings, not targets.
+The team is two to three people. The scope first drafted for this document was not buildable at that size, so the first release carries roughly half the content, and several systems ship in a simpler first form. The second column is where later Dawns take it. The cut is *Proposed*; both columns are ceilings, not targets.
 
-| Area | Budget |
-|---|---|
-| World | One island of 15–20 km²; one capital, one resistance haven, one black market; about ten contestable territories |
-| Weapons | Six families in three tiers |
-| Armor | Three frames (light, medium, heavy) in three tiers |
-| Modules | About twenty |
-| Skills | About forty |
-| Raw materials | About eight, with the best grades only in contested land |
-| NPC types | About twelve |
-| Tradeable goods | Fewer than about two hundred |
-| Player vehicles | None |
+| Area | First public release | Grown over later Dawns |
+|---|---|---|
+| World | Tessel at about 9 km² (3 km square), sized for the low end of the population target; the capital and one unlicensed haven; five or six contestable territories | 15–20 km²; a separate Apocrypha haven and black market; about ten territories |
+| Weapons | Four families in three tiers | Six families |
+| Armor | Two frames (light, heavy) in three tiers | Three frames |
+| Modules | About ten | About twenty |
+| Skills | About twenty | About forty, then more |
+| Raw materials | Five, with the best grades only in contested land | About eight |
+| NPC types | Six | About twelve |
+| Tradeable goods | Fewer than about a hundred | Fewer than about two hundred |
+| The NPC war | Garrisons, patrols, and scheduled convoys and raids | A simulated front line |
+| Blueprints | Fixed blueprints; chassis-and-parts assembly | Originals, copies and research |
+| Player vehicles | None | None |
+
+**Build order.** *Proposed.* Each step is playable on its own, and public playtests start at the first one, because population and feedback are the scarcest resources.
+
+1. **Arena.** Sixteen players, one map, a dedicated server, nothing persistent. It proves true aim, the netcode and the feel of power armor. If this is not fun, nothing after it matters.
+2. **Loop.** Persistent characters, the three security bands on a first slice of Tessel, the death and loot rules, and issue gear from the quartermaster.
+3. **Economy.** Fabrication with chassis and parts, the markets, and the floor and ceiling prices.
+4. **Territory.** Capture objectives, holder rules, garrisons and patrols, and the first Dawn.
 
 ## 8. Risks
 
 | Risk | Why it matters | Mitigation |
 |---|---|---|
-| Custom engine plus MMO plus small team | The largest single threat to shipping. Years can go into technology before anyone knows whether the game is fun. | Prove the combat loop first in a small arena build with a dedicated server, then add persistence, loot, fabrication, market and territory one playable step at a time. |
+| Custom engine plus MMO plus a team of two or three | The largest single threat to shipping. Years can go into technology before anyone knows whether the game is fun. | The build order in section 7: prove the combat loop in an arena first, and keep every step playable. The first-release cut. Each Dawn adds content instead of the launch carrying all of it. |
+| Key-person dependency | With two or three people, one departure can end the project | Decisions are written down here and as ADRs; no subsystem is understood by one person only |
 | Empty-world spiral | The failure mode of the whole genre | Pillar zero |
-| Cheating | Aimbots and wallhacks are profitable under full loot | Server authority, visibility filtering, anti-cheat from the first milestone, a paid account |
+| Cheating | Aimbots and wallhacks are profitable under full loot | Server authority, visibility filtering, anti-cheat from the first milestone; an account that costs something, if the business model allows |
 | Snowballing dominance | One guild owns the map and the rest leave | Dawn cycles, growing upkeep, vulnerability windows |
 | Faction imbalance | Players join the winner | Standing instead of hard factions; the losing NPC side is reinforced |
-| Illiquid market | 150 players cannot fill thousands of listings | NPC floor and ceiling, few goods, three markets |
+| Illiquid market | 150 players cannot fill thousands of listings | NPC floor and ceiling, few goods, few markets |
 | Off-hours raiding | Small guilds cannot defend around the clock | Defender-set windows |
 | Throwaway accounts, spies, real-money trading | Free accounts make all three free | Depends on the business model, which is Open |
-| Skill bloat and meta convergence | Balancing cost | The loadout is the class; forty skills, not a hundred |
-| Latency | True aim is unfair across continents | One world per region |
+| Skill bloat and meta convergence | Balancing cost | The loadout is the class; twenty skills at first, not a hundred |
+| Latency | True aim is unfair across continents | A world serves one region |
 
 ## 9. Open decisions
 
 Listed in the order they block other work.
 
-1. **Fiction.** Accept, change or replace the "everything is a print" hook. What does "Vector" mean? Names for the island and the regime.
-2. **Dawn cycles or a permanent world.** This decides how wealth, territory and the economy behave over months.
-3. **Faction model.** Standing-based as proposed, or a hard choice at character creation as in the brief.
-4. **Business model.** Buy-to-play, subscription or free-to-play. The recommendation is buy-to-play, because an account that costs money deters cheaters and throwaway alts in a full-loot economy.
-5. **Worlds.** One world per region with a population cap and a queue, or several parallel worlds. Which region first.
-6. **Player vehicles at launch.** Recommendation: none.
-7. **Skill acquisition model.** Recommendation: spend experience earned from any activity.
-8. **Team shape.** How many programmers, artists and designers. This sets the real size of the budget in section 7.
-9. **Art direction.** Confirm that the first concept is the committed style.
-10. **Server platform and third-party exceptions.** `AGENTS.md` allows only the Windows SDK and the MSVC standard library (R14) and names x64 Windows as the only platform. An MMO adds a server, persistence and anti-cheat, and each of those either fits inside that rule or needs an exception recorded as an ADR. This blocks engineering rather than design, but it should be settled before the first server code.
+1. **The first-release cut.** Confirm or change the cut in section 7. It decides what the two or three people build first.
+2. **Dawn details.** The length within 8–12 weeks, the victory condition, how much banked wealth carries into the next Dawn, and whether the map changes between Dawns. Carry-over decides whether the economy inflates across cycles.
+3. **Business model.** Buy-to-play, subscription or free-to-play. Deferred by the owner. It must be settled before the economy is tuned and before the account and anti-abuse rules are designed. The recommendation is buy-to-play, because an account that costs money deters cheaters and throwaway alts in a full-loot economy.
+4. **Worlds and the first region.** One capped world per region with a queue, or several parallel worlds; and where the first world is hosted. Deferred by the owner. It must be settled before the first public playtest, because it decides hosting.
 
 ## 10. References
 
