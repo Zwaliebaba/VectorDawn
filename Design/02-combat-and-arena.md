@@ -132,6 +132,8 @@ A frame carries two weapons, three modules and one consumable, which is six inpu
 
 Roles emerge from combinations rather than from a class list. A light frame with a pulse rifle, a scatter caster, a dash, a jump jet and a drain is a skirmisher. A heavy frame with an autorifle, a marksman rifle, a barrier, an overcharge and a scanner is an anchor. Swap the scanner for a mender and it is the group's support.
 
+No specialization changes how a character fights. A combat role is always a loadout and never a permanent choice. *Decided, in the foundation.*
+
 ## 7. The third-person camera
 
 Third person raises one fairness problem: the camera can see around a corner that the character is hidden behind. Two rules deal with it. *Proposed.*

@@ -112,6 +112,8 @@ That makes Dusk three things at once. It is a blow-out, because everything outsi
 
 Territory can still be captured and held during Dusk, and nothing scores. *Decided.* The rules simply keep running, which costs nothing to build and gives guilds a week of fights without stakes.
 
+Dusk is also the only time a character can change its specialization (foundation, section 5.5). *Proposed.*
+
 ## 8. Risks
 
 | Risk | Why it matters | Mitigation |

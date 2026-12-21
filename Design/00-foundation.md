@@ -40,6 +40,7 @@ Everything in this table is **Decided**.
 | The land | The wilderness's sites are placed by the system, never built by hand. No authored bosses and no underground routes (section 5.1) |
 | Faction model | Earned standing, with no faction choice at character creation: a permanent reputation and a per-Dawn contribution record (section 5.2) |
 | Skill acquisition | Experience is earned from any activity and spent on skills |
+| Skill ceiling | A character cannot learn everything. Permanent specialization exists only in fabrication and salvage; a combat role is always a loadout (section 5.5) |
 | Player vehicles | None at launch |
 | Business model | Buy-to-play: one purchase, and nothing is sold that competes with earned prestige cosmetics |
 | Characters | One character per account per world |
@@ -160,7 +161,15 @@ Degradation and full loot are two sinks on the same gear, and stacked naively th
 
 **The loadout is the class.** A build is what you have equipped: an armor frame, modules and weapons, limited by the frame's power budget. Active abilities come from equipped modules, not from the skill list. Changing role means changing kit at a fabricator, not rerolling a character. *Proposed.*
 
-**About twenty skills at the first release, growing to forty.** Skills unlock equipment and give modest efficiency bonuses, capped near 15%. Progression buys breadth of options, not vertical power. One hundred skills is a destination for the live game. Skills are never lost on death. *Proposed.*
+**A character cannot learn everything.** *Decided.* Permanent specialization exists, and only in fabrication and salvage. How a character fights is never fixed by a permanent choice: a combat role is always a loadout. Specializations for combat were considered and not adopted.
+
+**The cap falls on the trade side of the skill list.** *Proposed.* Skills for fighting, moving, hauling and trading are open to every character and can all be learned in time; a cap there would be a combat specialization under another name. Fabrication and salvage are divided into specializations. A character holds one, and its skills are closed to everyone else. Three are proposed for the first release, under working names: armorer, gunsmith and salvager. A specialization changes what a character can make or recover, not how well it fights. What each one opens is settled in the fabrication document.
+
+**Specialists are needed, and never indispensable.** *Proposed.* With one character per account, a second character cannot cover a second specialization, so fabricators, salvagers and fighters have to trade with each other. At 50 players the specialist you need may be offline, so nothing a new player needs depends on one: the quartermaster sells issue gear, anyone can fabricate at the issue tier, and a specialist's goods stay on the market while their maker is away.
+
+**A specialization is held for at least a whole Dawn.** *Proposed.* It can be changed only during Dusk, and the skills of the old one are given up.
+
+**About twenty skills at the first release, growing to forty.** Skills unlock equipment and give modest efficiency bonuses, capped near 15%. Progression buys breadth of options, not vertical power. The specializations fit inside that count. One hundred skills is a destination for the live game. Skills are never lost on death. *Proposed.*
 
 **Combat shape.** Specified in [combat and the arena](02-combat-and-arena.md). *Decided:* third person and truly aimed; 3–5 seconds to kill; a regenerating shield over plating that needs consumables to repair; two damage types; grounded movement with burst mobility from modules; friendly fire always on. *Proposed:* six inputs in a fight (two weapons, three modules, one consumable), and no hard crowd control such as stuns and roots.
 
@@ -208,7 +217,7 @@ The team is two to three people. The scope first drafted for this document was n
    5. return with the salvage;
    6. have another player fabricate something from it;
    7. risk that equipment on the next trip out.
-3. **Economy.** The rest of fabrication with chassis and parts, the markets, and the floor and ceiling prices.
+3. **Economy.** The rest of fabrication with chassis and parts, the specializations, the markets, and the floor and ceiling prices.
 4. **Territory.** Capture objectives, holder rules, garrisons and patrols, and the first Dawn.
 
 ## 8. Risks
@@ -229,6 +238,7 @@ The team is two to three people. The scope first drafted for this document was n
 | Throwaway accounts, spies, real-money trading | Cheap accounts make all three cheap | Buy-to-play, and one character per account per world. That reduces spying and real-money trading; it does not remove them |
 | Success outgrows the world | Buy-to-play sells accounts without limit, but a world seats 200 at once, which serves an active population of perhaps ten times that. Beyond it, paying players queue | *Proposed:* sell access in batches matched to what a world can seat, raise the cap as Tessel grows, and reopen the parallel-worlds decision if queues persist |
 | Skill bloat and meta convergence | Balancing cost | The loadout is the class; twenty skills at first, not a hundred |
+| A needed specialist is absent | At 50 players the one armorer may be offline, and fabrication stalls | The quartermaster sells issue gear, anyone fabricates at the issue tier, and a specialist's goods stay on the market while their maker is away |
 | Latency | True aim is unfair across continents | A world serves one region |
 
 ## 9. Open decisions
@@ -237,7 +247,7 @@ No owner decision is open at this level. Open questions now live in the system d
 
 1. **Death, loot and condition.** The three security bands in detail, how secured land protects players while friendly fire is on, whether there is a downed state, and the single condition track.
 2. **The land.** The wilderness between the settlements: what it is, the sites the system places and moves, salvage, what misprints leave behind, and what a player does there without an order. That this document exists, and that it comes before fabrication, is *Decided*.
-3. **Fabrication and the economy.** Chassis and parts, the markets, the floor and ceiling prices, the purse, and what NPCs drop.
+3. **Fabrication and the economy.** Chassis and parts, the specializations, the markets, the floor and ceiling prices, the purse, and what NPCs drop.
 4. **Territory and law.** Capture, vulnerability windows, upkeep and the holder's rules.
 5. **Standing and the NPC war.** Reputation, contribution, the Apocrypha as an issuer of orders, garrisons, patrols, convoys and raids.
 
