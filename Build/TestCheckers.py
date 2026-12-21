@@ -340,6 +340,23 @@ class ConformingTree(CheckerTest):
     tree.write("Engine/x64/Debug/Engine.log", "ignored\n")
     self.assert_clean(tree)
 
+  def test_projection_headers_are_not_seen(self) -> None:
+    # What C++/WinRT writes: SDK names, a prefix on every interface, and a folder two levels deep.
+    tree = self.tree()
+    tree.write("Engine/Generated Files/winrt/impl/Windows.Foundation.0.h", "struct IClosable;\nint colour;\n")
+    self.assert_clean(tree)
+
+  def test_a_project_capability_is_not_a_file(self) -> None:
+    tree = self.tree()
+    capability = (
+      "  <ItemGroup>\n"
+      '    <ProjectCapability Include="Msix" />\n'
+      "  </ItemGroup>\n"
+      "</Project>\n"
+    )
+    tree.edit("Engine/Engine.vcxproj", "</Project>\n", capability)
+    self.assert_clean(tree)
+
 
 class Registration(CheckerTest):
   def test_a_source_file_missing_from_the_project(self) -> None:
@@ -429,8 +446,31 @@ class NamesAndPlaces(CheckerTest):
     tree = self.tree()
     tree.write("Engine/CompiledShader/SceneVS.h", "const unsigned char g_SceneVS[] = {0};\n")
     subprocess.run(["git", "-C", str(tree.root), "add", "-f", "Engine/CompiledShader/SceneVS.h"], check=True)
-    self.assert_finding(tree, "§2", "Engine/CompiledShader/SceneVS.h", "is tracked")
+    self.assert_finding(tree, "§2", "Engine/CompiledShader/:", "Engine/CompiledShader/SceneVS.h", "is tracked")
     self.assertEqual(len(tree.findings()), 1, tree.findings())
+
+  def test_tracked_projection_headers_are_one_finding(self) -> None:
+    tree = self.tree()
+    for name in ("winrt/base.h", "winrt/impl/Windows.Foundation.0.h"):
+      tree.write(f"Engine/Generated Files/{name}", "struct IClosable;\n")
+    subprocess.run(["git", "-C", str(tree.root), "add", "-f", "Engine/Generated Files"], check=True)
+    self.assert_finding(tree, "§2", "Engine/Generated Files/:", "2 tracked files", "is tracked")
+    self.assertEqual(len(tree.findings()), 1, tree.findings())
+
+  def test_package_images_have_a_folder(self) -> None:
+    tree = self.tree()
+    tree.write("Engine/Assets/StoreLogo.png", "not really a picture\n")
+    self.assert_clean(tree)
+
+  def test_the_package_image_folder_holds_images_only(self) -> None:
+    tree = self.tree()
+    tree.write("Engine/Assets/Palette.h", "#pragma once\n")
+    self.assert_finding(tree, "§2", "Engine/Assets/Palette.h", "linted by nothing")
+
+  def test_the_package_image_folder_is_flat(self) -> None:
+    tree = self.tree()
+    tree.write("Engine/Assets/Dark/StoreLogo.png", "not really a picture\n")
+    self.assert_finding(tree, "§2", "Engine/Assets/Dark/StoreLogo.png", "a project folder is flat")
 
   def test_a_filter_by_kind_of_file(self) -> None:
     tree = self.tree()
@@ -833,6 +873,11 @@ class Format(CheckerTest):
   def test_generated_shader_headers_are_skipped(self) -> None:
     tree = self.tree()
     tree.write("Engine/CompiledShader/SceneVS.h", "const unsigned   char g_SceneVS[]={0};\n")
+    self.assertEqual(self.format(tree).returncode, 0)
+
+  def test_generated_projection_headers_are_skipped(self) -> None:
+    tree = self.tree()
+    tree.write("Engine/Generated Files/winrt/base.h", "struct   IClosable ;\n")
     self.assertEqual(self.format(tree).returncode, 0)
 
   def test_a_missing_binary(self) -> None:

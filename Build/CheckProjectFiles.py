@@ -76,8 +76,15 @@ SHADER_EXTENSION = ".hlsl"
 UNUSED_EXTENSIONS = {".hpp", ".hh", ".hxx", ".cc", ".cxx", ".inl", ".ipp", ".tpp"}
 WIZARD_FILE_NAMES = {"pch.h", "pch.cpp", "framework.h", "targetver.h", "Resource.h"}
 SANCTIONED_SUBDIRECTORIES = {"Shader", "CompiledShader"}
-GENERATED_SUBDIRECTORY = "CompiledShader"  # build output: skipped by every check but the tracked-output one
-BUILD_OUTPUT_DIRECTORIES = {"x64", ".vs", "CompiledShader"}
+# Build output: skipped by every check but the tracked-output one.
+GENERATED_SUBDIRECTORIES = ProjectModel.GENERATED_SUBDIRECTORIES
+BUILD_OUTPUT_DIRECTORIES = {"x64", ".vs", *GENERATED_SUBDIRECTORIES}
+
+# A packaged application's logos: Package.appxmanifest names them as Assets\<Logo>.png, so the
+# folder is the packaging tools' and not ours to flatten. It holds images and nothing else -- a
+# header in there would be linted by nothing, exactly as in any other subdirectory.
+PACKAGE_ASSET_SUBDIRECTORY = "Assets"
+PACKAGE_ASSET_EXTENSIONS = {".png", ".jpg"}
 
 _PASCAL_CASE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _SHADER_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*(VS|PS)\.hlsl$")
@@ -606,7 +613,7 @@ def check_registration(project: Project, filters: Filters | None, files_on_disk:
       continue
     relative = name[len(prefix) :]
     wanted = wanted_kinds.get(Path(name).suffix)
-    if wanted is None or relative.startswith(GENERATED_SUBDIRECTORY + "/"):
+    if wanted is None or ProjectModel.is_generated(name):
       continue
     if relative not in listed:
       findings.append((name, 0, "R7", f"is not in {project.path}; a file missing from the project is not built"))
@@ -680,6 +687,10 @@ def check_places_and_names(files: list[str], project_directories: set[str]) -> l
       continue
 
     if in_project and len(parts) > 2:
+      if parts[1] in GENERATED_SUBDIRECTORIES:
+        continue  # build output, at any depth: the tracked-output check is the one that speaks about it
+      if parts[1] == PACKAGE_ASSET_SUBDIRECTORY and len(parts) == 3 and suffix in PACKAGE_ASSET_EXTENSIONS:
+        continue
       if parts[1] not in SANCTIONED_SUBDIRECTORIES or len(parts) > 3:
         what = "a header here is linted by nothing" if suffix == ".h" else "a project folder is flat"
         findings.append(
@@ -687,11 +698,10 @@ def check_places_and_names(files: list[str], project_directories: set[str]) -> l
             name,
             0,
             "§2",
-            f"is in a subdirectory of {parts[0]}/; {what}. Only Shader/ and CompiledShader/ are sanctioned",
+            f"is in a subdirectory of {parts[0]}/; {what}. Only Shader/, CompiledShader/ and the package "
+            "images in Assets/ are sanctioned",
           )
         )
-        continue
-      if parts[1] == GENERATED_SUBDIRECTORY:
         continue
       if parts[1] == "Shader" and not _SHADER_NAME.match(base):
         findings.append(
@@ -720,11 +730,19 @@ def check_places_and_names(files: list[str], project_directories: set[str]) -> l
 
 
 def check_tracked_output(tracked: list[str]) -> list[Finding]:
+  """Build and IDE output that git tracks. One finding per output folder, not one per file in it."""
   findings: list[Finding] = []
+  folders: dict[str, list[str]] = {}
   for name in tracked:
     parts = name.split("/")
-    if BUILD_OUTPUT_DIRECTORIES.intersection(parts[:-1]) or name.endswith(".user"):
+    depth = next((index for index, part in enumerate(parts[:-1]) if part in BUILD_OUTPUT_DIRECTORIES), None)
+    if depth is not None:
+      folders.setdefault("/".join(parts[: depth + 1]) + "/", []).append(name)
+    elif name.endswith(".user"):
       findings.append((name, 0, "§2", "is build or IDE output and is tracked; it is never committed"))
+  for folder, names in sorted(folders.items()):
+    count = f"{len(names)} tracked files, the first of them {names[0]}" if len(names) > 1 else names[0]
+    findings.append((folder, 0, "§2", f"is build or IDE output and is tracked ({count}); it is never committed"))
   return findings
 
 
@@ -823,7 +841,7 @@ def check_tree(root: Path) -> tuple[list[Finding], str]:
     parts = name.split("/")
     if parts[0] not in project_names or suffix not in (*SOURCE_EXTENSIONS, SHADER_EXTENSION):
       continue
-    if GENERATED_SUBDIRECTORY in parts:
+    if ProjectModel.is_generated(name):
       continue
     sources += 1
     code = code_only(_read(root, name))

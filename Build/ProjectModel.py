@@ -24,6 +24,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIGURATIONS = ("Debug", "Release")
 PLATFORM = "x64"
 
+# Folders the build writes into a project directory (AGENTS.md §2). Nobody wrote what is in them, so
+# no checker reads it: CompiledShader/ is the shader compiler's, and "Generated Files/" is where
+# C++/WinRT puts its projection headers -- well over a thousand of them, in the SDK's style.
+GENERATED_SUBDIRECTORIES = frozenset({"CompiledShader", "Generated Files"})
+
+# Items that name something other than a file. <ProjectCapability Include="Msix"/> switches on a
+# Visual Studio feature; reading "Msix" as a path reports a file that was never meant to exist.
+NON_FILE_ITEMS = frozenset({"ProjectCapability"})
+
 _BOTH = re.compile(r"^\s*'\$\(Configuration\)\|\$\(Platform\)'\s*==\s*'([^'|]*)\|([^'|]*)'\s*$")
 _CONFIGURATION_ONLY = re.compile(r"^\s*'\$\(Configuration\)'\s*==\s*'([^'|]*)'\s*$")
 _PLATFORM_ONLY = re.compile(r"^\s*'\$\(Platform\)'\s*==\s*'([^'|]*)'\s*$")
@@ -57,6 +66,11 @@ def list_files(root: Path) -> list[str]:
 
 def list_tracked_files(root: Path) -> list[str]:
   return sorted(_git(root, "ls-files", "-z", "--cached"))
+
+
+def is_generated(name: str) -> bool:
+  """Whether a file sits in a folder the build writes. Takes a path with forward slashes."""
+  return not GENERATED_SUBDIRECTORIES.isdisjoint(name.split("/")[:-1])
 
 
 # ── Solution ─────────────────────────────────────────────────────────────────────────────────
@@ -234,6 +248,8 @@ def load_project(root: Path, relative: str) -> Project:
         continue
       for child in element:
         kind = _local(child.tag)
+        if kind in NON_FILE_ITEMS:
+          continue
         include = child.get("Include")
         if include is None:
           project.unreadable.append(f"<{kind}> without an Include attribute")
@@ -270,7 +286,7 @@ def load_filters(root: Path, relative: str) -> Filters:
     for child in element:
       kind = _local(child.tag)
       include = child.get("Include")
-      if include is None:
+      if include is None or kind in NON_FILE_ITEMS:
         continue
       if kind == "Filter":
         filters.declared[include] = any(_local(part.tag) == "Extensions" for part in child)

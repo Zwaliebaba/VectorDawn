@@ -29,14 +29,13 @@ import ProjectModel
 PINNED_VERSION = "18.1.3"
 
 CPP_EXTENSIONS = (".h", ".cpp")
-GENERATED_SUBDIRECTORY = "CompiledShader"  # build output: skipped by every checker (AGENTS.md §2)
 
 
 def cpp_files(root: Path) -> list[str]:
   return [
     name
     for name in ProjectModel.list_files(root)
-    if name.endswith(CPP_EXTENSIONS) and GENERATED_SUBDIRECTORY not in name.split("/")
+    if name.endswith(CPP_EXTENSIONS) and not ProjectModel.is_generated(name)  # build output (AGENTS.md §2)
   ]
 
 
