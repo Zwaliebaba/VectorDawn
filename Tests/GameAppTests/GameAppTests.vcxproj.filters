@@ -15,10 +15,22 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
+    <ClCompile Include="ChaseCameraTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="GameClientTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
     <ClCompile Include="ArenaMeshTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="CombatSoundTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="HudTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundCueTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
     <ClInclude Include="TestRig.h">

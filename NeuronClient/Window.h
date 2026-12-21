@@ -11,7 +11,7 @@ namespace Neuron
 
 /// The game's one top-level window, which the swap chain presents into (ADR-012): borderless over a whole
 /// monitor, or a resizable desktop window with the system's frame.
-/// It keeps the little input state a free camera needs. Real input arrives with the playable loop.
+/// It keeps the input state the game reads each frame: which keys and mouse buttons are held, and how far the mouse moved.
 class Window
 {
 public:
@@ -29,7 +29,7 @@ public:
     std::uint32_t heightPixels = 720;
   };
 
-  /// How far the mouse moved while the right button was held.
+  /// How far the mouse moved: every movement while the mouse is grabbed, otherwise only with the right button held.
   struct MouseDelta
   {
     std::int32_t xPixels = 0;
@@ -65,11 +65,16 @@ public:
     return m_widthPixels == 0 || m_heightPixels == 0;
   }
 
-  /// Whether a key is held, by its virtual-key code. No key is held while the window is not focused.
+  /// Whether a key or a mouse button is held, by its virtual-key code. None is held while the window is not focused.
   [[nodiscard]] bool IsKeyDown(std::uint32_t _virtualKey) const noexcept;
 
   /// The mouse movement gathered since the last call, which this call resets.
   [[nodiscard]] MouseDelta TakeMouseDelta() noexcept;
+
+  /// Take the mouse for the game: the pointer is hidden and kept inside the window, and every movement is
+  /// reported as the device sends it, without the desktop's pointer acceleration. The grab is let go while
+  /// the window is not focused and taken again when it is.
+  void SetMouseGrab(bool _grab) noexcept;
 
   [[nodiscard]] Style CurrentStyle() const noexcept
   {
@@ -88,6 +93,9 @@ private:
 
   static LRESULT CALLBACK Procedure(HWND _handle, UINT _message, WPARAM _wParam, LPARAM _lParam);
   [[nodiscard]] LRESULT OnMessage(UINT _message, WPARAM _wParam, LPARAM _lParam);
+  void ApplyMouseGrab(bool _grab) noexcept;
+  void KeepPointerInside() const noexcept;
+  void OnRawInput(LPARAM _lParam) noexcept;
 
   HWND m_handle = nullptr;
   Style m_style = Style::Borderless;
@@ -98,6 +106,8 @@ private:
   MouseDelta m_mouseDelta;
   POINT m_lastMouse{};
   bool m_looking = false;
+  bool m_grabWanted = false;
+  bool m_grabbed = false;
 };
 
 } // namespace Neuron

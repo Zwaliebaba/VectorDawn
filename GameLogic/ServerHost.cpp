@@ -1,0 +1,81 @@
+#include "pch.h"
+
+#include "ServerHost.h"
+
+#include "DevCertificate.h"
+#include "QuicConnection.h"
+#include "QuicListener.h"
+#include "Tuning.h"
+
+#include <chrono>
+#include <utility>
+
+namespace Game
+{
+
+namespace
+{
+
+constexpr std::chrono::nanoseconds TICK_DURATION{1'000'000'000LL / TICKS_PER_SECOND};
+// A thread that was held up for longer than this does not run the missed ticks in a burst; the fight is simply late.
+constexpr std::chrono::milliseconds LONGEST_CATCH_UP{250};
+
+} // namespace
+
+std::unique_ptr<ServerHost> ServerHost::Start(const Neuron::QuicApi& _api, Arena _arena, std::uint16_t _port, const WaveTuning& _waves)
+{
+  std::unique_ptr<Neuron::DevCertificate> certificate = Neuron::DevCertificate::Create();
+  if (certificate == nullptr)
+  {
+    return nullptr;
+  }
+  std::unique_ptr<Neuron::QuicListener> listener = Neuron::QuicListener::Start(_api, *certificate, _port);
+  if (listener == nullptr)
+  {
+    return nullptr;
+  }
+  return std::make_unique<ServerHost>(std::move(certificate), std::move(listener), std::move(_arena), _waves);
+}
+
+ServerHost::ServerHost(std::unique_ptr<Neuron::DevCertificate> _certificate, std::unique_ptr<Neuron::QuicListener> _listener, Arena _arena,
+                       const WaveTuning& _waves)
+  : m_certificate(std::move(_certificate)),
+    m_listener(std::move(_listener)),
+    m_server(std::move(_arena), _waves),
+    m_thread([this](const std::stop_token& _stop) { Run(_stop); })
+{
+}
+
+ServerHost::~ServerHost() = default;
+
+std::uint16_t ServerHost::Port() const noexcept
+{
+  return m_listener->Port();
+}
+
+void ServerHost::Run(const std::stop_token& _stop)
+{
+  std::chrono::steady_clock::time_point nextTick = std::chrono::steady_clock::now();
+  while (!_stop.stop_requested())
+  {
+    if (m_client == nullptr)
+    {
+      m_client = m_listener->Accept();
+      if (m_client != nullptr)
+      {
+        m_server.Attach(*m_client);
+      }
+    }
+    m_server.Step();
+
+    nextTick += TICK_DURATION;
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    if (now - nextTick > LONGEST_CATCH_UP)
+    {
+      nextTick = now;
+    }
+    std::this_thread::sleep_until(nextTick);
+  }
+}
+
+} // namespace Game

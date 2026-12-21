@@ -2,6 +2,7 @@
 
 #include "Window.h"
 
+#include <bit>
 #include <stdexcept>
 
 #pragma comment(lib, "user32.lib")
@@ -164,6 +165,76 @@ void Window::SetStyle(Style _style)
                SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
 }
 
+void Window::SetMouseGrab(bool _grab) noexcept
+{
+  m_grabWanted = _grab;
+  ApplyMouseGrab(_grab && m_handle != nullptr && GetFocus() == m_handle);
+}
+
+void Window::ApplyMouseGrab(bool _grab) noexcept
+{
+  if (m_handle == nullptr || _grab == m_grabbed)
+  {
+    return;
+  }
+  m_grabbed = _grab;
+  m_mouseDelta = {};
+
+  // The mouse as a device (usage page 1, usage 2), delivered as WM_INPUT for as long as the grab lasts.
+  RAWINPUTDEVICE mouse{};
+  mouse.usUsagePage = 0x01;
+  mouse.usUsage = 0x02;
+  mouse.dwFlags = _grab ? 0UL : RIDEV_REMOVE;
+  mouse.hwndTarget = _grab ? m_handle : nullptr;
+  RegisterRawInputDevices(&mouse, 1, sizeof(mouse));
+
+  // ShowCursor counts its calls, so it is called once for each change and never twice the same way.
+  ShowCursor(_grab ? FALSE : TRUE);
+  if (_grab)
+  {
+    if (m_looking)
+    {
+      ReleaseCapture();
+    }
+    KeepPointerInside();
+  }
+  else
+  {
+    ClipCursor(nullptr);
+  }
+}
+
+void Window::KeepPointerInside() const noexcept
+{
+  RECT client{};
+  GetClientRect(m_handle, &client);
+  POINT topLeft{client.left, client.top};
+  POINT bottomRight{client.right, client.bottom};
+  ClientToScreen(m_handle, &topLeft);
+  ClientToScreen(m_handle, &bottomRight);
+  const RECT area{topLeft.x, topLeft.y, bottomRight.x, bottomRight.y};
+  ClipCursor(&area);
+}
+
+void Window::OnRawInput(LPARAM _lParam) noexcept
+{
+  RAWINPUT input{};
+  UINT size = sizeof(input);
+  // The message carries a handle to the data, which is a pointer in an integer's place.
+  const UINT copied = GetRawInputData(std::bit_cast<HRAWINPUT>(_lParam), RID_INPUT, &input, &size, sizeof(RAWINPUTHEADER));
+  if (copied == static_cast<UINT>(-1) || input.header.dwType != RIM_TYPEMOUSE)
+  {
+    return;
+  }
+  // A tablet or a remote desktop reports positions and not movements; those are not a mouse being turned.
+  if ((input.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) != 0)
+  {
+    return;
+  }
+  m_mouseDelta.xPixels += input.data.mouse.lLastX;
+  m_mouseDelta.yPixels += input.data.mouse.lLastY;
+}
+
 void Window::Close() noexcept
 {
   if (m_handle != nullptr)
@@ -190,6 +261,36 @@ LRESULT Window::OnMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
     // A minimized window reports a client area of zero by zero.
     m_widthPixels = static_cast<std::uint32_t>(_lParam & 0xFFFF);
     m_heightPixels = static_cast<std::uint32_t>((_lParam >> 16) & 0xFFFF);
+    if (m_grabbed)
+    {
+      KeepPointerInside();
+    }
+    return 0;
+
+  case WM_MOVE:
+    if (m_grabbed)
+    {
+      KeepPointerInside();
+    }
+    return 0;
+
+  case WM_SETFOCUS:
+    ApplyMouseGrab(m_grabWanted);
+    return 0;
+
+  case WM_INPUT:
+    if (m_grabbed)
+    {
+      OnRawInput(_lParam);
+    }
+    break; // the default handling releases the data
+
+  case WM_LBUTTONDOWN:
+    m_keyDown[VK_LBUTTON] = true;
+    return 0;
+
+  case WM_LBUTTONUP:
+    m_keyDown[VK_LBUTTON] = false;
     return 0;
 
   case WM_KEYDOWN:
@@ -215,15 +316,22 @@ LRESULT Window::OnMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
     {
       ReleaseCapture();
     }
+    ApplyMouseGrab(false);
     return 0;
 
   case WM_RBUTTONDOWN:
+    m_keyDown[VK_RBUTTON] = true;
+    if (m_grabbed)
+    {
+      return 0;
+    }
     m_looking = true;
     m_lastMouse = {SignedLow(_lParam), SignedHigh(_lParam)};
     SetCapture(m_handle);
     return 0;
 
   case WM_RBUTTONUP:
+    m_keyDown[VK_RBUTTON] = false;
     if (m_looking)
     {
       ReleaseCapture();

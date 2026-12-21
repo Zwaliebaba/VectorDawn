@@ -138,6 +138,27 @@ public:
     Assert::AreEqual(0.0f, received.frames[1].viewFraction, 0.0f);
   }
 
+  TEST_METHOD(AnAimOffsetCrossesTheWireAndIsHeldToItsLimit)
+  {
+    Game::InputMessage sent;
+    Game::InputFrame frame;
+    frame.aimYawOffsetRadians = -0.0432f;
+    frame.aimPitchOffsetRadians = 0.0117f;
+    sent.frames.push_back(frame);
+    frame.aimYawOffsetRadians = 3.0f; // behind the soldier's own back
+    frame.aimPitchOffsetRadians = -3.0f;
+    sent.frames.push_back(frame);
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::InputMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    // To a thousandth of a degree: a centimeter at the far end of the autorifle's reach.
+    Assert::AreEqual(-0.0432f, received.frames[0].aimYawOffsetRadians, 2.0e-5f);
+    Assert::AreEqual(0.0117f, received.frames[0].aimPitchOffsetRadians, 2.0e-5f);
+    Assert::AreEqual(Game::MAX_AIM_OFFSET_RADIANS, received.frames[1].aimYawOffsetRadians, 0.0f);
+    Assert::AreEqual(-Game::MAX_AIM_OFFSET_RADIANS, received.frames[1].aimPitchOffsetRadians, 0.0f);
+  }
+
   TEST_METHOD(EveryYawQuantizesToItself)
   {
     for (std::uint32_t step = 0; step < 65536; step += 7)
@@ -166,7 +187,7 @@ public:
     lying[9] = std::byte{5};
     Assert::IsFalse(Game::Decode(lying, received));
     std::vector<std::byte> unknownWeapon = bytes;
-    unknownWeapon[unknownWeapon.size() - 6] = std::byte{9}; // the weapon of the last frame, before its view time
+    unknownWeapon[unknownWeapon.size() - 10] = std::byte{9}; // the weapon of the last frame, before its view time and aim
     Assert::IsFalse(Game::Decode(unknownWeapon, received));
   }
 

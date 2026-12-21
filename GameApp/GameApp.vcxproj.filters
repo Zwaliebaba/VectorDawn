@@ -10,6 +10,12 @@
     <Filter Include="Rendering">
       <UniqueIdentifier>{6e3a9b25-8c4f-5d17-a2b6-4f0e7d1c9a38}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Audio">
+      <UniqueIdentifier>{b28901d6-8c6a-5cbd-a266-ac111a4d7bb3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Hud">
+      <UniqueIdentifier>{cb4e30bf-7517-5fd3-94df-94d9fea63113}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Animation">
       <UniqueIdentifier>{94c2d822-adc3-571f-843f-352de67219f4}</UniqueIdentifier>
     </Filter>
@@ -20,6 +26,12 @@
     </ClInclude>
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
+    </ClCompile>
+    <ClInclude Include="ChaseCamera.h">
+      <Filter>Session</Filter>
+    </ClInclude>
+    <ClCompile Include="ChaseCamera.cpp">
+      <Filter>Session</Filter>
     </ClCompile>
     <ClInclude Include="GameClient.h">
       <Filter>Session</Filter>
@@ -32,6 +44,30 @@
     </ClInclude>
     <ClCompile Include="ArenaMesh.cpp">
       <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="CombatAudio.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="CombatAudio.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClInclude Include="CombatSound.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="CombatSound.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClInclude Include="SoundCue.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="SoundCue.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClInclude Include="Hud.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClCompile Include="Hud.cpp">
+      <Filter>Hud</Filter>
     </ClCompile>
     <ClInclude Include="SoldierAnimator.h">
       <Filter>Animation</Filter>

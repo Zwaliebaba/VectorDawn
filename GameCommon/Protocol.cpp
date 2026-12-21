@@ -86,6 +86,17 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
   return static_cast<float>(_wire) / FRACTION_STEPS;
 }
 
+[[nodiscard]] std::int16_t AimOffsetToWire(float _offsetRadians) noexcept
+{
+  const float clamped = IsUsable(_offsetRadians) ? std::clamp(_offsetRadians, -MAX_AIM_OFFSET_RADIANS, MAX_AIM_OFFSET_RADIANS) : 0.0f;
+  return static_cast<std::int16_t>(std::lround(clamped / MAX_AIM_OFFSET_RADIANS * PITCH_STEPS));
+}
+
+[[nodiscard]] float AimOffsetFromWire(std::int16_t _wire) noexcept
+{
+  return std::max(static_cast<float>(_wire) / PITCH_STEPS, -1.0f) * MAX_AIM_OFFSET_RADIANS;
+}
+
 [[nodiscard]] std::uint8_t PointsToWire(float _points) noexcept
 {
   const float clamped = IsUsable(_points) ? std::clamp(_points, 0.0f, 255.0f) : 0.0f;
@@ -222,6 +233,8 @@ void Encode(const InputMessage& _message, std::vector<std::byte>& _outBytes)
     writer.WriteU8(static_cast<std::uint8_t>(_message.frames[index].weapon));
     writer.WriteU32(_message.frames[index].viewTick);
     writer.WriteU8(FractionToWire(_message.frames[index].viewFraction));
+    writer.WriteI16(AimOffsetToWire(_message.frames[index].aimYawOffsetRadians));
+    writer.WriteI16(AimOffsetToWire(_message.frames[index].aimPitchOffsetRadians));
   }
 }
 
@@ -250,6 +263,8 @@ bool Decode(std::span<const std::byte> _bytes, InputMessage& _outMessage)
     }
     frame.viewTick = reader.ReadU32();
     frame.viewFraction = FractionFromWire(reader.ReadU8());
+    frame.aimYawOffsetRadians = AimOffsetFromWire(reader.ReadI16());
+    frame.aimPitchOffsetRadians = AimOffsetFromWire(reader.ReadI16());
     _outMessage.frames.push_back(frame);
   }
   return reader.OkAndDone();

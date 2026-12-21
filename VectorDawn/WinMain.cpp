@@ -2,15 +2,33 @@
 
 #include "Arena.h"
 #include "ArenaMesh.h"
+#include "Box.h"
 #include "Camera.h"
+#include "ChaseCamera.h"
+#include "CombatAudio.h"
+#include "DelayedTransport.h"
 #include "FlatPipeline.h"
+#include "GameClient.h"
 #include "GraphicsDevice.h"
+#include "Hud.h"
 #include "Mesh.h"
+#include "OverlayPipeline.h"
+#include "QuicApi.h"
+#include "QuicConnection.h"
+#include "ServerHost.h"
+#include "SoldierShape.h"
+#include "SoundDevice.h"
+#include "Tuning.h"
 #include "Window.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cstdint>
 #include <exception>
+#include <memory>
+#include <stdexcept>
+#include <vector>
 
 namespace
 {
@@ -22,11 +40,27 @@ constexpr Neuron::Vec3 SKY_LIGHT_COLOR{0.2f, 0.27f, 0.36f};
 constexpr Neuron::Vec3 GROUND_LIGHT_COLOR{0.1f, 0.09f, 0.08f};
 constexpr float FOG_PER_METER = 0.0025f;
 
-constexpr float LOOK_RADIANS_PER_PIXEL = 0.003f;
-// A frame that took longer than this, under a debugger or a dragged window, moves the camera as if it had not.
+// A count of the mouse turns the view by this much. A setting, the day there are settings.
+constexpr float LOOK_RADIANS_PER_COUNT = 0.0022f;
+constexpr float TWO_PI = 6.28318530717959f;
+// A frame that took longer than this, under a debugger or a dragged window, does not make the client play a burst of ticks.
 constexpr float LONGEST_FRAME_SECONDS = 0.1f;
 
+// The network the game pretends to be on (Design/03-mvp.md, section 4): 50 milliseconds each way. F2 switches it off and on.
+constexpr Neuron::LinkConditions PRETEND_LINK{.delayMilliseconds = 50};
+constexpr std::uint32_t PRETEND_LINK_SEED = 20261221;
+
 constexpr DirectX::XMFLOAT4X4 IDENTITY{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+
+// The matrix that moves a mesh to a place without turning it.
+[[nodiscard]] DirectX::XMFLOAT4X4 MovedTo(const Neuron::Vec3& _positionMeters) noexcept
+{
+  DirectX::XMFLOAT4X4 world = IDENTITY;
+  world._41 = _positionMeters.x;
+  world._42 = _positionMeters.y;
+  world._43 = _positionMeters.z;
+  return world;
+}
 
 // One of two opposite keys as -1, 0 or 1.
 [[nodiscard]] float Axis(const Neuron::Window& _window, std::uint32_t _positiveKey, std::uint32_t _negativeKey) noexcept
@@ -34,17 +68,80 @@ constexpr DirectX::XMFLOAT4X4 IDENTITY{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,
   return (_window.IsKeyDown(_positiveKey) ? 1.0f : 0.0f) - (_window.IsKeyDown(_negativeKey) ? 1.0f : 0.0f);
 }
 
-// The free camera's controls: W A S D to fly, E and Q to rise and sink, Shift to go fast,
-// and the right mouse button held to look around.
-[[nodiscard]] Neuron::FreeCameraInput ReadFreeCamera(Neuron::Window& _window) noexcept
+// A key that does something once for each press, however long it is held.
+class PressedKey
+{
+public:
+  explicit PressedKey(std::uint32_t _virtualKey) noexcept
+    : m_virtualKey(_virtualKey)
+  {
+  }
+
+  [[nodiscard]] bool WasPressed(const Neuron::Window& _window) noexcept
+  {
+    const bool isDown = _window.IsKeyDown(m_virtualKey);
+    const bool pressed = isDown && !m_wasDown;
+    m_wasDown = isDown;
+    return pressed;
+  }
+
+private:
+  std::uint32_t m_virtualKey;
+  bool m_wasDown = false;
+};
+
+// Where the player looks and what is in hand. The view turns with every frame; the fight reads it once a tick.
+struct PlayerControls
+{
+  float yawRadians = 0.0f;
+  float pitchRadians = 0.0f;
+  Game::WeaponKind weapon = Game::WeaponKind::PulseRifle;
+};
+
+// The controls: the mouse to look, W A S D to move, Shift to sprint, Space to jump, Q to dash,
+// the left button to fire, 1 and 2 for the pulse rifle and the autorifle.
+void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
 {
   const Neuron::Window::MouseDelta mouse = _window.TakeMouseDelta();
-  return {.forward = Axis(_window, 'W', 'S'),
-          .right = Axis(_window, 'D', 'A'),
-          .up = Axis(_window, 'E', 'Q'),
-          .yawRadians = static_cast<float>(mouse.xPixels) * LOOK_RADIANS_PER_PIXEL,
-          .pitchRadians = static_cast<float>(-mouse.yPixels) * LOOK_RADIANS_PER_PIXEL,
-          .fast = _window.IsKeyDown(VK_SHIFT)};
+  _controls.yawRadians += static_cast<float>(mouse.xPixels) * LOOK_RADIANS_PER_COUNT;
+  // Kept within one turn, so that the yaw stays as fine after an hour of turning one way as at the start.
+  if (_controls.yawRadians >= TWO_PI)
+  {
+    _controls.yawRadians -= TWO_PI;
+  }
+  else if (_controls.yawRadians < 0.0f)
+  {
+    _controls.yawRadians += TWO_PI;
+  }
+  _controls.pitchRadians = std::clamp(_controls.pitchRadians - static_cast<float>(mouse.yPixels) * LOOK_RADIANS_PER_COUNT,
+                                      -Neuron::CAMERA_PITCH_LIMIT_RADIANS, Neuron::CAMERA_PITCH_LIMIT_RADIANS);
+  if (_window.IsKeyDown('1'))
+  {
+    _controls.weapon = Game::WeaponKind::PulseRifle;
+  }
+  if (_window.IsKeyDown('2'))
+  {
+    _controls.weapon = Game::WeaponKind::Autorifle;
+  }
+}
+
+[[nodiscard]] Game::MoveInput ReadMove(const PlayerControls& _controls, const Neuron::Window& _window) noexcept
+{
+  Game::MoveInput move{.forward = Axis(_window, 'W', 'S'),
+                       .right = Axis(_window, 'D', 'A'),
+                       .yawRadians = _controls.yawRadians,
+                       .pitchRadians = _controls.pitchRadians};
+  move.buttons = static_cast<std::uint8_t>(
+    (_window.IsKeyDown(VK_SHIFT) ? Game::Button::SPRINT : 0) | (_window.IsKeyDown(VK_SPACE) ? Game::Button::JUMP : 0) |
+    (_window.IsKeyDown('Q') ? Game::Button::DASH : 0) | (_window.IsKeyDown(VK_LBUTTON) ? Game::Button::FIRE : 0));
+  return move;
+}
+
+// A soldier as two boxes, the ones shots are tested against, until the skinned soldier is drawn.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeSoldierVertices()
+{
+  const std::array<Game::Box, 2> boxes{Game::BodyAt({}), Game::HeadAt({})};
+  return Game::MakeCoverVertices(boxes);
 }
 
 void Run()
@@ -57,11 +154,38 @@ void Run()
   Neuron::FlatPipeline pipeline(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
   const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.Cover()));
+  const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
 
-  // Behind the middle of the chunk and above it, looking over the cover.
-  Neuron::Camera camera;
-  camera.positionMeters = {0.0f, arena.Ground().HeightMeters(0.0f, -24.0f) + 9.0f, -24.0f};
-  camera.pitchRadians = -0.22f;
+  // What tells the player how the fight stands: sounds made in code, and a HUD without text (ADR-021, ADR-022).
+  Neuron::SoundDevice sound;
+  Game::CombatAudio audio(sound);
+  Neuron::OverlayPipeline overlay(graphics);
+  Game::Hud hud;
+  std::vector<Neuron::OverlayVertex> hudVertices;
+
+  // The server, on its own thread, and the one way to it: QUIC on localhost, behind the pretended network (ADR-017).
+  // Declared in the order they must outlive each other.
+  const Neuron::QuicApi quic;
+  if (!quic.IsOpen())
+  {
+    throw std::runtime_error("MsQuic could not be opened.");
+  }
+  const std::unique_ptr<Game::ServerHost> server = Game::ServerHost::Start(quic, Game::MakeMvpArena(), 0);
+  if (server == nullptr)
+  {
+    throw std::runtime_error("The server could not be started.");
+  }
+  // The server's certificate is one it made for itself a moment ago, so there is nothing to check it against (ADR-011).
+  const std::unique_ptr<Neuron::QuicConnection> connection =
+    Neuron::QuicConnection::Connect(quic, "localhost", server->Port(), Neuron::ServerTrust::DevelopmentSkipValidation);
+  if (connection == nullptr)
+  {
+    throw std::runtime_error("The connection to the server could not be started.");
+  }
+  Neuron::DelayedTransport link(*connection, PRETEND_LINK_SEED);
+  link.SetConditions(PRETEND_LINK);
+  Game::GameClient client(Game::MakeMvpArena());
+  client.Attach(link);
 
   Neuron::FlatPipeline::FrameDesc frame;
   frame.towardSun = Neuron::Normalize({0.45f, 0.8f, -0.4f});
@@ -71,34 +195,83 @@ void Run()
   frame.fogColor = SKY_COLOR;
   frame.fogPerMeter = FOG_PER_METER;
 
-  std::chrono::steady_clock::time_point lastFrame = std::chrono::steady_clock::now();
-  bool styleKeyWasDown = false;
+  window.SetMouseGrab(true);
+  PlayerControls controls;
+  PressedKey styleKey(VK_F11);
+  PressedKey linkKey(VK_F2);
+  std::vector<Game::SoldierView> others;
+
+  const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+  std::chrono::steady_clock::time_point lastFrame = start;
+  float secondsSinceTick = 0.0f;
   while (window.PumpMessages())
   {
     if (window.IsKeyDown(VK_ESCAPE))
     {
       window.Close();
     }
-    // F11 goes between borderless and a framed window, once for each press.
-    const bool styleKeyIsDown = window.IsKeyDown(VK_F11);
-    if (styleKeyIsDown && !styleKeyWasDown)
+    // F11 goes between borderless and a framed window.
+    if (styleKey.WasPressed(window))
     {
       window.SetStyle(window.CurrentStyle() == Neuron::Window::Style::Borderless ? Neuron::Window::Style::Framed
                                                                                  : Neuron::Window::Style::Borderless);
     }
-    styleKeyWasDown = styleKeyIsDown;
-    if (window.IsMinimized())
+    // F2 takes the pretended network away and puts it back, to feel the difference.
+    if (linkKey.WasPressed(window))
     {
-      // Nothing to draw into: sleep until the system has something to say.
-      WaitMessage();
-      lastFrame = std::chrono::steady_clock::now();
-      continue;
+      link.SetConditions(link.Conditions().delayMilliseconds == 0 ? PRETEND_LINK : Neuron::LinkConditions{});
+    }
+    if (!connection->IsOpen())
+    {
+      throw std::runtime_error("The connection to the server was lost.");
     }
 
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    const float seconds = std::min(std::chrono::duration<float>(now - lastFrame).count(), LONGEST_FRAME_SECONDS);
+    secondsSinceTick += std::min(std::chrono::duration<float>(now - lastFrame).count(), LONGEST_FRAME_SECONDS);
     lastFrame = now;
-    Neuron::MoveFreeCamera(camera, ReadFreeCamera(window), seconds);
+    link.Advance(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count()));
+    TurnView(controls, window);
+
+    // The fight runs at its own pace, thirty ticks a second, however fast the frames come.
+    while (secondsSinceTick >= Game::TICK_SECONDS)
+    {
+      secondsSinceTick -= Game::TICK_SECONDS;
+      Game::PlayerInput input{.move = ReadMove(controls, window), .weapon = controls.weapon};
+      if (client.IsPlaying())
+      {
+        // The shot goes to what the crosshair is on, as the player sees it at this tick.
+        const Neuron::Vec3 feet = client.OwnMotion().feet;
+        client.Others(0.0f, others);
+        const Game::ChaseView view = Game::PlaceChaseCamera(arena, feet, controls.yawRadians, controls.pitchRadians);
+        const Game::CrosshairAim aim = Game::AimThroughCrosshair(arena, view, feet, others);
+        input.aimYawOffsetRadians = aim.yawOffsetRadians;
+        input.aimPitchOffsetRadians = aim.pitchOffsetRadians;
+      }
+      client.Step(input);
+      if (client.IsPlaying())
+      {
+        // Each event is there for this one step, so it is heard and shown here or never. The listener is the camera.
+        const Game::ChaseView ears = Game::PlaceChaseCamera(arena, client.OwnMotion().feet, controls.yawRadians, controls.pitchRadians);
+        audio.Play(client.Events(), {.own = client.Own(), .positionMeters = ears.eyeMeters, .yawRadians = ears.yawRadians});
+        hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
+      }
+    }
+
+    if (window.IsMinimized())
+    {
+      // Nothing to draw into. The fight goes on, so the loop does not sleep for long.
+      Sleep(10);
+      continue;
+    }
+
+    // Between two ticks everything is drawn part of the way from the last to the next.
+    const float stepFraction = secondsSinceTick / Game::TICK_SECONDS;
+    const Neuron::Vec3 ownFeet = client.OwnFeet(stepFraction);
+    const Game::ChaseView view = Game::PlaceChaseCamera(arena, ownFeet, controls.yawRadians, controls.pitchRadians);
+    Neuron::Camera camera;
+    camera.positionMeters = view.eyeMeters;
+    camera.yawRadians = view.yawRadians;
+    camera.pitchRadians = view.pitchRadians;
 
     graphics.Resize(window.WidthPixels(), window.HeightPixels());
     frame.viewProjection =
@@ -109,6 +282,27 @@ void Run()
     pipeline.Begin(commandList, graphics.FrameIndex(), frame);
     pipeline.Draw(commandList, ground, IDENTITY);
     pipeline.Draw(commandList, cover, IDENTITY);
+    if (client.IsPlaying())
+    {
+      if (Game::IsAlive(client.OwnVitals()))
+      {
+        pipeline.Draw(commandList, soldier, MovedTo(ownFeet));
+      }
+      client.Others(stepFraction, others);
+      for (const Game::SoldierView& other : others)
+      {
+        // Zero plating is how a snapshot says a soldier has fallen.
+        if (other.platingPoints > 0.0f)
+        {
+          pipeline.Draw(commandList, soldier, MovedTo(other.feet));
+        }
+      }
+    }
+    if (client.IsPlaying())
+    {
+      hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, hudVertices);
+      overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
+    }
     graphics.EndFrame();
   }
 }

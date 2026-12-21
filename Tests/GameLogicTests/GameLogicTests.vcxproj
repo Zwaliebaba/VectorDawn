@@ -55,7 +55,7 @@
       <EnableEnhancedInstructionSet Condition="'$(Platform)'=='x64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(SolutionDir)GameLogic;$(SolutionDir)GameCommon;$(SolutionDir)NeuronCore;$(VCInstallDir)Auxiliary\VS\UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)GameLogic;$(SolutionDir)GameCommon;$(SolutionDir)NeuronServer;$(SolutionDir)NeuronCore;$(VCInstallDir)Auxiliary\VS\UnitTest\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -79,6 +79,9 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -87,6 +90,7 @@
     </ClCompile>
     <ClCompile Include="GameServerTests.cpp" />
     <ClCompile Include="RandomTests.cpp" />
+    <ClCompile Include="ServerHostTests.cpp" />
     <ClCompile Include="SimulationTests.cpp" />
     <ClCompile Include="SoldierAiTests.cpp" />
     <ClCompile Include="WaveDirectorTests.cpp" />
@@ -98,5 +102,12 @@
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets" Condition="Exists('..\..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets')" />
   </ImportGroup>
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('..\..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets'))" />
+  </Target>
 </Project>

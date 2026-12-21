@@ -16,7 +16,7 @@ namespace Game
 // The wire protocol of the MVP (ADR-009). Every message starts with one byte that says what it is.
 // Decoding trusts nothing: a message that is cut short, too long, or out of range is refused whole.
 
-inline constexpr std::uint8_t PROTOCOL_VERSION = 2;
+inline constexpr std::uint8_t PROTOCOL_VERSION = 3;
 
 enum class MessageKind : std::uint8_t
 {
@@ -53,7 +53,15 @@ struct InputFrame
   // tests an instant shot against where its targets were at that moment (ADR-015).
   std::uint32_t viewTick = 0;
   float viewFraction = 0.0f;
+  // How far the shot leaves to the side of, and above, where `move` faces, so that it goes to the point
+  // under the crosshair of a camera that is not where the weapon is (ADR-017). At most MAX_AIM_OFFSET_RADIANS each.
+  float aimYawOffsetRadians = 0.0f;
+  float aimPitchOffsetRadians = 0.0f;
 };
+
+/// The furthest a shot may leave from where the soldier faces: an eighth of a turn. More than a camera at
+/// the shoulder ever needs, and little enough that nobody shoots behind their own back.
+inline constexpr float MAX_AIM_OFFSET_RADIANS = 0.785398163f;
 
 /// A datagram can be lost, so each one repeats the last few ticks. `frames[0]` is the input of `clientTick`,
 /// `frames[1]` of the tick before, and so on.

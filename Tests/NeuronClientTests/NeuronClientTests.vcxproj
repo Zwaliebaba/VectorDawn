@@ -86,6 +86,8 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="OverlayVertexTests.cpp" />
+    <ClCompile Include="SoundClipTests.cpp" />
     <ClCompile Include="CameraTests.cpp" />
     <ClCompile Include="BonePoseTests.cpp" />
     <ClCompile Include="BoneTransformTests.cpp" />
