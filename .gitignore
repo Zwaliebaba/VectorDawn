@@ -17,6 +17,11 @@ x64/
 [Dd]ebug/
 [Rr]elease/
 
+# Restored packages and generated MSIX artifacts for this solution.
+VectorDawn/packages/
+VectorDawn/AppPackages/
+VectorDawn/VectorDawn/AppPackages/
+
 # MSVC and MSBuild files that can land outside those folders.
 *.obj
 *.iobj
