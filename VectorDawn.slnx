@@ -3,6 +3,24 @@
     <Platform Name="ARM64" />
     <Platform Name="x64" />
   </Configurations>
+  <Folder Name="/Game Engine/">
+    <Project Path="NeuronCore/NeuronCore.vcxproj" Id="e824a74d-c895-51e9-981a-77b5ecd95460" />
+    <Project Path="NeuronServer/NeuronServer.vcxproj" Id="7c19cdc1-4cbd-5374-b9d4-7022343b0a13" />
+    <Project Path="NeuronClient/NeuronClient.vcxproj" Id="e430ed83-6198-5cae-aa57-e338c86b3e36" />
+  </Folder>
+  <Folder Name="/Game Logic/">
+    <Project Path="GameCommon/GameCommon.vcxproj" Id="a158207a-0393-5bbc-a3ce-fef275b64f25" />
+    <Project Path="GameLogic/GameLogic.vcxproj" Id="f61ba057-cda4-5533-93ad-a9dfe565809a" />
+    <Project Path="GameApp/GameApp.vcxproj" Id="423a3f79-67e0-5ea9-8f5e-f709b5cb4955" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/NeuronCoreTests/NeuronCoreTests.vcxproj" Id="b649564a-f768-5f42-b7e1-ba85f4e669ef" />
+    <Project Path="Tests/NeuronServerTests/NeuronServerTests.vcxproj" Id="aa03dc12-3cd1-5c8c-a5e1-3424a2e5393c" />
+    <Project Path="Tests/NeuronClientTests/NeuronClientTests.vcxproj" Id="bc789aed-8cfc-5d20-aab1-eccd6fb140b9" />
+    <Project Path="Tests/GameCommonTests/GameCommonTests.vcxproj" Id="fa5dcb83-da04-5b4a-bf1a-38f38fea532b" />
+    <Project Path="Tests/GameLogicTests/GameLogicTests.vcxproj" Id="973b9f0a-f252-5463-8e91-17ea913cf748" />
+    <Project Path="Tests/GameAppTests/GameAppTests.vcxproj" Id="56615cdf-5045-56f6-815d-422ed1e0926a" />
+  </Folder>
   <Project Path="VectorDawn/VectorDawn.vcxproj" Id="86d44c81-4161-43a2-89d8-99c6848596c3">
     <Deploy />
   </Project>

@@ -4,7 +4,7 @@ Operating instructions for every agent (and human) writing code in this reposito
 
 This repository is the home of **Vector:Dawn**, a greenfield C++23 game built by a small team: a Direct3D 12 game built on Windows with MSVC. This file is about **how code is written here** — naming, layout, build settings and the standing rules of the codebase. It is not the design: what the game *is* lives in [`Design/`](Design/), starting with [`Design/00-foundation.md`](Design/00-foundation.md).
 
-**There is no code yet.** This repository holds this file, the root configuration files, `.gitignore`, `.github/` and the design documents — no solution, no projects, no source. Nothing below is a target to migrate towards; it describes the code as it must be written from the first line. There is no legacy here and nothing is grandfathered, so a whole-tree run of any checker comes back clean — trivially today, and by conformance from then on.
+**The tree is young, and nothing in it is grandfathered.** It holds this file, the root configuration files, the design documents, the checkers under `Build/`, and a solution of seven projects with a test suite for each library (§2) — the shape of the code, with almost none of the code yet. Nothing below is a target to migrate towards; it describes the code as it must be written from the first line, so a whole-tree run of any checker comes back clean, and stays that way by conformance.
 
 **Where these rules come from.** They are carried over from two sibling repositories: `Outpost.Warzone`, where the formatter and linter settings were measured against roughly 223,000 lines, and `Nomad-Commander`. That lineage is why `.clang-format` and `.clang-tidy` are what they are, and it is why code can move between the trees without a rename or a reflow pass. **What did not come across is the other trees' design, their decisions or their plan.** A decision taken there binds nothing here.
 
@@ -131,18 +131,37 @@ private:
 | R2 affixes, R7 file names and project registration, R11 spellings, §2 flat directories, shader names and functional filters | `Build/CheckProjectFiles.py`, gated in CI |
 | R4, R6, R9, R10 | Review. Check your own diff against the table before handing it back. |
 
-**Neither checker exists yet** (§6). `.clang-tidy` is configured and gates the moment there is a translation unit to run it over; `Build/CheckProjectFiles.py` has to be written, and until it is, the four rules in its row are review's problem and nothing else. A rule nobody can run is a rule that rots, so writing that checker is early work rather than housekeeping.
+**Both checkers exist, and today they have nothing to check** (§6). `.clang-tidy` gates the moment there is a translation unit to run it over, and `Build/CheckProjectFiles.py` the moment there is a project. The checkers are tested themselves: `Build/TestCheckers.py` breaks one rule at a time in a small conforming tree and expects exactly that rule to be reported. A rule nobody can run is a rule that rots, and so is a checker nobody tests.
 
 ---
 
 ## 2. Repository shape
 
-The concrete layout — the solution, the projects and the edges between them — is settled when the first project is created, and recorded here and in an ADR at that point. Until then, these are the standing constraints any layout has to satisfy.
+The layout is settled ([ADR-002](Design/ADR/ADR-002-project-layout.md)). One solution, `VectorDawn.slnx`, holds two layers of static libraries and one executable:
 
-**Project directories are flat, with exactly two sanctioned subdirectories.** C++ source — headers and `.cpp` alike — lives directly in its project's folder. **There is no `src/`, no `include/`**, and no other split of a project by file kind. This is not taste: `.clang-tidy`'s `HeaderFilterRegex` matches headers exactly one level in, so **a header in a subdirectory is silently unchecked** — no findings, no warning, and nobody notices for months. The two exceptions are the shader pipeline:
+| Project | Layer | Runs on | Builds on |
+|---|---|---|---|
+| `NeuronCore` | Game engine | server and client | — |
+| `NeuronServer` | Game engine | server | `NeuronCore` |
+| `NeuronClient` | Game engine | client | `NeuronCore` |
+| `GameCommon` | Game logic | server and client | `NeuronCore` |
+| `GameLogic` | Game logic | server | `GameCommon`, `NeuronServer`, `NeuronCore` |
+| `GameApp` | Game logic | client | `GameCommon`, `NeuronClient`, `NeuronCore` |
+| `VectorDawn` | Executable | client, and for now the server too | all six |
+
+Every library has a native unit test project, `Tests/<Library>Tests/`, which builds on that library and nothing else.
+
+**`VectorDawn` hosts the server only until the server has an executable of its own.** Until then the in-process server is reached through the same transport a remote one would be, and by no other path: no client code calls into `GameLogic` or `NeuronServer`, and no header of theirs is included outside `VectorDawn`'s start-up. The design requires a server that never sends the client what it should not see; a client that can read the server's state directly has nothing left to hide from.
+
+**Project directories are flat, with a short list of sanctioned subdirectories.** C++ source — headers and `.cpp` alike — lives directly in its project's folder. **There is no `src/`, no `include/`**, and no other split of a project by file kind. This is not taste: `.clang-tidy`'s `HeaderFilterRegex` matches headers exactly one level in, so **a header in a subdirectory is silently unchecked** — no findings, no warning, and nobody notices for months. For the same reason a project sits exactly one level in, at `<Project>/<Project>.vcxproj`, under a PascalCase name of letters and digits — and a test project exactly one level further, at `Tests/<Project>Tests/<Project>Tests.vcxproj`, where the `<Something>Tests` half of that expression finds it. The two exceptions are the shader pipeline:
 
 - **`<Lib>/Shader/`** holds the HLSL, hand-written, named for the shader and its stage: `<Shader>VS.hlsl` for a vertex shader and `<Shader>PS.hlsl` for a pixel shader.
 - **`<Lib>/CompiledShader/`** holds what the compiler wrote: one header per `.hlsl`, `<Shader>VS.h` and `<Shader>PS.h`, each declaring a byte array `g_<Shader>VS` / `g_<Shader>PS`. It is **build output** — produced by an `FXCompile` item in the `.vcxproj` on every build, listed in `.gitignore`, skipped by every checker, and never edited or committed. The `.cpp` that binds the pipeline state includes it and nothing else does.
+
+Two more belong to the tooling of a packaged application rather than to us, and neither holds source:
+
+- **`<App>/Assets/`** holds the package images that `Package.appxmanifest` names — `.png` or `.jpg`, directly in the folder. Anything else in there is reported, a header first of all.
+- **`<App>/Generated Files/`** is where C++/WinRT writes its projection headers. It is **build output** on the same terms as `CompiledShader/`: skipped by every checker, and never edited or committed.
 
 **Shaders are compiled into the executable.** The bytecode reaches the GPU from those generated byte arrays, and nothing else: no `.cso` beside the `.exe`, no shader loaded from disk at runtime, no `D3DCompile` and no `d3dcompiler_47.dll` dependency. A shader change is a rebuild.
 
@@ -152,21 +171,23 @@ The concrete layout — the solution, the projects and the edges between them �
 
 **Filters are functional.** A `.filters` file groups a project by what the code *does* — `Rendering`, `Audio`, `Input`, `Shader` — never by what kind of file it is. The Visual Studio defaults `Source Files`, `Header Files` and `Resource Files` are deleted when a project is created and never come back, and a `.h` sits in the same filter as its `.cpp`.
 
-**There are no vendored SDKs and no package manager.** The build depends on the Windows SDK and the MSVC standard library, and on nothing else. See R14.
+**Packages are restored, never vendored, and the list is closed.** A dependency that is not the Windows SDK or the MSVC standard library is a NuGet package named in its project's `packages.config`, restored into `packages/` beside the solution, and admitted by an ADR. See R14.
 
-**Build and IDE output is never committed** — `x64/`, `.vs/`, `*.user`, and anything a build step generates.
+**Build and IDE output is never committed** — `x64/`, `ARM64/`, `.vs/`, `*.user`, `packages/`, `Generated Files/`, and anything else a build step generates or restores. `.gitignore` ignores a folder named `x64/` wherever it is, which is the reason `packages/` cannot be committed even by someone who wants to: a vendored package silently loses its x64 binaries on the way in.
 
 ---
 
 ## 3. Build and verify
 
-**x64 is the only platform.** No Win32/x86 configuration in any project or solution; do not add one, and do not write code that only works at 32 bits. The game's server is a Windows x64 program built from this tree under the same settings ([ADR-001](Design/ADR/ADR-001-server-platform.md)).
+**x64 and ARM64 are the platforms** ([ADR-003](Design/ADR/ADR-003-arm64-platform.md)). Every project and the solution carry both, in Debug and Release, and nothing else: no Win32/x86 configuration anywhere; do not add one, and do not write code that only works at 32 bits. The game's server is a Windows x64 program built from this tree under the same settings ([ADR-001](Design/ADR/ADR-001-server-platform.md)).
 
-**The compiler settings are the settings.** Toolset `v145` (Visual Studio 2026), `/std:c++latest`, `/permissive-`, `/W4` with **warnings as errors**, `/fp:precise`, `/arch:AVX2` (R16). There is no CMake. If a build error tempts you to change the toolset, lower the language standard, turn off `/permissive-` or silence a warning — **stop and report instead.**
+**The compiler settings are the settings.** Toolset `v145` (Visual Studio 2026), `/std:c++latest`, `/permissive-`, `/W4` with **warnings as errors**, `/fp:precise`, `/arch:AVX2` (R16), and the Unicode character set. Each project states them in its own `.vcxproj`: the checker reads the project file and nothing it imports, so it rejects a repository `.props` rather than vouch for settings it cannot see. There is no CMake. If a build error tempts you to change the toolset, lower the language standard, turn off `/permissive-` or silence a warning — **stop and report instead.**
 
 **Debug and Release are aligned by rule, not by luck.** Every setting that is not *about* optimisation reads identically in both configurations: language standard, conformance, warning level, include directories, precompiled header, floating-point model, instruction set. The two differ in exactly four things — `Optimization`, `_DEBUG` vs `NDEBUG`, `FunctionLevelLinking`/`IntrinsicFunctions`, and the linker's folding and LTCG switches. (MSBuild spells those four through a few more properties — `UseDebugLibraries`, `RuntimeLibrary` as the debug or release CRT, `LinkIncremental`, `WholeProgramOptimization`, `EnableCOMDATFolding`, `OptimizeReferences` — and that list is the whole of what may differ.)
 
-That alignment matters more than it looks, because **CI builds Debug only** (§6). Release is compiled by whoever ships, and a Release that quietly lost an include directory or sat on an older language standard would not be discovered until then. A static check of the two configurations is what stands in for the build nobody runs.
+**So are x64 and ARM64.** The two platforms differ in one setting, the instruction set: x64 states `/arch:AVX2` and ARM64 states nothing, because it has no such switch. A setting is written once, without a condition, wherever it holds for every build; a condition names a configuration, a platform, or both, and nothing else — not a Visual Studio version, and not a property some other file sets.
+
+That alignment matters more than it looks, because **CI builds Debug|x64 only** (§6). Release and ARM64 are compiled by whoever needs them, and a Release that quietly lost an include directory or sat on an older language standard would not be discovered until then. A static check of the two configurations is what stands in for the build nobody runs.
 
 **Build through the solution, never a `.vcxproj` directly.** Output paths and cross-project include directories are anchored on `$(SolutionDir)`, and MSBuild defines `SolutionDir` only for a solution build. Building a project file directly resolves every one of those paths against the *project* folder instead of the repository root. **It does not fail — that is the problem.** Output lands in the wrong folder, so the next solution build links against whichever copy is staler, and every cross-project include path becomes a directory that does not exist. The breakage is latent: it bites the first time a file reaches across projects, which may be weeks after someone got into the habit. To build one project, use `/t:<ProjectName>` on the solution.
 
@@ -193,6 +214,7 @@ msbuild <Solution>.slnx /p:Configuration=Release /p:Platform=x64 /m /v:minimal /
 python Build\CheckFormat.py           # clang-format, whole tree. --fix rewrites the offenders
 python Build\CheckProjectFiles.py     # build shape, project registration, R2/R7/R11
 python Build\RunClangTidy.py          # needs a Developer PowerShell (INCLUDE must be set)
+python Build\TestCheckers.py          # the checkers' own tests; run it when you change one
 ```
 
 **A green build says nothing about whether the game draws.** For anything touching rendering, input, audio or presentation, launch the executable and look at it.
@@ -220,15 +242,23 @@ python Build\RunClangTidy.py          # needs a Developer PowerShell (INCLUDE mu
 
 **R13 is unassigned**, and the numbers around it do not move to close the gap.
 
-**R14 — No third-party dependencies and no package manager.** The Windows SDK and the MSVC standard library, and nothing else. If you believe something is unavoidable, propose it in your report with what it buys and what it costs — do not add it. This is a closed list, not a high bar.
+**R14 — Dependencies are a closed list, and an ADR is the only way onto it.** The Windows SDK and the MSVC standard library need no entry. Anything else is a NuGet package, and each one is admitted by an ADR that says what it buys and what it costs. If you believe something more is unavoidable, propose it in your report — do not add it. This is a closed list, not a high bar.
+
+| Package | What it is | Admitted by |
+|---|---|---|
+| `Microsoft.Windows.CppWinRT`, `Microsoft.Windows.SDK.BuildTools`, `Microsoft.Windows.SDK.BuildTools.MSIX` | Build tooling for a packaged C++/WinRT application. Nothing of theirs is linked. | [ADR-004](Design/ADR/ADR-004-packaged-app-tooling.md) |
+| `Microsoft.Native.Quic.MsQuic.Schannel` | The network transport. Ships `msquic.dll`. | [ADR-005](Design/ADR/ADR-005-msquic.md) |
+| `WinPixEventRuntime` | Markers for PIX captures. Ships `WinPixEventRuntime.dll`. | [ADR-006](Design/ADR/ADR-006-pix-events.md) |
+
+**How a package is held.** It is listed in the `packages.config` of the project that uses it, imported from `..\packages\` by that project file, and restored by NuGet — `nuget restore <Project>\packages.config -PackagesDirectory packages` — never committed (§2). `Build/CheckProjectFiles.py` fails a package that is imported but not listed, listed but not imported, or named by no ADR.
 
 **It binds what the executable is built from, not what a development tool needs.** Scripts under `Build/` and `Tools/` never ship and never link, so a baker that needs Pillow does not reopen this rule. **Third-party *content* is a different question and it is the owner's**: art, fonts and sound are allowed, and anything under a licence needs the owner's approval before it lands, with the licence text travelling with the bytes.
 
-For Direct3D that list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, `DirectXMath.h`, `wrl/client.h` (`Microsoft::WRL::ComPtr` is the COM smart pointer R12 asks for) and the `fxc`/`dxc` compilers that `FXCompile` drives. It excludes what a D3D12 sample reaches for by reflex, because each is NuGet or GitHub content and not SDK content: the DirectX Agility SDK and its `d3dx12.h`, DirectX-Headers, DirectXTK12, DirectXTex, and the DirectX Shader Compiler as a redistributable. Resource barriers and heap descriptions are written by hand.
+For Direct3D the list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, `DirectXMath.h`, `wrl/client.h` (`Microsoft::WRL::ComPtr` is the COM smart pointer R12 asks for) and the `fxc`/`dxc` compilers that `FXCompile` drives. It excludes what a D3D12 sample reaches for by reflex, because none of it has an ADR: the DirectX Agility SDK and its `d3dx12.h`, DirectX-Headers, DirectXTK12, DirectXTex, and the DirectX Shader Compiler as a redistributable. Resource barriers and heap descriptions are written by hand.
 
 **R15 — Memory is plain C++.** `new`/`delete` where it must be, RAII everywhere, standard containers by default. No pool, slab or free-list allocator without a decision recorded in `Design/ADR/`.
 
-**R16 — The floating-point model and instruction set are stated, not inherited.** Every project compiles `/fp:precise` and **`/arch:AVX2`**, stated explicitly in the project file rather than inherited from an MSVC default — a default is not a decision, and the symptom of losing one is two builds of the same code disagreeing about the same sum with no line to blame. Both settings are identical in Debug and Release.
+**R16 — The floating-point model and instruction set are stated, not inherited.** Every project compiles `/fp:precise`, and on x64 **`/arch:AVX2`**, stated explicitly in the project file rather than inherited from an MSVC default — a default is not a decision, and the symptom of losing one is two builds of the same code disagreeing about the same sum with no line to blame. Both settings are identical in Debug and Release. ARM64 has no instruction-set switch to state, so it states none ([ADR-003](Design/ADR/ADR-003-arm64-platform.md)).
 
 **What `/arch:AVX2` costs is named rather than waved at.** It sets an AVX2 floor — Intel Haswell (2013) and AMD Excavator (2015); an older CPU meets an illegal instruction, not a message. And it lets MSVC contract `a*b+c` into an FMA even under `/fp:precise`, which changes float results, and may contract differently at different optimisation levels. Float code that must produce bit-identical results across builds cannot rely on it.
 
@@ -246,9 +276,9 @@ For Direct3D that list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.
 
 **Record decisions as ADRs.** An engineering decision — a file format, a wire protocol, a subsystem's shape, an exception to a rule here — goes in `Design/ADR/` as one file per decision, numbered in order from `ADR-001-<slug>.md`, stating the context, the decision and what it forecloses, in the same commit as the change that implements it. Figures in an ADR are measured, not estimated — if you quote one, say how you measured it. A decision nobody wrote down gets re-litigated every few months by whoever forgot it.
 
-**Write the checkers early.** `Build/CheckFormat.py`, `Build/CheckProjectFiles.py` and `Build/RunClangTidy.py` are what §1, §2 and §3 lean on, and **none of them exists yet.** Until each one lands, the rules it would enforce are review's problem — which is exactly why they are early work rather than housekeeping.
+**The checkers are code, and they are tested.** `Build/CheckFormat.py`, `Build/CheckProjectFiles.py` and `Build/RunClangTidy.py` are what §1, §2 and §3 lean on. The last two read a `.vcxproj` through one shared reader, `Build/ProjectModel.py`, so the static check and the linter cannot disagree about what a project file says. `Build/TestCheckers.py` holds their tests, and a change to a checker comes with a test that fails without it. When a checker and this file disagree, this file wins and the checker is the bug.
 
-**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has two jobs: a Windows job that checks the build shape, builds **Debug|x64**, runs the test suites and then clang-tidy; and a Linux job that checks formatting on a pinned clang-format. **Every step that has something to run blocks; a step whose input does not exist yet is skipped, not faked.** Each gate is guarded on the file it needs — the checker script, the solution, the built test DLLs — so the workflow is honest about today's empty tree and starts gating the moment that file lands. The guards are the only concession: nothing is `continue-on-error`, and a script that exists and fails still fails the build. Remove a guard once its input is permanently there, not before, and never add one to get past a red build.
+**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has two jobs: a Windows job that tests the checkers, checks the build shape, restores the packages, builds **Debug|x64**, runs the test suites and then clang-tidy; and a Linux job that tests the checkers and checks formatting on a pinned clang-format. **Every step that has something to run blocks; a step whose input does not exist yet is skipped, not faked.** The build and the test suites are guarded on the file they need — the solution, the built test DLLs — so the workflow is honest about today's empty tree and starts gating the moment that file lands. The checkers are not guarded: with nothing to check, each one says so and passes, which is a checker that ran rather than one that was skipped. The guards are the only concession: nothing is `continue-on-error`. Remove a guard once its input is permanently there, not before, and never add one to get past a red build.
 
 **CI does not build Release.** The Windows build is the slow half of the pipeline and a second configuration roughly doubles it for a tree where the two differ only in optimisation. What stands in for it is the static alignment check on the two configurations (§3) — and, before a release, an actual `Configuration=Release` build by whoever is shipping. If you change something that could plausibly break only under optimisation, build Release yourself and say so.
 
@@ -264,7 +294,7 @@ For Direct3D that list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.
 - [ ] No project's `ConformanceMode`, `LanguageStandard`, `WarningLevel` or `TreatWarningAsError` was changed, and no warning was silenced with a pragma.
 - [ ] Debug and Release still agree on everything §3 says they must.
 - [ ] No new third-party dependency (R14).
-- [ ] The checkers pass — or, for one not yet written, the report says which and why.
+- [ ] The checkers pass, and a changed checker comes with a test in `Build/TestCheckers.py`.
 - [ ] It builds Debug|x64, and every test suite runs and passes.
 - [ ] If it touches rendering, input, audio or presentation: it was **run**, not just built.
 - [ ] `Design/ADR/` has a new file if the change *was* a decision.

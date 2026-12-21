@@ -7,12 +7,17 @@ name: Build
 # Every step that has something to run BLOCKS. Nothing here is `continue-on-error`, and a script
 # that exists and fails fails the build.
 #
-# But this repository is a clean start: there is no solution, no project and no checker script in
-# it yet, and a gate that cannot run must not be dressed up as a gate that passed. So each step is
-# guarded on the file it needs -- the checker script, the solution, the built test binaries -- and
-# a step whose input is absent is SKIPPED and says so in the log. The moment the file lands, the
-# step starts gating with no edit here. Remove a guard once its input is permanently there; never
-# add one to get past a red build.
+# But this repository is a clean start: there is no solution and no project in it yet, and a gate
+# that cannot run must not be dressed up as a gate that passed. So the build and the test steps
+# are guarded on the file they need -- the solution, the built test binaries -- and a step whose
+# input is absent is SKIPPED and says so in the log. The moment the file lands, the step starts
+# gating with no edit here. Remove a guard once its input is permanently there; never add one to
+# get past a red build.
+#
+# The checker scripts are past that point: they exist, so their steps carry no guard. On a tree
+# with nothing to check each one says so and exits 0, which is a checker that ran, not one that
+# was skipped. Build/TestCheckers.py runs before them in both jobs, because a checker that is
+# wrong is a green tick over a rule nobody is enforcing.
 #
 # Nothing is discovered by name. The solution is whatever single .slnx/.sln sits at the root, and
 # the test suites are whatever *Tests.vcxproj the tree contains -- so adding a project does not
@@ -29,7 +34,9 @@ name: Build
 # directory or sit on an older language standard. Before a release, somebody builds Release for
 # real -- see AGENTS.md §3.
 #
-# X64 ONLY. There is no second platform to fall back on and nothing left to excuse a red x64.
+# X64 ONLY, of the two platforms the tree carries (ADR-003). ARM64 is not built here; the same
+# checker holds it to x64 on every setting but the instruction set, and whoever relies on an ARM64
+# build runs one.
 #
 # ── Why the toolchain is not pinned to an image ────────────────────────────────────────────
 #
@@ -96,6 +103,9 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 
+      - name: Add NuGet to PATH
+        uses: nuget/setup-nuget@v2
+
       # INCLUDE and LIB are what make the CRT and the Windows SDK visible to clang-tidy, which
       # runs through clang's MSVC driver rather than being told about the SDK by hand. MSBuild
       # does not need them -- it resolves the toolset itself -- so this exists for the linter.
@@ -147,13 +157,35 @@ jobs:
             "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
 
+      # Before anything the checkers gate. The fixtures include a small C++ tree, so this is also
+      # where the pinned clang-tidy is shown to find the CRT and the Windows SDK through INCLUDE.
+      - name: Test the checkers
+        shell: pwsh
+        run: python Build\TestCheckers.py
+
       # First, because it is two seconds and it catches the class of mistake that would otherwise
       # surface as a confusing build failure: a file missing from a project, a header in a
       # subdirectory clang-tidy will never see, or Debug and Release drifting apart.
       - name: Check the build shape and the project registries
-        if: hashFiles('Build/CheckProjectFiles.py') != ''
         shell: pwsh
         run: python Build\CheckProjectFiles.py
+
+      # Packages are restored, never committed (AGENTS.md R14). One restore per packages.config,
+      # all into packages/ beside the solution, which is where the project files import them from.
+      # Found, not named, like the solution: a project that gains a packages.config needs no edit here.
+      - name: Restore the packages
+        if: steps.solution.outputs.path != ''
+        shell: pwsh
+        run: |
+          $configs = @(Get-ChildItem -Path . -Recurse -Filter 'packages.config' -File | Where-Object { $_.FullName -notmatch '[\\/]packages[\\/]' })
+          if ($configs.Count -eq 0) {
+            Write-Output "::notice::No packages.config in the tree. Nothing to restore."
+            exit 0
+          }
+          foreach ($config in $configs) {
+            nuget restore $config.FullName -PackagesDirectory packages -NonInteractive
+            if ($LASTEXITCODE -ne 0) { throw "nuget restore failed for $($config.FullName)." }
+          }
 
       # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
       - name: Build
@@ -191,7 +223,6 @@ jobs:
       # After the build, so that a compile error is reported as a compile error rather than as
       # forty linter findings about a file that does not parse.
       - name: Run clang-tidy
-        if: hashFiles('Build/RunClangTidy.py') != ''
         shell: pwsh
         run: python Build\RunClangTidy.py
 
@@ -225,11 +256,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install clang-format 18
-        if: hashFiles('Build/CheckFormat.py') != ''
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-format-18
 
+      # Here as well as on Windows: this is the job with the pinned clang-format, so it is where
+      # CheckFormat.py is tested against the release that decides.
+      - name: Test the checkers
+        run: python3 Build/TestCheckers.py
+
       - name: Check formatting
-        if: hashFiles('Build/CheckFormat.py') != ''
         run: python3 Build/CheckFormat.py --clang-format clang-format-18

@@ -25,7 +25,8 @@
 - [ ] Release built locally (CI does not build it — AGENTS.md §6)
 - [ ] Ran the executable (**required** if this touches rendering, input, audio or presentation)
 
-<!-- A checker that is not written yet is not a box to tick. Strike it and say so below. -->
+<!-- A checker with nothing to check still runs and still has to pass. If this PR changes a
+     checker, `python Build\TestCheckers.py` belongs on the list above, with a new test. -->
 
 ## Conformance
 

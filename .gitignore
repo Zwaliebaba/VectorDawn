@@ -11,14 +11,19 @@
 # <Lib>/Shader/*.hlsl in, <Lib>/CompiledShader/*.h out. Build output; the .vcxproj regenerates it.
 CompiledShader/
 
+# C++/WinRT projection headers, written into the project folder on every build (AGENTS.md §2).
+Generated Files/
+
 # MSBuild output and intermediates. x64 is the only platform (AGENTS.md §3); Debug/ and Release/
 # catch a build that wrote its output without the platform folder.
 x64/
 [Dd]ebug/
 [Rr]elease/
 
-# Restored packages and generated MSIX artifacts for this solution.
-VectorDawn/packages/
+# NuGet restores into packages/ beside the solution (AGENTS.md R14). Restored, never committed.
+/packages/
+
+# Generated MSIX artifacts for this solution.
 VectorDawn/AppPackages/
 VectorDawn/VectorDawn/AppPackages/
 
