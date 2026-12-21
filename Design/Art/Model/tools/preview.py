@@ -107,6 +107,10 @@ class Models:
     def __init__(self, path):
         self.body, self.weapon = [read_cmo(Path(path) / (name + ".cmo"))[0] for name in ("soldier", "rifle")]
 
+        animated = Path(path) / "rifle_animated.cmo"
+        if animated.exists():
+            self.weapon = read_cmo(animated)[0]
+
     def pose(self, clip, key, yaw, pitch, width, height, scale, center=(0, .93, 0)):
         groups = scene(self.body, self.weapon, clip, key, clip is not None)
         mats = self.body["materials"] + (self.weapon["materials"] if clip else [])
@@ -146,5 +150,12 @@ if __name__ == "__main__":
            [("RIFLE   /   PROFILE", model.rifle(-90, 2, 840, 320, 850)),
             ("RIFLE   /   THREE-QUARTER", model.rifle(-54, 19, 840, 320, 855))],
            [("WALK", pose("Walk", 1, 61)), ("RUN", pose("Run", 2, 77)),
-            ("REAR", pose("Idle", 0, -158)), ("AIM   /   REAR", model.pose("Aim", 0, -133, 7, 420, 540, 264, (0, .93, .195)))]],
+            ("REAR", pose("Idle", 0, -158)), ("AIM   /   REAR", model.pose("Aim", 0, -133, 7, 420, 540, 264, (0, .93, .195)))],
+           [("STRAFE LEFT", pose("StrafeLeft", 4, -12)), ("STRAFE RIGHT", pose("StrafeRight", 4, -12)),
+            ("HIT REACTION", pose("HitReaction", 5, -34)),
+            ("DEATH", model.pose("Death", 90, -64, 24, 420, 540, 186, (0, .35, -.72)))],
+           [("SHOOT   /   RECOIL", model.pose("Shoot", 5, -67, 6, 420, 540, 264, (0, .93, .32))),
+            ("RELOAD   /   RELEASE", pose("Reload", 27, -33)),
+            ("RELOAD   /   EXCHANGE", pose("Reload", 53, -33)),
+            ("RELOAD   /   INSERT", pose("Reload", 75, -33))]],
           d / "preview.png")

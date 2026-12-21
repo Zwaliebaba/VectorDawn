@@ -67,26 +67,84 @@ int main(int argc, char** argv)
     // numeric samples: clip, time -> sum of skinned positions, bbox, socket origin
     for (const Clip& c : S.clips)
     {
+        const bool loop = c.name != L"Death" && c.name != L"HitReaction"
+                       && c.name != L"Shoot" && c.name != L"Reload";
         const int N = 8;
         for (int i = 0; i <= N; ++i)
         {
             const float t = c.start + (c.end - c.start) * (i / float(N)) * 0.999f + (i % 2 ? 0.0131f : 0.f);
-            SamplePose(S, &c, t, true, loc); ComputeGlobals(S, loc, glob); ComputeSkinPalette(S, glob, pal);
+            SamplePose(S, &c, t, loop, loc); ComputeGlobals(S, loc, glob); ComputeSkinPalette(S, glob, pal);
             const auto p = Skin(S, pal);
             double sum[3] = {0, 0, 0}; float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
             for (size_t v = 0; v < p.size() / 3; ++v) for (int a = 0; a < 3; ++a) { sum[a] += p[v * 3 + a]; lo[a] = std::min(lo[a], p[v * 3 + a]); hi[a] = std::max(hi[a], p[v * 3 + a]); }
             printf("SAMPLE %s %.6f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f\n", narrow(c.name).c_str(), t, sum[0], sum[1], sum[2],
                 lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], glob[sock].m[3][0], glob[sock].m[3][1], glob[sock].m[3][2]);
         }
-        // loop closure: pose at end must equal pose at start
-        std::vector<Float4x4> a, b; SamplePose(S, &c, c.start, false, a); SamplePose(S, &c, c.end, false, b);
+        // Loops close at the first key. One-shots must clamp after the final key.
+        std::vector<Float4x4> a, b; SamplePose(S, &c, loop ? c.start : c.end + 1.f, false, a); SamplePose(S, &c, c.end, false, b);
         float d = 0; for (size_t i = 0; i < a.size(); ++i) for (int r = 0; r < 4; ++r) for (int k = 0; k < 4; ++k) d = std::max(d, std::fabs(a[i].m[r][k] - b[i].m[r][k]));
+        if (d > 1e-5f) return 1;
+        if (c.name == L"Death")
+        {
+            ComputeGlobals(S, b, glob);
+            const int head = FindBone(S, L"Head");
+            if (head < 0 || glob[head].m[3][1] > 0.4f) return 1;
+        }
         // largest per-key rotation step (degrees) as a continuity check
         float step = 0; for (const auto& tr : c.tracks) for (size_t i = 1; i < tr.size(); ++i) {
             float dot = std::fabs(tr[i].q[0] * tr[i-1].q[0] + tr[i].q[1] * tr[i-1].q[1] + tr[i].q[2] * tr[i-1].q[2] + tr[i].q[3] * tr[i-1].q[3]);
             step = std::max(step, 2.f * std::acos(std::min(dot, 1.f)) * 57.29578f); }
-        printf("CLIP %s start=%.4f end=%.4f keys=%zu loopdiff=%.2e maxstep=%.2fdeg\n", narrow(c.name).c_str(), c.start, c.end, c.keys.size(), d, step);
+        printf("CLIP %s start=%.4f end=%.4f keys=%zu endpoint-error=%.2e maxstep=%.2fdeg\n", narrow(c.name).c_str(), c.start, c.end, c.keys.size(), d, step);
     }
+    // Both actions blend back to Aim. During the exchange the magazine
+    // follows the left hand in the coordinate frame of the right socket.
+    const auto* aim = FindClip(S, L"Aim");
+    const auto* shoot = FindClip(S, L"Shoot");
+    const auto* reload = FindClip(S, L"Reload");
+    if (!aim || !shoot || !reload) return 1;
+    std::vector<Float4x4> ready;
+    SamplePose(S, aim, aim->start, false, ready);
+    for (const auto* action : {shoot, reload})
+    {
+        for (float time : {action->start, action->end})
+        {
+            SamplePose(S, action, time, false, loc);
+            for (size_t i = 0; i < ready.size(); ++i)
+                for (int r = 0; r < 4; ++r)
+                    for (int k = 0; k < 4; ++k)
+                        if (std::fabs(loc[i].m[r][k] - ready[i].m[r][k]) > 1e-5f) return 1;
+        }
+    }
+    const auto animated = Load(dir + "/rifle_animated.cmo");
+    const auto& weapon = animated.meshes.at(0);
+    const auto* exchange = FindClip(weapon, L"Reload");
+    const int magazine = FindBone(weapon, L"Magazine");
+    const int left = FindBone(S, L"L_HandSocket");
+    if (!exchange || magazine < 0 || left < 0 || sock < 0 || exchange->end != reload->end) return 1;
+    std::vector<Float4x4> weaponLocal, weaponGlobal;
+    float maxError = 0.f;
+    for (int tick = 108; tick <= 324; ++tick)
+    {
+        const float time = tick / 240.f;
+        SamplePose(S, reload, time, false, loc);
+        ComputeGlobals(S, loc, glob);
+        SamplePose(weapon, exchange, time, false, weaponLocal);
+        ComputeGlobals(weapon, weaponLocal, weaponGlobal);
+        const float grip[3] = {0.f, -.061f, .152f};
+        float weaponPoint[3], soldierPoint[3];
+        TransformPoint(grip, weaponGlobal[magazine], weaponPoint);
+        TransformPoint(weaponPoint, glob[sock], soldierPoint);
+        float squared = 0.f;
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            const float delta = soldierPoint[axis] - glob[left].m[3][axis];
+            squared += delta * delta;
+        }
+        maxError = std::max(maxError, std::sqrt(squared));
+    }
+    printf("RELOAD max magazine contact error %.4f mm\n", maxError * 1000.f);
+    if (maxError > .002f) return 1;
+
     // bind pose must reproduce the stored vertices
     SamplePose(S, nullptr, 0, false, loc); ComputeGlobals(S, loc, glob); ComputeSkinPalette(S, glob, pal);
     { const auto p = Skin(S, pal); float e = 0; for (size_t v = 0; v < p.size() / 3; ++v) for (int a = 0; a < 3; ++a) e = std::max(e, std::fabs(p[v * 3 + a] - S.vertexBuffers[0][v].position[a]));

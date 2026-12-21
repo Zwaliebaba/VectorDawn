@@ -83,7 +83,11 @@ def scene(soldier, rifle, clip=None, key=0, with_rifle=True):
     sets = tris_of(soldier, P, N)
     if with_rifle:
         s = next(i for i, b in enumerate(soldier["bones"]) if b["name"] == "R_HandSocket")
-        rv = rifle["vbs"][0]["p"].astype(np.float64); rn = rifle["vbs"][0]["n"].astype(np.float64)
+        if rifle["bones"] and any(c["name"] == clip for c in rifle["clips"]):
+            rv, rn = skinned(rifle, pose_globals(rifle, clip, key))
+        else:
+            rv = rifle["vbs"][0]["p"].astype(np.float64)
+            rn = rifle["vbs"][0]["n"].astype(np.float64)
         RP = (np.c_[rv, np.ones(len(rv))] @ g[s])[:, :3]
         sets += tris_of(rifle, RP, rn @ g[s][:3, :3])
     return sets
@@ -99,6 +103,11 @@ def sheet(cells, labels, cols, path, W=420, H=560):
 if __name__ == "__main__":
     d = sys.argv[1]; mode = sys.argv[2]
     S = read_cmo(f"{d}/soldier.cmo")[0]; R = read_cmo(f"{d}/rifle.cmo")[0]
+    if mode == "Reload":
+        from pathlib import Path
+        animated = Path(d) / "rifle_animated.cmo"
+        if animated.exists():
+            R = read_cmo(animated)[0]
     D = math.radians
     if mode == "bind":
         views = [("front", 0, 8), ("3/4", 35, 12), ("side", 90, 5), ("back", 180, 8)]
