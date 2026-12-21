@@ -4,6 +4,9 @@
     <Filter Include="Precompiled">
       <UniqueIdentifier>{90674e99-ed0b-50a4-bbaa-10bde16c8669}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Rendering">
+      <UniqueIdentifier>{6e3a9b25-8c4f-5d17-a2b6-4f0e7d1c9a38}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -11,6 +14,12 @@
     </ClInclude>
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
+    </ClCompile>
+    <ClInclude Include="ArenaMesh.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="ArenaMesh.cpp">
+      <Filter>Rendering</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
