@@ -891,6 +891,19 @@ class CompileArguments(CheckerTest):
     self.assertNotIn("/DNDEBUG", arguments)
     self.assertFalse([argument for argument in arguments if argument.startswith(("/W", "/w"))], arguments)
 
+  def test_a_restored_package_puts_its_headers_on_the_include_path(self) -> None:
+    tree = self.tree()
+    project = ProjectModel.load_project(tree.root, "Tests/EngineTests/EngineTests.vcxproj")
+    item = next(item for item in project.items_of("ClCompile") if item.path == "SuiteSmoke.cpp")
+    project.imports.append("..\\..\\packages\\Some.Package.1.2.3\\build\\native\\Some.Package.targets")
+    include = tree.root / "packages" / "Some.Package.1.2.3" / "build" / "native" / "include"
+
+    # Not restored: there is no folder to name, and naming one that does not exist would hide why a header is missing.
+    self.assertNotIn("/I" + str(include.resolve()), RunClangTidy.compile_arguments(tree.root, project, item))
+
+    include.mkdir(parents=True)
+    self.assertIn("/I" + str(include.resolve()), RunClangTidy.compile_arguments(tree.root, project, item))
+
   def test_every_translation_unit_is_found(self) -> None:
     tree = self.tree()
     units = RunClangTidy.translation_units(tree.root, ProjectModel.list_files(tree.root))
