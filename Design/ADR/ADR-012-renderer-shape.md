@@ -12,7 +12,7 @@ This is the smallest shape that draws that, written down so that the next thing 
 
 **The window**
 
-- One window, `Neuron::Window`. **The game starts borderless over the whole primary monitor**, at the monitor's own resolution. This was the owner's call on 2026-12-21, after the first run in a framed window. A framed, resizable window is the other style the class offers, and nothing switches between the two while the program runs.
+- One window, `Neuron::Window`. **The game starts borderless over the whole primary monitor**, at the monitor's own resolution. This was the owner's call on 2026-12-21, after the first run in a framed window. A framed, resizable window is the other style, and **F11 goes between the two** while the program runs, so that a debugger on the same monitor can be reached.
 - There is no exclusive full screen, and Alt+Enter is switched off. A borderless window that covers a monitor gets the same direct path to the display from the flip-model swap chain.
 - The window carries the input a free camera needs: which keys are held, and how far the mouse moved while the right button was down. The playable loop brings real input and decides its own shape.
 
@@ -50,7 +50,7 @@ Nothing that cannot be reopened by a later ADR. What is not there today, and wou
 - Text, and so any HUD that needs it.
 - Multisampling, or any other antialiasing. Faceted geometry will show stair-stepped edges.
 - A render resolution different from the window's, HDR output, exclusive full screen, and presenting without waiting for the vertical blank.
-- A choice of monitor, and switching between borderless and framed while running.
+- A choice of the monitor the game starts on.
 - Recording on more than one thread.
 
 ## What it leaves open

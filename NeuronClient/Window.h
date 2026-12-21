@@ -17,7 +17,7 @@ class Window
 public:
   enum class Style : std::uint8_t
   {
-    Borderless, // no frame, covering the primary monitor, taskbar included
+    Borderless, // no frame, covering a whole monitor, taskbar included
     Framed      // the system's frame, resizable, at the size the description asks for
   };
 
@@ -71,6 +71,15 @@ public:
   /// The mouse movement gathered since the last call, which this call resets.
   [[nodiscard]] MouseDelta TakeMouseDelta() noexcept;
 
+  [[nodiscard]] Style CurrentStyle() const noexcept
+  {
+    return m_style;
+  }
+
+  /// Change between borderless and framed while running. A borderless window covers the monitor it is
+  /// mostly on, and a framed one goes back to where it last was.
+  void SetStyle(Style _style);
+
   /// Ask the window to close, as its close button does.
   void Close() noexcept;
 
@@ -81,6 +90,8 @@ private:
   [[nodiscard]] LRESULT OnMessage(UINT _message, WPARAM _wParam, LPARAM _lParam);
 
   HWND m_handle = nullptr;
+  Style m_style = Style::Borderless;
+  RECT m_framedBounds{}; // where the framed window is, or was before it went borderless
   std::uint32_t m_widthPixels = 0;
   std::uint32_t m_heightPixels = 0;
   std::array<bool, KEY_COUNT> m_keyDown{};
