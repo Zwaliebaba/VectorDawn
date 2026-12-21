@@ -139,6 +139,8 @@ How skills are acquired (spending earned experience, training over time, or lear
 
 ## 6. What the concept art commits us to
 
+![First environment concept](Art/EnvironmentConcept01.png)
+
 The first environment concept shows a faceted low-poly base with green emissive trim, small blocky soldiers, a wireframe hologram in a light beam, aircraft overhead and red-lit towers on a nearby ridge. If that is the direction, it has consequences for gameplay. All are *Proposed*.
 
 - **Emissive colour means ownership.** Trim lights show who holds a structure or territory, readable from a distance. In the concept, the hostile towers are identifiable by colour alone.
