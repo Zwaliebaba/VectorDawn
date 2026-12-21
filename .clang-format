@@ -5,10 +5,9 @@
 # or an over-long line, and clang-format cannot see that a parameter is missing its `_`. Asking
 # either to do the other's job is how a repository ends up with neither.
 #
-# The values are carried over from the sibling repositories Outpost.Warzone, where they were
-# measured against ~223,000 lines, and Nomad-Commander, so that code moves between the trees
-# without reflowing. Unlike Outpost.Warzone, this tree is greenfield: format everything you
-# write, and a whole-tree run should be a no-op rather than an unreviewable rewrite.
+# The values are shared with the sibling repositories (AGENTS.md, "Where these rules come from"),
+# so that code moves between the trees without reflowing. This tree is greenfield: format
+# everything you write, and a whole-tree run should be a no-op rather than an unreviewable rewrite.
 #
 # ── Status: CI gates on this, over the whole tree ──────────────────────────────────────────
 #
@@ -24,6 +23,7 @@
 # at VC\Tools\Llvm\x64\bin, and 22 breaks a long call argument list in a different place than 18
 # does. CheckFormat.py prints the version it used and says so when it is not the pinned one; the
 # Linux job is the answer that counts.
+#
 # Keep ColumnLimit and IndentWidth in step with /.editorconfig; if you change one, change the other
 # in the same commit or they start lying to each other.
 #

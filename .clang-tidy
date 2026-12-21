@@ -1,8 +1,8 @@
 # AGENTS.md §1 — naming and semantics, machine-readable. This file is the single source of truth
 # for the option values; AGENTS.md states the rules in prose and does not repeat the settings.
 #
-# The values below are carried over from the sibling repositories Outpost.Warzone and
-# Nomad-Commander, so that engine code moves between the trees without a rename pass.
+# The values are shared with the sibling repositories (AGENTS.md, "Where these rules come from"),
+# so that engine code moves between the trees without a rename pass.
 #
 # This file owns IDENTIFIERS and semantics. /.clang-format owns whitespace, and the two never
 # overlap: clang-tidy has no check that reports a wrong brace position or an over-long line, and
@@ -37,16 +37,13 @@
 # .github/workflows/build.yml, installed from pip so that the same binary is available on any
 # machine. "Clean" is always clean *under something*, and that something now has a number.
 #
-# It is pinned because in the sibling tree it flapped: the runner image moved to LLVM 20, which
-# reports two things 22 does not -- a bit-flag enum whose OR-ed value names no enumerator, and a
-# std::unique_ptr inside an aggregate returned by value. Both are correct code. The same run also
-# found a real defect, a decoder casting zero into an enum with no zero, and that one was fixed
-# rather than pinned away. The lesson travels even though the incident does not: a version change
-# must not be able to turn main red on its own.
+# The number, and the incident that explains it, live beside `CLANG_TIDY_VERSION` and nowhere
+# else, so there is one place to bump. The rule it stands for: a version change must not be able
+# to turn main red on its own.
 #
 # To run exactly what CI runs:
 #
-#   python -m pip install clang-tidy==22.1.8
+#   python -m pip install clang-tidy==<CLANG_TIDY_VERSION>
 #   python Build/RunClangTidy.py
 
 # Four rules of AGENTS.md §1 this file cannot express — R2's banned type affixes, R7's file naming
@@ -75,14 +72,14 @@ Checks: >
 # load-bearing — a snapshot record is the size the wire says it is — and reordering fields to save
 # padding is exactly the change this repository must not make casually.
 #
-# `-bugprone-narrowing-conversions` is off because quantisation is pervasive and deliberate:
-# world units to lattice steps, angles to fixed-point turns, 64-bit quantities to a 32-bit wire
-# field, float to the integer wire types. It would fire on most of the serialization layer, where
+# `-bugprone-narrowing-conversions` is off because quantisation is deliberate wherever a value
+# meets the wire: positions and angles to fixed-point fields, 64-bit quantities to a 32-bit wire
+# field, float to the integer wire types. It would fire on most of a serialization layer, where
 # the narrowing IS the design.
 #
 # `-performance-enum-size` is off for the same reason as the padding check: it asks a closed
-# taxonomy to shrink to the smallest type its current enumerators happen to fit in. Every such
-# taxonomy in this tree is a wire value first and a C++ type second, so "no enumerator needs that
+# taxonomy to shrink to the smallest type its current enumerators happen to fit in. A taxonomy
+# that crosses the wire is a wire value first and a C++ type second, so "no enumerator needs that
 # many bits yet" is an argument for renumbering a protocol, which is the change this repository
 # must not make casually.
 #
