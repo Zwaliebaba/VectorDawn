@@ -22,6 +22,8 @@ Everything in this table is **Decided**.
 | Orders | Generated from templates, in four kinds: Clear, Hold, Recover and Hunt |
 | Enemies | NPC soldiers, and misprints: failed, corrupted prints that belong to neither side |
 | PvP in the first build | Emergent. Friendly fire is on, and no PvP mode is built |
+| Support in the first build | The first build includes a support module, so that group fights are tested with one |
+| Group fights | The arena has a go or no-go test of its own for a focused group fight (section 11) |
 | Saves in the first build | Wipeable saves in simple files on the server. No accounts and no database yet |
 | The arena's fate | It lives on as a proving ground in secured land, where fights cost nothing |
 
@@ -103,11 +105,11 @@ Against a reference weapon that deals 60 damage a second at perfect accuracy, th
 | Light frame | 3.6 s | 3.5 s | 3.2 s |
 | Heavy frame | 5.2 s | 4.8 s | 4.2 s |
 
-The last column includes half a second to switch weapons. All but one case fall inside the decided band, and using the right weapon on each layer is rewarded. These are times at perfect accuracy; a real duel will take about twice as long. Five players focusing one heavy frame kill it in under a second, which is the case the band is tuned for.
+The last column includes half a second to switch weapons. All but one case fall inside the decided band, and using the right weapon on each layer is rewarded. These are times at perfect accuracy; a real duel will take about twice as long. Five players focusing one heavy frame kill it in about 0.75 seconds on paper. No slow repair matters in that time, so support in a group fight has to work in the moment (section 5), and the arena tests that case directly (section 11).
 
 ## 5. Modules
 
-A frame has three module slots. Modules are where a build gets its role. The first release has about ten. *Decided, as a ceiling.* Eight are proposed, and the last two are left open until these have been played.
+A frame has three module slots. Modules are where a build gets its role. The first release has about ten. *Decided, as a ceiling.* Nine are proposed, and the last one is left open until these have been played.
 
 | Module | Kind | What it does |
 |---|---|---|
@@ -115,6 +117,7 @@ A frame has three module slots. Modules are where a build gets its role. The fir
 | Jump jet | Mobility | A vertical burst |
 | Overcharge | Defense | Restores part of the shield at once, on a long cooldown |
 | Barrier | Defense | Prints a piece of cover on the spot that lasts a short time |
+| Ward | Support | Throws a second shield around one ally for a few seconds. It absorbs a fixed amount of damage and then breaks |
 | Mender | Support | Slowly restores an ally's plating while the user holds the beam on them |
 | Scanner | Intel | Briefly reveals everyone within a radius, through walls |
 | Drain | Disruption | Saps a target's energy, so they cannot dash, jump or overcharge |
@@ -124,13 +127,15 @@ Three rules apply to every module. *Proposed.*
 
 - **No hard crowd control.** Nothing stuns, roots or silences. Drain is the answer to an enemy who keeps escaping: it takes away their tricks without taking away their control.
 - **Every use is visible.** A module flares when it fires, so an opponent can read it and respond.
-- **Friendly fire applies.** A barrier blocks allied shots, and a drain can hit an ally.
+- **Friendly fire applies.** A barrier blocks allied shots, a drain can hit an ally, and a ward can land on the wrong target.
+
+**Support works in the moment.** *Proposed.* A focused target dies faster than any slow repair can matter (section 4), so the module that decides a group fight is the ward. It gives about 150 points of extra shield for up to three seconds, costs 60 energy, and has a cooldown of about fifteen seconds. It has to be aimed at the ally, and it flares like every other module. Because it is a shield, bolts strip it faster than slugs. On paper it takes a focused heavy frame from 0.75 seconds to about 1.15; in a real fight that is the second in which a player reaches cover. It prevents damage and undoes none, so damage to plating still sticks.
 
 ## 6. The loadout is the class
 
 A frame carries two weapons, three modules and one consumable, which is six inputs in a fight. Each item costs part of the frame's power budget, and heavier items cost more. A loadout is changed at a fabricator, not in the field. *Proposed.*
 
-Roles emerge from combinations rather than from a class list. A light frame with a pulse rifle, a scatter caster, a dash, a jump jet and a drain is a skirmisher. A heavy frame with an autorifle, a marksman rifle, a barrier, an overcharge and a scanner is an anchor. Swap the scanner for a mender and it is the group's support.
+Roles emerge from combinations rather than from a class list. A light frame with a pulse rifle, a scatter caster, a dash, a jump jet and a drain is a skirmisher. A heavy frame with an autorifle, a marksman rifle, a barrier, an overcharge and a scanner is an anchor. Swap the scanner for a ward and it is the group's support.
 
 No specialization changes how a character fights. A combat role is always a loadout and never a permanent choice. *Decided, in the foundation.*
 
@@ -216,13 +221,13 @@ The arena is the first build. *Decided.* It is a district of Tessel rather than 
 
 ### What the first build contains
 
-*Proposed.* It is a subset of the first-release cut.
+*Proposed.* It is a subset of the first-release cut. That a support module is in it is *Decided*; that the module is the ward is *Proposed*.
 
 | Area | In the first build |
 |---|---|
 | Frames | Both |
 | Weapons | All four families, at the issue tier only |
-| Modules | Six of the eight: dash, jump jet, overcharge, barrier, scanner and drain |
+| Modules | Seven of the nine: dash, jump jet, overcharge, barrier, ward, scanner and drain |
 | Enemies | All five proposed types |
 | Orders | All four kinds |
 | Progression | XP spent on a first handful of skills; money spent at the quartermaster |
@@ -240,6 +245,7 @@ The arena is the go or no-go test for the project. *Proposed.* It passes when th
 4. **The server keeps its pace.** Thirty steps a second with sixteen players and about sixty NPCs, with enough headroom on one processor core to project to 200 players.
 5. **The order loop holds an evening.** A tester plays several orders in a row by choice.
 6. **Player against player is fair.** Because there is no PvP mode, each milestone includes a scheduled session in which two parties contest the same orders.
+7. **A focused group fight leaves time to act.** That this is tested is *Decided*. Each milestone includes a scheduled fight of five against five. It passes when a player focused by the whole enemy party usually lives long enough for a ward or a barrier to be used, and when bringing a support player is a real choice: parties win with one and without one. The starting measure is that a ward thrown in reaction lands before the target dies in more than half of the cases. On paper the margin is thin: at half accuracy an unsupported light frame lasts about 1.1 seconds under the fire of five, and a heavy frame about 1.5. The fight takes ten players, so it runs in the public playtests; between them the team rehearses it against a squad of five NPC soldiers, which use the same weapons and damage rules. If the test fails, the decided time to kill is reopened with the measurements in hand, and not before.
 
 ### What it becomes
 
@@ -251,6 +257,7 @@ In the finished game the arena is the proving ground in secured land. *Decided.*
 |---|---|---|
 | Fairness between players is proven late | A PvE-first build postpones the riskiest test in the project | NPCs and players share one hit test; friendly fire is on from day one; a contested-order session at every milestone |
 | Fights that never finish | A long time to kill plus burst mobility lets a losing player escape | Plating does not regenerate, kinetic finishing fire is instant, and Drain removes the escape |
+| Focus fire outruns support | Five attackers kill a heavy frame in under a second on paper, before a supporter can act | The ward works in the moment; a fight of five against five at every milestone; the time to kill is reopened on measurements, not on paper |
 | NPC behavior costs more than expected | Soldiers that shoot back and use cover are the expensive kind of AI | Soldiers reuse player parts and need five behaviors; misprints are cheap |
 | A long time to kill feels spongy | Shooting without visible effect is dull | Strong feedback at every stage: a flash when a shield breaks, sparks on plating |
 | Third-person peeking | The camera sees what the character cannot | Line of sight belongs to the character |
@@ -260,9 +267,9 @@ In the finished game the arena is the proving ground in secured land. *Decided.*
 ## 13. Open questions
 
 1. **Protecting the hub.** Friendly fire is always on, and the foundation proposes that secured land allows consensual duels only. Both cannot hold as written. The recommendation is that weapons are locked inside a fabricator hall and nowhere else: everywhere outside it shots land, and the law responds. The security bands in the foundation are revisited in the death and law documents with this in mind.
-2. **A downed state.** Whether a character whose plating reaches zero dies at once or can be revived. It belongs to the death document, and it decides how much the Mender matters.
+2. **A downed state.** Whether a character whose plating reaches zero dies at once or can be revived. It belongs to the death document, and it decides how much the Mender matters. It also decides whether the Mender stays as it is: a module that restores plating works against the rule that damage to plating sticks.
 3. **What NPC soldiers drop.** They carry the same kit as players. The recommendation is salvage, not usable gear, so that fabrication stays the source of equipment. It belongs to the economy document.
-4. **The last two modules and the sixth NPC type.** Left open until the first set has been played.
+4. **The last module and the sixth NPC type.** Left open until the first set has been played.
 
 These are tuning values rather than owner decisions, and are set from playtests: every number in sections 3 and 4, the size of a party, and the number of NPCs the arena runs.
 
