@@ -1,0 +1,64 @@
+#include "pch.h"
+
+#include "Vitals.h"
+
+#include <algorithm>
+
+namespace Game
+{
+
+DamageResult ApplyDamage(Vitals& _vitals, DamageType _type, float _points, bool _toHead) noexcept
+{
+  DamageResult result;
+  if (!IsAlive(_vitals) || _points <= 0.0f)
+  {
+    return result;
+  }
+  _vitals.ticksSinceHit = 0;
+
+  const float shieldScale = _type == DamageType::Energy ? FAVORED_LAYER_SCALE : OTHER_LAYER_SCALE;
+  const float platingScale =
+    (_type == DamageType::Kinetic ? FAVORED_LAYER_SCALE : OTHER_LAYER_SCALE) * (_toHead ? HEAD_PLATING_SCALE : 1.0f);
+
+  float pointsLeft = _points;
+  if (_vitals.shieldPoints > 0.0f)
+  {
+    result.shieldPoints = std::min(_vitals.shieldPoints, pointsLeft * shieldScale);
+    _vitals.shieldPoints -= result.shieldPoints;
+    pointsLeft -= result.shieldPoints / shieldScale;
+    if (_vitals.shieldPoints <= 0.0f)
+    {
+      _vitals.shieldPoints = 0.0f;
+      result.shieldBroke = true;
+    }
+  }
+
+  if (pointsLeft > 0.0f)
+  {
+    result.platingPoints = std::min(_vitals.platingPoints, pointsLeft * platingScale);
+    _vitals.platingPoints -= result.platingPoints;
+    if (_vitals.platingPoints <= 0.0f)
+    {
+      _vitals.platingPoints = 0.0f;
+      result.killed = true;
+    }
+  }
+  return result;
+}
+
+void StepVitals(Vitals& _vitals) noexcept
+{
+  if (!IsAlive(_vitals))
+  {
+    return;
+  }
+  if (_vitals.ticksSinceHit < SHIELD_REFILL_DELAY_TICKS)
+  {
+    ++_vitals.ticksSinceHit;
+    return;
+  }
+  _vitals.shieldPoints =
+    std::min(_vitals.shieldPoints + LIGHT_SHIELD_POINTS / static_cast<float>(SHIELD_REFILL_TICKS), LIGHT_SHIELD_POINTS);
+}
+
+} // namespace Game

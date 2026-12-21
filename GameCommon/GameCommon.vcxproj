@@ -78,11 +78,22 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="Arena.h" />
+    <ClInclude Include="Box.h" />
+    <ClInclude Include="Heightfield.h" />
+    <ClInclude Include="Motion.h" />
+    <ClInclude Include="Tuning.h" />
+    <ClInclude Include="Vitals.h" />
+    <ClInclude Include="Weapon.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="Arena.cpp" />
+    <ClCompile Include="Heightfield.cpp" />
+    <ClCompile Include="Motion.cpp" />
+    <ClCompile Include="Vitals.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">
