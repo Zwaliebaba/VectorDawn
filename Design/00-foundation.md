@@ -44,6 +44,7 @@ Everything in this table is **Decided**.
 | Player vehicles | None at launch |
 | Business model | Buy-to-play: one purchase, and nothing is sold that competes with earned prestige cosmetics |
 | Characters | One character per account per world |
+| Lasting marks | A fabricated item carries its maker's mark, and each territory keeps a permanent record of who held it (sections 5.3 and 5.4) |
 | Worlds | One capped world per region, with a queue when it is full. The first world is hosted in Europe |
 
 ## 3. What the decisions force
@@ -129,6 +130,8 @@ Friendly fire is always on (*Decided*, in [combat and the arena](02-combat-and-a
 
 **Dawn cycles.** *Decided.* Territory control at low population tends to end with one guild owning the map and everyone else leaving. So the world runs in campaigns of eight weeks, each called a Dawn, with a week of Dusk between them. A Dawn is won by a side — the Canon, the Apocrypha or the independents — on points for territory held, with later weeks counting more, and guilds are ranked inside that result. Winning gives prestige only. When the next Dawn opens, territory ownership and structures reset, and each territory's resource specialty, production bonus and NPC garrison are reshuffled. Characters, skills and blueprints persist; of everything else, one fixed-size vault and one capped purse cross. A Dawn is also the natural moment to add a territory, which lets a small team grow the island in steps. The full specification is [the Dawn cycle](01-dawn-cycle.md).
 
+**The island remembers who held it.** *Decided.* Each territory keeps a permanent record of its holders, Dawn by Dawn. Ownership resets and the record does not. It gives nothing but the name on it.
+
 **Few contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. The first release has five or six, growing to about ten (section 7). Each has one capture objective, one resource specialty and one production bonus; the last two are reshuffled every Dawn. *Proposed.*
 
 **Guild alignment carries a real trade.** A guild holds territory under a Canon charter, as an Apocrypha cell, or independently. Chartered and cell guilds receive an NPC garrison and pay a tithe. Independents get nothing and owe nothing. *Proposed.*
@@ -148,6 +151,8 @@ Degradation and full loot are two sinks on the same gear, and stacked naively th
 **One condition track, two ways to spend it.** Every item has a condition value. Use wears it slowly. Repair restores it but lowers the maximum, so every item eventually dies. Death in secured or patrolled land takes a chunk of condition. Death in contested land destroys a share of what you dropped outright; the reference point is EVE Online, which destroys roughly half. Wear is the sink for players who do not die, and destruction is the sink for players who do. *Proposed.*
 
 **Chassis plus parts.** A blueprint defines a chassis with part slots. A rifle might have barrel, receiver, magazine and optic. Parts are standardized, tradeable commodities, and customization happens at assembly within the chassis's fitting limits. This gives real variety while keeping the market small. *Proposed.*
+
+**Maker's marks.** *Decided.* An assembled item carries the name of the character that fabricated it for as long as the item exists: through trade, theft and loot. A mark gives no bonus. It is how a fabricator becomes known, and with one character per account a name is worth keeping clean. *Proposed:* parts, ammunition and raw materials stay unmarked, so that they remain interchangeable and the market stays small.
 
 **Blueprint originals and limited copies.** Originals are rare, researchable and improvable. Copies have a fixed number of runs and are a crafter's product in their own right. *Proposed, and deferred until after the first release.*
 
@@ -247,8 +252,8 @@ No owner decision is open at this level. Open questions now live in the system d
 
 1. **Death, loot and condition.** The three security bands in detail, how secured land protects players while friendly fire is on, whether there is a downed state, and the single condition track.
 2. **The land.** The wilderness between the settlements: what it is, the sites the system places and moves, salvage, what misprints leave behind, and what a player does there without an order. That this document exists, and that it comes before fabrication, is *Decided*.
-3. **Fabrication and the economy.** Chassis and parts, the specializations, the markets, the floor and ceiling prices, the purse, and what NPCs drop.
-4. **Territory and law.** Capture, vulnerability windows, upkeep and the holder's rules.
+3. **Fabrication and the economy.** Chassis and parts, the specializations, the markets, the floor and ceiling prices, the purse, maker's marks, and what NPCs drop.
+4. **Territory and law.** Capture, vulnerability windows, upkeep, the holder's rules and the record of holders.
 5. **Standing and the NPC war.** Reputation, contribution, the Apocrypha as an issuer of orders, garrisons, patrols, convoys and raids.
 
 ## 10. References

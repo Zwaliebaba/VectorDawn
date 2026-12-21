@@ -23,6 +23,8 @@ Everything in this table is **Decided**.
 | Standing | Two layers: a slow, permanent reputation that opens licences and access, and a per-Dawn contribution record that resets and decides which side's victory a character shares in |
 | Characters | One character per account per world. The vault and the purse belong to it, and the vault cannot be enlarged |
 | Guilds | A guild persists as an organization. Its storage does not cross |
+| Territory record | Each territory keeps a permanent record of who held it, Dawn by Dawn |
+| Maker's marks | A fabricated item carries its maker's mark, and the mark crosses with the item |
 | Wanted status | Every wanted status is cleared when a Dawn opens |
 | Contribution | Counted flat across the Dawn, without the rising weight |
 | Dusk rules | Territory can still be captured and held during Dusk. Nothing scores |
@@ -34,7 +36,7 @@ Dawns exist because territory control at 50–200 players tends to end with one 
 
 **Nothing that wins fights crosses a Dawn in bulk.** *Proposed as the governing rule.*
 
-What crosses is the character, its patterns, one vault, one purse and its prestige. Skills cross, but they sit on a flat power curve. Blueprints cross, but a blueprint still needs material and time to become gear. Territory, structures, stockpiles and war chests do not cross. Knowledge of the island crosses too, and the reshuffle is there to keep that from becoming a script.
+What crosses is the character, its patterns, one vault, one purse and its prestige. A name crosses as well: on the items a character made, and on the ground a guild held. Neither wins a fight. Skills cross, but they sit on a flat power curve. Blueprints cross, but a blueprint still needs material and time to become gear. Territory, structures, stockpiles and war chests do not cross. Knowledge of the island crosses too, and the reshuffle is there to keep that from becoming a script.
 
 ## 3. The calendar
 
@@ -89,6 +91,7 @@ The side with the most points wins the Dawn. The independents are rivals rather 
 | One capped purse | Currency above the cap |
 | Permanent reputation | The per-Dawn contribution record |
 | Prestige, cosmetics and the record of past Dawns | Wanted statuses |
+| Each territory's record of holders, and the maker's mark on every item in the vault | |
 
 Everything in this table is *Decided*.
 
@@ -102,7 +105,13 @@ Everything in this table is *Decided*.
 
 **Guilds.** A guild persists as an organization, with its name, members and ranking history. Its holdings and its storage do not. *Decided.*
 
+**The record.** *Decided.* Each territory keeps a permanent record of who held it in every Dawn. *Proposed:* for each Dawn it names the holder that scored the most points from the territory, and it can be read at the territory's capture objective and in the capital. It is the guilds' monument, and like every reward here it gives no power.
+
+**Maker's marks.** *Decided.* An item that crosses in a vault keeps the mark of the character that fabricated it.
+
 **Open orders.** Market orders, production queues and contracts are closed when the next Dawn opens. Goods return to their owner and count against the vault like anything else. *Proposed.*
+
+**What a veteran has after ten Dawns.** Nothing new is decided here; it is the table above seen from one character. Skills and a specialization. Blueprints. A reputation with both orders. A vault, a purse, and cosmetics and titles that can only have been earned. A guild with a ranking history. A name on equipment that is still in use, and on ground that has changed hands many times since. And knowledge of an island whose geography stays while its values move. What it does not have is an advantage in the first fight of the next Dawn.
 
 ## 7. Dusk
 
