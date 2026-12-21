@@ -1,5 +1,5 @@
 #pragma once
-#include <windows.h>
+#include "WindowsHeader.h"
 #include <unknwn.h>
 #include <restrictederrorinfo.h>
 #include <hstring.h>

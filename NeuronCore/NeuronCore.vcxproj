@@ -78,6 +78,7 @@
   <ItemGroup>
     <ClInclude Include="pch.h" />
     <ClInclude Include="Vec3.h" />
+    <ClInclude Include="WindowsHeader.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">

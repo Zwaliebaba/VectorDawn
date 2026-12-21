@@ -7,6 +7,9 @@
     <Filter Include="Math">
       <UniqueIdentifier>{812ad6bf-2d7a-5540-8c6b-129d2af96b82}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Platform">
+      <UniqueIdentifier>{5d0c2a7e-91b4-5c3f-a6e8-2f7b4d9c1e03}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -17,6 +20,9 @@
     </ClCompile>
     <ClInclude Include="Vec3.h">
       <Filter>Math</Filter>
+    </ClInclude>
+    <ClInclude Include="WindowsHeader.h">
+      <Filter>Platform</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
