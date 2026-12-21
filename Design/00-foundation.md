@@ -1,6 +1,6 @@
 # Vector:Dawn — Design Foundation
 
-This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; the first is [the Dawn cycle](01-dawn-cycle.md).
+This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md) and [combat and the arena](02-combat-and-arena.md).
 
 This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under [`Design/ADR/`](ADR/).
 
@@ -30,7 +30,8 @@ Everything in this table is **Decided**.
 | Population | Must already be fun at 50–200 concurrent players per world |
 | Technology | Custom C++ / DirectX 12 engine, Windows-native client |
 | Server platform | Windows x64, on the client's toolchain and rules. Each exception to the no-third-party rule is its own engineering decision record ([ADR-001](ADR/ADR-001-server-platform.md)) |
-| Combat model | True aim: shots go where the crosshair points, validated by the server |
+| Combat model | True aim: shots go where the crosshair points, validated by the server. Grounded movement with burst mobility from modules, 3–5 seconds to kill, a shield over plating, two damage types, friendly fire always on, mouse and keyboard only ([combat and the arena](02-combat-and-arena.md)) |
+| First build | A PvE proving ground: orders against NPC soldiers and misprints, paid in XP and money |
 | Art direction | Stylized low-poly with emissive accents, as in the first environment concept (section 6) |
 | Fiction | Everything is a print. A vector is the stored pattern a person or object is rebuilt from (section 5.1) |
 | Names | The island is Tessel. The regime is the Canon. The resistance is the Apocrypha |
@@ -88,6 +89,7 @@ This one idea explains most of the mechanics:
 | The Canon | The regime. It owns the Archive and every licensed fabricator, and only canonical patterns may be printed |
 | The Apocrypha | The resistance: what was left out of the canon. It runs unlicensed fabricators from stolen Archive shards |
 | Criminals | Forge, steal and fence vectors |
+| Misprints | Prints that came out wrong. They roam Tessel and belong to neither side |
 | The art style | The faceted low-poly look is the resolution the fabricators print at |
 | "Dawn" | The name of each campaign cycle (see 5.3) |
 
@@ -104,6 +106,8 @@ The brief's model of contested territory balanced by guarded high-security zones
 | Secured (capital and surroundings) | Consensual duels only | Keep everything; gear takes a condition hit |
 | Patrolled (middle ring) | Allowed, but a crime under local law; guards respond with a delay | Drop carried cargo, keep equipped gear |
 | Contested (outer territories) | Set by whoever holds the territory | Drop everything; a share is destroyed, the rest is lootable |
+
+Friendly fire is always on (*Decided*, in [combat and the arena](02-combat-and-arena.md)), so "consensual duels only" cannot mean that shots do no damage in secured land. How the secured band protects players is Open, and is settled in the death and law documents.
 
 **Faction is standing, not a creation choice.** *Decided.* Three hard factions split 150 players into groups too small to function, and players drift to the winning side. Standing with the Canon and the Apocrypha is earned by acts and can change. It has two layers: a slow, permanent reputation that opens licences and access, and a contribution record that starts empty every Dawn and decides which side's victory a character shares in.
 
@@ -149,12 +153,7 @@ Degradation and full loot are two sinks on the same gear, and stacked naively th
 
 **About twenty skills at the first release, growing to forty.** Skills unlock equipment and give modest efficiency bonuses, capped near 15%. Progression buys breadth of options, not vertical power. One hundred skills is a destination for the live game. Skills are never lost on death. *Proposed.*
 
-**Combat shape.** *Proposed.*
-
-- Third-person over the shoulder, truly aimed, server-authoritative with lag compensation.
-- Time to kill of 3–5 seconds between equally geared players. A regenerating shield sits over plating that needs consumables to repair. This gives room for skill, tolerates latency and avoids instant deaths that feel unfair when loot is at stake.
-- Six inputs in a fight: two weapons, three modules, one consumable. No hotbars of thirty abilities.
-- Hard crowd control such as stuns and roots is avoided, because losing control in an aimed shooter with full loot is not fun.
+**Combat shape.** Specified in [combat and the arena](02-combat-and-arena.md). *Decided:* third person and truly aimed; 3–5 seconds to kill; a regenerating shield over plating that needs consumables to repair; two damage types; grounded movement with burst mobility from modules; friendly fire always on. *Proposed:* six inputs in a fight (two weapons, three modules, one consumable), and no hard crowd control such as stuns and roots.
 
 ## 6. What the concept art commits us to
 
@@ -191,8 +190,8 @@ The team is two to three people. The scope first drafted for this document was n
 
 **Build order.** *Proposed.* Each step is playable on its own, and public playtests start at the first one, because population and feedback are the scarcest resources.
 
-1. **Arena.** Sixteen players, one map, a dedicated server, nothing persistent. It proves true aim, the netcode and the feel of power armor. If this is not fun, nothing after it matters.
-2. **Loop.** Persistent characters, the three security bands on a first slice of Tessel, the death and loot rules, and issue gear from the quartermaster.
+1. **Arena.** *Decided.* A PvE proving ground: up to sixteen players on one small map complete orders against NPC soldiers and misprints for XP and money. Friendly fire is on, so players can fight each other, but no PvP mode is built. Saves are simple files that can be wiped. It proves true aim, the netcode, the feel of power armor and the order loop, and the team can play it alone, which a PvP arena would not allow. If this is not fun, nothing after it matters.
+2. **Loop.** Accounts and real persistence, the three security bands on a first slice of Tessel, and the death and loot rules.
 3. **Economy.** Fabrication with chassis and parts, the markets, and the floor and ceiling prices.
 4. **Territory.** Capture objectives, holder rules, garrisons and patrols, and the first Dawn.
 
@@ -202,6 +201,7 @@ The team is two to three people. The scope first drafted for this document was n
 |---|---|---|
 | Custom engine plus MMO plus a team of two or three | The largest single threat to shipping. Years can go into technology before anyone knows whether the game is fun. | The build order in section 7: prove the combat loop in an arena first, and keep every step playable. The first-release cut. Each Dawn adds content instead of the launch carrying all of it. |
 | Key-person dependency | With two or three people, one departure can end the project | Decisions are written down here and as ADRs; no subsystem is understood by one person only |
+| Fairness between players is proven late | The first build is PvE, so the riskiest test in the project waits | NPCs and players share one hit test, friendly fire is on from day one, and every milestone includes a session in which two parties contest the same orders |
 | Empty-world spiral | The failure mode of the whole genre | Pillar zero |
 | Cheating | Aimbots and wallhacks are profitable under full loot | Server authority, visibility filtering, anti-cheat from the first milestone; under buy-to-play a banned account costs a new purchase |
 | Snowballing dominance | One guild owns the map and the rest leave | Dawn cycles in which nothing that wins fights crosses in bulk; growing upkeep; vulnerability windows |
@@ -215,13 +215,12 @@ The team is two to three people. The scope first drafted for this document was n
 
 ## 9. Open decisions
 
-No owner decision is open at this level. The next ones will come out of the system documents, which are *Proposed* in the order the build needs them (section 7):
+No owner decision is open at this level. Open questions now live in the system documents; [combat and the arena](02-combat-and-arena.md) lists four in its section 13. The remaining system documents are *Proposed* in the order the build needs them (section 7):
 
-1. **Combat and the arena.** Weapons, frames, modules, movement and time to kill. The arena is the first thing built, so this document comes first.
-2. **Death, loot and condition.** The three security bands in detail, and the single condition track.
-3. **Fabrication and the economy.** Chassis and parts, the markets, the floor and ceiling prices, and the purse.
-4. **Territory and law.** Capture, vulnerability windows, upkeep and the holder's rules.
-5. **Standing and the NPC war.** Reputation, contribution, garrisons, patrols, convoys and raids.
+1. **Death, loot and condition.** The three security bands in detail, how secured land protects players while friendly fire is on, whether there is a downed state, and the single condition track.
+2. **Fabrication and the economy.** Chassis and parts, the markets, the floor and ceiling prices, the purse, and what NPCs drop.
+3. **Territory and law.** Capture, vulnerability windows, upkeep and the holder's rules.
+4. **Standing and the NPC war.** Reputation, contribution, the Apocrypha as an issuer of orders, garrisons, patrols, convoys and raids.
 
 ## 10. References
 
