@@ -15,7 +15,16 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
-    <ClCompile Include="SuiteSmoke.cpp">
+    <ClCompile Include="SimulationTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="RandomTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="SoldierAiTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="WaveDirectorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
   </ItemGroup>

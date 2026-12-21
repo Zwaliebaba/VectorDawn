@@ -4,6 +4,18 @@
     <Filter Include="Precompiled">
       <UniqueIdentifier>{ccffa004-6c92-5966-832f-31729414456b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Combat">
+      <UniqueIdentifier>{0d87b171-ee73-5b3e-837a-5b8d9f65f6a6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Movement">
+      <UniqueIdentifier>{e80a8747-0a34-5b56-bb14-68a714ce9725}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World">
+      <UniqueIdentifier>{7bf2108b-e45f-5a31-94bf-9f2b1a2f76e5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Protocol">
+      <UniqueIdentifier>{e64b7f90-cc5e-51a4-90d2-9bfba82822e7}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -11,6 +23,48 @@
     </ClInclude>
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
+    </ClCompile>
+    <ClInclude Include="Arena.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Box.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Heightfield.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="Motion.h">
+      <Filter>Movement</Filter>
+    </ClInclude>
+    <ClInclude Include="Tuning.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="Vitals.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="Weapon.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
+    <ClCompile Include="Arena.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Heightfield.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Motion.cpp">
+      <Filter>Movement</Filter>
+    </ClCompile>
+    <ClCompile Include="Vitals.cpp">
+      <Filter>Combat</Filter>
+    </ClCompile>
+    <ClInclude Include="CombatEvent.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="Protocol.h">
+      <Filter>Protocol</Filter>
+    </ClInclude>
+    <ClCompile Include="Protocol.cpp">
+      <Filter>Protocol</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -4,6 +4,12 @@
     <Filter Include="Precompiled">
       <UniqueIdentifier>{f27f9a5b-f477-543d-87bf-80fdf7236582}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Ai">
+      <UniqueIdentifier>{0ff5e39d-19b9-5dc5-83ff-9162a81623bd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Simulation">
+      <UniqueIdentifier>{4b38568b-fb1c-5290-8ec5-567cbfc4ba91}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -11,6 +17,27 @@
     </ClInclude>
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
+    </ClCompile>
+    <ClInclude Include="Simulation.h">
+      <Filter>Simulation</Filter>
+    </ClInclude>
+    <ClCompile Include="Simulation.cpp">
+      <Filter>Simulation</Filter>
+    </ClCompile>
+    <ClInclude Include="Random.h">
+      <Filter>Ai</Filter>
+    </ClInclude>
+    <ClInclude Include="SoldierAi.h">
+      <Filter>Ai</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierAi.cpp">
+      <Filter>Ai</Filter>
+    </ClCompile>
+    <ClInclude Include="WaveDirector.h">
+      <Filter>Ai</Filter>
+    </ClInclude>
+    <ClCompile Include="WaveDirector.cpp">
+      <Filter>Ai</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
