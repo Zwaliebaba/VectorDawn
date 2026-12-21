@@ -1,0 +1,255 @@
+#include "pch.h"
+
+#include "Protocol.h"
+#include "Transport.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <span>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameCommonTests
+{
+
+namespace
+{
+
+Game::SnapshotMessage FullSnapshot()
+{
+  Game::SnapshotMessage snapshot;
+  snapshot.serverTick = 123456;
+  snapshot.lastClientTickApplied = 123450;
+  snapshot.ownId = 7;
+  snapshot.ownMotion.feet = {1.5f, -2.25f, 300.125f};
+  snapshot.ownMotion.velocity = {0.1f, 0.2f, 0.3f};
+  snapshot.ownMotion.dashDirection = {0.0f, 0.0f, 1.0f};
+  snapshot.ownMotion.energyPoints = 77.7f;
+  snapshot.ownMotion.dashTicksLeft = 3;
+  snapshot.ownMotion.buttonsLastTick = Game::Button::DASH;
+  snapshot.ownMotion.grounded = true;
+  snapshot.ownVitals = {.shieldPoints = 12.5f, .platingPoints = 99.0f, .ticksSinceHit = 17};
+  for (std::size_t index = 0; index < Game::MAX_SNAPSHOT_SOLDIERS; ++index)
+  {
+    snapshot.others.push_back({.id = static_cast<Game::SoldierId>(100 + index),
+                               .feet = {static_cast<float>(index), 2.0f, -3.0f},
+                               .yawRadians = 1.0f,
+                               .pitchRadians = -0.5f,
+                               .shieldPoints = 0.2f,
+                               .platingPoints = 110.0f,
+                               .weapon = Game::WeaponKind::Autorifle,
+                               .dashing = index % 2 == 0});
+  }
+  return snapshot;
+}
+
+template <typename T> bool EveryCutIsRefused(const std::vector<std::byte>& _bytes)
+{
+  for (std::size_t length = 0; length < _bytes.size(); ++length)
+  {
+    T message;
+    if (Game::Decode(std::span(_bytes.data(), length), message))
+    {
+      return false;
+    }
+  }
+  std::vector<std::byte> longer = _bytes;
+  longer.push_back(std::byte{0});
+  T message;
+  return !Game::Decode(longer, message);
+}
+
+} // namespace
+
+TEST_CLASS(ProtocolTests)
+{
+public:
+  TEST_METHOD(HelloAndWelcomeRoundTrip)
+  {
+    std::vector<std::byte> bytes;
+    Game::Encode(Game::HelloMessage{}, bytes);
+    Game::HelloMessage hello{.version = 0};
+    Assert::IsTrue(Game::Decode(bytes, hello));
+    Assert::AreEqual(static_cast<int>(Game::PROTOCOL_VERSION), static_cast<int>(hello.version));
+    Assert::IsTrue(EveryCutIsRefused<Game::HelloMessage>(bytes));
+
+    Game::Encode(Game::WelcomeMessage{.soldier = 513, .serverTick = 70000}, bytes);
+    Game::WelcomeMessage welcome;
+    Assert::IsTrue(Game::Decode(bytes, welcome));
+    Assert::AreEqual(513, static_cast<int>(welcome.soldier));
+    Assert::IsTrue(welcome.serverTick == 70000U);
+    Assert::IsTrue(EveryCutIsRefused<Game::WelcomeMessage>(bytes));
+    // A message is only ever decoded as what it says it is.
+    Assert::IsFalse(Game::Decode(bytes, hello));
+  }
+
+  TEST_METHOD(QuantizedInputSurvivesTheWireUnchanged)
+  {
+    const Game::MoveInput raw{.forward = 0.7071f, .right = -1.0f, .yawRadians = -2.0f, .pitchRadians = 0.61f, .buttons = 0xFF};
+    const Game::MoveInput quantized = Game::Quantized(raw);
+    Assert::AreEqual(raw.forward, quantized.forward, 0.01f);
+    Assert::AreEqual(-1.0f, quantized.right, 0.0f);
+    Assert::AreEqual(raw.pitchRadians, quantized.pitchRadians, 1.0e-4f);
+    Assert::AreEqual(raw.yawRadians + 6.2831853f, quantized.yawRadians, 1.0e-4f); // a yaw comes back in 0 to 2 pi
+    Assert::AreEqual(0x0F, static_cast<int>(quantized.buttons));
+
+    Game::InputMessage sent;
+    sent.clientTick = 900;
+    sent.lastServerTickSeen = 880;
+    sent.frames.push_back({.move = quantized, .weapon = Game::WeaponKind::Autorifle});
+    sent.frames.push_back({.move = Game::Quantized({.forward = -0.3f, .yawRadians = 6.2831f})});
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::InputMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.clientTick == 900U && received.lastServerTickSeen == 880U);
+    Assert::AreEqual(2, static_cast<int>(received.frames.size()));
+    for (std::size_t index = 0; index < 2; ++index)
+    {
+      // Exactly, not nearly: the server steps what the client predicted with.
+      Assert::AreEqual(sent.frames[index].move.forward, received.frames[index].move.forward, 0.0f);
+      Assert::AreEqual(sent.frames[index].move.right, received.frames[index].move.right, 0.0f);
+      Assert::AreEqual(sent.frames[index].move.yawRadians, received.frames[index].move.yawRadians, 0.0f);
+      Assert::AreEqual(sent.frames[index].move.pitchRadians, received.frames[index].move.pitchRadians, 0.0f);
+      Assert::IsTrue(received.frames[index].move.buttons == sent.frames[index].move.buttons);
+      Assert::IsTrue(received.frames[index].weapon == sent.frames[index].weapon);
+    }
+    Assert::IsTrue(EveryCutIsRefused<Game::InputMessage>(bytes));
+  }
+
+  TEST_METHOD(EveryYawQuantizesToItself)
+  {
+    for (std::uint32_t step = 0; step < 65536; step += 7)
+    {
+      const float yawRadians = Game::Quantized({.yawRadians = static_cast<float>(step) * 9.58738e-5f}).yawRadians;
+      const float again = Game::Quantized({.yawRadians = yawRadians}).yawRadians;
+      Assert::AreEqual(yawRadians, again, 0.0f);
+    }
+  }
+
+  TEST_METHOD(AnInputMessageHoldsOneToFourFrames)
+  {
+    Game::InputMessage message;
+    std::vector<std::byte> bytes;
+    Game::Encode(message, bytes);
+    Game::InputMessage received;
+    Assert::IsFalse(Game::Decode(bytes, received)); // none
+
+    message.frames.resize(9);
+    Game::Encode(message, bytes);
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::AreEqual(static_cast<int>(Game::MAX_INPUT_FRAMES), static_cast<int>(received.frames.size()));
+
+    // A count that lies about what follows, and a weapon that does not exist.
+    std::vector<std::byte> lying = bytes;
+    lying[9] = std::byte{5};
+    Assert::IsFalse(Game::Decode(lying, received));
+    std::vector<std::byte> unknownWeapon = bytes;
+    unknownWeapon.back() = std::byte{9};
+    Assert::IsFalse(Game::Decode(unknownWeapon, received));
+  }
+
+  TEST_METHOD(AFullSnapshotFitsADatagramAndRoundTrips)
+  {
+    const Game::SnapshotMessage sent = FullSnapshot();
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Assert::IsTrue(bytes.size() <= Neuron::MAX_DATAGRAM_BYTES);
+
+    Game::SnapshotMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.serverTick == sent.serverTick && received.lastClientTickApplied == sent.lastClientTickApplied);
+    Assert::AreEqual(7, static_cast<int>(received.ownId));
+    // The client's own body is exact.
+    Assert::AreEqual(sent.ownMotion.feet.x, received.ownMotion.feet.x, 0.0f);
+    Assert::AreEqual(sent.ownMotion.feet.y, received.ownMotion.feet.y, 0.0f);
+    Assert::AreEqual(sent.ownMotion.feet.z, received.ownMotion.feet.z, 0.0f);
+    Assert::AreEqual(sent.ownMotion.velocity.y, received.ownMotion.velocity.y, 0.0f);
+    Assert::AreEqual(sent.ownMotion.energyPoints, received.ownMotion.energyPoints, 0.0f);
+    Assert::AreEqual(3, static_cast<int>(received.ownMotion.dashTicksLeft));
+    Assert::IsTrue(received.ownMotion.grounded && received.ownMotion.buttonsLastTick == Game::Button::DASH);
+    Assert::AreEqual(12.5f, received.ownVitals.shieldPoints, 0.0f);
+    Assert::IsTrue(received.ownVitals.ticksSinceHit == 17U);
+
+    Assert::AreEqual(static_cast<int>(Game::MAX_SNAPSHOT_SOLDIERS), static_cast<int>(received.others.size()));
+    const Game::SoldierView& view = received.others[3];
+    Assert::AreEqual(103, static_cast<int>(view.id));
+    Assert::AreEqual(3.0f, view.feet.x, 0.0f);
+    Assert::AreEqual(1.0f, view.yawRadians, 1.0e-4f);
+    Assert::AreEqual(-0.5f, view.pitchRadians, 1.0e-4f);
+    Assert::AreEqual(1.0f, view.shieldPoints, 0.0f); // 0.2 rounds up: not broken yet
+    Assert::AreEqual(110.0f, view.platingPoints, 0.0f);
+    Assert::IsTrue(view.weapon == Game::WeaponKind::Autorifle && !view.dashing);
+    Assert::IsTrue(received.others[4].dashing);
+
+    Assert::IsTrue(EveryCutIsRefused<Game::SnapshotMessage>(bytes));
+  }
+
+  TEST_METHOD(ASnapshotThatIsNotANumberIsRefused)
+  {
+    Game::SnapshotMessage snapshot = FullSnapshot();
+    snapshot.ownMotion.feet.y = std::numeric_limits<float>::quiet_NaN();
+    std::vector<std::byte> bytes;
+    Game::Encode(snapshot, bytes);
+    Game::SnapshotMessage received;
+    Assert::IsFalse(Game::Decode(bytes, received));
+
+    snapshot = FullSnapshot();
+    snapshot.others[0].feet.x = std::numeric_limits<float>::infinity();
+    Game::Encode(snapshot, bytes);
+    Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(EventsRoundTrip)
+  {
+    Game::EventsMessage sent;
+    sent.serverTick = 55;
+    sent.events.push_back({.kind = Game::CombatEventKind::Fired,
+                           .source = 1,
+                           .target = 1,
+                           .weapon = Game::WeaponKind::PulseRifle,
+                           .position = {1.0f, 2.0f, 3.0f},
+                           .direction = {0.0f, 0.0f, 1.0f}});
+    sent.events.push_back({.kind = Game::CombatEventKind::Killed,
+                           .source = 1,
+                           .target = 2,
+                           .weapon = Game::WeaponKind::Autorifle,
+                           .position = {4.0f, 5.0f, 6.0f},
+                           .direction = {1.0f, 0.0f, 0.0f},
+                           .toHead = true});
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::EventsMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.serverTick == 55U);
+    Assert::AreEqual(2, static_cast<int>(received.events.size()));
+    Assert::IsTrue(received.events[1].kind == Game::CombatEventKind::Killed && received.events[1].toHead);
+    Assert::AreEqual(2, static_cast<int>(received.events[1].target));
+    Assert::AreEqual(6.0f, received.events[1].position.z, 0.0f);
+    Assert::AreEqual(1.0f, received.events[0].direction.z, 0.0f);
+    Assert::IsTrue(EveryCutIsRefused<Game::EventsMessage>(bytes));
+
+    std::vector<std::byte> unknownKind = bytes;
+    unknownKind[6] = std::byte{77};
+    Assert::IsFalse(Game::Decode(unknownKind, received));
+  }
+
+  TEST_METHOD(PeekKindKnowsEveryMessageAndNothingElse)
+  {
+    std::vector<std::byte> bytes;
+    Game::MessageKind kind{};
+    Assert::IsFalse(Game::PeekKind(bytes, kind));
+    Game::Encode(FullSnapshot(), bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Snapshot);
+    Game::Encode(Game::EventsMessage{}, bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Events);
+    bytes[0] = std::byte{0};
+    Assert::IsFalse(Game::PeekKind(bytes, kind));
+    bytes[0] = std::byte{6};
+    Assert::IsFalse(Game::PeekKind(bytes, kind));
+  }
+};
+
+} // namespace GameCommonTests

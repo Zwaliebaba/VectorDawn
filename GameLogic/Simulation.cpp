@@ -161,11 +161,17 @@ bool Simulation::Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _directi
   return hitSomething;
 }
 
-void Simulation::Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead, const Neuron::Vec3& _position)
+void Simulation::Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead, const Neuron::Vec3& _position,
+                        const Neuron::Vec3& _direction)
 {
   const DamageResult result = ApplyDamage(_target.vitals, SpecOf(_weapon).type, _points, _toHead);
-  CombatEvent event{
-    .kind = CombatEventKind::Hit, .source = _source, .target = _target.id, .weapon = _weapon, .position = _position, .toHead = _toHead};
+  CombatEvent event{.kind = CombatEventKind::Hit,
+                    .source = _source,
+                    .target = _target.id,
+                    .weapon = _weapon,
+                    .position = _position,
+                    .direction = _direction,
+                    .toHead = _toHead};
   m_events.push_back(event);
   if (result.shieldBroke)
   {
@@ -195,7 +201,7 @@ void Simulation::StepBolts()
       if (impact.soldier != nullptr)
       {
         Damage(bolt.owner, *impact.soldier, WeaponKind::PulseRifle, spec.damagePoints, impact.toHead,
-               bolt.position + bolt.direction * impact.meters);
+               bolt.position + bolt.direction * impact.meters, bolt.direction);
       }
       continue;
     }
@@ -217,7 +223,12 @@ void Simulation::Fire(Soldier& _soldier)
   const Neuron::Vec3 direction = AimOf(_soldier.command.move.yawRadians, _soldier.command.move.pitchRadians);
 
   _soldier.ticksUntilShot = spec.ticksBetweenShots;
-  m_events.push_back({.kind = CombatEventKind::Fired, .source = _soldier.id, .target = _soldier.id, .weapon = weapon, .position = origin});
+  m_events.push_back({.kind = CombatEventKind::Fired,
+                      .source = _soldier.id,
+                      .target = _soldier.id,
+                      .weapon = weapon,
+                      .position = origin,
+                      .direction = direction});
 
   if (spec.boltMetersPerSecond > 0.0f)
   {
@@ -228,7 +239,8 @@ void Simulation::Fire(Soldier& _soldier)
   Impact impact;
   if (Trace(origin, direction, spec.reachMeters, _soldier.id, impact) && impact.soldier != nullptr)
   {
-    Damage(_soldier.id, *impact.soldier, weapon, DamageAt(spec, impact.meters), impact.toHead, origin + direction * impact.meters);
+    Damage(_soldier.id, *impact.soldier, weapon, DamageAt(spec, impact.meters), impact.toHead, origin + direction * impact.meters,
+           direction);
   }
 }
 
