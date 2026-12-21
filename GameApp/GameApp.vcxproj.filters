@@ -16,6 +16,9 @@
     <Filter Include="Hud">
       <UniqueIdentifier>{cb4e30bf-7517-5fd3-94df-94d9fea63113}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Animation">
+      <UniqueIdentifier>{94c2d822-adc3-571f-843f-352de67219f4}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -65,6 +68,30 @@
     </ClInclude>
     <ClCompile Include="Hud.cpp">
       <Filter>Hud</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierAnimator.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierAnimator.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierCast.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierCast.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierRig.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierRig.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierRenderer.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierRenderer.cpp">
+      <Filter>Rendering</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

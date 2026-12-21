@@ -80,6 +80,10 @@
     <ClInclude Include="ArenaMesh.h" />
     <ClInclude Include="ChaseCamera.h" />
     <ClInclude Include="GameClient.h" />
+    <ClInclude Include="SoldierAnimator.h" />
+    <ClInclude Include="SoldierCast.h" />
+    <ClInclude Include="SoldierRenderer.h" />
+    <ClInclude Include="SoldierRig.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="CombatAudio.h" />
     <ClInclude Include="CombatSound.h" />
@@ -97,6 +101,10 @@
     <ClCompile Include="ArenaMesh.cpp" />
     <ClCompile Include="ChaseCamera.cpp" />
     <ClCompile Include="GameClient.cpp" />
+    <ClCompile Include="SoldierAnimator.cpp" />
+    <ClCompile Include="SoldierCast.cpp" />
+    <ClCompile Include="SoldierRenderer.cpp" />
+    <ClCompile Include="SoldierRig.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameCommon\GameCommon.vcxproj">

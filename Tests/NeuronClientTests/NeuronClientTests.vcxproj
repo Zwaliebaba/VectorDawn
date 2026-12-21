@@ -79,6 +79,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="TestCmo.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -88,6 +89,10 @@
     <ClCompile Include="OverlayVertexTests.cpp" />
     <ClCompile Include="SoundClipTests.cpp" />
     <ClCompile Include="CameraTests.cpp" />
+    <ClCompile Include="BonePoseTests.cpp" />
+    <ClCompile Include="BoneTransformTests.cpp" />
+    <ClCompile Include="CmoModelTests.cpp" />
+    <ClCompile Include="SkinnedMeshDataTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\NeuronClient\NeuronClient.vcxproj">

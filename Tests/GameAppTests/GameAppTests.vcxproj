@@ -79,6 +79,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="TestRig.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -91,6 +92,9 @@
     <ClCompile Include="ArenaMeshTests.cpp" />
     <ClCompile Include="ChaseCameraTests.cpp" />
     <ClCompile Include="GameClientTests.cpp" />
+    <ClCompile Include="SoldierAnimatorTests.cpp" />
+    <ClCompile Include="SoldierCastTests.cpp" />
+    <ClCompile Include="SoldierRigTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\GameApp\GameApp.vcxproj">
