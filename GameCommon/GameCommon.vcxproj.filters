@@ -13,6 +13,9 @@
     <Filter Include="World">
       <UniqueIdentifier>{7bf2108b-e45f-5a31-94bf-9f2b1a2f76e5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Protocol">
+      <UniqueIdentifier>{e64b7f90-cc5e-51a4-90d2-9bfba82822e7}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -53,6 +56,15 @@
     </ClCompile>
     <ClCompile Include="Vitals.cpp">
       <Filter>Combat</Filter>
+    </ClCompile>
+    <ClInclude Include="CombatEvent.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="Protocol.h">
+      <Filter>Protocol</Filter>
+    </ClInclude>
+    <ClCompile Include="Protocol.cpp">
+      <Filter>Protocol</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

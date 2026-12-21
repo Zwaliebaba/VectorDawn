@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Arena.h"
+#include "CombatEvent.h"
 #include "Motion.h"
 #include "Vec3.h"
 #include "Vitals.h"
@@ -11,8 +12,6 @@
 
 namespace Game
 {
-
-using SoldierId = std::uint16_t;
 
 /// What one soldier, the player's or an AI's, asks for in one tick. Shots go where the yaw and pitch of `move` aim.
 struct SoldierCommand
@@ -38,25 +37,6 @@ struct Bolt
   Neuron::Vec3 direction;
   float traveledMeters = 0.0f;
   SoldierId owner = 0;
-};
-
-enum class CombatEventKind : std::uint8_t
-{
-  Fired,
-  Hit,
-  ShieldBroke,
-  Killed
-};
-
-/// Something that happened in the last step and that a client has to see or hear.
-struct CombatEvent
-{
-  CombatEventKind kind = CombatEventKind::Fired;
-  SoldierId source = 0; // who fired
-  SoldierId target = 0; // who was hit; the source again for `Fired`
-  WeaponKind weapon = WeaponKind::PulseRifle;
-  Neuron::Vec3 position; // the muzzle for `Fired`, the point of impact otherwise
-  bool toHead = false;
 };
 
 /// The authoritative fight: soldiers, their shots, and what the shots do. One `Step` is one tick of
@@ -110,7 +90,8 @@ private:
   [[nodiscard]] Soldier* FindMutable(SoldierId _id) noexcept;
   [[nodiscard]] bool Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction, float _maxMeters, SoldierId _owner,
                            Impact& _outImpact) noexcept;
-  void Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead, const Neuron::Vec3& _position);
+  void Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead, const Neuron::Vec3& _position,
+              const Neuron::Vec3& _direction);
   void StepBolts();
   void Fire(Soldier& _soldier);
 

@@ -88,6 +88,7 @@
     <ClCompile Include="ArenaTests.cpp" />
     <ClCompile Include="MotionTests.cpp" />
     <ClCompile Include="VitalsTests.cpp" />
+    <ClCompile Include="ProtocolTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\GameCommon\GameCommon.vcxproj">
