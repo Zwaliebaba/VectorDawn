@@ -80,11 +80,19 @@
     <ClInclude Include="ArenaMesh.h" />
     <ClInclude Include="GameClient.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="CombatAudio.h" />
+    <ClInclude Include="CombatSound.h" />
+    <ClInclude Include="Hud.h" />
+    <ClInclude Include="SoundCue.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="CombatAudio.cpp" />
+    <ClCompile Include="CombatSound.cpp" />
+    <ClCompile Include="Hud.cpp" />
+    <ClCompile Include="SoundCue.cpp" />
     <ClCompile Include="ArenaMesh.cpp" />
     <ClCompile Include="GameClient.cpp" />
   </ItemGroup>

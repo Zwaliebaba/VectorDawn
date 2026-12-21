@@ -85,6 +85,9 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="CombatSoundTests.cpp" />
+    <ClCompile Include="HudTests.cpp" />
+    <ClCompile Include="SoundCueTests.cpp" />
     <ClCompile Include="ArenaMeshTests.cpp" />
     <ClCompile Include="GameClientTests.cpp" />
   </ItemGroup>

@@ -21,5 +21,14 @@
     <ClCompile Include="ArenaMeshTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="CombatSoundTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="HudTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundCueTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
