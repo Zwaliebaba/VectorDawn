@@ -42,10 +42,11 @@ constexpr std::size_t FRAME_PREFIX_BYTES = sizeof(std::uint32_t);
 
 void SendFrame(QuicConnectionState& _state, std::vector<std::uint8_t> _frame)
 {
-  std::unique_ptr<QuicSend> send = MakeSend(std::move(_frame));
-  if (!QUIC_FAILED(_state.table->StreamSend(_state.stream, &send->buffer, 1, QUIC_SEND_FLAG_NONE, send.get())))
+  // MsQuic owns the send from the call until the stream's SEND_COMPLETE event, which frees it. A call that fails took nothing.
+  QuicSend* send = MakeSend(std::move(_frame)).release();
+  if (QUIC_FAILED(_state.table->StreamSend(_state.stream, &send->buffer, 1, QUIC_SEND_FLAG_NONE, send)))
   {
-    (void)send.release(); // the stream's SEND_COMPLETE event frees it
+    delete send;
   }
 }
 
@@ -301,10 +302,11 @@ void QuicConnection::Send(Delivery _delivery, std::span<const std::byte> _bytes)
       return;
     }
     const auto* first = reinterpret_cast<const std::uint8_t*>(_bytes.data());
-    std::unique_ptr<QuicSend> send = MakeSend({first, first + _bytes.size()});
-    if (!QUIC_FAILED(state.table->DatagramSend(state.connection, &send->buffer, 1, QUIC_SEND_FLAG_NONE, send.get())))
+    // As for a frame: the connection's DATAGRAM_SEND_STATE_CHANGED event frees what a successful call took.
+    QuicSend* send = MakeSend({first, first + _bytes.size()}).release();
+    if (QUIC_FAILED(state.table->DatagramSend(state.connection, &send->buffer, 1, QUIC_SEND_FLAG_NONE, send)))
     {
-      (void)send.release(); // the connection's DATAGRAM_SEND_STATE_CHANGED event frees it
+      delete send;
     }
     return;
   }
