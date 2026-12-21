@@ -15,8 +15,9 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
-    <ClCompile Include="SuiteSmoke.cpp">
+    <ClCompile Include="QuicLoopbackTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <None Include="packages.config" />
   </ItemGroup>
 </Project>

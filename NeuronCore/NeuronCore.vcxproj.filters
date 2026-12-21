@@ -48,5 +48,21 @@
     <ClCompile Include="LoopbackTransport.cpp">
       <Filter>Network</Filter>
     </ClCompile>
+    <ClInclude Include="QuicApi.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="QuicConnection.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="QuicInternal.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClCompile Include="QuicApi.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="QuicConnection.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <None Include="packages.config" />
   </ItemGroup>
 </Project>

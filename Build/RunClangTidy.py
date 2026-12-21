@@ -52,6 +52,9 @@ RUNTIME_LIBRARY = {
 }
 
 
+PACKAGES_DIRECTORY = "packages"  # beside the solution: restored by NuGet, never committed (AGENTS.md R14)
+
+
 class ToolError(Exception):
   """clang-tidy cannot be given a meaningful command line."""
 
@@ -108,8 +111,28 @@ def compile_arguments(root: Path, project: Project, item: Item) -> list[str]:
   arguments += ["/D" + definition for definition in _values(settings.get("PreprocessorDefinitions", ""))]
   for directory in _values(settings.get("AdditionalIncludeDirectories", "")):
     arguments.append("/I" + expand(directory, root, project).rstrip("\\/"))
+  arguments += ["/I" + str(directory) for directory in package_include_directories(root, project)]
   arguments += ["/FI" + name for name in _values(settings.get("ForcedIncludeFiles", ""))]
   return arguments
+
+
+def package_include_directories(root: Path, project: Project) -> list[Path]:
+  """The include/ folder of every restored package the project imports.
+
+  A native NuGet package puts its headers on the include path from the .targets file the project
+  imports, and this reader does not follow imports. The convention those packages share is an
+  include/ folder beside that file, so that is where to look. A package that is not restored has
+  no such folder and adds nothing: the missing header is then reported by clang-tidy itself.
+  """
+  directories: list[Path] = []
+  for imported in project.imports:
+    parts = imported.replace("\\", "/").split("/")
+    if PACKAGES_DIRECTORY not in parts:
+      continue
+    directory = (root / project.directory).joinpath(*parts[:-1]).resolve() / "include"
+    if directory.is_dir() and directory not in directories:
+      directories.append(directory)
+  return directories
 
 
 def translation_units(root: Path, files: list[str]) -> list[tuple[Project, Item]]:
