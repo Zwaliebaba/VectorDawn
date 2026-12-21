@@ -2,12 +2,13 @@
 
 | File | Contents |
 |---|---|
-| `soldier.cmo` | 1 skinned mesh, 10056 vertices, 5296 triangles, 6 materials, 20 bones, 10 clips |
+| `soldier.cmo` | 1 skinned mesh, 10136 vertices, 5340 triangles, 6 materials, 20 bones, 14 clips |
 | `rifle.cmo` | 1 static mesh, 4368 vertices, 2356 triangles, 4 materials, no skeleton |
 | `rifle_animated.cmo` | Optional skinned version of the same rifle, 2 bones and a synchronized Reload clip |
 | `CmoReader.h` | Header-only C++17 reader: parsing, clip sampling, skin palette, handedness conversion |
+| `SoldierPose.h` | CPU reference for locomotion, sighted upper body, hit reactions and directional falls |
 | `preview.png` | Studio views rendered directly from the CMOs with `tools/preview.py` |
-| `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`) and the C++ test (`test_reader.cpp`) |
+| `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`) and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
 
 ## Conventions
 
@@ -18,17 +19,18 @@
   `MirrorAxis::Z` is the conventional flip; the soldier then faces -Z.
 - Matrices are `XMFLOAT4X4` as stored by Visual Studio: row-major, row-vector (`v' = v * M`, translation in `_41.._43`).
 - Texture-free materials use Diffuse, Specular, SpecularPower and Emissive. Vertex colour is white.
-  The amber visor and optic have low emission. Reserve the brighter lime Glow for faction lights.
+  ArmorGreen and ArmorDark keep the green shell and trim. Visor controls the curved gold faceplate.
+  The rifle retains its amber lens. Tint Glow for faction ownership.
 - The helmet, breastplate, collar, pack, cuffs and leg plates use chamfered sections over the skinned body.
   A 32 degree crease keeps large planes distinct. Interpolate the normals per pixel for the visor reflections.
 - The preview uses a warm key, cool fill, shadows, a simulated horizon reflection, tone mapping and 2x supersampling.
   These lighting effects belong to the preview and must be supplied by the game renderer at runtime.
 - Skinning: at most two influences per vertex, weights sum to 1. Blends sit at the waist, neck, elbows, wrists,
-  knees and ankles (696 of 10056 vertices); everything else has weight 1.0 on `boneIndex[0]`. Unused slots are index 0, weight 0.
+  knees and ankles (696 of 10136 vertices); everything else has weight 1.0 on `boneIndex[0]`. Unused slots are index 0, weight 0.
   Plain linear blend skinning is assumed, so elbows and knees thin slightly at deep bends.
-- `MeshExtents` describes the bind pose. For the soldier with rifle across all ten clips, use padded local culling
-  bounds of x -0.65..0.65, y -0.02..1.88, z -1.70..1.03 (sampled at 240 Hz, before mirroring).
-  The strafes extend sideways and the fall extends behind the root. Transform these bounds if you mirror the model.
+- `MeshExtents` describes the bind pose. For the soldier with rifle across all fourteen raw clips, use padded local culling
+  bounds of x -1.70..1.70, y -0.02..1.90, z -1.70..1.76 (sampled at 240 Hz, before mirroring).
+  The four falls extend in different directions. For pitched or blended poses update bounds from the posed skeleton.
 
 ## Skeleton
 
@@ -69,8 +71,8 @@ The left hand stays on the support grip except during Reload. Attach the rifle o
 
 ### Weapon actions
 
-- `Shoot` starts at the first Aim sample. Trigger one clip per shot. Recoil peaks around 0.042 s and settles
-  by 0.25 s. Projectile, sound and muzzle flash events belong to the game and can use the starting frame.
+- `Shoot` starts at the first Aim sample. Trigger one clip per shot. Recoil peaks around 0.029 s and settles
+  by 0.10 s. Projectile, sound and muzzle flash events belong to the game and can use the starting frame.
 - `Reload` draws the rifle across the chest. The left hand leaves the foregrip at 0.15 s, takes the magazine
   at 0.45 s, moves to the belt, seats it at 1.35 s and returns to the foregrip at 1.69 s.
   The exchange uses one magazine mesh throughout. There is no dropped prop.
@@ -80,8 +82,8 @@ The left hand stays on the support grip except during Reload. Attach the rifle o
   applying the socket transform. The complete rifle stays attached to the right hand during the exchange.
 
 ```cpp
-const auto* weaponClip = clip && clip->name == L"Reload" ? cmo::FindClip(weapon, L"Reload") : nullptr;
-cmo::SamplePose(weapon, weaponClip, elapsedSeconds, false, weaponLocal);
+const auto* weaponClip = layers.sinceReload >= 0.f && layers.sinceReload < 2.f ? cmo::FindClip(weapon, L"Reload") : nullptr;
+cmo::SamplePose(weapon, weaponClip, layers.sinceReload, false, weaponLocal);
 cmo::ComputeGlobals(weapon, weaponLocal, weaponGlobal);
 cmo::ComputeSkinPalette(weapon, weaponGlobal, weaponPalette);
 ```
@@ -91,36 +93,53 @@ cmo::ComputeSkinPalette(weapon, weaponGlobal, weaponPalette);
 | Clip | Length | Keys | Notes |
 |---|---|---|---|
 | Idle | 3.0 s | 46 per bone (15 Hz) | Low ready, breathing, slow head turn |
-| Walk | 1.0 s | 31 per bone (30 Hz) | One full cycle (two steps), low ready |
-| Run | 0.6667 s | 21 per bone (30 Hz) | One full cycle, rifle at port arms, short flight phase |
-| Aim | 2.0 s | 31 per bone (15 Hz) | Shouldered hold with slight sway; blend into it from Idle |
-| StrafeLeft | 0.8 s | 25 per bone (30 Hz) | Loop, soldier's left (+X) |
-| StrafeRight | 0.8 s | 25 per bone (30 Hz) | Loop, soldier's right (-X) |
-| HitReaction | 0.5 s | 31 per bone (60 Hz) | Play once, torso recoil and recovery to the first Idle pose |
-| Death | 1.5 s | 91 per bone (60 Hz) | Play once, fall backward and hold the last pose with the rifle attached |
-| Shoot | 0.25 s | 31 per bone (120 Hz) | Play once, recoil and return to Aim |
-| Reload | 2.0 s | 121 per bone (60 Hz) | Play once, magazine exchange and return to Aim |
+| Walk | 1.0 s | 121 per bone (120 Hz) | 1.60 m per cycle at 1.6 m/s |
+| Run | 0.5 s | 61 per bone (120 Hz) | 2.75 m per cycle at 5.5 m/s |
+| Aim | 2.0 s | 31 per bone (15 Hz) | Shouldered hold with slight sway |
+| StrafeLeft | 0.4667 s | 57 per bone (120 Hz) | 2.567 m per cycle at 5.5 m/s, left |
+| StrafeRight | 0.4667 s | 57 per bone (120 Hz) | 2.567 m per cycle at 5.5 m/s, right |
+| HitReaction | 0.10 s | 13 per bone (120 Hz) | Additive upper-body flinch relative to Idle |
+| Death | 1.5 s | 91 per bone (60 Hz) | Backward fall |
+| Shoot | 0.10 s | 13 per bone (120 Hz) | Upper-body recoil from Aim and back |
+| Reload | 2.0 s | 121 per bone (60 Hz) | Exchange the magazine and return to Aim |
+| Sprint | 0.4333 s | 53 per bone (120 Hz) | 3.25 m per cycle at 7.5 m/s |
+| DeathLeft, DeathRight | 1.3 s each | 79 per bone (60 Hz) | Fall onto the corresponding side |
+| DeathForward | 1.4 s | 85 per bone (60 Hz) | Knees first, then forearms |
 
-CMO stores the names and keys. Set the loop flag at playback time. The reader clamps one-shots at their final key.
+### Moving fire
+
+Construct one `Game::SoldierPose` per instance after mirroring X. Keep the mesh alive and stationary in memory.
+The CMOs contain full poses for standalone preview. Use the sampler to combine them before computing globals.
+An unlayered travel clip carries the weapon across the body. The sighted layer uses Aim's first sample and
+rebases Spine against the moving hips. A hit adds local rotations relative to Idle. The chest compensates
+while sighted so the barrel retains the direction of Aim or the active recoil. Both hands and sockets follow.
 
 ```cpp
-const auto* clip = cmo::FindClip(soldier, clipName);
-if (clip)
-{
-    const bool loop = clip->name != L"HitReaction" && clip->name != L"Death"
-                   && clip->name != L"Shoot" && clip->name != L"Reload";
-    cmo::SamplePose(soldier, clip, elapsedSeconds, loop, local);
-}
+Game::SoldierPose pose(soldier); // construct once
+Game::SoldierLayers layers;
+layers.aiming = true;
+layers.pitchRadians = pitchRadians;
+layers.sinceShot = shotAgeSeconds;
+layers.sinceHit = hitAgeSeconds;
+layers.sinceReload = reloadAgeSeconds;
+pose.Sample(L"Run", distanceMeters / 5.5f, layers, local);
+cmo::ComputeGlobals(soldier, local, global);
+cmo::ComputeSkinPalette(soldier, global, palette);
 ```
 
-- Reset elapsed time on entry. HitReaction and Death start at Idle. Shoot and Reload start and finish at Aim. Blend when changing stance.
-- Translate by 0.8 m per strafe cycle at normal playback speed (1 m/s). Reverse the X sign after mirroring X.
-  Both strafes keep the rifle forward. The backward displacement in Death is already in Hips.
-- Idle, Walk, Run, Aim and both strafes repeat their first key exactly.
-- Locomotion is in place. Root stays at the origin; move the character in code
-  (start from about 1.3 m/s for Walk and 3 m/s for Run and tune against foot slide).
-- Every bone has a key at every sample time. Keys are ordered by time, then bone index.
-- `Keyframe.Transform` is the bone's local (bone -> parent) matrix. Only Hips has animated translation on the soldier. The animated rifle uses its own Magazine bone.
+- Accumulate horizontal distance along the active gait. Divide by its authored speed to get base seconds.
+  Use the same rule for lateral sprints. At 7.5 m/s the strafe clock advances at 7.5 / 5.5.
+  In the source +X is left. After MirrorAxis::X, +X is right and the clip names stay unchanged.
+- Action ages are real seconds since each event, negative while inactive. Keep aiming true between shots.
+  Restart recoil on Fired. The 100 ms action fits both the three-tick and five-tick intervals at 30 Hz.
+  Hit does not reset the shot or locomotion timer. Reload takes precedence over recoil.
+- On Killed use `Game::FallClip(right, forward)` with the shot travel direction projected onto the victim's
+  game-world right and forward axes. Pass the resulting base name and seconds since death to Sample.
+  It overrides all layers and clamps at the final key. Zero horizontal direction falls backward.
+- All movement is in place. The root stays fixed. Only Hips translates on the soldier.
+  Keep the rifle attached to the right socket and use the same reload age for both models.
+- Direct CMO playback uses `Game::IsLoop(name)` for the loop flag. The layer mask and gameplay event times
+  live in the sampler and caller. The CMO format stores only the clips.
 
 ## File layout (little-endian, packed)
 
@@ -171,11 +190,14 @@ wstr = uint32 count of UTF-16LE code units including the terminating zero, then 
 
 ## What was and was not checked
 
-- The C++ test loaded all three models, checked bind pose skinning (maximum error 2.4e-7), loop closure on the six looping clips, one-shot clamping,
+- The C++ test loaded all three models, checked bind pose skinning (maximum error 2.4e-7), loop closure on the seven looping clips, one-shot clamping,
   X and Z mirroring, winding and rejection of four truncated inputs. The Python reader consumed all three files
   to the last byte. All vertex normals face out relative to their triangles. The support socket and foregrip
   differ by less than 0.001 mm at authored foregrip keys. With the C++ sampler at 240 Hz the maximum distance
   between the magazine grip and left socket during the exchange was 0.45 mm.
+- At 240 Hz with and without X mirroring, maximum absolute ankle drift per axis over a contact was
+  0.13 mm walking, 1.18 mm running, 1.92 mm sprinting and 0.70 mm strafing. The test also checks
+  both fire intervals with overlapping hits, pitch, unchanged leg transforms and four held fall poses.
 - Not checked: the files were never loaded in a D3D12 renderer or by DirectXTK. The layout was written against
   `ModelLoadCMO.cpp` / `CMO.h` from DirectXTK12, but `pixelShaderName` ("Phong.dgsl") is a guess at what Visual Studio writes.
 - The model is a hand-built approximation of one front view. The back, the backpack and the rifle details are invented.
@@ -188,6 +210,7 @@ cd tools
 python3 build.py ..            # regenerates the soldier and both rifle variants (needs numpy)
 python3 preview.py ..          # regenerates ../preview.png (needs numpy and Pillow)
 g++ -std=c++17 -O2 test_reader.cpp -o test_reader && ./test_reader ..
+g++ -std=c++17 -O2 CheckSoldierPose.cpp -o check_pose && ./check_pose ..
 ```
 
 Proportions, colours, bone positions and the pose functions are all in `rig.py`.

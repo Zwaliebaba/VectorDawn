@@ -67,16 +67,22 @@ Terrain is in the MVP for two reasons. A flat floor flatters a gunfight, because
 
 ## 6. The soldier and the rifle
 
-The soldier under `Art/Model` is a skinned mesh with twenty bones and four looping clips: Idle, Walk, Run and Aim. The rifle attaches at a hand socket. The player and the AI soldiers use the same model, told apart by emissive color.
+The player and AI share the [soldier and rifle](Art/Model/README.md). The soldier has 20 bones and 14 clips. Green shell plates, a reflective gold visor and a stepped helmet distinguish the frame. The lime lights mark faction ownership in the preview. The rifle attaches to the right hand. The optional animated rifle moves the magazine in sync with the left hand.
 
-What the model does not have, and a gunfight needs, is *Proposed* as follows:
+| Purpose | Clips | Playback |
+|---|---|---|
+| Standing and sighting | Idle, Aim | Loop |
+| Travel | Walk, Run, Sprint, StrafeLeft, StrafeRight | In place at 1.6, 5.5, 7.5, 5.5 and 5.5 m/s respectively |
+| Weapon and damage | Shoot, HitReaction, Reload | Independent upper-body actions lasting 0.10, 0.10 and 2.0 seconds |
+| Falling | Death, DeathLeft, DeathRight, DeathForward | Full body, hold the last pose. Death falls backward |
 
-- **Vertical aim** is done in code, by pitching the spine toward the crosshair.
-- **Strafing and backing up** reuse the Walk and Run clips at first, turned at the hips. Foot slide is accepted in the MVP.
-- **A death and a hit reaction** are two new clips, the only ones the MVP adds.
-- **The dash** has no clip. It is shown by its flare and by the movement itself.
+**Client playback.** *Proposed.* [SoldierPose.h](Art/Model/SoldierPose.h) implements a CPU reference. Mirror X at load as specified by [ADR-007](ADR/ADR-007-world-conventions.md). Drive locomotion from distance travelled. Use the speed in [Tuning.h](../GameCommon/Tuning.h) and keep combat timers independent of the gait. At a sideways sprint, advance a strafe at 7.5 / 5.5 times its authored rate.
 
-Neither file has been loaded in a Direct3D 12 renderer yet, so the first rendering task is to prove that they draw and animate correctly.
+- Aim and pitch the upper body while keeping the moving pelvis and legs. Each Fired event starts recoil. A Hit event adds a flinch without restarting the stride or cancelling recoil. At 30 Hz the autorifle fires every three ticks and the pulse rifle every five. The shorter interval accommodates the entire recoil.
+- On Killed, project the shot direction onto the victim's right and forward axes. Choose the dominant direction and play the corresponding fall once. Death overrides the upper-body actions.
+- The dash still relies on movement and a flare. A dedicated backward gait and diagonal blends remain open. Reload is available as an animation. The current simulation has no magazine timer.
+
+The asset tests exercise poses and weapon attachment on the CPU. The current free-camera client draws terrain and cover. Wiring combat events and skinned meshes into the second pipeline described in [ADR-012](ADR/ADR-012-renderer-shape.md) remains a renderer task.
 
 ## 7. The AI soldier
 

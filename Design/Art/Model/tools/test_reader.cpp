@@ -1,10 +1,15 @@
 // Loads soldier.cmo + rifle.cmo with CmoReader.h, samples clips, CPU-skins and writes
 // (a) numeric checks for comparison with the authoring rig and (b) triangle dumps for rendering.
-#include "../CmoReader.h"
+#include "../SoldierPose.h"
 #include <cstdio>
 using namespace cmo;
 
-static std::string narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
+static std::string narrow(const std::wstring& w)
+{
+    std::string name;
+    for (wchar_t letter : w) name.push_back(letter < 128 ? static_cast<char>(letter) : '?');
+    return name;
+}
 
 static std::vector<float> Skin(const Mesh& m, const std::vector<Float4x4>& pal, std::vector<float>* nrm = nullptr)
 {
@@ -67,8 +72,7 @@ int main(int argc, char** argv)
     // numeric samples: clip, time -> sum of skinned positions, bbox, socket origin
     for (const Clip& c : S.clips)
     {
-        const bool loop = c.name != L"Death" && c.name != L"HitReaction"
-                       && c.name != L"Shoot" && c.name != L"Reload";
+        const bool loop = Game::IsLoop(c.name);
         const int N = 8;
         for (int i = 0; i <= N; ++i)
         {

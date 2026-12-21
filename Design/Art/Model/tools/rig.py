@@ -273,7 +273,7 @@ def build_soldier():
         m.cbox(K, H, (sx * .205, 1.020, .004), (.042, .061, .152), .007)
     m.cbox(BK, C, (.107, 1.604, -.203), (.012, .237, .012), .002)
     m.cbox(K, C, (.107, 1.514, -.203), (.035, .088, .035), .006)
-    # neck + helmet with a wrap-around visor band on the three front faces
+    # Neck and instrument housing
     N, HD = "Neck", "Head"
     m.loft([Rg(1.490, 0.055, 0.060, 0.020, {C: 0.5, N: 0.5}), Rg(1.530, 0.055, 0.060, 0.020, N),
             Rg(1.570, 0.055, 0.060, 0.020, {N: 0.5, HD: 0.5}), Rg(1.610, 0.055, 0.060, 0.020, HD)], [U, U, U])
@@ -281,35 +281,34 @@ def build_soldier():
     m.loft([Rg(1.474, .134, .102, .045, C),
             Rg(1.515, .145, .109, .045, C),
             Rg(1.547, .115, .092, .037, C)], [BK, K])
+    # Wrap the gold glass around the front facets below the stepped crown.
     mask = {"*": K, 1: BK, 2: BK, 3: BK}
     glass = {"*": K, 1: "Visor", 2: "Visor", 3: "Visor"}
     m.loft([
-        Rg(1.565, .081, .100, .030, HD, cz=.008),
-        Rg(1.600, .117, .136, .042, HD, cz=.014),
-        Rg(1.646, .133, .149, .051, HD, cz=.010),
-        Rg(1.658, .133, .149, .051, HD, cz=.010),
-        Rg(1.683, .138, .155, .055, HD, cz=.009),
-        Rg(1.712, .138, .145, .055, HD, cz=.007),
-        Rg(1.724, .139, .146, .055, HD, cz=.007),
-        Rg(1.731, .157, .174, .056, HD, cz=.011),
-        Rg(1.750, .156, .172, .055, HD, cz=.011),
-        Rg(1.803, .129, .135, .053, HD, cz=-.004),
-        Rg(1.838, .079, .082, .032, HD, cz=-.006)],
-        [BK, mask, mask, glass, glass, mask, BK, K, G, G])
-    # Give just the gold band continuous cylindrical reflections across
-    # its facets. The seal and the helmet keep their harder creases.
+        Rg(1.565, .078, .094, .029, HD, cz=.008),
+        Rg(1.616, .112, .124, .038, HD, cz=.012),
+        Rg(1.645, .124, .139, .043, HD, cz=.012),
+        Rg(1.659, .128, .145, .045, HD, cz=.012),
+        Rg(1.690, .135, .149, .050, HD, cz=.012),
+        Rg(1.721, .137, .145, .050, HD, cz=.009),
+        Rg(1.741, .139, .147, .048, HD, cz=.009),
+        Rg(1.757, .148, .161, .044, HD, cz=.009),
+        Rg(1.797, .138, .142, .045, HD, cz=.005),
+        Rg(1.823, .112, .100, .036, HD, cz=-.012)],
+        [BK, K, mask, glass, glass, mask, BK, G, G])
     for pos, normal, *_, mat in m.parts:
         if mat == m._mat("Visor"):
             for i, (x, y, z) in enumerate(pos):
-                normal[i] = nrm(np.array([x, 1.5 * (y - 1.682), z - .023]))
-    m.cbox(K, HD, (0, 1.618, .151), (.108, .052, .031), .008)
-    m.cbox(BK, HD, (0, 1.624, .167), (.068, .012, .004), .001)
-    m.cbox(BK, HD, (0, 1.685, -.136), (.177, .052, .021), .006)
-    m.cbox("Glow", HD, (0, 1.688, -.147), (.064, .012, .004), .001)
+                normal[i] = nrm(np.array([x, 1.5 * (y - 1.689), z - .023]))
+    m.cbox(K, HD, (0, 1.820, -.021), (.088, .036, .185), .006)
+    m.cbox(K, HD, (0, 1.618, .138), (.095, .035, .025), .004)
+    m.cbox(BK, HD, (0, 1.691, -.138), (.180, .072, .022), .004)
     for sx in (1, -1):
-        m.cbox(BK, HD, (sx * .14, 1.673, -.014), (.033, .125, .118), .005)
-        m.cbox(G, HD, (sx * .155, 1.674, -.013), (.024, .098, .091), .004)
-        m.cbox(K, HD, (sx * .106, 1.631, .107), (.042, .071, .064), .007)
+        m.cbox("Glow", HD, (sx*.044, 1.691, -.150), (.015, .042, .005), .0008)
+        m.cbox(K, HD, (sx*.134, 1.705, -.008), (.044, .165, .128), .007)
+        m.cbox(G, HD, (sx*.151, 1.718, -.011), (.036, .126, .102), .006)
+        m.cbox("Glow", HD, (sx*.170, 1.724, -.005), (.005, .072, .014), .0008)
+
     for S, sx in (("L", 1), ("R", -1)):
         ua, la, hd = S + "_UpperArm", S + "_LowerArm", S + "_Hand"; x = sx * 0.27
         # arm: shoulder to wrist in one skin; the undersuit at the elbow carries the blend
@@ -343,7 +342,7 @@ def build_soldier():
                 Rg(1.400, 0.092, 0.110, 0.034, ua, cx=px), Rg(1.470, 0.090, 0.108, 0.036, ua, cx=px),
                 Rg(1.515, 0.082, 0.095, 0.034, ua, cx=px), Rg(1.535, 0.055, 0.066, 0.020, ua, cx=px)], [BK, K, G, G, G])
         m.cbox(K, ua, (px + sx * .087, 1.443, 0), (.021, .084, .129), .005)
-        m.add(G, ua, (px + sx * .098, 1.445, 0), (.005, .018, .082))
+        m.add("Glow", ua, (px + sx * .098, 1.445, 0), (.005, .021, .094))
         # leg: hip to ankle in one skin, undersuit at the knee carries the blend
         ul, ll, ft = S + "_UpperLeg", S + "_LowerLeg", S + "_Foot"; x = sx * 0.11
         m.loft([
@@ -496,10 +495,11 @@ def make_pose(p, report=None):
         loc[B["Hips"]] = TR(BIND_L[B["Hips"]][:3, 3] + hips_off, rot[B["Hips"]])
         return loc
     off = np.array(p.get("hips_off", (0, 0, 0)), float)
-    # ground the lowest sole corner at y = 0 (+ optional lift for a flight phase)
-    g = fk(locals_(off))
-    lo = min((g[B[S + "_Foot"]] @ INV_BIND[B[S + "_Foot"]] @ np.append(c, 1))[1] for S in "LR" for c in SOLE[S])
-    off = off + np.array([0, -lo + p.get("lift", 0.0), 0])
+    # Solved strides include flight clearance. Other poses start on the soles.
+    if "leg_frames" not in p:
+        g = fk(locals_(off))
+        lo = min((g[B[S + "_Foot"]] @ INV_BIND[B[S + "_Foot"]] @ np.append(c, 1))[1] for S in "LR" for c in SOLE[S])
+        off = off + np.array([0, -lo, 0])
     loc = locals_(off); g = fk(loc)
     Gc = g[B["Chest"]]; Rc = Gc[:3, :3]
     # rifle target
@@ -525,14 +525,6 @@ def make_pose(p, report=None):
         report.append((e_r, e_l))
     return locals_(off)
 
-def leg_cycle(ph, A, K, k0, toe):
-    """One leg of a gait cycle; ph in [0,1). Forward swing is negative thigh rx."""
-    w = 2 * math.pi
-    th = -A * math.sin(w * ph) - D(3)
-    kn = k0 + K * max(0.0, math.cos(w * (ph - 0.93))) ** 1.5 + D(7) * max(0.0, math.cos(w * (ph - 0.40))) ** 2
-    an = -(th + kn) * 0.8 + toe * max(0.0, math.cos(w * (ph - 0.76))) ** 2
-    return th, kn, an
-
 def pose_idle(t, T=3.0):
     w = 2 * math.pi / T; b = math.sin(w * t); b2 = math.sin(w * t + 1.2)
     return dict(
@@ -554,30 +546,96 @@ def pose_aim(t, T=2.0):
         rifle_rot=Ry(D(0.5 * b2)) @ Rx(D(0.4 * b)) @ Rz(D(4)),
         pole_r=(-0.8, -0.6, -0.1), pole_l=(0.3, -1.0, -0.1))
 
-def pose_walk(t, T=1.0):
-    ph = (t / T) % 1.0; w = 2 * math.pi; s = math.sin(w * ph); c2 = math.cos(2 * w * ph)
-    L = leg_cycle(ph, D(24), D(52), D(5), D(14)); R = leg_cycle((ph + 0.5) % 1.0, D(24), D(52), D(5), D(14))
-    return dict(
-        hips=Ry(D(-6) * s) @ Rz(D(1.5) * s), hips_off=(-0.012 * math.cos(w * ph), 0, 0),
-        spine=Ry(D(4) * s) @ Rx(D(4)), chest=Ry(D(4) * s) @ Rx(D(2)) @ Rz(D(-1.5) * s),
-        neck=Rx(D(-2)), head=Ry(D(-2) * s) @ Rx(D(-3)),
-        legL=L + (D(2), D(2)), legR=R + (D(-2), D(-2)),
-        rifle_pos=(-0.15, 1.13 + 0.006 * c2, 0.19),
-        rifle_rot=Ry(D(50 + 2.0 * s)) @ Rx(D(20 + 1.5 * c2)) @ Rz(D(-12)),
-        pole_r=(-0.6, -0.5, -0.6), pole_l=(0.7, -0.7, -0.1))
+# Full cycles and contact times in seconds. Each boot travels against
+# the actor velocity during stance. All distances are in metres.
+#                          speed   cycle    stance   pelvis  bounce  heel lift
+GAITS = {"Walk":          (1.6,    1.00,     .500,    .890,  -.070,   .120),
+         "Run":           (5.5,    .50,     .125,    .809,   .060,   .330),
+         "Sprint":        (7.5,    52/120,  .100,    .782,   .070,   .415),
+         "StrafeLeft":    (5.5,    56/120,  .100,    .797,   .048,   .205),
+         "StrafeRight":   (5.5,    56/120,  .100,    .797,   .048,   .205)}
 
-def pose_run(t, T=0.6667):
-    ph = (t / T) % 1.0; w = 2 * math.pi; s = math.sin(w * ph); c2 = math.cos(2 * w * ph)
-    L = leg_cycle(ph, D(38), D(88), D(14), D(22)); R = leg_cycle((ph + 0.5) % 1.0, D(38), D(88), D(14), D(22))
-    return dict(
-        hips=Ry(D(-9) * s) @ Rx(D(6)) @ Rz(D(2) * s), hips_off=(-0.008 * math.cos(w * ph), 0, 0),
-        lift=0.035 * s * s,
-        spine=Ry(D(7) * s) @ Rx(D(8)), chest=Ry(D(7) * s) @ Rx(D(5)) @ Rz(D(-2) * s),
-        neck=Rx(D(-8)), head=Ry(D(-5) * s) @ Rx(D(-9)),
-        legL=L + (D(1), D(1)), legR=R + (D(-1), D(-1)),
-        rifle_pos=(-0.15 + 0.01 * s, 1.17 + 0.012 * c2, 0.20),
-        rifle_rot=Ry(D(58 + 4.0 * s)) @ Rx(D(-24 + 3.0 * c2)) @ Rz(D(-8)),
-        pole_r=(-0.7, -0.5, -0.5), pole_l=(0.7, -0.7, -0.1))
+def stride_foot(t, gait):
+    speed, period, contact, _, _, lift = GAITS[gait]
+    half = .5 * speed * contact
+    if t <= contact:
+        return half - speed*t, 0., 0.
+    # Cubic return with matched toe-off and touchdown velocities. Bring
+    # the heel up early so a long stride clears the floor on recovery.
+    u = (t-contact)/(period-contact)
+    arc = math.sin(math.pi*u)
+    travel = -half - speed*(t-contact) + speed*period*u*u*(3-2*u)
+    height = lift*arc*(1 + .25*math.sin(2*math.pi*u))
+    pitch = D({"Walk": 15, "Sprint": 54}.get(gait, 40))*arc**2*(1 + .55*math.sin(2*math.pi*u))
+    return travel, height, pitch
+
+def stride_leg(delta, yaw, pitch):
+    # Solve in a plane facing the direction of travel. The knee hinges
+    # around X, the ankle cancels the leg rotation when the sole is down.
+    x, y, z = Ry(-yaw) @ delta
+    reach = np.linalg.norm(delta)
+    if not .02 < reach < .82:
+        raise ValueError(f"Unreachable boot at {delta}, length {reach}")
+    bend = math.acos((reach**2 + .40**2 - .42**2) / (.80 * reach))
+    thigh = Ry(yaw) @ Rz(math.atan2(x, -y)) @ Rx(-math.asin(z/reach) - bend)
+    shin = Rx(math.acos((reach**2 - .40**2 - .42**2) / (2*.40*.42)))
+    foot = (thigh @ shin).T @ Ry(yaw) @ Rx(pitch)
+    return thigh, shin, foot
+
+def pose_stride(t, gait):
+    _, period, contact, low, bounce, _ = GAITS[gait]
+    side = {"StrafeLeft": 1, "StrafeRight": -1}.get(gait, 0)
+    sprint = gait == "Sprint"
+    phase = 2*math.pi*(t-.5*contact)/period
+    sway = math.cos(phase)
+    height = low + bounce*math.sin(phase)**2
+    hips = Ry(D(26*side + (4 if side else 6)*sway))
+    drift = .014*sway
+    frames = {}
+    for leg, sign in (("L", 1), ("R", -1)):
+        step = (t + (0 if sign == (side or 1) else .5*period)) % period
+        travel, lift, pitch = stride_foot(step, gait)
+        if side:
+            # Stagger the two tracks in Z so the feet can pass in a
+            # lateral run without one boot going through the other.
+            ankle = [side*travel + sign*.088, .10+lift, -side*sign*.145]
+            yaw = D(54*side + 4*sign)
+        else:
+            ankle = [sign*.109, .10+lift, travel]
+            yaw = D(3*sign)
+        hip = np.array([drift, height, 0]) + hips @ np.array([sign*.11, -.03, 0])
+        thigh, shin, foot = stride_leg(ankle-hip, yaw, pitch)
+        frames[leg] = hips.T @ thigh, shin, foot
+    p = pose_idle(0)
+    if gait == "Walk":
+        p.update(hips=hips, hips_off=(drift, height-.95, 0), leg_frames=frames,
+                 spine=hips.T @ Ry(D(3*sway)) @ Rx(D(4)), chest=Rx(D(2)),
+                 neck=Rx(D(-2)), head=Ry(D(-3*sway)) @ Rx(D(-4)))
+        return p
+    p.update(hips=hips, hips_off=(drift, height-.95, 0), leg_frames=frames,
+             spine=hips.T @ Ry(D(4*sway)) @ Rz(D(-8*side)) @ Rx(D(17 if sprint else 9)),
+             chest=Ry(D(4*sway)) @ Rx(D(5)), neck=Rx(D(-9 if sprint else -6)),
+             head=Ry(D(-8*sway)) @ Rx(D(-12 if sprint else -7)) @ Rz(D(7*side)),
+             rifle_pos=(-.15+.01*sway, 1.17+.01*math.cos(2*phase), .20),
+             rifle_rot=Ry(D(57+4*sway)) @ Rx(D((-30 if sprint else -14)+3*sway)) @ Rz(D(-8)),
+             pole_r=(-.7, -.5, -.5), pole_l=(.7, -.7, -.1))
+    return p
+
+def pose_walk(t, T=GAITS["Walk"][1]):
+    return pose_stride(t, "Walk")
+
+def pose_run(t, T=GAITS["Run"][1]):
+    return pose_stride(t, "Run")
+
+def pose_sprint(t, T=GAITS["Sprint"][1]):
+    return pose_stride(t, "Sprint")
+
+def pose_strafe_left(t, T=GAITS["StrafeLeft"][1]):
+    return pose_stride(t, "StrafeLeft")
+
+def pose_strafe_right(t, T=GAITS["StrafeRight"][1]):
+    return pose_stride(t, "StrafeRight")
+
 
 def curve(t, points):
     """Shape-preserving cubic timing for nonuniformly spaced pose beats."""
@@ -594,10 +652,11 @@ def curve(t, points):
     return ((1-s)*values[i] + s*values[i+1]
             + dt*u*(1-u)*((1-u)*tangents[i] - u*tangents[i+1]))
 
-def pose_hit(t, T=.5):
+def pose_hit(t, T=.1):
     # Shoulders recoil first, then the helmet catches up. The legs stay planted.
-    kick, lag = curve(t, [(0, 0, 0), (.067, 1, .42), (.116, .75, 1),
-                          (.217, -.26, .12), (.30, -.10, -.22), (.40, .045, .03), (T, 0, 0)])
+    kick, lag = curve(t, [(0, 0, 0), (.024, .38, .10), (.039, .27, .41),
+                          (.068, -.055, .06), (.083, -.015, -.035), (T, 0, 0)])
+
     p = pose_idle(0)
     p["spine"] = Ry(D(-9*kick)) @ Rz(D(5*kick)) @ Rx(D(2-11*kick))
     p["chest"] = Ry(D(-7*kick)) @ Rx(D(1-8*kick))
@@ -607,43 +666,58 @@ def pose_hit(t, T=.5):
     p["rifle_pos"] = (-.15, 1.125 + .018*abs(kick-lag), .19 - .009*abs(kick-lag))
     return p
 
-def pose_strafe(t, T, direction):
-    # Move the game object 0.8 m per cycle. A planted boot moves backwards
-    # at exactly that speed in model space, including both contact boundaries.
-    phase = (t/T) % 1
-    wave = math.sin(2*math.pi*phase)
-    bounce = math.sin(2*math.pi*phase)**2
-    pelvis = .825 + .024*bounce
-    drift = direction*.025*wave
+def pose_side_fall(t, T, side):
+    # The outside knee folds first. The hips move over the planted boot,
+    # then shoulder contact rolls the pack toward the ground.
+    lean, squat, shift, curl, roll = curve(t, [
+        (0, 0, 0, 0, 0, 0), (.11, 6, 8, .028, 5, 0),
+        (.28, 14, 25, .115, 14, 6), (.47, 34, 39, .31, 20, 12),
+        (.67, 71, 34, .61, 9, 22), (.76, 90, 26, .69, 4, 35),
+        (.84, 87, 22, .71, 9, 42), (1.01, 92, 18, .74, 6, 52),
+        (1.18, 91, 17, .74, 5, 49), (T, 91, 17, .74, 5, 49)])
     p = pose_idle(0)
-    p.update(hips_off=(drift, 0, 0), spine=Rz(D(-direction*6)) @ Rx(D(7)),
-             chest=Ry(D(-7 + 2*wave)) @ Rx(D(3)), neck=Rx(D(-4)),
-             head=Ry(D(7-2*wave)) @ Rz(D(direction*5)) @ Rx(D(-6)),
-             rifle_pos=(-.15, 1.177-.012*bounce, .205),
-             rifle_rot=Ry(D(53-2*wave)) @ Rx(D(3+2*wave)) @ Rz(D(-9)))
-    legs = {}
-    for side, sign in (("L", 1), ("R", -1)):
-        ph = (phase + (0 if sign == direction else .5)) % 1
-        u = max(0, 2*ph-1)
-        step = .2 - .8*ph + .8*u*u*(3-2*u)
-        lift = .085*math.sin(math.pi*u)**2
-        dx = sign*(.305-.11) + direction*step - drift
-        dy = pelvis - .03 - .10 - lift
-        # Solve the .40 m thigh and .42 m shin. Rotate the bend plane sideways
-        # and cancel its complete rotation at the ankle to keep soles level.
-        reach = math.hypot(dx, dy)
-        bend = math.acos((reach**2 + .40**2 - .42**2) / (.80 * reach))
-        thigh = Rz(math.atan2(dx, dy)) @ Rx(-bend)
-        shin = Rx(math.acos((reach**2 - .40**2 - .42**2) / (2*.40*.42)))
-        legs[side] = (thigh, shin, (thigh @ shin).T @ Ry(D(6*sign)))
-    p["leg_frames"] = legs
+    k = roll/49
+    p.update(hips=Rz(D(-side*lean)) @ Ry(D(-side*roll)),
+             hips_off=(side*shift, 0, -.09*k),
+             spine=Rx(D(2+curl)) @ Rz(D(-side*curl*.45)),
+             chest=Rx(D(1+curl*.55)) @ Ry(D(-side*roll*.33)),
+             neck=Rx(D(-1+curl*.4)), head=p["head"] @ Rz(D(side*(curl*.7-11*k))),
+             rifle_rot=Ry(D(16*k)) @ p["rifle_rot"] @ Rx(D(-12*k)),
+             rifle_pos=(-.15, 1.125+.045*k, .19))
+    for leg, sign in (("L", 1), ("R", -1)):
+        fold = squat * (1.35 if sign == side else .70)
+        p["leg"+leg] = tuple(map(D, (-2-fold, 5+1.82*fold, -3-.70*fold, sign*4,
+                                     sign*(3+4*k) + side*curl*.5)))
     return p
 
-def pose_strafe_left(t, T=.8):
-    return pose_strafe(t, T, 1)
+def pose_fall_left(t, T=1.3):
+    return pose_side_fall(t, T, 1)
 
-def pose_strafe_right(t, T=.8):
-    return pose_strafe(t, T, -1)
+def pose_fall_right(t, T=1.3):
+    return pose_side_fall(t, T, -1)
+
+def pose_fall_forward(t, T=1.4):
+    # Knees first, then the forearms. Pull the weapon across the chest
+    # so the barrel clears the ground as the torso tips forward.
+    hip, thigh, knee, boot, shift, bend, roll = curve(t, [
+        (0, 0, -2, 5, 0, 0, 0, 0), (.12, 6, -9, 21, 0, .01, 13, 0),
+        (.34, 16, -27, 78, 25, .13, 21, 3), (.54, 32, -5, 100, 72, .39, 24, 5),
+        (.62, 43, 10, 81, 78, .48, 18, 7), (.78, 72, 51, 55, 92, .69, 11, 13),
+        (.89, 83, 82, 19, 91, .78, 1, 23), (.98, 80, 83, 16, 90, .79, 2, 30),
+        (1.15, 78, 84, 11, 85, .81, 0, 36), (1.33, 77, 84, 12, 86, .81, 0, 35),
+        (T, 77, 84, 12, 86, .81, 0, 35)])
+    p = pose_idle(0)
+    k = min(1., hip/72)
+    p.update(hips=Rx(D(hip)) @ Ry(D(roll*.68)), hips_off=(0, 0, shift),
+             spine=Rx(D(2+bend)), chest=Rx(D(1+6*k)),
+             neck=Rx(D(-1+30*k)), head=p["head"] @ Ry(D(36*k)),
+             rifle_rot=p["rifle_rot"] @ Rx(D(-20*k)),
+             rifle_pos=(-.15, 1.125+.055*k, .19))
+    for leg, sign in (("L", 1), ("R", -1)):
+        p["leg"+leg] = tuple(map(D, (thigh-hip-sign*5*k, knee+sign*6*k, boot-thigh-knee,
+                                     sign*4, sign*(3+9*k))))
+    return p
+
 
 def pose_death(t, T=1.5):
     # Absolute sagittal angles. Buckle at the knees, rock back over the
@@ -690,13 +764,14 @@ def ground_fall(local, soldier, rifle):
     weapon_y = rifle.pos @ socket[1, :3] + socket[1, 3]
     local[B["Hips"]][1, 3] -= min(heights.min(), weapon_y.min())
 
-def pose_shoot(t, T=.25):
+def pose_shoot(t, T=.1):
     # The first sample is the sighted pose at discharge. The shoulders and
     # helmet follow the rifle with successively longer delays.
     kick, shoulder, head = curve(t, [
-        (0, 0, 0, 0), (.025, .86, .28, .06), (.042, 1, .65, .24),
-        (.067, .72, 1, .72), (.093, .38, .82, 1), (.135, -.09, .31, .54),
-        (.17, -.045, -.035, .08), (.21, .035, .02, -.04), (T, 0, 0, 0)])
+        (0, 0, 0, 0), (.018, .70, .19, .02), (.029, .81, .48, .18),
+        (.044, .49, .69, .46), (.062, .13, .36, .62),
+        (.080, -.046, .04, .12), (T, 0, 0, 0)])
+
     p = pose_aim(0)
     p["spine"] = p["spine"] @ Rx(D(-2.7*shoulder))
     p["chest"] = p["chest"] @ Ry(D(-2.5*shoulder)) @ Rx(D(-1.8*shoulder))
@@ -759,19 +834,24 @@ def magazine_animation(clips):
         keys.append((t, [identity, mag]))
     return bones, [(name, start, end, keys)]
 
-ONE_SHOTS = {"HitReaction", "Death", "Shoot", "Reload"}
+FALLS = {"Death", "DeathLeft", "DeathRight", "DeathForward"}
+ONE_SHOTS = FALLS | {"HitReaction", "Shoot", "Reload"}
 
 CLIPS = [  # name, pose fn, duration (s), sample rate (Hz)
     ("Idle", pose_idle, 3.0, 15),
-    ("Walk", pose_walk, 1.0, 30),
-    ("Run",  pose_run,  0.6667, 30),
+    ("Walk", pose_walk, GAITS["Walk"][1], 120),
+    ("Run",  pose_run, GAITS["Run"][1], 120),
     ("Aim",  pose_aim,  2.0, 15),
-    ("StrafeLeft", pose_strafe_left, .8, 30),
-    ("StrafeRight", pose_strafe_right, .8, 30),
-    ("HitReaction", pose_hit, .5, 60),
+    ("StrafeLeft", pose_strafe_left, GAITS["StrafeLeft"][1], 120),
+    ("StrafeRight", pose_strafe_right, GAITS["StrafeRight"][1], 120),
+    ("HitReaction", pose_hit, .1, 120),
     ("Death", pose_death, 1.5, 60),
-    ("Shoot", pose_shoot, .25, 120),
+    ("Shoot", pose_shoot, .1, 120),
     ("Reload", pose_reload, 2.0, 60),
+    ("Sprint", pose_sprint, GAITS["Sprint"][1], 120),
+    ("DeathLeft", pose_fall_left, 1.3, 60),
+    ("DeathRight", pose_fall_right, 1.3, 60),
+    ("DeathForward", pose_fall_forward, 1.4, 60),
 ]
 
 def sample_clip(name):
@@ -779,13 +859,13 @@ def sample_clip(name):
         if n != name: continue
         steps = int(round(dur * rate)); rep = []
         keys = []
-        if name == "Death":
+        if name in FALLS:
             soldier, rifle = build_soldier(), build_rifle()
         for i in range(steps + 1):
             t = dur * i / steps
             phase = 0.0 if i == steps and name not in ONE_SHOTS else t
             local = make_pose(fn(phase, dur), rep)
-            if name == "Death":
+            if name in FALLS:
                 ground_fall(local, soldier, rifle)
             keys.append((t, local))
         return dur, keys, rep
