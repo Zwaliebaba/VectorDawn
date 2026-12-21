@@ -5,15 +5,19 @@
 #include "Box.h"
 #include "Camera.h"
 #include "ChaseCamera.h"
+#include "CombatAudio.h"
 #include "DelayedTransport.h"
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
+#include "Hud.h"
 #include "Mesh.h"
+#include "OverlayPipeline.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
 #include "ServerHost.h"
 #include "SoldierShape.h"
+#include "SoundDevice.h"
 #include "Tuning.h"
 #include "Window.h"
 
@@ -152,6 +156,13 @@ void Run()
   const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.Cover()));
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
 
+  // What tells the player how the fight stands: sounds made in code, and a HUD without text (ADR-021, ADR-022).
+  Neuron::SoundDevice sound;
+  Game::CombatAudio audio(sound);
+  Neuron::OverlayPipeline overlay(graphics);
+  Game::Hud hud;
+  std::vector<Neuron::OverlayVertex> hudVertices;
+
   // The server, on its own thread, and the one way to it: QUIC on localhost, behind the pretended network (ADR-017).
   // Declared in the order they must outlive each other.
   const Neuron::QuicApi quic;
@@ -237,6 +248,13 @@ void Run()
         input.aimPitchOffsetRadians = aim.pitchOffsetRadians;
       }
       client.Step(input);
+      if (client.IsPlaying())
+      {
+        // Each event is there for this one step, so it is heard and shown here or never. The listener is the camera.
+        const Game::ChaseView ears = Game::PlaceChaseCamera(arena, client.OwnMotion().feet, controls.yawRadians, controls.pitchRadians);
+        audio.Play(client.Events(), {.own = client.Own(), .positionMeters = ears.eyeMeters, .yawRadians = ears.yawRadians});
+        hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
+      }
     }
 
     if (window.IsMinimized())
@@ -279,6 +297,11 @@ void Run()
           pipeline.Draw(commandList, soldier, MovedTo(other.feet));
         }
       }
+    }
+    if (client.IsPlaying())
+    {
+      hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, hudVertices);
+      overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     }
     graphics.EndFrame();
   }
