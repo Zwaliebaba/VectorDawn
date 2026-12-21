@@ -15,7 +15,38 @@ namespace
 constexpr wchar_t CLASS_NAME[] = L"NeuronWindow";
 // The window finds its object through a property, which holds a pointer as a pointer.
 constexpr wchar_t OWNER_PROPERTY[] = L"NeuronWindowOwner";
-constexpr DWORD STYLE = WS_OVERLAPPEDWINDOW;
+
+// Where a window of a style goes on the desktop, and the style bits that make it one.
+struct Placement
+{
+  DWORD style;
+  int xPixels;
+  int yPixels;
+  int widthPixels;
+  int heightPixels;
+};
+
+[[nodiscard]] Placement PlacementOf(const Window::Desc& _desc)
+{
+  if (_desc.style == Window::Style::Borderless)
+  {
+    // A window without a frame that covers a monitor exactly is what the system treats as full screen:
+    // it goes over the taskbar, and the swap chain can hand its frames straight to the display.
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    if (GetMonitorInfoW(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &monitor) == FALSE)
+    {
+      throw std::runtime_error("The primary monitor could not be measured.");
+    }
+    const RECT& area = monitor.rcMonitor;
+    return {WS_POPUP, area.left, area.top, area.right - area.left, area.bottom - area.top};
+  }
+
+  // The size asked for is the client area's, so the frame is added around it.
+  RECT bounds{0, 0, static_cast<LONG>(_desc.widthPixels), static_cast<LONG>(_desc.heightPixels)};
+  AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0);
+  return {WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right - bounds.left, bounds.bottom - bounds.top};
+}
 
 [[nodiscard]] std::int32_t SignedLow(LPARAM _lParam) noexcept
 {
@@ -45,12 +76,9 @@ Window::Window(const Desc& _desc)
     throw std::runtime_error("The window class could not be registered.");
   }
 
-  // The size asked for is the client area's, so the frame is added around it.
-  RECT bounds{0, 0, static_cast<LONG>(_desc.widthPixels), static_cast<LONG>(_desc.heightPixels)};
-  AdjustWindowRectEx(&bounds, STYLE, FALSE, 0);
-
-  m_handle = CreateWindowExW(0, CLASS_NAME, _desc.title.c_str(), STYLE, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right - bounds.left,
-                             bounds.bottom - bounds.top, nullptr, nullptr, instance, nullptr);
+  const Placement placement = PlacementOf(_desc);
+  m_handle = CreateWindowExW(0, CLASS_NAME, _desc.title.c_str(), placement.style, placement.xPixels, placement.yPixels,
+                             placement.widthPixels, placement.heightPixels, nullptr, nullptr, instance, nullptr);
   if (m_handle == nullptr)
   {
     throw std::runtime_error("The window could not be created.");
@@ -67,7 +95,7 @@ Window::Window(const Desc& _desc)
   m_widthPixels = static_cast<std::uint32_t>(client.right - client.left);
   m_heightPixels = static_cast<std::uint32_t>(client.bottom - client.top);
 
-  ShowWindow(m_handle, SW_SHOWDEFAULT);
+  ShowWindow(m_handle, SW_SHOW);
 }
 
 Window::~Window()

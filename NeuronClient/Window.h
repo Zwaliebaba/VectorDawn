@@ -9,15 +9,23 @@
 namespace Neuron
 {
 
-/// The game's one top-level window: a resizable desktop window that the swap chain presents into (ADR-012).
+/// The game's one top-level window, which the swap chain presents into (ADR-012): borderless over a whole
+/// monitor, or a resizable desktop window with the system's frame.
 /// It keeps the little input state a free camera needs. Real input arrives with the playable loop.
 class Window
 {
 public:
+  enum class Style : std::uint8_t
+  {
+    Borderless, // no frame, covering the primary monitor, taskbar included
+    Framed      // the system's frame, resizable, at the size the description asks for
+  };
+
   struct Desc
   {
     std::wstring title;
-    std::uint32_t widthPixels = 1280; // of the client area, at the monitor's scale
+    Style style = Style::Borderless;
+    std::uint32_t widthPixels = 1280; // of a framed window's client area, in the monitor's own pixels
     std::uint32_t heightPixels = 720;
   };
 
