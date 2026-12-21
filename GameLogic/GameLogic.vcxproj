@@ -78,6 +78,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="GameServer.h" />
     <ClInclude Include="Random.h" />
     <ClInclude Include="Simulation.h" />
     <ClInclude Include="SoldierAi.h" />
@@ -87,6 +88,7 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="GameServer.cpp" />
     <ClCompile Include="Simulation.cpp" />
     <ClCompile Include="SoldierAi.cpp" />
     <ClCompile Include="WaveDirector.cpp" />

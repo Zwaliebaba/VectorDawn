@@ -22,6 +22,7 @@ Accepted on 2026-12-21, with the code that implements it.
 - **Datagram: `Input` and `Snapshot`, each sent every tick.** A lost one is replaced by the next, and waiting for a resend would be worse than the loss.
 - **An `Input` repeats the last four ticks of input**, so that three datagrams in a row have to be lost before the server misses a tick.
 - **Input is quantized, and the client predicts with the quantized value**: movement axes to 1/127, yaw to 1/65536 of a turn, pitch to 1/32767 of a quarter turn. `Game::Quantized` is the one place that rounding is defined.
+- **Each input frame carries the moment of the fight the client was looking at**, since protocol version 2 ([ADR-015](ADR-015-game-server-and-rewind.md)).
 - **A `Snapshot` carries the receiving client's own body exactly and everyone else compactly**: 21 bytes a soldier, at most 40 of them. The exact part is what prediction is corrected against.
 - **Decoding refuses anything that is not exactly one valid message**: cut short, too long, an unknown enumerator, a count over its limit, or a float that is not finite.
 

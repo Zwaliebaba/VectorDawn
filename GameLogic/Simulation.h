@@ -7,6 +7,8 @@
 #include "Vitals.h"
 #include "Weapon.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -18,6 +20,9 @@ struct SoldierCommand
 {
   MoveInput move;
   WeaponKind weapon = WeaponKind::PulseRifle;
+  // How old the picture of the other soldiers is that this one aims by, in ticks. An instant shot is tested
+  // against where they stood that long ago, as far back as MAX_REWIND_TICKS. Zero for whoever sees the fight as it is.
+  float seenTicksAgo = 0.0f;
 };
 
 /// One combatant. The player and the AI soldiers are the same thing to the simulation.
@@ -51,6 +56,9 @@ public:
 
   /// Put a soldier back at full strength where it stands. This is how the MVP's player reappears.
   void Restore(SoldierId _id);
+
+  /// Stand a soldier on the floor at another point, at rest. It keeps its strength, and nobody can hit where it was.
+  void Place(SoldierId _id, float _xMeters, float _zMeters);
 
   /// What a soldier does from the next step on, until it is told otherwise.
   void Command(SoldierId _id, const SoldierCommand& _command);
@@ -87,8 +95,13 @@ private:
     bool toHead = false;
   };
 
+  // Where a soldier's feet were at the end of each of the last ticks, at `tick % size`.
+  using Trail = std::array<Neuron::Vec3, MAX_REWIND_TICKS + 1>;
+
   [[nodiscard]] Soldier* FindMutable(SoldierId _id) noexcept;
-  [[nodiscard]] bool Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction, float _maxMeters, SoldierId _owner,
+  void StandAt(std::size_t _index, float _xMeters, float _zMeters);
+  [[nodiscard]] Neuron::Vec3 FeetAgo(std::size_t _index, float _ticksAgo) const noexcept;
+  [[nodiscard]] bool Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction, float _maxMeters, SoldierId _owner, float _ticksAgo,
                            Impact& _outImpact) noexcept;
   void Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead, const Neuron::Vec3& _position,
               const Neuron::Vec3& _direction);
@@ -97,6 +110,7 @@ private:
 
   Arena m_arena;
   std::vector<Soldier> m_soldiers;
+  std::vector<Trail> m_trails; // one for each of `m_soldiers`
   std::vector<Bolt> m_bolts;
   std::vector<CombatEvent> m_events;
   std::uint32_t m_tick = 0;
