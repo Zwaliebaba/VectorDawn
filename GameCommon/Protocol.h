@@ -16,7 +16,7 @@ namespace Game
 // The wire protocol of the MVP (ADR-009). Every message starts with one byte that says what it is.
 // Decoding trusts nothing: a message that is cut short, too long, or out of range is refused whole.
 
-inline constexpr std::uint8_t PROTOCOL_VERSION = 1;
+inline constexpr std::uint8_t PROTOCOL_VERSION = 2;
 
 enum class MessageKind : std::uint8_t
 {
@@ -48,6 +48,11 @@ struct InputFrame
 {
   MoveInput move;
   WeaponKind weapon = WeaponKind::PulseRifle;
+  // The moment of the server's fight that the client was drawing the other soldiers at during this tick:
+  // a server tick, and how far past it toward the next one, from 0 up to 1 in steps of 1/256. The server
+  // tests an instant shot against where its targets were at that moment (ADR-015).
+  std::uint32_t viewTick = 0;
+  float viewFraction = 0.0f;
 };
 
 /// A datagram can be lost, so each one repeats the last few ticks. `frames[0]` is the input of `clientTick`,

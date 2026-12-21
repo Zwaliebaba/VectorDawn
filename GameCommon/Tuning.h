@@ -41,4 +41,8 @@ inline constexpr float DASH_METERS_PER_SECOND = 22.5f;
 inline constexpr float DASH_ENERGY_POINTS = 40.0f;
 inline constexpr float ENERGY_REFILL_POINTS_PER_SECOND = 10.0f;
 
+// How far back the server will look for where a target was when an instant shot was fired at it: 400 milliseconds.
+// A shooter whose picture of the fight is older than this is shooting at the nearest moment the server still has.
+inline constexpr std::uint32_t MAX_REWIND_TICKS = 12;
+
 } // namespace Game

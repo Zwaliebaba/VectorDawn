@@ -20,6 +20,7 @@ constexpr float HALF_PI = 0.5f * PI;
 constexpr float AXIS_STEPS = 127.0f;
 constexpr float YAW_STEPS = 65536.0f;
 constexpr float PITCH_STEPS = 32767.0f;
+constexpr float FRACTION_STEPS = 256.0f;
 constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT | Button::JUMP | Button::DASH | Button::FIRE);
 
 // A float that came off the wire and is not a number would poison every sum it meets.
@@ -72,6 +73,17 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
 [[nodiscard]] float PitchFromWire(std::int16_t _wire) noexcept
 {
   return std::max(static_cast<float>(_wire) / PITCH_STEPS, -1.0f) * HALF_PI;
+}
+
+[[nodiscard]] std::uint8_t FractionToWire(float _fraction) noexcept
+{
+  const float clamped = IsUsable(_fraction) ? std::clamp(_fraction, 0.0f, 1.0f) : 0.0f;
+  return static_cast<std::uint8_t>(std::min(std::floor(clamped * FRACTION_STEPS), FRACTION_STEPS - 1.0f));
+}
+
+[[nodiscard]] float FractionFromWire(std::uint8_t _wire) noexcept
+{
+  return static_cast<float>(_wire) / FRACTION_STEPS;
 }
 
 [[nodiscard]] std::uint8_t PointsToWire(float _points) noexcept
@@ -208,6 +220,8 @@ void Encode(const InputMessage& _message, std::vector<std::byte>& _outBytes)
   {
     WriteMove(writer, _message.frames[index].move);
     writer.WriteU8(static_cast<std::uint8_t>(_message.frames[index].weapon));
+    writer.WriteU32(_message.frames[index].viewTick);
+    writer.WriteU8(FractionToWire(_message.frames[index].viewFraction));
   }
 }
 
@@ -234,6 +248,8 @@ bool Decode(std::span<const std::byte> _bytes, InputMessage& _outMessage)
     {
       return false;
     }
+    frame.viewTick = reader.ReadU32();
+    frame.viewFraction = FractionFromWire(reader.ReadU8());
     _outMessage.frames.push_back(frame);
   }
   return reader.OkAndDone();

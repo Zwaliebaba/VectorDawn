@@ -1,0 +1,367 @@
+#include "pch.h"
+
+#include "GameServer.h"
+
+#include "LoopbackTransport.h"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameLogicTests
+{
+
+namespace
+{
+
+// A server with its one client on the other end of a wire, as the game will have them.
+struct Table
+{
+  explicit Table(const Game::WaveTuning& _waves = QuietWaves())
+    : wire(Neuron::LoopbackTransport::MakePair()),
+      server(Game::Arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), {}), _waves)
+  {
+    server.Attach(*wire.first);
+  }
+
+  // Waves that never come, for the tests that are about the client's own soldier.
+  static Game::WaveTuning QuietWaves()
+  {
+    Game::WaveTuning waves;
+    waves.ticksBetweenWaves = 1000000;
+    return waves;
+  }
+
+  template <typename MessageType> void Send(Neuron::Delivery _delivery, const MessageType& _message)
+  {
+    std::vector<std::byte> bytes;
+    Game::Encode(_message, bytes);
+    wire.second->Send(_delivery, bytes);
+  }
+
+  void SayHello()
+  {
+    Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    server.Step();
+    Take();
+  }
+
+  // Read everything the server sent, keeping the newest snapshot and every event.
+  void Take()
+  {
+    Neuron::Message message;
+    while (wire.second->Receive(message))
+    {
+      Game::MessageKind kind = Game::MessageKind::Hello;
+      Assert::IsTrue(Game::PeekKind(message.bytes, kind));
+      if (kind == Game::MessageKind::Welcome)
+      {
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
+        Assert::IsTrue(Game::Decode(message.bytes, welcome));
+        ++welcomes;
+      }
+      else if (kind == Game::MessageKind::Snapshot)
+      {
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Datagram);
+        Assert::IsTrue(message.bytes.size() <= Neuron::MAX_DATAGRAM_BYTES);
+        Assert::IsTrue(Game::Decode(message.bytes, snapshot));
+        ++snapshots;
+      }
+      else
+      {
+        Game::EventsMessage batch;
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
+        Assert::IsTrue(Game::Decode(message.bytes, batch));
+        events.insert(events.end(), batch.events.begin(), batch.events.end());
+      }
+    }
+  }
+
+  Neuron::LoopbackTransport::Pair wire;
+  Game::GameServer server;
+  Game::WelcomeMessage welcome;
+  Game::SnapshotMessage snapshot;
+  std::vector<Game::CombatEvent> events;
+  int welcomes = 0;
+  int snapshots = 0;
+};
+
+// The input a client would play on a tick: a run that turns, with a jump and a dash along the way.
+Game::MoveInput InputOf(std::uint32_t _clientTick)
+{
+  Game::MoveInput input{.forward = 1.0f, .right = 0.37f, .yawRadians = 0.013f * static_cast<float>(_clientTick)};
+  if (_clientTick % 40 == 7)
+  {
+    input.buttons |= Game::Button::JUMP;
+  }
+  if (_clientTick % 50 == 20)
+  {
+    input.buttons |= Game::Button::DASH;
+  }
+  return Game::Quantized(input);
+}
+
+// An input datagram for a tick, repeating the ticks before it as the client does.
+Game::InputMessage DatagramOf(std::uint32_t _clientTick)
+{
+  Game::InputMessage message;
+  message.clientTick = _clientTick;
+  for (std::uint32_t back = 0; back < Game::MAX_INPUT_FRAMES && back < _clientTick; ++back)
+  {
+    Game::InputFrame frame;
+    frame.move = InputOf(_clientTick - back);
+    message.frames.push_back(frame);
+  }
+  return message;
+}
+
+bool SameMotion(const Game::MotionState& _a, const Game::MotionState& _b)
+{
+  return _a.feet.x == _b.feet.x && _a.feet.y == _b.feet.y && _a.feet.z == _b.feet.z && _a.velocity.x == _b.velocity.x &&
+         _a.velocity.y == _b.velocity.y && _a.velocity.z == _b.velocity.z && _a.energyPoints == _b.energyPoints &&
+         _a.dashTicksLeft == _b.dashTicksLeft && _a.buttonsLastTick == _b.buttonsLastTick && _a.grounded == _b.grounded;
+}
+
+} // namespace
+
+TEST_CLASS(GameServerTests)
+{
+public:
+  TEST_METHOD(NothingMovesUntilAClientSaysHello)
+  {
+    Table table;
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      table.server.Step();
+    }
+    table.Take();
+    Assert::IsTrue(table.server.Fight().Tick() == 0U && table.server.Waves() == nullptr);
+    Assert::AreEqual(0, table.snapshots);
+
+    // Input from someone who never said hello is not played either.
+    table.Send(Neuron::Delivery::Datagram, DatagramOf(1));
+    table.server.Step();
+    Assert::IsTrue(table.server.Fight().Tick() == 0U);
+  }
+
+  TEST_METHOD(HelloIsAnsweredWithTheClientsSoldier)
+  {
+    Table table;
+    table.SayHello();
+    Assert::AreEqual(1, table.welcomes);
+    Assert::IsTrue(table.welcome.version == Game::PROTOCOL_VERSION);
+    Assert::IsTrue(table.welcome.soldier != 0 && table.welcome.soldier == table.server.Player());
+    Assert::IsTrue(table.server.Waves() != nullptr);
+    // The fight started in the same step, and the client was told how it stands.
+    Assert::AreEqual(1, table.snapshots);
+    Assert::IsTrue(table.snapshot.serverTick == 1U && table.snapshot.ownId == table.welcome.soldier);
+    Assert::AreEqual(100.0f, table.snapshot.ownMotion.feet.x, 1.0e-3f); // the middle of the ground
+    Assert::AreEqual(100.0f, table.snapshot.ownMotion.feet.z, 1.0e-3f);
+
+    // A second hello does not make a second soldier.
+    table.SayHello();
+    Assert::AreEqual(1, table.welcomes);
+    Assert::AreEqual(1, static_cast<int>(table.server.Fight().Soldiers().size()));
+  }
+
+  TEST_METHOD(AnotherVersionIsNotLetIn)
+  {
+    Table table;
+    table.Send(Neuron::Delivery::Reliable, Game::HelloMessage{.version = static_cast<std::uint8_t>(Game::PROTOCOL_VERSION + 1)});
+    table.server.Step();
+    table.Take();
+    Assert::AreEqual(0, table.welcomes);
+    Assert::IsTrue(table.server.Waves() == nullptr);
+  }
+
+  TEST_METHOD(TheServerPlaysWhatTheClientPredicted)
+  {
+    Table table;
+    table.SayHello();
+    // The client's own copy of its body, stepped with the same function on the same input.
+    Game::MotionState predicted = table.snapshot.ownMotion;
+    for (std::uint32_t clientTick = 1; clientTick <= 200; ++clientTick)
+    {
+      Game::StepMotion(predicted, InputOf(clientTick), table.server.Fight().World());
+      table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick));
+      table.server.Step();
+      table.Take();
+      Assert::IsTrue(table.snapshot.lastClientTickApplied == clientTick);
+      Assert::IsTrue(SameMotion(predicted, table.snapshot.ownMotion));
+    }
+    Assert::IsTrue(predicted.feet.z != 100.0f); // it did go somewhere
+  }
+
+  TEST_METHOD(ALostDatagramIsMadeUpForByTheNext)
+  {
+    Table table;
+    table.SayHello();
+    std::uint32_t played = 0;
+    for (std::uint32_t clientTick = 1; clientTick <= 121; ++clientTick)
+    {
+      // Every third datagram never arrives, and now and then two in a row.
+      const bool lost = clientTick % 3 == 0 || clientTick % 20 == 11;
+      if (!lost)
+      {
+        table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick));
+      }
+      table.server.Step();
+      table.Take();
+      // Each datagram repeats the ticks before it, so no tick of input is skipped: the server plays them
+      // all, in order, a tick or two late.
+      Assert::IsTrue(table.snapshot.lastClientTickApplied <= clientTick && table.snapshot.lastClientTickApplied + 3 > clientTick);
+      Assert::IsTrue(table.snapshot.lastClientTickApplied == played || table.snapshot.lastClientTickApplied == played + 1);
+      played = table.snapshot.lastClientTickApplied;
+    }
+    for (int tick = 0; tick < 4; ++tick)
+    {
+      table.server.Step();
+    }
+    table.Take();
+    Assert::IsTrue(table.snapshot.lastClientTickApplied == 121U);
+  }
+
+  TEST_METHOD(ATickIsNotPlayedTwice)
+  {
+    Table table;
+    table.SayHello();
+    Game::MotionState predicted = table.snapshot.ownMotion;
+    for (std::uint32_t clientTick = 1; clientTick <= 60; ++clientTick)
+    {
+      Game::StepMotion(predicted, InputOf(clientTick), table.server.Fight().World());
+      table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick));
+      if (clientTick > 2)
+      {
+        // The network delivers an old datagram again, out of order.
+        table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick - 2));
+      }
+      table.server.Step();
+      table.Take();
+      Assert::IsTrue(table.snapshot.lastClientTickApplied == clientTick);
+    }
+    Assert::IsTrue(SameMotion(predicted, table.snapshot.ownMotion));
+  }
+
+  TEST_METHOD(ABurstOfInputIsNotSpentAtOnce)
+  {
+    Table table;
+    table.SayHello();
+    const std::uint32_t tickBefore = table.server.Fight().Tick();
+    // Twelve ticks of input arrive together: a client that stalled, or one that saved its moves up.
+    for (std::uint32_t clientTick = 4; clientTick <= 12; clientTick += 4)
+    {
+      table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick));
+    }
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.server.Fight().Tick() == tickBefore + 1); // one step of the fight, whatever arrived
+    Assert::IsTrue(table.snapshot.lastClientTickApplied == 12U - static_cast<std::uint32_t>(Game::MAX_WAITING_INPUTS) + 1U);
+  }
+
+  TEST_METHOD(RubbishIsIgnored)
+  {
+    Table table;
+    table.SayHello();
+    const std::vector<std::byte> empty;
+    const std::vector<std::byte> unknown{std::byte{0xEE}, std::byte{1}, std::byte{2}};
+    std::vector<std::byte> cut;
+    Game::Encode(DatagramOf(5), cut);
+    cut.pop_back();
+    std::vector<std::byte> notForAServer;
+    Game::Encode(Game::WelcomeMessage{}, notForAServer);
+    for (const std::vector<std::byte>& bytes : {empty, unknown, cut, notForAServer})
+    {
+      table.wire.second->Send(Neuron::Delivery::Datagram, bytes);
+    }
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.snapshot.lastClientTickApplied == 0U);
+    Assert::IsTrue(table.snapshot.serverTick == 2U);
+  }
+
+  TEST_METHOD(TheClientIsToldOfTheOthersAndOfWhatHappens)
+  {
+    Game::WaveTuning waves;
+    waves.ticksBetweenWaves = 10;
+    Table table(waves);
+    table.SayHello();
+    for (int tick = 0; tick < 600; ++tick)
+    {
+      table.server.Step();
+      table.Take();
+    }
+    Assert::IsTrue(table.server.Waves()->Wave() >= 1U);
+    Assert::IsTrue(!table.snapshot.others.empty());
+    for (const Game::SoldierView& other : table.snapshot.others)
+    {
+      Assert::IsTrue(other.id != table.welcome.soldier);
+    }
+    // The soldiers of the wave found the player, who stood still for them.
+    bool fired = false;
+    bool hitThePlayer = false;
+    for (const Game::CombatEvent& event : table.events)
+    {
+      fired = fired || event.kind == Game::CombatEventKind::Fired;
+      hitThePlayer = hitThePlayer || (event.kind == Game::CombatEventKind::Hit && event.target == table.welcome.soldier);
+    }
+    Assert::IsTrue(fired && hitThePlayer);
+  }
+
+  TEST_METHOD(ASlugIsTestedAgainstWhatTheClientSaw)
+  {
+    // One soldier that walks a ring around the player; the player holds the trigger at where it saw it.
+    Game::WaveTuning waves;
+    waves.ticksBetweenWaves = 1;
+    waves.mostSoldiers = 1;
+    waves.soldier.aimErrorRadians = 0.0f;
+    int shots[2] = {0, 0};
+    for (const bool honest : {true, false})
+    {
+      Table table(waves);
+      table.SayHello();
+      std::vector<Game::SnapshotMessage> history{table.snapshot};
+      int hits = 0;
+      for (std::uint32_t clientTick = 1; clientTick <= 400; ++clientTick)
+      {
+        // The client draws the others as they stood five and a half ticks before the newest step.
+        constexpr std::size_t BEHIND = 6;
+        Game::InputMessage message;
+        message.clientTick = clientTick;
+        Game::InputFrame frame;
+        if (history.size() > BEHIND && !history.back().others.empty() && !history[history.size() - 1 - BEHIND].others.empty())
+        {
+          const Game::SnapshotMessage& older = history[history.size() - 1 - BEHIND];
+          const Game::SnapshotMessage& newer = history[history.size() - BEHIND];
+          const Neuron::Vec3 seen = older.others[0].feet + (newer.others[0].feet - older.others[0].feet) * 0.5f;
+          const Neuron::Vec3 from = history.back().ownMotion.feet + Neuron::Vec3{0.0f, 1.4f, 0.0f};
+          const Neuron::Vec3 toward = Neuron::Normalize(seen + Neuron::Vec3{0.0f, 1.0f, 0.0f} - from);
+          frame.move = Game::Quantized(
+            {.yawRadians = std::atan2(toward.x, toward.z), .pitchRadians = std::asin(toward.y), .buttons = Game::Button::FIRE});
+          frame.weapon = Game::WeaponKind::Autorifle;
+          frame.viewTick = honest ? older.serverTick : history.back().serverTick + 1;
+          frame.viewFraction = honest ? 0.5f : 0.0f;
+        }
+        message.frames.push_back(frame);
+        table.Send(Neuron::Delivery::Datagram, message);
+        table.events.clear();
+        table.server.Step();
+        table.Take();
+        history.push_back(table.snapshot);
+        for (const Game::CombatEvent& event : table.events)
+        {
+          hits += event.kind == Game::CombatEventKind::Hit && event.source == table.welcome.soldier ? 1 : 0;
+        }
+      }
+      shots[honest ? 0 : 1] = hits;
+    }
+    // Saying when it saw what it aimed at is what makes the player's aim count. (The soldier is killed and
+    // stands up again along the way, so the count is of slugs that landed, not of one soldier's health.)
+    Assert::IsTrue(shots[0] > 40);
+    Assert::IsTrue(shots[0] > shots[1] * 2);
+  }
+};
+
+} // namespace GameLogicTests

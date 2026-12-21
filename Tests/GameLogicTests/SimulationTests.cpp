@@ -194,6 +194,108 @@ public:
     Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, back->vitals.shieldPoints, 1.0e-4f);
     Assert::IsTrue(back->motion.feet.z > restedAtZ);
   }
+
+  TEST_METHOD(ASlugAimedAtWhereTheTargetWasSeenLands)
+  {
+    // The target runs across the line of fire. The shooter aims at where it was six ticks ago, which is
+    // what a player with 100 milliseconds of round trip and a drawing delay has on screen.
+    constexpr float SEEN_TICKS_AGO = 6.5f;
+    for (const bool rewound : {true, false})
+    {
+      Game::Simulation simulation(LevelArena());
+      const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+      const Game::SoldierId target = simulation.Spawn(90.0f, 130.0f, 0.0f);
+      simulation.Command(target, {.move = {.right = 1.0f}});
+      std::vector<Neuron::Vec3> seen;
+      for (int tick = 0; tick < 30; ++tick)
+      {
+        simulation.Step();
+        seen.push_back(simulation.Find(target)->motion.feet);
+      }
+      // Where the target will have been, six and a half ticks before the step the shot is fired in.
+      const Neuron::Vec3 older = seen[seen.size() - 7];
+      const Neuron::Vec3 newer = seen[seen.size() - 6];
+      const Neuron::Vec3 aimAt = older + (newer - older) * 0.5f + Neuron::Vec3{0.0f, 1.0f, 0.0f};
+      const Neuron::Vec3 from = Game::ShotOriginOf(*simulation.Find(shooter));
+      const Neuron::Vec3 toward = Neuron::Normalize(aimAt - from);
+      Game::SoldierCommand command = Firing(Game::WeaponKind::Autorifle, std::asin(toward.y));
+      command.move.yawRadians = std::atan2(toward.x, toward.z);
+      command.seenTicksAgo = rewound ? SEEN_TICKS_AGO : 0.0f;
+      simulation.Command(shooter, command);
+      simulation.Step();
+      Assert::AreEqual(rewound ? 1 : 0, CountEvents(simulation, Game::CombatEventKind::Hit));
+    }
+  }
+
+  TEST_METHOD(TheServerLooksBackNoFurtherThanItsLimit)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId target = simulation.Spawn(100.0f, 130.0f, 0.0f);
+    for (int tick = 0; tick < 5; ++tick)
+    {
+      simulation.Step();
+    }
+    // The target stood in the line of fire a second ago, and has since run well out of it.
+    simulation.Command(target, {.move = {.right = 1.0f}});
+    for (int tick = 0; tick < 30; ++tick)
+    {
+      simulation.Step();
+    }
+    Game::SoldierCommand command = Firing(Game::WeaponKind::Autorifle);
+    command.seenTicksAgo = 30.0f;
+    simulation.Command(shooter, command);
+    simulation.Step();
+    Assert::AreEqual(0, CountEvents(simulation, Game::CombatEventKind::Hit));
+  }
+
+  TEST_METHOD(ABoltMeetsItsTargetWhereItIsNow)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId target = simulation.Spawn(100.0f, 103.0f, 0.0f);
+    simulation.Step();
+    // Out of the line of fire in one move: a bolt that looked back would still find the target in front of the muzzle.
+    simulation.Place(target, 110.0f, 103.0f);
+    Game::SoldierCommand command = Firing(Game::WeaponKind::PulseRifle);
+    command.seenTicksAgo = 1.0f;
+    simulation.Command(shooter, command);
+    int hits = 0;
+    for (int tick = 0; tick < 20; ++tick)
+    {
+      simulation.Step();
+      hits += CountEvents(simulation, Game::CombatEventKind::Hit);
+    }
+    Assert::AreEqual(0, hits);
+  }
+
+  TEST_METHOD(APlacedSoldierStandsThereAndCannotBeShotWhereItWas)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId target = simulation.Spawn(100.0f, 120.0f, 0.0f);
+    simulation.Command(target, {.move = {.forward = 1.0f, .buttons = Game::Button::JUMP}});
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      simulation.Step();
+    }
+    simulation.Command(target, {});
+    simulation.Place(target, 140.0f, 100.0f);
+    const Game::Soldier* placed = simulation.Find(target);
+    Assert::AreEqual(140.0f, placed->motion.feet.x, 1.0e-4f);
+    Assert::AreEqual(100.0f, placed->motion.feet.z, 1.0e-4f);
+    Assert::AreEqual(0.0f, placed->motion.feet.y, 1.0e-4f); // on the floor, though it was in the air
+    Assert::IsTrue(placed->motion.grounded);
+    Assert::AreEqual(0.0f, Neuron::Length(placed->motion.velocity), 0.0f);
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, placed->vitals.shieldPoints, 0.0f);
+
+    Game::SoldierCommand command = Firing(Game::WeaponKind::Autorifle);
+    command.seenTicksAgo = 3.0f;
+    simulation.Command(shooter, command);
+    simulation.Step();
+    Assert::AreEqual(0, CountEvents(simulation, Game::CombatEventKind::Hit));
+    simulation.Place(999, 0.0f, 0.0f); // nobody: nothing happens
+  }
 };
 
 } // namespace GameLogicTests

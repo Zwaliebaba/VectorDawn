@@ -7,6 +7,9 @@
     <Filter Include="Ai">
       <UniqueIdentifier>{0ff5e39d-19b9-5dc5-83ff-9162a81623bd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Server">
+      <UniqueIdentifier>{28b8ff7c-dea8-5a91-93b7-a8bf4fe79502}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Simulation">
       <UniqueIdentifier>{4b38568b-fb1c-5290-8ec5-567cbfc4ba91}</UniqueIdentifier>
     </Filter>
@@ -17,6 +20,12 @@
     </ClInclude>
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
+    </ClCompile>
+    <ClInclude Include="GameServer.h">
+      <Filter>Server</Filter>
+    </ClInclude>
+    <ClCompile Include="GameServer.cpp">
+      <Filter>Server</Filter>
     </ClCompile>
     <ClInclude Include="Simulation.h">
       <Filter>Simulation</Filter>

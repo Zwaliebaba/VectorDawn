@@ -1,0 +1,82 @@
+#pragma once
+
+#include "Protocol.h"
+#include "Simulation.h"
+#include "Transport.h"
+#include "WaveDirector.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <optional>
+#include <vector>
+
+namespace Game
+{
+
+/// The most inputs the server keeps waiting for one client. A burst beyond it loses its oldest ticks, so that
+/// a client can neither fall far behind the fight nor save moves up and spend them at once.
+inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
+
+/// The server of the MVP: the fight, the waves, and the one client that plays in it. It talks to that
+/// client through the transport seam and by no other path, so it runs the same whether the client is in
+/// this process or not (ADR-015).
+///
+/// It belongs to one thread, which calls `Step` thirty times a second.
+class GameServer
+{
+public:
+  explicit GameServer(Arena _arena, const WaveTuning& _waves = {});
+
+  /// The connection of the one client. The caller keeps it alive for as long as the server is stepped.
+  void Attach(Neuron::Transport& _client) noexcept
+  {
+    m_client = &_client;
+  }
+
+  /// One tick: take in what the client sent, step the fight once, and tell the client how it stands.
+  /// Nothing moves until a client has said hello, or once it has gone.
+  void Step();
+
+  [[nodiscard]] const Simulation& Fight() const noexcept
+  {
+    return m_simulation;
+  }
+  /// The soldier the client plays, or zero while nobody plays.
+  [[nodiscard]] SoldierId Player() const noexcept
+  {
+    return m_player;
+  }
+  /// The waves, or null while nobody plays.
+  [[nodiscard]] const WaveDirector* Waves() const noexcept
+  {
+    return m_waves.has_value() ? &*m_waves : nullptr;
+  }
+
+private:
+  struct WaitingInput
+  {
+    std::uint32_t clientTick = 0;
+    InputFrame frame;
+  };
+
+  void TakeMessages();
+  void TakeHello(const HelloMessage& _hello);
+  void TakeInput(const InputMessage& _input);
+  [[nodiscard]] SoldierCommand NextCommand();
+  void SendSnapshot();
+  void SendEvents();
+
+  Simulation m_simulation;
+  WaveTuning m_waveTuning;
+  std::optional<WaveDirector> m_waves;
+  Neuron::Transport* m_client = nullptr;
+  SoldierId m_player = 0;
+  std::deque<WaitingInput> m_waiting;
+  InputFrame m_lastFrame;
+  std::uint32_t m_newestClientTickTaken = 0;
+  std::uint32_t m_lastClientTickApplied = 0;
+  std::vector<std::byte> m_bytes; // kept between sends so that a tick allocates nothing once it has grown
+};
+
+} // namespace Game

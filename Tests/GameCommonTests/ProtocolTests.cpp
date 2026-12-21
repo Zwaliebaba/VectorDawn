@@ -98,7 +98,7 @@ public:
     Game::InputMessage sent;
     sent.clientTick = 900;
     sent.lastServerTickSeen = 880;
-    sent.frames.push_back({.move = quantized, .weapon = Game::WeaponKind::Autorifle});
+    sent.frames.push_back({.move = quantized, .weapon = Game::WeaponKind::Autorifle, .viewTick = 877, .viewFraction = 0.75f});
     sent.frames.push_back({.move = Game::Quantized({.forward = -0.3f, .yawRadians = 6.2831f})});
     std::vector<std::byte> bytes;
     Game::Encode(sent, bytes);
@@ -115,8 +115,27 @@ public:
       Assert::AreEqual(sent.frames[index].move.pitchRadians, received.frames[index].move.pitchRadians, 0.0f);
       Assert::IsTrue(received.frames[index].move.buttons == sent.frames[index].move.buttons);
       Assert::IsTrue(received.frames[index].weapon == sent.frames[index].weapon);
+      Assert::IsTrue(received.frames[index].viewTick == sent.frames[index].viewTick);
+      Assert::AreEqual(sent.frames[index].viewFraction, received.frames[index].viewFraction, 0.0f);
     }
     Assert::IsTrue(EveryCutIsRefused<Game::InputMessage>(bytes));
+  }
+
+  TEST_METHOD(AViewFractionStaysBelowTheNextTick)
+  {
+    Game::InputMessage sent;
+    Game::InputFrame frame;
+    frame.viewTick = 5;
+    frame.viewFraction = 1.0f;
+    sent.frames.push_back(frame);
+    frame.viewFraction = -3.0f;
+    sent.frames.push_back(frame);
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::InputMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::AreEqual(255.0f / 256.0f, received.frames[0].viewFraction, 0.0f);
+    Assert::AreEqual(0.0f, received.frames[1].viewFraction, 0.0f);
   }
 
   TEST_METHOD(EveryYawQuantizesToItself)
@@ -147,7 +166,7 @@ public:
     lying[9] = std::byte{5};
     Assert::IsFalse(Game::Decode(lying, received));
     std::vector<std::byte> unknownWeapon = bytes;
-    unknownWeapon.back() = std::byte{9};
+    unknownWeapon[unknownWeapon.size() - 6] = std::byte{9}; // the weapon of the last frame, before its view time
     Assert::IsFalse(Game::Decode(unknownWeapon, received));
   }
 
