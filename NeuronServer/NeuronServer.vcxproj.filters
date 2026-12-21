@@ -4,6 +4,9 @@
     <Filter Include="Precompiled">
       <UniqueIdentifier>{4774b03a-5faf-595f-95a0-b804b3850194}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Network">
+      <UniqueIdentifier>{ea090750-196f-5acb-bea5-94eaeab198a1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -12,5 +15,18 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
+    <ClInclude Include="DevCertificate.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="QuicListener.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClCompile Include="DevCertificate.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="QuicListener.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <None Include="packages.config" />
   </ItemGroup>
 </Project>
