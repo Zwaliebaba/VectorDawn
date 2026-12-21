@@ -24,5 +24,8 @@
     <ClCompile Include="VitalsTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="ProtocolTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

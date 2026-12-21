@@ -7,6 +7,9 @@
     <Filter Include="Math">
       <UniqueIdentifier>{812ad6bf-2d7a-5540-8c6b-129d2af96b82}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Network">
+      <UniqueIdentifier>{44db9bd7-de30-5360-95f9-d7c915dac3dd}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -18,5 +21,26 @@
     <ClInclude Include="Vec3.h">
       <Filter>Math</Filter>
     </ClInclude>
+    <ClInclude Include="ByteReader.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="ByteWriter.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="DelayedTransport.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="LoopbackTransport.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Transport.h">
+      <Filter>Network</Filter>
+    </ClInclude>
+    <ClCompile Include="DelayedTransport.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="LoopbackTransport.cpp">
+      <Filter>Network</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

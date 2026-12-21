@@ -85,6 +85,8 @@
     <ClInclude Include="Tuning.h" />
     <ClInclude Include="Vitals.h" />
     <ClInclude Include="Weapon.h" />
+    <ClInclude Include="CombatEvent.h" />
+    <ClInclude Include="Protocol.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -94,6 +96,7 @@
     <ClCompile Include="Heightfield.cpp" />
     <ClCompile Include="Motion.cpp" />
     <ClCompile Include="Vitals.cpp" />
+    <ClCompile Include="Protocol.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">
