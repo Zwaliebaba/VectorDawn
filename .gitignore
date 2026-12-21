@@ -20,8 +20,10 @@ x64/
 [Dd]ebug/
 [Rr]elease/
 
-# Restored packages and generated MSIX artifacts for this solution.
-VectorDawn/packages/
+# NuGet restores into packages/ beside the solution (AGENTS.md R14). Restored, never committed.
+/packages/
+
+# Generated MSIX artifacts for this solution.
 VectorDawn/AppPackages/
 VectorDawn/VectorDawn/AppPackages/
 

@@ -34,7 +34,9 @@ name: Build
 # directory or sit on an older language standard. Before a release, somebody builds Release for
 # real -- see AGENTS.md §3.
 #
-# X64 ONLY. There is no second platform to fall back on and nothing left to excuse a red x64.
+# X64 ONLY, of the two platforms the tree carries (ADR-003). ARM64 is not built here; the same
+# checker holds it to x64 on every setting but the instruction set, and whoever relies on an ARM64
+# build runs one.
 #
 # ── Why the toolchain is not pinned to an image ────────────────────────────────────────────
 #
@@ -101,6 +103,9 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 
+      - name: Add NuGet to PATH
+        uses: nuget/setup-nuget@v2
+
       # INCLUDE and LIB are what make the CRT and the Windows SDK visible to clang-tidy, which
       # runs through clang's MSVC driver rather than being told about the SDK by hand. MSBuild
       # does not need them -- it resolves the toolset itself -- so this exists for the linter.
@@ -164,6 +169,23 @@ jobs:
       - name: Check the build shape and the project registries
         shell: pwsh
         run: python Build\CheckProjectFiles.py
+
+      # Packages are restored, never committed (AGENTS.md R14). One restore per packages.config,
+      # all into packages/ beside the solution, which is where the project files import them from.
+      # Found, not named, like the solution: a project that gains a packages.config needs no edit here.
+      - name: Restore the packages
+        if: steps.solution.outputs.path != ''
+        shell: pwsh
+        run: |
+          $configs = @(Get-ChildItem -Path . -Recurse -Filter 'packages.config' -File | Where-Object { $_.FullName -notmatch '[\\/]packages[\\/]' })
+          if ($configs.Count -eq 0) {
+            Write-Output "::notice::No packages.config in the tree. Nothing to restore."
+            exit 0
+          }
+          foreach ($config in $configs) {
+            nuget restore $config.FullName -PackagesDirectory packages -NonInteractive
+            if ($LASTEXITCODE -ne 0) { throw "nuget restore failed for $($config.FullName)." }
+          }
 
       # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
       - name: Build

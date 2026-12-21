@@ -35,6 +35,7 @@ import ProjectModel
 from ProjectModel import Item, Project
 
 CONFIGURATION = "Debug"  # the configuration CI builds, and so the one that is linted
+BUILD = ProjectModel.build_of(CONFIGURATION, ProjectModel.PLATFORM)
 WORKFLOW = ".github/workflows/build.yml"
 
 FLOATING_POINT = {"precise": "/fp:precise", "strict": "/fp:strict", "fast": "/fp:fast"}
@@ -82,8 +83,8 @@ def expand(text: str, root: Path, project: Project) -> str:
 
 def compile_arguments(root: Path, project: Project, item: Item) -> list[str]:
   """The clang-cl command line that mirrors what the .vcxproj sets for one file."""
-  settings = project.effective(item, CONFIGURATION)
-  properties = project.properties[CONFIGURATION]
+  settings = project.effective(item, BUILD)
+  properties = project.properties[BUILD]
   arguments = ["--driver-mode=cl", "/nologo", "/EHsc"]
 
   standard = settings.get("LanguageStandard", "").lower()
@@ -119,7 +120,7 @@ def translation_units(root: Path, files: list[str]) -> list[tuple[Project, Item]
       if project_path not in files:
         continue
       project = ProjectModel.load_project(root, project_path)
-      units += [(project, item) for item in project.items_of("ClCompile") if CONFIGURATION in item.configurations]
+      units += [(project, item) for item in project.items_of("ClCompile") if BUILD in item.configurations]
   return units
 
 

@@ -7,9 +7,10 @@ The rules are AGENTS.md's; this script is where the ones no compiler and no lint
   §1 R7    file names, and every source file registered in its .vcxproj and its .filters
   §1 R11   one spelling per family in identifiers and file names
   §2       flat project directories, shader names, functional filters, no tracked build output
-  §3       x64 only, the compiler settings, and Debug and Release agreeing on everything that is
-           not about optimisation -- the static check that stands in for the Release build CI
-           does not run
+  §3       x64 and ARM64 only, the compiler settings, and the four builds agreeing: Debug and
+           Release on everything that is not about optimisation, x64 and ARM64 on everything but
+           the instruction set -- the static check that stands in for the builds CI does not run
+  R14      every package a project imports is in its packages.config and has an ADR
 
 It also compares .clang-tidy's HeaderFilterRegex against the solution, because a project missing
 from that expression is a project whose headers are linted by nothing, silently.
@@ -28,7 +29,7 @@ import sys
 from pathlib import Path
 
 import ProjectModel
-from ProjectModel import CONFIGURATIONS, PLATFORM, Filters, Project
+from ProjectModel import BUILDS, CONFIGURATIONS, PLATFORMS, TESTS_DIRECTORY, Filters, Project, build_of
 
 Finding = tuple[str, int, str, str]  # path, line (0 when there is none), rule, message
 
@@ -45,8 +46,22 @@ REQUIRED_COMPILE_SETTINGS = {
   "WarningLevel": "Level4",
   "TreatWarningAsError": "true",
   "FloatingPointModel": "Precise",
-  "EnableEnhancedInstructionSet": "AdvancedVectorExtensions2",
 }
+
+# R16 states the instruction set where there is one to state. ARM64 has no /arch:AVX2, and a
+# project that set it there would be handing the compiler a switch it ignores.
+INSTRUCTION_SET = "EnableEnhancedInstructionSet"
+REQUIRED_INSTRUCTION_SET = {"x64": "AdvancedVectorExtensions2", "ARM64": None}
+
+# ADR-003: the whole of what x64 and ARM64 may disagree on.
+MAY_DIFFER_BY_PLATFORM = {INSTRUCTION_SET}
+
+NOT_SOURCE_DIRECTORIES = ProjectModel.NOT_SOURCE_DIRECTORIES
+
+# R14: a package is restored into packages/ beside the solution and imported from there.
+_PACKAGE_IMPORT = re.compile(r"^\.\.[\\/](?:\.\.[\\/])*packages[\\/]([^\\/]+)[\\/]")
+ADR_DIRECTORY = "Design/ADR/"
+RESTORED_PACKAGES_DIRECTORY = "packages"  # at the root only: restored by NuGet, never committed
 
 # AGENTS.md §3: "that list is the whole of what may differ". PreprocessorDefinitions is handled
 # apart, because it may differ in exactly one token: _DEBUG against NDEBUG.
@@ -430,104 +445,180 @@ def _definitions(value: str) -> list[str]:
   return [part.strip() for part in value.split(";") if part.strip()]
 
 
-def _drift(path: str, where: str, debug: dict[str, str], release: dict[str, str]) -> list[Finding]:
-  """Everything Debug and Release disagree on that AGENTS.md §3 does not list as allowed to differ."""
-  findings: list[Finding] = []
-  for name in sorted(set(debug) | set(release)):
-    if name in MAY_DIFFER or debug.get(name) == release.get(name):
+def _drift(left: dict[str, str], right: dict[str, str], names: tuple[str, str], may_differ: set[str]) -> list[str]:
+  """Everything two builds disagree on that AGENTS.md §3 does not list as allowed to differ."""
+  messages: list[str] = []
+  by_configuration = names == CONFIGURATIONS
+  for name in sorted(set(left) | set(right)):
+    if name in may_differ or left.get(name) == right.get(name):
       continue
-    if name == "PreprocessorDefinitions":
-      debug_only = set(_definitions(debug.get(name, ""))) - set(_definitions(release.get(name, "")))
-      release_only = set(_definitions(release.get(name, ""))) - set(_definitions(debug.get(name, "")))
-      if debug_only == {"_DEBUG"} and release_only == {"NDEBUG"}:
+    if name == "PreprocessorDefinitions" and by_configuration:
+      left_only = set(_definitions(left.get(name, ""))) - set(_definitions(right.get(name, "")))
+      right_only = set(_definitions(right.get(name, ""))) - set(_definitions(left.get(name, "")))
+      if left_only == {"_DEBUG"} and right_only == {"NDEBUG"}:
         continue
-      message = (
-        f"{where}: PreprocessorDefinitions may differ only by _DEBUG against NDEBUG; "
-        f"Debug alone has {sorted(debug_only)}, Release alone has {sorted(release_only)}"
+      messages.append(
+        "PreprocessorDefinitions may differ only by _DEBUG against NDEBUG; "
+        f"Debug alone has {sorted(left_only)}, Release alone has {sorted(right_only)}"
       )
     else:
-      message = (
-        f"{where}: {name} is {_shown(debug.get(name))} in Debug and {_shown(release.get(name))} in Release; "
+      messages.append(
+        f"{name} is {_shown(left.get(name))} in {names[0]} and {_shown(right.get(name))} in {names[1]}; "
         "it is not on the list of settings that may differ"
       )
-    findings.append((path, 0, "§3", message))
-  return findings
+  return messages
 
 
 def _shown(value: str | None) -> str:
   return "not set" if value is None else f"'{value}'"
 
 
-def check_build_shape(project: Project, project_names: set[str]) -> list[Finding]:
-  findings: list[Finding] = []
+class _Report:
+  """Findings on one project, said once when every build of a kind has them.
 
-  def report(message: str, rule: str = "§3") -> None:
-    findings.append((project.path, 0, rule, message))
+  A setting missing from all four builds is one mistake, made in the one place both platforms
+  share, and reading it four times hides the finding beside it. So a message is collected per
+  build and then labelled with as much as it takes to say where it holds: nothing, `Debug`,
+  `ARM64`, or `Debug|ARM64`.
+  """
 
-  expected = {f"{configuration}|{PLATFORM}" for configuration in CONFIGURATIONS}
-  if set(project.configurations) != expected or len(project.configurations) != len(expected):
-    report(f"configurations are {sorted(project.configurations)}; exactly {sorted(expected)} are allowed")
-  for platform in sorted(project.condition_platforms - {PLATFORM}):
-    report(f"a condition names the platform '{platform}'; x64 is the only platform")
+  def __init__(self, path: str) -> None:
+    self.path = path
+    self.plain: list[tuple[str, str]] = []  # rule, message
+    self.scoped: dict[tuple[str, str], set[str]] = {}  # (rule, message) -> builds
+
+  def add(self, message: str, rule: str = "§3") -> None:
+    self.plain.append((rule, message))
+
+  def add_for(self, builds: list[str], message: str, rule: str = "§3") -> None:
+    self.scoped.setdefault((rule, message), set()).update(builds)
+
+  @staticmethod
+  def _labels(builds: set[str]) -> list[str]:
+    if builds == set(BUILDS):
+      return [""]
+    labels: list[str] = []
+    rest = set(builds)
+    for configuration in CONFIGURATIONS:
+      whole = {build_of(configuration, platform) for platform in PLATFORMS}
+      if whole <= rest:
+        labels.append(configuration)
+        rest -= whole
+    for platform in PLATFORMS:
+      whole = {build_of(configuration, platform) for configuration in CONFIGURATIONS}
+      if whole <= rest:
+        labels.append(platform)
+        rest -= whole
+    return labels + [build for build in BUILDS if build in rest]
+
+  def findings(self) -> list[Finding]:
+    found = [(self.path, 0, rule, message) for rule, message in self.plain]
+    for (rule, message), builds in self.scoped.items():
+      found += [(self.path, 0, rule, f"{label}: {message}" if label else message) for label in self._labels(builds)]
+    return found
+
+
+def check_build_shape(project: Project, project_names: set[str], packages: set[str] | None = None) -> list[Finding]:
+  """packages: the <id>.<version> names in the project's packages.config, or None when it has none."""
+  report = _Report(project.path)
+
+  if set(project.configurations) != set(BUILDS) or len(project.configurations) != len(BUILDS):
+    report.add(f"configurations are {sorted(project.configurations)}; exactly {sorted(BUILDS)} are allowed")
+  for platform in sorted(project.condition_platforms - set(PLATFORMS)):
+    report.add(f"a condition names the platform '{platform}'; {' and '.join(PLATFORMS)} are the only platforms")
   for condition in project.unreadable:
-    report(f"cannot read the condition \"{condition}\"; use '$(Configuration)|$(Platform)'=='<Configuration>|x64'")
+    report.add(
+      f"cannot read the condition \"{condition}\"; use '$(Configuration)|$(Platform)'=='<Configuration>|<Platform>' "
+      "or one of its two halves"
+    )
   for imported in project.imports:
-    if not imported.startswith(("$(VCTargetsPath)", "$(UserRootDir)")):
-      report(
+    if imported.startswith(("$(VCTargetsPath)", "$(UserRootDir)")):
+      continue
+    package = _PACKAGE_IMPORT.match(imported)
+    if package and package.group(1) in (packages or set()):
+      continue
+    if package:
+      report.add(f"imports the package '{package.group(1)}', which its packages.config does not list", "R14")
+    else:
+      report.add(
         f"imports '{imported}'; this checker does not follow repository imports, so state the setting in the "
         "project file, or teach the checker to read the import in the change that adds it"
       )
 
-  for configuration in CONFIGURATIONS:
-    properties = project.properties[configuration]
+  for build in BUILDS:
+    platform = build.split("|")[1]
+    properties = project.properties[build]
     for name, value in REQUIRED_PROPERTIES.items():
       if not _same(properties.get(name), value):
-        report(f"{configuration}: {name} is {_shown(properties.get(name))}; it must be '{value}'")
+        report.add_for([build], f"{name} is {_shown(properties.get(name))}; it must be '{value}'")
     out_directory = properties.get("OutDir")
     if out_directory is not None and not out_directory.startswith("$(SolutionDir)"):
-      report(f"{configuration}: OutDir is '{out_directory}'; output paths are anchored on $(SolutionDir)")
+      report.add_for([build], f"OutDir is '{out_directory}'; output paths are anchored on $(SolutionDir)")
 
-    compile_defaults = project.definitions[configuration].get("ClCompile", {})
+    compile_defaults = project.definitions[build].get("ClCompile", {})
     for name, value in REQUIRED_COMPILE_SETTINGS.items():
       if not _same(compile_defaults.get(name), value):
-        report(f"{configuration}: ClCompile {name} is {_shown(compile_defaults.get(name))}; it must be '{value}'")
+        report.add_for([build], f"ClCompile {name} is {_shown(compile_defaults.get(name))}; it must be '{value}'")
+    instruction_set = REQUIRED_INSTRUCTION_SET[platform]
+    stated = compile_defaults.get(INSTRUCTION_SET)
+    if instruction_set is None and stated is not None:
+      report.add_for(
+        [build], f"ClCompile {INSTRUCTION_SET} is '{stated}'; {platform} has no such switch, leave it unset"
+      )
+    elif instruction_set is not None and not _same(stated, instruction_set):
+      report.add_for([build], f"ClCompile {INSTRUCTION_SET} is {_shown(stated)}; it must be '{instruction_set}'")
 
     for item in project.items_of("ClCompile"):
-      own = item.metadata.get(configuration, {})
+      own = item.metadata.get(build, {})
       for name, value in REQUIRED_COMPILE_SETTINGS.items():
         if name in own and not _same(own[name], value):
-          report(f"{configuration}: {item.path} overrides {name} with '{own[name]}'; it must be '{value}'")
+          report.add_for([build], f"{item.path} overrides {name} with '{own[name]}'; it must be '{value}'")
+      if INSTRUCTION_SET in own:
+        report.add_for([build], f"{item.path} overrides {INSTRUCTION_SET}; the project states it, once")
 
-    findings.extend(_check_compile_settings(project, configuration, "ClCompile", compile_defaults, project_names))
+    for message in _check_compile_settings(project, "ClCompile", compile_defaults, project_names):
+      report.add_for([build], message)
     for item in project.items_of("ClCompile"):
-      if OVERRIDABLE_COMPILE_SETTINGS.intersection(item.metadata.get(configuration, {})):
-        settings = project.effective(item, configuration)
-        findings.extend(_check_compile_settings(project, configuration, item.path, settings, project_names))
+      if OVERRIDABLE_COMPILE_SETTINGS.intersection(item.metadata.get(build, {})):
+        settings = project.effective(item, build)
+        for message in _check_compile_settings(project, item.path, settings, project_names):
+          report.add_for([build], message)
 
-  findings.extend(_drift(project.path, "properties", project.properties["Debug"], project.properties["Release"]))
-  tools = set(project.definitions["Debug"]) | set(project.definitions["Release"])
-  for tool in sorted(tools):
-    debug = project.definitions["Debug"].get(tool, {})
-    release = project.definitions["Release"].get(tool, {})
-    findings.extend(_drift(project.path, tool, debug, release))
+  # Debug against Release on each platform, then x64 against ARM64 in each configuration.
+  pairs = [
+    ([build_of(name, platform) for name in CONFIGURATIONS], CONFIGURATIONS, MAY_DIFFER) for platform in PLATFORMS
+  ] + [
+    ([build_of(configuration, name) for name in PLATFORMS], PLATFORMS, MAY_DIFFER_BY_PLATFORM)
+    for configuration in CONFIGURATIONS
+  ]
+  for builds, names, may_differ in pairs:
+    left, right = builds
+    for message in _drift(project.properties[left], project.properties[right], names, may_differ):
+      report.add_for(builds, f"properties: {message}")
+    for tool in sorted(set(project.definitions[left]) | set(project.definitions[right])):
+      settings = (project.definitions[left].get(tool, {}), project.definitions[right].get(tool, {}))
+      for message in _drift(*settings, names, may_differ):
+        report.add_for(builds, f"{tool}: {message}")
+    for item in project.items:
+      if item.configurations == set(BUILDS):
+        for message in _drift(item.metadata.get(left, {}), item.metadata.get(right, {}), names, may_differ):
+          report.add_for(builds, f"{item.path}: {message}")
+
   for item in project.items:
-    if item.configurations != set(CONFIGURATIONS):
-      report(
-        f"{item.path} is part of {sorted(item.configurations) or 'no configuration'}; an item is in both or in neither"
-      )
-      continue
-    findings.extend(_drift(project.path, item.path, item.metadata.get("Debug", {}), item.metadata.get("Release", {})))
+    if item.configurations != set(BUILDS):
+      part = ", ".join(_Report._labels(item.configurations)) if item.configurations else "no build"  # noqa: SLF001
+      report.add(f"{item.path} is part of {part or 'every build'}; an item is in every build or in none")
 
-  return findings
+  return report.findings()
 
 
 def _check_compile_settings(
-  project: Project, configuration: str, owner: str, settings: dict[str, str], project_names: set[str]
-) -> list[Finding]:
-  findings: list[Finding] = []
+  project: Project, owner: str, settings: dict[str, str], project_names: set[str]
+) -> list[str]:
+  messages: list[str] = []
 
   def report(message: str) -> None:
-    findings.append((project.path, 0, "§3", f"{configuration}: {owner}: {message}"))
+    messages.append(f"{owner}: {message}")
 
   for entry in _definitions(settings.get("AdditionalIncludeDirectories", "")):
     if entry.startswith("%("):
@@ -546,11 +637,11 @@ def _check_compile_settings(
   option = _FORBIDDEN_OPTION.search(settings.get("AdditionalOptions", ""))
   if option:
     report(f"AdditionalOptions carries '{option.group(0).strip()}', which overrides a required setting")
-  return findings
+  return messages
 
 
 def check_shaders(project: Project) -> list[Finding]:
-  findings: list[Finding] = []
+  report = _Report(project.path)
   for item in project.items_of("FXCompile"):
     name = item.path.rsplit("/", 1)[-1]
     match = _SHADER_NAME.match(name)
@@ -558,8 +649,8 @@ def check_shaders(project: Project) -> list[Finding]:
       continue  # reported with the file names
     stem = name[: -len(SHADER_EXTENSION)]
     stage = match.group(1)
-    for configuration in sorted(item.configurations):
-      settings = project.effective(item, configuration)
+    for build in sorted(item.configurations):
+      settings = project.effective(item, build)
       problems: list[str] = []
       if not _same(settings.get("ShaderType"), SHADER_TYPES[stage]):
         problems.append(
@@ -577,8 +668,8 @@ def check_shaders(project: Project) -> list[Finding]:
           "ObjectFileOutput must be stated and empty; shaders are compiled into the executable, with no .cso"
         )
       for problem in problems:
-        findings.append((project.path, 0, "§2", f"{configuration}: {item.path}: {problem}"))
-  return findings
+        report.add_for([build], f"{item.path}: {problem}", "§2")
+  return report.findings()
 
 
 # ── §1 R7 and §2: registration, names and places ──────────────────────────────────────────────
@@ -672,13 +763,24 @@ def check_filters(filters: Filters) -> list[Finding]:
   return findings
 
 
+def _place(name: str, project_directories: set[str]) -> tuple[str | None, list[str]]:
+  """The project directory a file is in, and its path below it. (None, the whole path) outside one."""
+  parts = name.split("/")
+  for depth in (2, 1):  # Tests/<Project>Tests/ before <Project>/
+    directory = "/".join(parts[:depth])
+    if directory in project_directories and len(parts) > depth:
+      return directory, parts[depth:]
+  return None, parts
+
+
 def check_places_and_names(files: list[str], project_directories: set[str]) -> list[Finding]:
   findings: list[Finding] = []
   for name in files:
-    parts = name.split("/")
     suffix = Path(name).suffix
-    base = parts[-1]
-    in_project = parts[0] in project_directories and len(parts) > 1
+    directory, rest = _place(name, project_directories)
+    base = rest[-1]
+    if directory is None and rest[0] in NOT_SOURCE_DIRECTORIES:
+      continue
 
     if suffix in UNUSED_EXTENSIONS:
       findings.append(
@@ -686,24 +788,24 @@ def check_places_and_names(files: list[str], project_directories: set[str]) -> l
       )
       continue
 
-    if in_project and len(parts) > 2:
-      if parts[1] in GENERATED_SUBDIRECTORIES:
+    if directory is not None and len(rest) > 1:
+      if rest[0] in GENERATED_SUBDIRECTORIES:
         continue  # build output, at any depth: the tracked-output check is the one that speaks about it
-      if parts[1] == PACKAGE_ASSET_SUBDIRECTORY and len(parts) == 3 and suffix in PACKAGE_ASSET_EXTENSIONS:
+      if rest[0] == PACKAGE_ASSET_SUBDIRECTORY and len(rest) == 2 and suffix in PACKAGE_ASSET_EXTENSIONS:
         continue
-      if parts[1] not in SANCTIONED_SUBDIRECTORIES or len(parts) > 3:
+      if rest[0] not in SANCTIONED_SUBDIRECTORIES or len(rest) > 2:
         what = "a header here is linted by nothing" if suffix == ".h" else "a project folder is flat"
         findings.append(
           (
             name,
             0,
             "§2",
-            f"is in a subdirectory of {parts[0]}/; {what}. Only Shader/, CompiledShader/ and the package "
+            f"is in a subdirectory of {directory}/; {what}. Only Shader/, CompiledShader/ and the package "
             "images in Assets/ are sanctioned",
           )
         )
         continue
-      if parts[1] == "Shader" and not _SHADER_NAME.match(base):
+      if rest[0] == "Shader" and not _SHADER_NAME.match(base):
         findings.append(
           (
             name,
@@ -716,13 +818,13 @@ def check_places_and_names(files: list[str], project_directories: set[str]) -> l
         continue
 
     if suffix in SOURCE_EXTENSIONS or suffix == SHADER_EXTENSION:
-      if not in_project:
+      if directory is None:
         findings.append(
           (name, 0, "§2", "is outside every project folder; source lives directly in its project's folder")
         )
         continue
-      if suffix == SHADER_EXTENSION and len(parts) == 2:
-        findings.append((name, 0, "§2", f"belongs in {parts[0]}/Shader/"))
+      if suffix == SHADER_EXTENSION and len(rest) == 1:
+        findings.append((name, 0, "§2", f"belongs in {directory}/Shader/"))
       if suffix in SOURCE_EXTENSIONS and base not in WIZARD_FILE_NAMES and not _PASCAL_CASE.match(Path(base).stem):
         findings.append((name, 0, "R7", "file names are PascalCase, after the file's primary type"))
       findings.extend(check_spelling_of_name(name, Path(base).stem, "file name"))
@@ -736,6 +838,8 @@ def check_tracked_output(tracked: list[str]) -> list[Finding]:
   for name in tracked:
     parts = name.split("/")
     depth = next((index for index, part in enumerate(parts[:-1]) if part in BUILD_OUTPUT_DIRECTORIES), None)
+    if depth is None and parts[0] == RESTORED_PACKAGES_DIRECTORY and len(parts) > 1:
+      depth = 0
     if depth is not None:
       folders.setdefault("/".join(parts[: depth + 1]) + "/", []).append(name)
     elif name.endswith(".user"):
@@ -778,6 +882,37 @@ def check_header_filter(root: Path, files: list[str], project_names: set[str]) -
   return findings
 
 
+# ── R14: packages ─────────────────────────────────────────────────────────────────────────────
+
+
+def load_packages(root: Path, project: Project, files_on_disk: set[str]) -> set[str] | None:
+  """The <id>.<version> of every package in the project's packages.config, or None without one."""
+  path = f"{project.directory}/packages.config"
+  if path not in files_on_disk:
+    return None
+  return {
+    f"{package}.{version}"
+    for package, version in re.findall(r'<package\s+id="([^"]+)"\s+version="([^"]+)"', _read(root, path))
+  }
+
+
+def check_packages(root: Path, project: Project, packages: set[str] | None, files: list[str]) -> list[Finding]:
+  """R14 is a closed list: a package is on it when an ADR names it, and not before."""
+  if not packages:
+    return []
+  path = f"{project.directory}/packages.config"
+  records = "\n".join(_read(root, name) for name in files if name.startswith(ADR_DIRECTORY) and name.endswith(".md"))
+  imported = {match.group(1) for match in map(_PACKAGE_IMPORT.match, project.imports) if match}
+  findings: list[Finding] = []
+  for package in sorted(packages):
+    identifier = re.sub(r"\.\d+(\.\d+)*$", "", package)
+    if identifier not in records:
+      findings.append((path, 0, "R14", f"lists the package '{identifier}', which no ADR in {ADR_DIRECTORY} names"))
+    if package not in imported:
+      findings.append((path, 0, "R14", f"lists '{package}', which {project.path} does not import"))
+  return findings
+
+
 # ── The whole tree ────────────────────────────────────────────────────────────────────────────
 
 
@@ -789,15 +924,23 @@ def check_tree(root: Path) -> tuple[list[Finding], str]:
   project_paths = [name for name in files if name.endswith(".vcxproj")]
   projects: list[Project] = []
   for path in project_paths:
-    parts = path.split("/")
-    if len(parts) != 2 or parts[0] != Path(path).stem:
-      findings.append((path, 0, "§2", "a project file sits at <Project>/<Project>.vcxproj, one level in"))
+    stem = Path(path).stem
+    is_suite = stem.endswith(TESTS_DIRECTORY)
+    wanted = f"{TESTS_DIRECTORY}/{stem}/{stem}.vcxproj" if is_suite else f"{stem}/{stem}.vcxproj"
+    if path != wanted:
+      where = (
+        f"a test project sits at {TESTS_DIRECTORY}/<Project>Tests/<Project>Tests.vcxproj"
+        if is_suite
+        else "a project file sits at <Project>/<Project>.vcxproj, one level in"
+      )
+      findings.append((path, 0, "§2", where))
       continue
-    if not _PASCAL_CASE.match(parts[0]):
-      findings.append((path, 0, "R7", f"project name '{parts[0]}' is not PascalCase"))
-    findings.extend(check_spelling_of_name(path, parts[0], "project name"))
+    if not _PASCAL_CASE.match(stem):
+      findings.append((path, 0, "R7", f"project name '{stem}' is not PascalCase"))
+    findings.extend(check_spelling_of_name(path, stem, "project name"))
     projects.append(ProjectModel.load_project(root, path))
   project_names = {project.name for project in projects}
+  project_directories = {project.directory for project in projects}
 
   solutions = ProjectModel.find_solutions(files)
   if len(solutions) > 1:
@@ -808,11 +951,13 @@ def check_tree(root: Path) -> tuple[list[Finding], str]:
     )
   for solution_path in solutions[:1]:
     solution = ProjectModel.load_solution(root, solution_path)
-    for platform in sorted(solution.platforms - {PLATFORM}):
-      findings.append((solution_path, 0, "§3", f"names the platform '{platform}'; x64 is the only platform"))
-    if PLATFORM not in solution.platforms:
+    for platform in sorted(solution.platforms - set(PLATFORMS)):
       findings.append(
-        (solution_path, 0, "§3", "does not declare the x64 platform; state it rather than inherit a default")
+        (solution_path, 0, "§3", f"names the platform '{platform}'; {' and '.join(PLATFORMS)} are the only platforms")
+      )
+    for platform in sorted(set(PLATFORMS) - solution.platforms):
+      findings.append(
+        (solution_path, 0, "§3", f"does not declare the {platform} platform; state it rather than inherit a default")
       )
     for build_type in sorted(solution.build_types - set(CONFIGURATIONS)):
       findings.append(
@@ -823,14 +968,16 @@ def check_tree(root: Path) -> tuple[list[Finding], str]:
     for path in sorted(set(solution.projects) - files_on_disk):
       findings.append((solution_path, 0, "§3", f"lists '{path}', which does not exist"))
 
-  findings.extend(check_places_and_names(files, project_names))
+  findings.extend(check_places_and_names(files, project_directories))
   findings.extend(check_header_filter(root, files, project_names))
 
   sources = 0
   for project in projects:
     filters_path = project.path + ".filters"
     filters = ProjectModel.load_filters(root, filters_path) if filters_path in files_on_disk else None
-    findings.extend(check_build_shape(project, project_names))
+    packages = load_packages(root, project, files_on_disk)
+    findings.extend(check_build_shape(project, project_names, packages))
+    findings.extend(check_packages(root, project, packages, files))
     findings.extend(check_shaders(project))
     findings.extend(check_registration(project, filters, files_on_disk))
     if filters is not None:
@@ -838,8 +985,7 @@ def check_tree(root: Path) -> tuple[list[Finding], str]:
 
   for name in files:
     suffix = Path(name).suffix
-    parts = name.split("/")
-    if parts[0] not in project_names or suffix not in (*SOURCE_EXTENSIONS, SHADER_EXTENSION):
+    if _place(name, project_directories)[0] is None or suffix not in (*SOURCE_EXTENSIONS, SHADER_EXTENSION):
       continue
     if ProjectModel.is_generated(name):
       continue

@@ -20,9 +20,21 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# AGENTS.md §3: x64 is the only platform, and Debug and Release are the only configurations.
+# AGENTS.md §3 and ADR-003: x64 and ARM64 are the platforms, and Debug and Release the configurations.
+# A "build" is one of the four pairs, spelled the way a project file spells it: "Debug|x64".
 CONFIGURATIONS = ("Debug", "Release")
-PLATFORM = "x64"
+PLATFORMS = ("x64", "ARM64")
+PLATFORM = "x64"  # the one CI builds, and so the one that is linted
+BUILDS = tuple(f"{configuration}|{platform}" for configuration in CONFIGURATIONS for platform in PLATFORMS)
+# Root folders that hold no source of ours. Design/ carries reference material beside the documents,
+# and packages/ is what NuGet restored -- which is not there at all unless somebody committed it.
+NOT_SOURCE_DIRECTORIES = frozenset({"Design", "packages"})
+TESTS_DIRECTORY = "Tests"  # AGENTS.md §2: a test project sits at Tests/<Project>Tests/
+
+
+def build_of(configuration: str, platform: str) -> str:
+  return f"{configuration}|{platform}"
+
 
 # Folders the build writes into a project directory (AGENTS.md §2). Nobody wrote what is in them, so
 # no checker reads it: CompiledShader/ is the shader compiler's, and "Generated Files/" is where
@@ -136,8 +148,8 @@ class Item:
   kind: str  # ClCompile, ClInclude, FXCompile, ...
   include: str  # as written in the project file
   path: str  # the same, with forward slashes; relative to the project directory
-  configurations: set[str] = field(default_factory=set)
-  metadata: dict[str, dict[str, str]] = field(default_factory=dict)  # configuration -> name -> value
+  configurations: set[str] = field(default_factory=set)  # the builds the item is part of
+  metadata: dict[str, dict[str, str]] = field(default_factory=dict)  # build -> name -> value
 
 
 @dataclass
@@ -146,15 +158,15 @@ class Project:
   directory: str  # Engine
   name: str  # Engine
   configurations: list[str] = field(default_factory=list)  # "Debug|x64", as declared
-  properties: dict[str, dict[str, str]] = field(default_factory=dict)  # configuration -> name -> value
-  definitions: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)  # configuration -> tool -> ...
+  properties: dict[str, dict[str, str]] = field(default_factory=dict)  # build -> name -> value
+  definitions: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)  # build -> tool -> ...
   items: list[Item] = field(default_factory=list)
   imports: list[str] = field(default_factory=list)
   unreadable: list[str] = field(default_factory=list)
   condition_platforms: set[str] = field(default_factory=set)
 
   def effective(self, item: Item, configuration: str) -> dict[str, str]:
-    """An item's settings in one configuration: the project's defaults, then the item's own."""
+    """An item's settings in one build: the project's defaults, then the item's own."""
     defaults = self.definitions.get(configuration, {}).get(item.kind, {})
     merged = dict(defaults)
     for name, value in item.metadata.get(configuration, {}).items():
@@ -165,25 +177,26 @@ class Project:
     return [item for item in self.items if item.kind == kind]
 
 
-def _applies(condition: str | None, configuration: str) -> bool | None:
-  """Whether an MSBuild condition holds for <configuration>|x64. None when it cannot be read."""
+def _applies(condition: str | None, build: str) -> bool | None:
+  """Whether an MSBuild condition holds for one build, "Debug|x64". None when it cannot be read."""
   if condition is None or not condition.strip():
     return True
+  configuration, platform = build.split("|")
   match = _BOTH.match(condition)
   if match:
-    return match.group(1) == configuration and match.group(2) == PLATFORM
+    return match.group(1) == configuration and match.group(2) == platform
   match = _CONFIGURATION_ONLY.match(condition)
   if match:
     return match.group(1) == configuration
   match = _PLATFORM_ONLY.match(condition)
   if match:
-    return match.group(1) == PLATFORM
+    return match.group(1) == platform
   return None
 
 
-def _holds(project: Project, configuration: str, *conditions: str | None) -> bool:
+def _holds(project: Project, build: str, *conditions: str | None) -> bool:
   for condition in conditions:
-    verdict = _applies(condition, configuration)
+    verdict = _applies(condition, build)
     if verdict is None:
       if condition not in project.unreadable:
         project.unreadable.append(condition or "")
@@ -205,9 +218,9 @@ def _note_platforms(project: Project, condition: str | None) -> None:
 def load_project(root: Path, relative: str) -> Project:
   directory = relative.rsplit("/", 1)[0] if "/" in relative else ""
   project = Project(path=relative, directory=directory, name=Path(relative).stem)
-  for configuration in CONFIGURATIONS:
-    project.properties[configuration] = {}
-    project.definitions[configuration] = {}
+  for build in BUILDS:
+    project.properties[build] = {}
+    project.definitions[build] = {}
 
   for element in _parse(root, relative):
     tag = _local(element.tag)
@@ -227,19 +240,19 @@ def load_project(root: Path, relative: str) -> Project:
         _note_platforms(project, grandchild.get("Condition"))
 
     if tag == "PropertyGroup":
-      for configuration in CONFIGURATIONS:
+      for build in BUILDS:
         for child in element:
-          if _holds(project, configuration, group_condition, child.get("Condition")):
-            project.properties[configuration][_local(child.tag)] = (child.text or "").strip()
+          if _holds(project, build, group_condition, child.get("Condition")):
+            project.properties[build][_local(child.tag)] = (child.text or "").strip()
 
     elif tag == "ItemDefinitionGroup":
-      for configuration in CONFIGURATIONS:
+      for build in BUILDS:
         for tool in element:
-          if not _holds(project, configuration, group_condition, tool.get("Condition")):
+          if not _holds(project, build, group_condition, tool.get("Condition")):
             continue
-          settings = project.definitions[configuration].setdefault(_local(tool.tag), {})
+          settings = project.definitions[build].setdefault(_local(tool.tag), {})
           for setting in tool:
-            if _holds(project, configuration, setting.get("Condition")):
+            if _holds(project, build, setting.get("Condition")):
               settings[_local(setting.tag)] = (setting.text or "").strip()
 
     elif tag == "ItemGroup":
@@ -255,13 +268,13 @@ def load_project(root: Path, relative: str) -> Project:
           project.unreadable.append(f"<{kind}> without an Include attribute")
           continue
         item = Item(kind=kind, include=include, path=include.replace("\\", "/"))
-        for configuration in CONFIGURATIONS:
-          if not _holds(project, configuration, group_condition, child.get("Condition")):
+        for build in BUILDS:
+          if not _holds(project, build, group_condition, child.get("Condition")):
             continue
-          item.configurations.add(configuration)
-          values = item.metadata.setdefault(configuration, {})
+          item.configurations.add(build)
+          values = item.metadata.setdefault(build, {})
           for setting in child:
-            if _holds(project, configuration, setting.get("Condition")):
+            if _holds(project, build, setting.get("Condition")):
               values[_local(setting.tag)] = (setting.text or "").strip()
         project.items.append(item)
 

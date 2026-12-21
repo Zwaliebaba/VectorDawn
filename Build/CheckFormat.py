@@ -29,13 +29,16 @@ import ProjectModel
 PINNED_VERSION = "18.1.3"
 
 CPP_EXTENSIONS = (".h", ".cpp")
+NOT_SOURCE_DIRECTORIES = ProjectModel.NOT_SOURCE_DIRECTORIES  # reference material, not built by the solution
 
 
 def cpp_files(root: Path) -> list[str]:
   return [
     name
     for name in ProjectModel.list_files(root)
-    if name.endswith(CPP_EXTENSIONS) and not ProjectModel.is_generated(name)  # build output (AGENTS.md §2)
+    if name.endswith(CPP_EXTENSIONS)
+    and not ProjectModel.is_generated(name)  # build output (AGENTS.md §2)
+    and name.split("/")[0] not in NOT_SOURCE_DIRECTORIES
   ]
 
 

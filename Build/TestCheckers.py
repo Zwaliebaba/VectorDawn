@@ -94,10 +94,11 @@ PIXEL_SHADER = """float4 main() : SV_TARGET
 
 SOLUTION = """<Solution>
   <Configurations>
+    <Platform Name="ARM64" />
     <Platform Name="x64" />
   </Configurations>
   <Project Path="Engine/Engine.vcxproj" />
-  <Project Path="EngineTests/EngineTests.vcxproj" />
+  <Project Path="Tests/EngineTests/EngineTests.vcxproj" />
 </Solution>
 """
 
@@ -112,7 +113,7 @@ def _definition_group(configuration: str, includes: str) -> str:
     folding = (
       "\n      <EnableCOMDATFolding>true</EnableCOMDATFolding>\n      <OptimizeReferences>true</OptimizeReferences>"
     )
-  return f"""  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='{configuration}|x64'">
+  return f"""  <ItemDefinitionGroup Condition="'$(Configuration)'=='{configuration}'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <TreatWarningAsError>true</TreatWarningAsError>
@@ -121,7 +122,7 @@ def _definition_group(configuration: str, includes: str) -> str:
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpplatest</LanguageStandard>
       <FloatingPointModel>Precise</FloatingPointModel>
-      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+      <EnableEnhancedInstructionSet Condition="'$(Platform)'=='x64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>{includes}%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -141,7 +142,7 @@ def _definition_group(configuration: str, includes: str) -> str:
 def _property_group(configuration: str, kind: str) -> str:
   debug = configuration == "Debug"
   whole_program = "" if debug else "\n    <WholeProgramOptimization>true</WholeProgramOptimization>"
-  return f"""  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='{configuration}|x64'" Label="Configuration">
+  return f"""  <PropertyGroup Condition="'$(Configuration)'=='{configuration}'" Label="Configuration">
     <ConfigurationType>{kind}</ConfigurationType>
     <UseDebugLibraries>{"true" if debug else "false"}</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>{whole_program}
@@ -169,11 +170,14 @@ def project_xml(
     '<?xml version="1.0" encoding="utf-8"?>\n'
     '<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">\n'
     '  <ItemGroup Label="ProjectConfigurations">\n'
-    '    <ProjectConfiguration Include="Debug|x64">\n'
-    "      <Configuration>Debug</Configuration>\n      <Platform>x64</Platform>\n    </ProjectConfiguration>\n"
-    '    <ProjectConfiguration Include="Release|x64">\n'
-    "      <Configuration>Release</Configuration>\n      <Platform>x64</Platform>\n    </ProjectConfiguration>\n"
-    "  </ItemGroup>\n"
+    + "".join(
+      f'    <ProjectConfiguration Include="{configuration}|{platform}">\n'
+      f"      <Configuration>{configuration}</Configuration>\n      <Platform>{platform}</Platform>\n"
+      "    </ProjectConfiguration>\n"
+      for configuration in ProjectModel.CONFIGURATIONS
+      for platform in ProjectModel.PLATFORMS
+    )
+    + "  </ItemGroup>\n"
     '  <PropertyGroup Label="Globals">\n'
     f"    <VCProjectVersion>18.0</VCProjectVersion>\n    <RootNamespace>{name}</RootNamespace>\n"
     "    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>\n  </PropertyGroup>\n"
@@ -238,7 +242,9 @@ class Tree:
     for name in (".clang-format", ".gitignore"):
       shutil.copyfile(REPO_ROOT / name, self.root / name)
     tidy = (REPO_ROOT / ".clang-tidy").read_text(encoding="utf-8")
-    self.write(".clang-tidy", re.sub(r"(?m)^(HeaderFilterRegex: ')\(", r"\1(Engine|", tidy, count=1))
+    # The repository's own list of projects, swapped for the fixture's.
+    filtered = re.sub(r"(?m)^(HeaderFilterRegex: ')\([^()]*\)", r"\1(Engine|[A-Za-z0-9]+Tests)", tidy, count=1)
+    self.write(".clang-tidy", filtered)
     if not with_projects:
       return
 
@@ -256,11 +262,11 @@ class Tree:
     tests_xml = project_xml(
       "EngineTests", "DynamicLibrary", ["pch.h"], ["pch.cpp", "SuiteSmoke.cpp"], [], "$(SolutionDir)Engine;"
     )
-    self.write("EngineTests/EngineTests.vcxproj", tests_xml)
-    self.write("EngineTests/EngineTests.vcxproj.filters", filters_xml(TESTS_FILTERS))
-    self.write("EngineTests/pch.h", "#pragma once\n")
-    self.write("EngineTests/pch.cpp", '#include "pch.h"\n')
-    self.write("EngineTests/SuiteSmoke.cpp", SUITE_SMOKE_CPP)
+    self.write("Tests/EngineTests/EngineTests.vcxproj", tests_xml)
+    self.write("Tests/EngineTests/EngineTests.vcxproj.filters", filters_xml(TESTS_FILTERS))
+    self.write("Tests/EngineTests/pch.h", "#pragma once\n")
+    self.write("Tests/EngineTests/pch.cpp", '#include "pch.h"\n')
+    self.write("Tests/EngineTests/SuiteSmoke.cpp", SUITE_SMOKE_CPP)
 
   def write(self, relative: str, text: str) -> None:
     path = self.root / relative
@@ -348,12 +354,7 @@ class ConformingTree(CheckerTest):
 
   def test_a_project_capability_is_not_a_file(self) -> None:
     tree = self.tree()
-    capability = (
-      "  <ItemGroup>\n"
-      '    <ProjectCapability Include="Msix" />\n'
-      "  </ItemGroup>\n"
-      "</Project>\n"
-    )
+    capability = '  <ItemGroup>\n    <ProjectCapability Include="Msix" />\n  </ItemGroup>\n</Project>\n'
     tree.edit("Engine/Engine.vcxproj", "</Project>\n", capability)
     self.assert_clean(tree)
 
@@ -387,8 +388,8 @@ class Registration(CheckerTest):
 
   def test_a_project_missing_from_the_solution(self) -> None:
     tree = self.tree()
-    tree.edit("Fixture.slnx", '  <Project Path="EngineTests/EngineTests.vcxproj" />\n', "")
-    self.assert_finding(tree, "§3", "EngineTests/EngineTests.vcxproj", "is not in Fixture.slnx")
+    tree.edit("Fixture.slnx", '  <Project Path="Tests/EngineTests/EngineTests.vcxproj" />\n', "")
+    self.assert_finding(tree, "§3", "Tests/EngineTests/EngineTests.vcxproj", "is not in Fixture.slnx")
 
   def test_a_project_missing_from_the_header_filter(self) -> None:
     tree = self.tree()
@@ -411,6 +412,17 @@ class NamesAndPlaces(CheckerTest):
     tree = self.tree()
     tree.write("Loose.cpp", "int g_loose = 0;\n")
     self.assert_finding(tree, "§2", "Loose.cpp", "outside every project folder")
+
+  def test_a_test_project_outside_the_tests_folder(self) -> None:
+    tree = self.tree()
+    tree.write("EngineTests/EngineTests.vcxproj", tree.read("Tests/EngineTests/EngineTests.vcxproj"))
+    self.assert_finding(tree, "§2", "EngineTests/EngineTests.vcxproj", "a test project sits at Tests/")
+
+  def test_reference_material_is_not_source(self) -> None:
+    tree = self.tree()
+    tree.write("Design/Art/Model/tools/test_reader.cpp", "int   colour;\n")
+    self.assert_clean(tree)
+    self.assertEqual(tree.run("CheckFormat.py").returncode, 0)
 
   def test_an_extension_that_is_not_used(self) -> None:
     tree = self.tree()
@@ -480,6 +492,48 @@ class NamesAndPlaces(CheckerTest):
     tree.write("Engine/Engine.vcxproj.filters", filters_xml(placement))
     self.assert_finding(tree, "§2", "filter 'Header Files' groups by kind of file")
     self.assert_finding(tree, "§2", "a .h sits with its .cpp")
+
+
+class Packages(CheckerTest):
+  PROJECT = "Engine/Engine.vcxproj"
+  IMPORT = (
+    '  <Import Project="..\\packages\\Fast.Transport.1.2.3\\build\\native\\Fast.Transport.targets" />\n</Project>\n'
+  )
+  CONFIG = '<?xml version="1.0" encoding="utf-8"?>\n<packages>\n  <package id="Fast.Transport" version="1.2.3" targetFramework="native" />\n</packages>\n'
+
+  def admitted(self) -> Tree:
+    tree = self.tree()
+    tree.edit(self.PROJECT, "</Project>\n", self.IMPORT)
+    tree.write("Engine/packages.config", self.CONFIG)
+    tree.write("Design/ADR/ADR-001-transport.md", "# ADR-001\n\n`Fast.Transport` is admitted.\n")
+    return tree
+
+  def test_an_admitted_package(self) -> None:
+    self.assert_clean(self.admitted())
+
+  def test_an_import_that_is_not_listed(self) -> None:
+    tree = self.admitted()
+    tree.write("Engine/packages.config", self.CONFIG.replace("1.2.3", "1.2.4"))
+    self.assert_finding(
+      tree, "R14", "imports the package 'Fast.Transport.1.2.3', which its packages.config does not list"
+    )
+
+  def test_a_listed_package_that_is_not_imported(self) -> None:
+    tree = self.admitted()
+    tree.edit(self.PROJECT, self.IMPORT, "</Project>\n")
+    self.assert_finding(tree, "R14", "lists 'Fast.Transport.1.2.3', which Engine/Engine.vcxproj does not import")
+
+  def test_a_package_no_adr_names(self) -> None:
+    tree = self.admitted()
+    tree.write("Design/ADR/ADR-001-transport.md", "# ADR-001\n\nNothing is admitted.\n")
+    self.assert_finding(tree, "R14", "lists the package 'Fast.Transport', which no ADR in Design/ADR/ names")
+
+  def test_committed_packages(self) -> None:
+    tree = self.admitted()
+    tree.write("packages/Fast.Transport.1.2.3/include/transport.h", "#pragma once\n")
+    subprocess.run(["git", "-C", str(tree.root), "add", "-f", "packages"], check=True)
+    self.assert_finding(tree, "§2", "packages/:", "is tracked")
+    self.assertEqual(len(tree.findings()), 1, tree.findings())
 
 
 class Spelling(CheckerTest):
@@ -640,24 +694,72 @@ class BuildShape(CheckerTest):
       "ConformanceMode",
       "TreatWarningAsError",
       "FloatingPointModel",
-      "EnableEnhancedInstructionSet",
     ):
       tree = self.tree()
       text = tree.read(self.PROJECT)
       tree.write(self.PROJECT, re.sub(rf"\s*<{name}>[^<]*</{name}>", "", text))
-      self.assert_finding(tree, "§3", f"Debug: ClCompile {name} is not set")
-      self.assert_finding(tree, "§3", f"Release: ClCompile {name} is not set")
+      # Missing from all four builds is one mistake, and it is reported as one.
+      self.assert_finding(tree, "§3", f"Engine/Engine.vcxproj: ClCompile {name} is not set")
+      self.assertEqual(len(tree.findings()), 1, tree.findings())
+
+  def test_a_required_setting_missing_from_one_configuration(self) -> None:
+    tree = self.tree()
+    tree.edit(self.PROJECT, "      <ConformanceMode>true</ConformanceMode>\n", "")
+    self.assert_finding(tree, "§3", "Debug: ClCompile ConformanceMode is not set")
+
+  def test_the_instruction_set_on_x64(self) -> None:
+    tree = self.tree()
+    text = tree.read(self.PROJECT)
+    tree.write(self.PROJECT, re.sub(r"\s*<EnableEnhancedInstructionSet[^<]*</EnableEnhancedInstructionSet>", "", text))
+    self.assert_finding(tree, "§3", "x64: ClCompile EnableEnhancedInstructionSet is not set")
+    self.assertEqual(len(tree.findings()), 1, tree.findings())
+
+  def test_the_instruction_set_on_arm64(self) -> None:
+    # Stated without its condition, AVX2 reaches a platform that has no such switch.
+    tree = self.tree()
+    tree.edit(
+      self.PROJECT,
+      "<EnableEnhancedInstructionSet Condition=\"'$(Platform)'=='x64'\">",
+      "<EnableEnhancedInstructionSet>",
+      2,
+    )
+    self.assert_finding(tree, "§3", "ARM64: ClCompile EnableEnhancedInstructionSet is 'AdvancedVectorExtensions2'")
+    self.assertEqual(len(tree.findings()), 1, tree.findings())
+
+  def test_the_platforms_disagree(self) -> None:
+    tree = self.tree()
+    tree.edit(
+      self.PROJECT,
+      "      <SDLCheck>true</SDLCheck>",
+      "      <SDLCheck Condition=\"'$(Platform)'=='x64'\">true</SDLCheck>",
+      2,
+    )
+    self.assert_finding(tree, "§3", "ClCompile: SDLCheck is 'true' in x64 and not set in ARM64")
+
+  def test_a_project_without_arm64(self) -> None:
+    tree = self.tree()
+    text = tree.read(self.PROJECT)
+    tree.write(
+      self.PROJECT,
+      re.sub(r'\s*<ProjectConfiguration Include="\w+\|ARM64">.*?</ProjectConfiguration>', "", text, flags=re.S),
+    )
+    self.assert_finding(tree, "§3", "configurations are ['Debug|x64', 'Release|x64']")
+
+  def test_a_solution_without_arm64(self) -> None:
+    tree = self.tree()
+    tree.edit("Fixture.slnx", '    <Platform Name="ARM64" />\n', "")
+    self.assert_finding(tree, "§3", "Fixture.slnx", "does not declare the ARM64 platform")
 
   def test_the_toolset(self) -> None:
     tree = self.tree()
     tree.edit(
       self.PROJECT, "<PlatformToolset>v145</PlatformToolset>", "<PlatformToolset>v143</PlatformToolset>", count=2
     )
-    self.assert_finding(tree, "§3", "Debug: PlatformToolset is 'v143'; it must be 'v145'")
+    self.assert_finding(tree, "§3", "Engine/Engine.vcxproj: PlatformToolset is 'v143'; it must be 'v145'")
 
   def test_release_loses_an_include_directory(self) -> None:
     tree = self.tree()
-    tree.edit_last("EngineTests/EngineTests.vcxproj", "$(SolutionDir)Engine;%(", "%(")
+    tree.edit_last("Tests/EngineTests/EngineTests.vcxproj", "$(SolutionDir)Engine;%(", "%(")
     self.assert_finding(tree, "§3", "EngineTests.vcxproj", "AdditionalIncludeDirectories", "not on the list")
 
   def test_definitions_differ_by_more_than_debug(self) -> None:
@@ -694,7 +796,7 @@ class BuildShape(CheckerTest):
 
   def test_a_relative_include_directory(self) -> None:
     tree = self.tree()
-    tests = "EngineTests/EngineTests.vcxproj"
+    tests = "Tests/EngineTests/EngineTests.vcxproj"
     tree.edit(tests, "$(SolutionDir)Engine;%(", "..\\Engine;%(", count=2)
     self.assert_finding(tree, "§3", "include directory '..\\Engine' must be another project's")
 
@@ -734,7 +836,7 @@ class BuildShape(CheckerTest):
       '<ClCompile Include="SceneTarget.cpp" />',
       "<ClCompile Include=\"SceneTarget.cpp\" Condition=\"'$(Configuration)|$(Platform)'=='Debug|x64'\" />",
     )
-    self.assert_finding(tree, "§3", "SceneTarget.cpp is part of ['Debug']")
+    self.assert_finding(tree, "§3", "SceneTarget.cpp is part of Debug|x64; an item is in every build or in none")
 
   def test_a_condition_the_checker_cannot_read(self) -> None:
     tree = self.tree()
@@ -769,7 +871,7 @@ class BuildShape(CheckerTest):
 class CompileArguments(CheckerTest):
   def test_the_command_line_mirrors_the_project(self) -> None:
     tree = self.tree()
-    project = ProjectModel.load_project(tree.root, "EngineTests/EngineTests.vcxproj")
+    project = ProjectModel.load_project(tree.root, "Tests/EngineTests/EngineTests.vcxproj")
     item = next(item for item in project.items_of("ClCompile") if item.path == "SuiteSmoke.cpp")
     arguments = RunClangTidy.compile_arguments(tree.root, project, item)
     for expected in (
@@ -794,7 +896,8 @@ class CompileArguments(CheckerTest):
     units = RunClangTidy.translation_units(tree.root, ProjectModel.list_files(tree.root))
     names = sorted(f"{project.directory}/{item.path}" for project, item in units)
     self.assertEqual(
-      names, ["Engine/SceneTarget.cpp", "Engine/pch.cpp", "EngineTests/SuiteSmoke.cpp", "EngineTests/pch.cpp"]
+      names,
+      ["Engine/SceneTarget.cpp", "Engine/pch.cpp", "Tests/EngineTests/SuiteSmoke.cpp", "Tests/EngineTests/pch.cpp"],
     )
 
 
@@ -834,7 +937,7 @@ class ClangTidy(CheckerTest):
   def test_a_naming_violation_in_a_header_of_another_project(self) -> None:
     tree = self.tree()
     tree.edit("Engine/SceneTarget.h", "int m_widthPixels = 0;", "int m_widthPixels = 0;\n  int heightPixels = 0;")
-    result = tree.run("RunClangTidy.py", "EngineTests/SuiteSmoke.cpp")
+    result = tree.run("RunClangTidy.py", "Tests/EngineTests/SuiteSmoke.cpp")
     self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
     self.assertIn("heightPixels", result.stdout)
 
