@@ -1,0 +1,118 @@
+#include "pch.h"
+
+#include "WaveDirector.h"
+
+#include "Motion.h"
+#include "Vec3.h"
+#include "Vitals.h"
+
+#include <algorithm>
+#include <cstddef>
+
+namespace Game
+{
+
+namespace
+{
+
+constexpr float TURN_RADIANS = 6.2831853f;
+
+} // namespace
+
+WaveDirector::WaveDirector(SoldierId _player, const WaveTuning& _tuning)
+  : m_tuning(_tuning),
+    m_random(_tuning.seed),
+    m_player(_player)
+{
+}
+
+std::uint32_t WaveDirector::SoldiersIn(std::uint32_t _wave) const noexcept
+{
+  if (_wave == 0)
+  {
+    return 0;
+  }
+  const std::uint64_t grown = m_tuning.firstWaveSoldiers + static_cast<std::uint64_t>(_wave - 1) * m_tuning.soldiersAddedPerWave;
+  return static_cast<std::uint32_t>(std::min<std::uint64_t>(grown, m_tuning.mostSoldiers));
+}
+
+void WaveDirector::Step(Simulation& _simulation)
+{
+  StepPlayer(_simulation);
+
+  const std::size_t inWave = std::min<std::size_t>(SoldiersIn(m_wave), m_soldiers.size());
+  m_standing = 0;
+  for (std::size_t index = 0; index < inWave; ++index)
+  {
+    const Soldier* soldier = _simulation.Find(m_soldiers[index]);
+    m_standing += soldier != nullptr && IsAlive(soldier->vitals) ? 1U : 0U;
+  }
+
+  if (m_standing == 0)
+  {
+    if (m_quietTicks < m_tuning.ticksBetweenWaves)
+    {
+      ++m_quietTicks;
+      return;
+    }
+    StartWave(_simulation);
+  }
+
+  const Soldier* player = _simulation.Find(m_player);
+  for (std::size_t index = 0; index < m_soldiers.size(); ++index)
+  {
+    const Soldier* soldier = _simulation.Find(m_soldiers[index]);
+    if (soldier != nullptr && IsAlive(soldier->vitals))
+    {
+      _simulation.Command(soldier->id, m_minds[index].Think(_simulation.World(), *soldier, player, m_random));
+    }
+  }
+}
+
+void WaveDirector::StepPlayer(Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  if (player == nullptr || IsAlive(player->vitals))
+  {
+    m_playerDownTicks = 0;
+    return;
+  }
+  if (m_playerDownTicks == 0)
+  {
+    ++m_playerDeaths;
+  }
+  if (++m_playerDownTicks > m_tuning.playerRespawnTicks)
+  {
+    // The player reappears in place (Design/03-mvp.md, section 3).
+    _simulation.Restore(m_player);
+    m_playerDownTicks = 0;
+  }
+}
+
+void WaveDirector::StartWave(Simulation& _simulation)
+{
+  ++m_wave;
+  m_quietTicks = 0;
+  m_standing = SoldiersIn(m_wave);
+
+  const Soldier* player = _simulation.Find(m_player);
+  const Neuron::Vec3 center = player != nullptr ? player->motion.feet : Neuron::Vec3{};
+
+  for (std::size_t index = 0; index < m_standing; ++index)
+  {
+    if (index < m_soldiers.size())
+    {
+      // A soldier that fought before reappears where it fell.
+      _simulation.Restore(m_soldiers[index]);
+      m_minds[index].Reset();
+      continue;
+    }
+    // A soldier new to the fight arrives at a distance, anywhere around the player, facing it.
+    const float bearingRadians = m_random.Unit() * TURN_RADIANS;
+    const Neuron::Vec3 place = center + FacingOf(bearingRadians) * m_tuning.arriveMeters;
+    m_soldiers.push_back(_simulation.Spawn(place.x, place.z, bearingRadians + TURN_RADIANS * 0.5f));
+    m_minds.emplace_back(m_tuning.soldier);
+  }
+}
+
+} // namespace Game

@@ -85,7 +85,10 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="RandomTests.cpp" />
     <ClCompile Include="SimulationTests.cpp" />
+    <ClCompile Include="SoldierAiTests.cpp" />
+    <ClCompile Include="WaveDirectorTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\GameLogic\GameLogic.vcxproj">

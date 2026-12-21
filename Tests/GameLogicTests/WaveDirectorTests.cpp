@@ -1,0 +1,301 @@
+#include "pch.h"
+
+#include "WaveDirector.h"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameLogicTests
+{
+
+namespace
+{
+
+Game::Arena LevelArena()
+{
+  return {Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), {}};
+}
+
+float ApartMeters(const Game::Soldier& _a, const Game::Soldier& _b)
+{
+  const Neuron::Vec3 line = _a.motion.feet - _b.motion.feet;
+  return std::sqrt(line.x * line.x + line.z * line.z);
+}
+
+// Soldiers that walk and shoot and hit nothing, for the tests that are about the waves and not the fight.
+Game::WaveTuning WildShots()
+{
+  Game::WaveTuning tuning;
+  tuning.soldier.aimErrorRadians = 1.5f;
+  return tuning;
+}
+
+// A fight with a player the test plays: one that stands where it is and never misses, or does nothing.
+struct Fight
+{
+  explicit Fight(const Game::WaveTuning& _tuning, Game::Arena _arena = LevelArena(), float _xMeters = 100.0f, float _zMeters = 100.0f)
+    : simulation(std::move(_arena)),
+      player(simulation.Spawn(_xMeters, _zMeters, 0.0f)),
+      director(player, _tuning)
+  {
+  }
+
+  void Step(bool _playerShoots)
+  {
+    Game::SoldierCommand command;
+    const Game::Soldier* mark = _playerShoots ? Nearest() : nullptr;
+    if (mark != nullptr)
+    {
+      const Neuron::Vec3 line = mark->motion.feet - Player().motion.feet;
+      command.weapon = mark->vitals.shieldPoints > 0.0f ? Game::WeaponKind::PulseRifle : Game::WeaponKind::Autorifle;
+      command.move.yawRadians = std::atan2(line.x, line.z);
+      command.move.pitchRadians = std::atan2(line.y - 0.4f, std::sqrt(line.x * line.x + line.z * line.z));
+      command.move.buttons = Game::Button::FIRE;
+    }
+    simulation.Command(player, command);
+    director.Step(simulation);
+    simulation.Step();
+  }
+
+  // Step until the wave counter moves on, and say whether it did.
+  bool StepToNextWave(bool _playerShoots, int _mostTicks)
+  {
+    const std::uint32_t wave = director.Wave();
+    for (int tick = 0; tick < _mostTicks && director.Wave() == wave; ++tick)
+    {
+      Step(_playerShoots);
+    }
+    return director.Wave() == wave + 1;
+  }
+
+  [[nodiscard]] const Game::Soldier& Player() const
+  {
+    return *simulation.Find(player);
+  }
+
+  [[nodiscard]] const Game::Soldier* Nearest() const
+  {
+    const Game::Soldier* nearest = nullptr;
+    for (const Game::SoldierId id : director.Soldiers())
+    {
+      const Game::Soldier* soldier = simulation.Find(id);
+      if (Game::IsAlive(soldier->vitals) && (nearest == nullptr || ApartMeters(*soldier, Player()) < ApartMeters(*nearest, Player())))
+      {
+        nearest = soldier;
+      }
+    }
+    return nearest;
+  }
+
+  [[nodiscard]] int Alive() const
+  {
+    int alive = 0;
+    for (const Game::SoldierId id : director.Soldiers())
+    {
+      alive += Game::IsAlive(simulation.Find(id)->vitals) ? 1 : 0;
+    }
+    return alive;
+  }
+
+  Game::Simulation simulation;
+  Game::SoldierId player;
+  Game::WaveDirector director;
+};
+
+} // namespace
+
+TEST_CLASS(WaveDirectorTests)
+{
+public:
+  TEST_METHOD(WavesStartSmallAndGrowToTheMost)
+  {
+    const Game::WaveDirector byDefault(1);
+    Assert::AreEqual(0U, byDefault.SoldiersIn(0));
+    Assert::AreEqual(1U, byDefault.SoldiersIn(1));
+    Assert::AreEqual(2U, byDefault.SoldiersIn(2));
+    Assert::AreEqual(8U, byDefault.SoldiersIn(8));
+    Assert::AreEqual(8U, byDefault.SoldiersIn(9));
+    Assert::AreEqual(8U, byDefault.SoldiersIn(0xFFFFFFFFU));
+
+    Game::WaveTuning tuning;
+    tuning.firstWaveSoldiers = 2;
+    tuning.soldiersAddedPerWave = 2;
+    tuning.mostSoldiers = 5;
+    const Game::WaveDirector inPairs(1, tuning);
+    Assert::AreEqual(2U, inPairs.SoldiersIn(1));
+    Assert::AreEqual(4U, inPairs.SoldiersIn(2));
+    Assert::AreEqual(5U, inPairs.SoldiersIn(3));
+  }
+
+  TEST_METHOD(TheFirstWaveArrivesAfterTheQuietAtADistanceFacingThePlayer)
+  {
+    Fight fight(WildShots());
+    for (int tick = 0; tick < 90; ++tick)
+    {
+      fight.Step(false);
+      Assert::AreEqual(0U, fight.director.Wave());
+      Assert::AreEqual(1, static_cast<int>(fight.simulation.Soldiers().size()));
+    }
+    // The wave is sent and its soldier thinks in the same tick, and has not taken a step when this looks.
+    fight.director.Step(fight.simulation);
+    Assert::AreEqual(1U, fight.director.Wave());
+    Assert::AreEqual(1U, fight.director.Standing());
+    Assert::AreEqual(2, static_cast<int>(fight.simulation.Soldiers().size()));
+    const Game::Soldier& soldier = *fight.simulation.Find(fight.director.Soldiers().front());
+    Assert::AreEqual(45.0f, ApartMeters(soldier, fight.Player()), 0.01f);
+    Assert::IsTrue(soldier.motion.grounded);
+    // It walks toward the player from the first step, so it was facing it.
+    fight.simulation.Step();
+    fight.Step(false);
+    Assert::IsTrue(ApartMeters(*fight.simulation.Find(soldier.id), fight.Player()) < 45.0f);
+  }
+
+  TEST_METHOD(TheNextWaveWaitsForTheLastSoldierAndTheFallenReappearInPlace)
+  {
+    Fight fight(WildShots());
+    Assert::IsTrue(fight.StepToNextWave(false, 100));
+    const Game::SoldierId first = fight.director.Soldiers().front();
+
+    // The player shoots the one soldier of the first wave.
+    int ticks = 0;
+    for (; ticks < 900 && fight.Alive() > 0; ++ticks)
+    {
+      fight.Step(true);
+    }
+    Assert::AreEqual(0, fight.Alive());
+    const Neuron::Vec3 fellAt = fight.simulation.Find(first)->motion.feet;
+
+    // Three seconds of quiet, counted from the first tick the director sees nobody standing.
+    for (int tick = 0; tick < 90; ++tick)
+    {
+      fight.Step(false);
+      Assert::AreEqual(1U, fight.director.Wave());
+      Assert::AreEqual(0U, fight.director.Standing());
+      Assert::AreEqual(0, fight.Alive());
+    }
+    fight.director.Step(fight.simulation);
+    Assert::AreEqual(2U, fight.director.Wave());
+    Assert::AreEqual(2U, fight.director.Standing());
+    Assert::AreEqual(2, fight.Alive());
+    Assert::AreEqual(2, static_cast<int>(fight.director.Soldiers().size()));
+
+    // The one that fell is back where it fell, at full strength, and the new one arrives at a distance.
+    const Game::Soldier& back = *fight.simulation.Find(first);
+    Assert::IsTrue(back.motion.feet.x == fellAt.x && back.motion.feet.z == fellAt.z);
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, back.vitals.shieldPoints, 1.0e-4f);
+    Assert::AreEqual(Game::LIGHT_PLATING_POINTS, back.vitals.platingPoints, 1.0e-4f);
+    const Game::Soldier& fresh = *fight.simulation.Find(fight.director.Soldiers().back());
+    Assert::AreEqual(45.0f, ApartMeters(fresh, fight.Player()), 0.01f);
+  }
+
+  TEST_METHOD(TheWavesDoNotEndAndNeverHoldMoreThanTheMost)
+  {
+    Game::WaveTuning tuning = WildShots();
+    tuning.mostSoldiers = 3;
+    tuning.ticksBetweenWaves = 10;
+    Fight fight(tuning);
+    for (std::uint32_t wave = 1; wave <= 6; ++wave)
+    {
+      Assert::IsTrue(fight.StepToNextWave(true, 3000));
+      Assert::AreEqual(wave, fight.director.Wave());
+      Assert::AreEqual(wave < 3U ? static_cast<int>(wave) : 3, fight.Alive());
+    }
+    Assert::AreEqual(3, static_cast<int>(fight.director.Soldiers().size()));
+    Assert::AreEqual(4, static_cast<int>(fight.simulation.Soldiers().size()));
+  }
+
+  TEST_METHOD(ThePlayerReappearsInPlaceAndTheWaveGoesOn)
+  {
+    // The default soldier against a player that does nothing: it dies, and is back three seconds later.
+    Fight fight(Game::WaveTuning{});
+    int ticks = 0;
+    for (; ticks < 1800 && Game::IsAlive(fight.Player().vitals); ++ticks)
+    {
+      fight.Step(false);
+    }
+    Assert::IsFalse(Game::IsAlive(fight.Player().vitals));
+    const Neuron::Vec3 fellAt = fight.Player().motion.feet;
+
+    for (int tick = 0; tick < 90; ++tick)
+    {
+      fight.Step(false);
+      Assert::IsFalse(Game::IsAlive(fight.Player().vitals));
+      Assert::AreEqual(1U, fight.director.PlayerDeaths());
+      Assert::IsTrue(fight.director.Soldiers().empty() == false && fight.Alive() == 1);
+    }
+    fight.director.Step(fight.simulation);
+    Assert::IsTrue(Game::IsAlive(fight.Player().vitals));
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, fight.Player().vitals.shieldPoints, 1.0e-4f);
+    Assert::AreEqual(Game::LIGHT_PLATING_POINTS, fight.Player().vitals.platingPoints, 1.0e-4f);
+    Assert::IsTrue(fight.Player().motion.feet.x == fellAt.x && fight.Player().motion.feet.z == fellAt.z);
+    Assert::AreEqual(1U, fight.director.Wave());
+    Assert::AreEqual(1U, fight.director.PlayerDeaths());
+
+    // It is killed again, and that is counted once more.
+    for (ticks = 0; ticks < 1800 && fight.director.PlayerDeaths() == 1; ++ticks)
+    {
+      fight.Step(false);
+    }
+    Assert::AreEqual(2U, fight.director.PlayerDeaths());
+  }
+
+  TEST_METHOD(SoldiersHoldTheirFireWhileThePlayerIsDown)
+  {
+    Fight fight(Game::WaveTuning{});
+    for (int ticks = 0; ticks < 1800 && Game::IsAlive(fight.Player().vitals); ++ticks)
+    {
+      fight.Step(false);
+    }
+    // Bolts already in the air land in the first moments; after that nothing is fired until the player is back.
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      fight.Step(false);
+    }
+    for (int tick = 0; tick < 70; ++tick)
+    {
+      fight.Step(false);
+      Assert::IsTrue(fight.simulation.Events().empty());
+    }
+  }
+
+  TEST_METHOD(TheSameSeedGivesTheSameFightOnTheRealGround)
+  {
+    // Two minutes on the MVP's chunk, hills and cover and all, against the default soldiers.
+    Fight first(Game::WaveTuning{}, Game::MakeMvpArena(), 0.0f, 0.0f);
+    Fight second(Game::WaveTuning{}, Game::MakeMvpArena(), 0.0f, 0.0f);
+    for (int tick = 0; tick < 3600; ++tick)
+    {
+      first.Step(true);
+      second.Step(true);
+    }
+    Assert::IsTrue(first.director.Wave() >= 2);
+    Assert::AreEqual(first.director.Wave(), second.director.Wave());
+    Assert::AreEqual(first.director.PlayerDeaths(), second.director.PlayerDeaths());
+    Assert::AreEqual(static_cast<int>(first.simulation.Soldiers().size()), static_cast<int>(second.simulation.Soldiers().size()));
+    for (std::size_t index = 0; index < first.simulation.Soldiers().size(); ++index)
+    {
+      const Game::Soldier& one = first.simulation.Soldiers()[index];
+      const Game::Soldier& other = second.simulation.Soldiers()[index];
+      Assert::IsTrue(one.motion.feet.x == other.motion.feet.x && one.motion.feet.z == other.motion.feet.z);
+      Assert::IsTrue(one.vitals.platingPoints == other.vitals.platingPoints);
+    }
+
+    // A different seed is a different fight.
+    Game::WaveTuning reseeded;
+    reseeded.seed = 99;
+    Fight third(reseeded, Game::MakeMvpArena(), 0.0f, 0.0f);
+    third.StepToNextWave(false, 100);
+    first = Fight(Game::WaveTuning{}, Game::MakeMvpArena(), 0.0f, 0.0f);
+    first.StepToNextWave(false, 100);
+    const Game::Soldier& here = *first.simulation.Find(first.director.Soldiers().front());
+    const Game::Soldier& there = *third.simulation.Find(third.director.Soldiers().front());
+    Assert::IsTrue(here.motion.feet.x != there.motion.feet.x || here.motion.feet.z != there.motion.feet.z);
+  }
+};
+
+} // namespace GameLogicTests
