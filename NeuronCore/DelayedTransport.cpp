@@ -8,7 +8,7 @@
 namespace Neuron
 {
 
-DelayedTransport::DelayedTransport(Transport& _inner, std::uint32_t _seed) noexcept
+DelayedTransport::DelayedTransport(Transport& _inner, std::uint32_t _seed)
   : m_inner(_inner),
     m_random(_seed != 0 ? _seed : 1)
 {

@@ -239,7 +239,7 @@ public:
   TEST_METHOD(PeekKindKnowsEveryMessageAndNothingElse)
   {
     std::vector<std::byte> bytes;
-    Game::MessageKind kind{};
+    Game::MessageKind kind = Game::MessageKind::Hello;
     Assert::IsFalse(Game::PeekKind(bytes, kind));
     Game::Encode(FullSnapshot(), bytes);
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Snapshot);

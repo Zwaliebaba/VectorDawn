@@ -26,7 +26,7 @@ struct LinkConditions
 class DelayedTransport final : public Transport
 {
 public:
-  DelayedTransport(Transport& _inner, std::uint32_t _seed) noexcept;
+  DelayedTransport(Transport& _inner, std::uint32_t _seed);
 
   void SetConditions(const LinkConditions& _conditions) noexcept
   {
