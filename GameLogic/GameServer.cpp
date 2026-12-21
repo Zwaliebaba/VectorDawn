@@ -132,7 +132,9 @@ SoldierCommand GameServer::NextCommand()
   }
   return {.move = m_lastFrame.move,
           .weapon = m_lastFrame.weapon,
-          .seenTicksAgo = std::clamp(seenTicksAgo, 0.0f, static_cast<float>(MAX_REWIND_TICKS))};
+          .seenTicksAgo = std::clamp(seenTicksAgo, 0.0f, static_cast<float>(MAX_REWIND_TICKS)),
+          .aimYawOffsetRadians = m_lastFrame.aimYawOffsetRadians,
+          .aimPitchOffsetRadians = m_lastFrame.aimPitchOffsetRadians};
 }
 
 void GameServer::SendSnapshot()

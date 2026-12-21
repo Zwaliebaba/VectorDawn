@@ -23,6 +23,10 @@ struct SoldierCommand
   // How old the picture of the other soldiers is that this one aims by, in ticks. An instant shot is tested
   // against where they stood that long ago, as far back as MAX_REWIND_TICKS. Zero for whoever sees the fight as it is.
   float seenTicksAgo = 0.0f;
+  // How far the shot leaves to the side of, and above, where `move` faces. A camera that is not where the
+  // weapon is looks at the target along another line than the shot must take (ADR-017).
+  float aimYawOffsetRadians = 0.0f;
+  float aimPitchOffsetRadians = 0.0f;
 };
 
 /// One combatant. The player and the AI soldiers are the same thing to the simulation.
@@ -117,8 +121,7 @@ private:
   SoldierId m_nextId = 1;
 };
 
-/// Where a soldier's shots start: a point at chest height. The MVP's camera replaces this with the muzzle
-/// and the point under the crosshair when it is built.
+/// Where a soldier's shots start: a point at chest height.
 [[nodiscard]] Neuron::Vec3 ShotOriginOf(const Soldier& _soldier) noexcept;
 
 } // namespace Game

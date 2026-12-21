@@ -18,6 +18,9 @@
     <ClCompile Include="GameServerTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="ServerHostTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SimulationTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
@@ -30,5 +33,6 @@
     <ClCompile Include="WaveDirectorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <None Include="packages.config" />
   </ItemGroup>
 </Project>

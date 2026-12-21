@@ -27,6 +27,12 @@
     <ClCompile Include="GameServer.cpp">
       <Filter>Server</Filter>
     </ClCompile>
+    <ClInclude Include="ServerHost.h">
+      <Filter>Server</Filter>
+    </ClInclude>
+    <ClCompile Include="ServerHost.cpp">
+      <Filter>Server</Filter>
+    </ClCompile>
     <ClInclude Include="Simulation.h">
       <Filter>Simulation</Filter>
     </ClInclude>
