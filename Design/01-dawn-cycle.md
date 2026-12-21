@@ -46,13 +46,14 @@ Each Dawn is numbered and recorded with its winning side. *Proposed.*
 
 ## 4. Opening a Dawn
 
-When a Dawn opens, five things happen at once.
+When a Dawn opens, six things happen at once.
 
 - **The reset.** Territory ownership and structures from the previous Dawn are gone. *Decided.*
 - **The reshuffle.** Every contestable territory receives a new resource specialty and production bonus. *Decided.* The new values are revealed at the opening and not before, so nobody can stock a vault for a known map. *Decided.*
 - **The garrisons.** NPC forces of the Canon and the Apocrypha each hold half of the contestable territories, in positions that differ from the last Dawn. *Decided.* With an odd number of territories, the odd one starts unheld. *Proposed.*
 - **The vaults and purses.** Everything outside them is lost. *Decided.*
 - **The amnesty.** Every wanted status is cleared. *Decided.* Wanted is the short-term layer of the law; lasting consequences live in permanent reputation.
+- **The land.** The system places the wilderness's salvage sites anew, so a map of last Dawn's sites is worth nothing (foundation, section 5.1). *Proposed.*
 
 Guilds therefore take their first ground from NPC garrisons rather than from an empty map. The opening works with few players online, and it does not hand the map to whoever was awake at the opening hour.
 
