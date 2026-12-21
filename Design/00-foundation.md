@@ -2,6 +2,8 @@
 
 This is the root design document. It fixes the constraints, derives what they force, and proposes a first coherent shape for each pillar. Detailed system documents will follow as numbered files in this directory.
 
+This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under `Design/ADR/`.
+
 Every statement carries one of three statuses:
 
 - **Decided** — settled by the project owner. Changing it reopens everything downstream.
@@ -143,7 +145,7 @@ How skills are acquired (spending earned experience, training over time, or lear
 
 The first environment concept shows a faceted low-poly base with green emissive trim, small blocky soldiers, a wireframe hologram in a light beam, aircraft overhead and red-lit towers on a nearby ridge. If that is the direction, it has consequences for gameplay. All are *Proposed*.
 
-- **Emissive colour means ownership.** Trim lights show who holds a structure or territory, readable from a distance. In the concept, the hostile towers are identifiable by colour alone.
+- **Emissive color means ownership.** Trim lights show who holds a structure or territory, readable from a distance. In the concept, the hostile towers are identifiable by color alone.
 - **The front line is visible from home.** Seeing enemy-held ground from the safe plaza is a compact-world feature worth designing the island around.
 - **Blocky characters make fair hitboxes.** Simple body shapes let the server's hit volumes match what the player sees, which matters for true aim.
 - **Readable silhouettes.** Clean shapes against dark surfaces suit aimed combat at range.
@@ -196,6 +198,7 @@ Listed in the order they block other work.
 7. **Skill acquisition model.** Recommendation: spend experience earned from any activity.
 8. **Team shape.** How many programmers, artists and designers. This sets the real size of the budget in section 7.
 9. **Art direction.** Confirm that the first concept is the committed style.
+10. **Server platform and third-party exceptions.** `AGENTS.md` allows only the Windows SDK and the MSVC standard library (R14) and names x64 Windows as the only platform. An MMO adds a server, persistence and anti-cheat, and each of those either fits inside that rule or needs an exception recorded as an ADR. This blocks engineering rather than design, but it should be settled before the first server code.
 
 ## 10. References
 
