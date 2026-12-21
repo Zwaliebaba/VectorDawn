@@ -51,7 +51,7 @@ inline constexpr DirectX::XMFLOAT4X4 IDENTITY_MATRIX{1.0f, 0.0f, 0.0f, 0.0f, 0.0
 }
 
 /// The quaternion at length one. One too short to have a direction comes back as no turn at all.
-[[nodiscard]] inline Quaternion Normalize(const Quaternion& _a) noexcept
+[[nodiscard]] inline Quaternion NormalizeRotation(const Quaternion& _a) noexcept
 {
   const float length = std::sqrt(_a.x * _a.x + _a.y * _a.y + _a.z * _a.z + _a.w * _a.w);
   if (!(length > 1.0e-12f))
@@ -100,8 +100,8 @@ inline constexpr DirectX::XMFLOAT4X4 IDENTITY_MATRIX{1.0f, 0.0f, 0.0f, 0.0f, 0.0
     toWeight = std::sin(_amount * angle) / sine;
   }
   toWeight *= sign;
-  return Normalize({_from.x * fromWeight + _to.x * toWeight, _from.y * fromWeight + _to.y * toWeight,
-                    _from.z * fromWeight + _to.z * toWeight, _from.w * fromWeight + _to.w * toWeight});
+  return NormalizeRotation({_from.x * fromWeight + _to.x * toWeight, _from.y * fromWeight + _to.y * toWeight,
+                            _from.z * fromWeight + _to.z * toWeight, _from.w * fromWeight + _to.w * toWeight});
 }
 
 /// Part of the way from one bone transform to another. `_amount` runs from 0 to 1.

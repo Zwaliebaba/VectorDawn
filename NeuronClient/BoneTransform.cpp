@@ -75,7 +75,7 @@ bool FromMatrix(const DirectX::XMFLOAT4X4& _matrix, BoneTransform& _outTransform
   }
 
   _outTransform = {.translation = {_matrix.m[3][0], _matrix.m[3][1], _matrix.m[3][2]},
-                   .rotation = Normalize(rotation),
+                   .rotation = NormalizeRotation(rotation),
                    .scale = {scales[0], scales[1], scales[2]}};
   return true;
 }

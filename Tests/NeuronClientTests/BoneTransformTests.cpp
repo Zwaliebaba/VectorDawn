@@ -162,7 +162,7 @@ public:
 
   TEST_METHOD(AQuaternionOfNoLengthIsNoTurn)
   {
-    const Neuron::Quaternion none = Neuron::Normalize({0.0f, 0.0f, 0.0f, 0.0f});
+    const Neuron::Quaternion none = Neuron::NormalizeRotation({0.0f, 0.0f, 0.0f, 0.0f});
     Assert::AreEqual(1.0f, none.w, 0.0f);
     AssertNear({1.0f, 2.0f, 3.0f}, Neuron::Rotate(none, {1.0f, 2.0f, 3.0f}));
   }
