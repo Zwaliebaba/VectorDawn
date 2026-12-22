@@ -1,0 +1,150 @@
+#include "pch.h"
+
+#include "SiteMesh.h"
+
+#include "ArenaMesh.h"
+#include "Box.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+
+using namespace DirectX;
+
+namespace Game
+{
+
+namespace
+{
+
+using Neuron::MeshVertex;
+
+constexpr std::wstring_view MODEL_DIRECTORY = L"Assets/Sites";
+constexpr std::wstring_view MODEL_EXTENSION = L".cmo";
+
+[[nodiscard]] std::filesystem::path FileOf(SitePieceKind _kind)
+{
+  std::wstring file(NameOf(_kind));
+  file += MODEL_EXTENSION;
+  return file;
+}
+
+[[nodiscard]] std::uint8_t ByteOf(float _channel) noexcept
+{
+  return static_cast<std::uint8_t>(std::lround(std::clamp(_channel, 0.0f, 1.0f) * 255.0f));
+}
+
+// The color every vertex of a material carries. One that glows at all is shown as its glow.
+[[nodiscard]] std::uint32_t ColorOf(const Neuron::CmoMaterial& _material) noexcept
+{
+  const bool glows = _material.emissive[0] > 0.0f || _material.emissive[1] > 0.0f || _material.emissive[2] > 0.0f;
+  return glows ? Neuron::PackLight(ByteOf(_material.emissive[0]), ByteOf(_material.emissive[1]), ByteOf(_material.emissive[2]))
+               : Neuron::PackColor(ByteOf(_material.diffuse[0]), ByteOf(_material.diffuse[1]), ByteOf(_material.diffuse[2]));
+}
+
+// A material the file does not have is drawn in a color nobody would choose.
+constexpr std::uint32_t MISSING_MATERIAL_COLOR = Neuron::PackColor(255, 0, 255);
+
+void AppendModel(const Neuron::CmoMesh& _mesh, const SitePlacement& _piece, std::vector<MeshVertex>& _vertices)
+{
+  const XMMATRIX world = WorldOf(_piece);
+  for (const Neuron::CmoSubMesh& part : _mesh.subMeshes)
+  {
+    // The reader has held every one of these numbers against what it indexes.
+    const std::vector<std::uint16_t>& indices = _mesh.indexBuffers[part.indexBufferIndex];
+    const std::vector<Neuron::CmoVertex>& corners = _mesh.vertexBuffers[part.vertexBufferIndex];
+    const std::uint32_t color =
+      part.materialIndex < _mesh.materials.size() ? ColorOf(_mesh.materials[part.materialIndex]) : MISSING_MATERIAL_COLOR;
+    const std::size_t indexCount = static_cast<std::size_t>(part.triangleCount) * 3;
+    for (std::size_t index = 0; index < indexCount; ++index)
+    {
+      const Neuron::CmoVertex& corner = corners[indices[part.startIndex + index]];
+      MeshVertex& vertex = _vertices.emplace_back();
+      XMStoreFloat3(&vertex.position, XMVector3Transform(XMLoadFloat3(&corner.position), world));
+      // A turn and a move leave a normal its length.
+      XMStoreFloat3(&vertex.normal, XMVector3TransformNormal(XMLoadFloat3(&corner.normal), world));
+      vertex.colorSrgb = color;
+    }
+  }
+}
+
+} // namespace
+
+SiteModels SiteModels::Load(const std::filesystem::path& _directory)
+{
+  SiteModels models;
+  if (_directory.empty())
+  {
+    return models;
+  }
+  for (std::size_t kind = 0; kind < SITE_PIECE_KIND_COUNT; ++kind)
+  {
+    Neuron::CmoModel model;
+    if (Neuron::LoadCmo(_directory / FileOf(static_cast<SitePieceKind>(kind)), model) != Neuron::CmoFault::None || model.meshes.empty())
+    {
+      continue;
+    }
+    // The files are right-handed and the world is not (ADR-007).
+    Neuron::MirrorX(model.meshes.front());
+    models.m_meshes[kind] = std::move(model.meshes.front());
+  }
+  return models;
+}
+
+const Neuron::CmoMesh* SiteModels::Find(SitePieceKind _kind) const noexcept
+{
+  const auto index = static_cast<std::size_t>(_kind);
+  if (index >= m_meshes.size())
+  {
+    return nullptr;
+  }
+  const std::optional<Neuron::CmoMesh>& mesh = m_meshes[index];
+  return mesh.has_value() ? &*mesh : nullptr;
+}
+
+std::filesystem::path FindSiteModelDirectory(const std::filesystem::path& _start)
+{
+  std::error_code ignored;
+  std::filesystem::path at = std::filesystem::absolute(_start, ignored);
+  while (!at.empty())
+  {
+    const std::filesystem::path candidate = at / MODEL_DIRECTORY;
+    if (std::filesystem::is_directory(candidate, ignored))
+    {
+      return candidate;
+    }
+    const std::filesystem::path above = at.parent_path();
+    if (above == at)
+    {
+      break;
+    }
+    at = above;
+  }
+  return {};
+}
+
+std::vector<MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<const SitePlacement> _pieces)
+{
+  std::vector<MeshVertex> vertices;
+  std::vector<Box> blocks;
+  for (const SitePlacement& piece : _pieces)
+  {
+    if (const Neuron::CmoMesh* const mesh = _models.Find(piece.kind); mesh != nullptr)
+    {
+      AppendModel(*mesh, piece, vertices);
+      continue;
+    }
+    blocks.clear();
+    AppendSolids(piece, blocks);
+    const std::vector<MeshVertex> boxes = MakeCoverVertices(blocks);
+    vertices.insert(vertices.end(), boxes.begin(), boxes.end());
+  }
+  return vertices;
+}
+
+} // namespace Game

@@ -1,0 +1,173 @@
+#include "pch.h"
+
+#include "SiteMesh.h"
+#include "TestRig.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+using namespace DirectX;
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameAppTests
+{
+
+namespace
+{
+
+constexpr Game::SitePieceKind SOLID_KINDS[] = {
+  Game::SitePieceKind::LowWall,    Game::SitePieceKind::HighBlock, Game::SitePieceKind::GuardHut,  Game::SitePieceKind::LightTower,
+  Game::SitePieceKind::RelayHouse, Game::SitePieceKind::DepotHall, Game::SitePieceKind::Fabricator};
+
+/// The real site models, read once from Assets/Sites.
+[[nodiscard]] const Game::SiteModels& TestSiteModels()
+{
+  static const Game::SiteModels MODELS = Game::SiteModels::Load(Game::FindSiteModelDirectory(FindGameAssetRoot()));
+  return MODELS;
+}
+
+} // namespace
+
+TEST_CLASS(SiteMeshTests)
+{
+public:
+  TEST_METHOD(EveryPieceHasAModel)
+  {
+    for (std::size_t kind = 0; kind < Game::SITE_PIECE_KIND_COUNT; ++kind)
+    {
+      Assert::IsNotNull(TestSiteModels().Find(static_cast<Game::SitePieceKind>(kind)));
+    }
+  }
+
+  TEST_METHOD(AModelFillsTheBlockThatStopsAShot)
+  {
+    // Below head height a building is upright, and what is seen there is what a shot is tested against:
+    // the model reaches every side of its lowest block and does not reach past it.
+    constexpr float SLACK_METERS = 0.15f;
+    for (const Game::SitePieceKind kind : SOLID_KINDS)
+    {
+      const Game::SiteSolid& foot = Game::SolidsOf(kind).front();
+      const Game::SitePlacement piece{.kind = kind};
+      const std::vector<Neuron::MeshVertex> vertices = Game::MakeSiteVertices(TestSiteModels(), std::span(&piece, 1));
+      Assert::IsFalse(vertices.empty());
+      float minX = 0.0f;
+      float maxX = 0.0f;
+      float minZ = 0.0f;
+      float maxZ = 0.0f;
+      for (const Neuron::MeshVertex& vertex : vertices)
+      {
+        if (vertex.position.y > foot.toMeters)
+        {
+          continue;
+        }
+        minX = std::min(minX, vertex.position.x);
+        maxX = std::max(maxX, vertex.position.x);
+        minZ = std::min(minZ, vertex.position.z);
+        maxZ = std::max(maxZ, vertex.position.z);
+      }
+      Assert::AreEqual(-foot.widthMeters * 0.5f, minX, SLACK_METERS);
+      Assert::AreEqual(foot.widthMeters * 0.5f, maxX, SLACK_METERS);
+      Assert::AreEqual(-foot.depthMeters * 0.5f, minZ, SLACK_METERS);
+      Assert::AreEqual(foot.depthMeters * 0.5f, maxZ, SLACK_METERS);
+    }
+  }
+
+  TEST_METHOD(AModelIsMirroredTheWayItsBlocksAre)
+  {
+    // The fabricator's stack is the one thing in the kits that is not the same on both sides. Its model
+    // and its block have to put it on the same one.
+    const Game::SitePlacement fabricator{.kind = Game::SitePieceKind::Fabricator};
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeSiteVertices(TestSiteModels(), std::span(&fabricator, 1));
+    std::vector<Game::Box> blocks;
+    Game::AppendSolids(fabricator, blocks);
+    const Game::Box& stack = blocks.back();
+    std::size_t above = 0;
+    for (const Neuron::MeshVertex& vertex : vertices)
+    {
+      // Between the roof and the top of the block there is nothing but the stack.
+      if (vertex.position.y > stack.min.y + 0.05f && vertex.position.y <= stack.max.y)
+      {
+        ++above;
+        Assert::IsTrue(vertex.position.x > stack.min.x - 0.15f && vertex.position.x < stack.max.x + 0.15f);
+        Assert::IsTrue(vertex.position.z > stack.min.z - 0.15f && vertex.position.z < stack.max.z + 0.15f);
+      }
+    }
+    Assert::IsTrue(above > 0);
+  }
+
+  TEST_METHOD(EveryTriangleFacesTheWayItsNormalSays)
+  {
+    // Clockwise seen from the front, as the pipeline culls, at every turn.
+    for (std::size_t kind = 0; kind < Game::SITE_PIECE_KIND_COUNT; ++kind)
+    {
+      for (std::uint8_t turns = 0; turns < 4; ++turns)
+      {
+        const Game::SitePlacement piece{
+          .kind = static_cast<Game::SitePieceKind>(kind), .xMeters = 7.0f, .baseMeters = 1.0f, .zMeters = -3.0f, .quarterTurns = turns};
+        const std::vector<Neuron::MeshVertex> vertices = Game::MakeSiteVertices(TestSiteModels(), std::span(&piece, 1));
+        Assert::IsTrue(!vertices.empty() && vertices.size() % 3 == 0);
+        for (std::size_t first = 0; first < vertices.size(); first += 3)
+        {
+          const XMVECTOR one = XMLoadFloat3(&vertices[first].position);
+          const XMVECTOR facing = XMVector3Cross(XMVectorSubtract(XMLoadFloat3(&vertices[first + 1].position), one),
+                                                 XMVectorSubtract(XMLoadFloat3(&vertices[first + 2].position), one));
+          if (XMVectorGetX(XMVector3Length(facing)) < 1.0e-7f)
+          {
+            continue; // a sliver has no side
+          }
+          for (std::size_t corner = 0; corner < 3; ++corner)
+          {
+            const XMVECTOR normal = XMLoadFloat3(&vertices[first + corner].normal);
+            Assert::AreEqual(1.0f, XMVectorGetX(XMVector3Length(normal)), 1.0e-3f);
+            Assert::IsTrue(XMVectorGetX(XMVector3Dot(XMVector3Normalize(facing), normal)) > 0.0f);
+          }
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(APieceStandsWhereItIsPlaced)
+  {
+    const Game::SitePlacement wall{
+      .kind = Game::SitePieceKind::LowWall, .xMeters = 50.0f, .baseMeters = 4.0f, .zMeters = 20.0f, .quarterTurns = 1};
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeSiteVertices(TestSiteModels(), std::span(&wall, 1));
+    std::vector<Game::Box> blocks;
+    Game::AppendSolids(wall, blocks);
+    for (const Neuron::MeshVertex& vertex : vertices)
+    {
+      Assert::IsTrue(vertex.position.x >= blocks[0].min.x - 0.01f && vertex.position.x <= blocks[0].max.x + 0.01f);
+      Assert::IsTrue(vertex.position.y >= blocks[0].min.y - 0.01f && vertex.position.y <= blocks[0].max.y + 0.01f);
+      Assert::IsTrue(vertex.position.z >= blocks[0].min.z - 0.01f && vertex.position.z <= blocks[0].max.z + 0.01f);
+    }
+  }
+
+  TEST_METHOD(WhatGlowsIsALightOfItsOwn)
+  {
+    // The emblem is all glow, and a low wall has none. The top byte is how much the scene lights a color.
+    const Game::SitePlacement emblem{.kind = Game::SitePieceKind::Emblem};
+    for (const Neuron::MeshVertex& vertex : Game::MakeSiteVertices(TestSiteModels(), std::span(&emblem, 1)))
+    {
+      Assert::IsTrue((vertex.colorSrgb >> 24U) == 0U);
+      Assert::IsTrue((vertex.colorSrgb & 0x00FFFFFFU) != 0U);
+    }
+    const Game::SitePlacement wall{.kind = Game::SitePieceKind::LowWall};
+    for (const Neuron::MeshVertex& vertex : Game::MakeSiteVertices(TestSiteModels(), std::span(&wall, 1)))
+    {
+      Assert::IsTrue((vertex.colorSrgb >> 24U) == 0xFFU);
+    }
+  }
+
+  TEST_METHOD(APieceWithoutAModelIsDrawnAsItsBlocks)
+  {
+    const Game::SiteModels none = Game::SiteModels::Load({});
+    const Game::SitePlacement pieces[] = {{.kind = Game::SitePieceKind::LightTower}, {.kind = Game::SitePieceKind::Case}};
+    // Three blocks of six faces, two triangles a face; the case stops nothing and shows nothing.
+    Assert::IsTrue(Game::MakeSiteVertices(none, pieces).size() == std::size_t{3} * 36);
+  }
+};
+
+} // namespace GameAppTests
