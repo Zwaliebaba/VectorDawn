@@ -30,7 +30,13 @@ constexpr SiteSolid LIGHT_TOWER[] = {{4.0f, 4.0f, 0.0f, 2.5f}, {2.4f, 2.4f, 2.5f
 constexpr SiteSolid RELAY_HOUSE[] = {{8.0f, 8.0f, 0.0f, 2.5f}, {7.4f, 7.4f, 2.5f, 6.0f}};
 constexpr SiteSolid DEPOT_HALL[] = {{14.0f, 6.0f, 0.0f, 2.5f}, {13.6f, 5.6f, 2.5f, 4.5f}};
 constexpr SiteSolid FABRICATOR[] = {{8.0f, 6.0f, 0.0f, 2.5f}, {7.6f, 5.6f, 2.5f, 4.4f}, {2.0f, 5.1f, 4.4f, 5.0f, -2.5f, 0.0f}};
-constexpr SiteSolid PRINT_HALL[] = {{26.0f, 16.0f, 0.0f, 4.0f}, {16.0f, 12.0f, 4.0f, 17.0f}, {8.0f, 8.0f, 17.0f, 21.0f}};
+constexpr SiteSolid PRINT_HALL[] = {{26.0f, 16.0f, 0.0f, 4.0f},
+                                    {18.0f, 13.2f, 4.0f, 13.0f, 0.0f, 0.6f},
+                                    {1.2f, 1.2f, 13.0f, 19.0f, 6.9f, -4.1f},
+                                    {1.2f, 1.2f, 13.0f, 19.0f, -6.9f, -4.1f},
+                                    {9.5f, 9.7f, 13.0f, 17.0f, 0.0f, 0.45f},
+                                    {8.1f, 7.2f, 17.0f, 23.0f},
+                                    {5.6f, 5.6f, 23.0f, 27.0f}};
 constexpr SiteSolid WORKSHOP[] = {{20.0f, 8.0f, 0.0f, 2.5f}, {19.5f, 7.5f, 2.5f, 5.0f}};
 constexpr SiteSolid PYLON[] = {{3.0f, 3.0f, 0.0f, 2.5f}, {2.05f, 2.05f, 2.5f, 9.0f}};
 constexpr SiteSolid TERMINAL[] = {{1.2f, 0.8f, 0.0f, 2.1f}};

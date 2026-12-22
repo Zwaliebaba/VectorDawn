@@ -74,6 +74,8 @@ The world is slate, stone and sky. Saturated color belongs to light.
 
 **How much light.** Bright green covers 1.4% of the concept and bright amber 1.9%. The headquarters, its most lit object, is 5% bright green, measured on the pixels. So a landmark glows on at most 5% of what is seen, an ordinary building on 1–3%, a prop on 5% in one place, a character or weapon on less than 2%, and terrain not at all.
 
+**The hub may be lit twice as much.** *Decided.* There a landmark glows on at most 10% of what is seen, and an ordinary building on at most 6%. The mood board is that bright: light and what it spills on the walls cover about 9 to 13% of its headquarters, depending on where dim green is cut off. The limits above stay for everything outside the hub, so that a red site stays easy to pick out.
+
 **Squint test.** In grayscale the asset still reads beside its neighbors: dark buildings, mid-tone ground, bright sky.
 
 ## 5. Light is information
