@@ -66,6 +66,24 @@
     <FXCompile Include="Shader\SkyVS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
+    <ClInclude Include="ShadowMaps.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="ShadowView.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="ShadowMaps.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="ShadowView.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <FXCompile Include="Shader\ShadowMeshVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\ShadowSkinnedVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
     <ClInclude Include="GraphicsDevice.h">
       <Filter>Rendering</Filter>
     </ClInclude>
