@@ -154,7 +154,7 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
 }
 
 // The directory the executable is in. A packaged launch starts in a working directory of the system's choosing,
-// so the models are looked for from here.
+// so deployed assets are looked for from here.
 [[nodiscard]] std::filesystem::path ExecutableDirectory()
 {
   std::array<wchar_t, 1024> path{};
@@ -204,8 +204,8 @@ void Run()
   const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.Cover()));
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
 
-  // The skinned soldier, read from where the design keeps it (ADR-019). Run from outside the repository
-  // there is none to read, and the fight is drawn with the boxes instead of not at all.
+  // The skinned soldier, read from deployed Assets (ADR-019). Without the models, the fight is drawn with
+  // the boxes instead of not at all.
   Game::SoldierRig rig;
   std::optional<Game::SoldierCast> cast;
   std::optional<Game::SoldierRenderer> soldiers;
@@ -221,8 +221,8 @@ void Run()
   Neuron::OverlayPipeline overlay(graphics);
   Game::Hud hud;
   std::vector<Neuron::OverlayVertex> hudVertices;
-  // The textures of the fight's lights, read from where the design keeps them (ADR-027). Without them the
-  // lights are drawn as the plain shapes they were before there were textures.
+  // The textures of the fight's lights, read from deployed Assets (ADR-027). Without them the lights are
+  // drawn as the plain shapes they were before there were textures.
   const std::vector<Neuron::DdsImage> effectTextures = Game::LoadEffectTextures(Game::FindEffectTextureDirectory(ExecutableDirectory()));
   Neuron::EffectPipeline effectPipeline(graphics, effectTextures);
   Game::CombatEffects effects(arena);
