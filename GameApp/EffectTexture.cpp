@@ -12,7 +12,7 @@ namespace Game
 namespace
 {
 
-constexpr std::wstring_view TEXTURE_DIRECTORY = L"Design/Art/Effect";
+constexpr std::wstring_view TEXTURE_DIRECTORY = L"Assets/Effects";
 
 // In the order of `EffectTexture`.
 constexpr std::array<const wchar_t*, EFFECT_TEXTURE_COUNT> FILES = {L"glow.dds", L"flash_front.dds", L"flash_side.dds", L"sparks.dds",

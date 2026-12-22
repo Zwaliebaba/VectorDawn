@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "EffectTexture.h"
+#include "TestRig.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -18,7 +19,7 @@ public:
   {
     // The files themselves, read by the game's own reader: what Design/Art/Effect/README.md says of them.
     const std::vector<Neuron::DdsImage> textures =
-      Game::LoadEffectTextures(Game::FindEffectTextureDirectory(std::filesystem::current_path()));
+      Game::LoadEffectTextures(Game::FindEffectTextureDirectory(FindGameAssetRoot()));
     Assert::IsTrue(textures.size() == Game::EFFECT_TEXTURE_COUNT);
     Assert::IsTrue(Neuron::SameShape(textures));
     for (const Neuron::DdsImage& texture : textures)
@@ -35,7 +36,7 @@ public:
   TEST_METHOD(ATextureIsDarkAtItsRimUnlessTheMuzzleIsThere)
   {
     const std::vector<Neuron::DdsImage> textures =
-      Game::LoadEffectTextures(Game::FindEffectTextureDirectory(std::filesystem::current_path()));
+      Game::LoadEffectTextures(Game::FindEffectTextureDirectory(FindGameAssetRoot()));
     Assert::IsTrue(textures.size() == Game::EFFECT_TEXTURE_COUNT);
     // The first two bytes of a BC4 block are the two values its texels lie between. The corner blocks of
     // the largest mip are the first and the last, and no texture has light in a corner.
@@ -62,8 +63,9 @@ public:
 
   TEST_METHOD(TheTexturesAreFoundFromBelowAndNotFromOutside)
   {
-    const std::filesystem::path found = Game::FindEffectTextureDirectory(std::filesystem::current_path());
+    const std::filesystem::path found = Game::FindEffectTextureDirectory(FindGameAssetRoot());
     Assert::IsFalse(found.empty());
+    Assert::IsTrue(found.parent_path().filename() == L"Assets");
     Assert::IsTrue(Game::FindEffectTextureDirectory(found / "tools") == found);
     Assert::IsTrue(Game::FindEffectTextureDirectory(found.root_path()).empty());
   }
@@ -72,7 +74,7 @@ public:
   {
     Assert::IsTrue(Game::LoadEffectTextures({}).empty());
     // The tools directory is there and holds no texture.
-    const std::filesystem::path found = Game::FindEffectTextureDirectory(std::filesystem::current_path());
+    const std::filesystem::path found = Game::FindEffectTextureDirectory(FindGameAssetRoot());
     Assert::IsTrue(Game::LoadEffectTextures(found / "tools").empty());
   }
 };
