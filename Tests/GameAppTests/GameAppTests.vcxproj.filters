@@ -36,6 +36,15 @@
     <ClCompile Include="HudTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="BlockTextTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderGuideTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderPanelTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoundCueTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

@@ -17,6 +17,9 @@
 #include "GraphicsDevice.h"
 #include "Hud.h"
 #include "Mesh.h"
+#include "Order.h"
+#include "OrderGuide.h"
+#include "OrderPanel.h"
 #include "OverlayPipeline.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
@@ -39,6 +42,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -123,11 +127,10 @@ struct PlayerControls
 };
 
 // The controls: the mouse to look, W A S D to move, Shift to sprint, Space to jump, Q to dash,
-// the left button to fire, 1 and 2 for the pulse rifle and the autorifle.
-void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
+// the left button to fire, 1 and 2 for the pulse rifle and the autorifle, E for the terminal.
+void TurnView(PlayerControls& _controls, const Neuron::Window& _window, const Neuron::Window::MouseDelta& _mouse) noexcept
 {
-  const Neuron::Window::MouseDelta mouse = _window.TakeMouseDelta();
-  _controls.yawRadians += static_cast<float>(mouse.xPixels) * LOOK_RADIANS_PER_COUNT;
+  _controls.yawRadians += static_cast<float>(_mouse.xPixels) * LOOK_RADIANS_PER_COUNT;
   // Kept within one turn, so that the yaw stays as fine after an hour of turning one way as at the start.
   if (_controls.yawRadians >= XM_2PI)
   {
@@ -137,7 +140,7 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
   {
     _controls.yawRadians += XM_2PI;
   }
-  _controls.pitchRadians = std::clamp(_controls.pitchRadians - static_cast<float>(mouse.yPixels) * LOOK_RADIANS_PER_COUNT,
+  _controls.pitchRadians = std::clamp(_controls.pitchRadians - static_cast<float>(_mouse.yPixels) * LOOK_RADIANS_PER_COUNT,
                                       -Neuron::CAMERA_PITCH_LIMIT_RADIANS, Neuron::CAMERA_PITCH_LIMIT_RADIANS);
   if (_window.IsKeyDown('1'))
   {
@@ -208,7 +211,7 @@ constexpr float RUNNER_REAR_UP_SCALE = 0.8f;
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
                     const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, bool _hasMixedWaves,
-                    std::span<const std::string> _soundProblems)
+                    bool _hasOrders, std::span<const std::string> _soundProblems)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -246,7 +249,16 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << _pace.lateness.QuantileMilliseconds(0.99) << ", longest " << _pace.lateness.LongestMilliseconds() << "\n\n";
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
-  out << "wave reached: " << _client.FightStanding().wave << '\n';
+  if (_hasOrders)
+  {
+    // On land with a hub the fight is about orders, and no waves come (ADR-037).
+    const Game::OrderBoard& board = _client.Board();
+    out << "orders brought home: " << board.completed << ", failed: " << board.failed << '\n';
+  }
+  else
+  {
+    out << "wave reached: " << _client.FightStanding().wave << '\n';
+  }
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
   out << "the player's shots: " << _tally.playerShots << " fired, " << _tally.playerHits << " landed, " << _tally.playerKills
       << " soldiers and runners felled\n";
@@ -345,6 +357,9 @@ enum class RunEnd : std::uint8_t
   Neuron::OverlayPipeline overlay(graphics);
   Game::Hud hud;
   std::vector<Neuron::OverlayVertex> hudVertices;
+  // What is said about orders, and the panel of the hub's terminal (ADR-037). Both say nothing on ground without a hub.
+  Game::OrderGuide guide;
+  Game::OrderPanel panel;
   // The textures of the fight's lights, read from deployed Assets (ADR-027). Without them the lights are
   // drawn as the plain shapes they were before there were textures.
   const std::vector<Neuron::DdsImage> effectTextures = Game::LoadEffectTextures(Game::FindEffectTextureDirectory(ExecutableDirectory()));
@@ -404,6 +419,11 @@ enum class RunEnd : std::uint8_t
   // F7 goes between waves of soldiers and runners and waves of soldiers alone, from the next wave on,
   // to tell which of the two is the better fight. The run report says how it was left.
   PressedKey mixKey(VK_F7);
+  // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
+  // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
+  PressedKey useKey('E');
+  PressedKey clickKey(VK_LBUTTON);
+  bool holdsFire = false;
   std::vector<Game::SoldierView> others;
   std::vector<Game::SoldierView> upright; // those of `others` that are drawn as soldiers
 
@@ -472,7 +492,38 @@ enum class RunEnd : std::uint8_t
     secondsSinceTick += frameSeconds;
     lastFrame = now;
     link.Advance(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count()));
-    TurnView(controls, window);
+    const Neuron::Window::MouseDelta mouse = window.TakeMouseDelta();
+    const bool atTerminal =
+      client.IsPlaying() && Game::IsAlive(client.OwnVitals()) && Game::IsAtTerminal(arena, XMLoadFloat3(&client.OwnMotion().feet));
+    const bool usePressed = useKey.WasPressed(window);
+    const bool clicked = clickKey.WasPressed(window);
+    if (panel.IsOpen() && (usePressed || !atTerminal))
+    {
+      panel.Close();
+    }
+    else if (!panel.IsOpen() && usePressed && atTerminal)
+    {
+      panel.Open(window.WidthPixels(), window.HeightPixels());
+    }
+    if (panel.IsOpen())
+    {
+      panel.MovePointer(static_cast<float>(mouse.xPixels), static_cast<float>(mouse.yPixels), window.WidthPixels(), window.HeightPixels());
+      if (clicked)
+      {
+        if (const std::optional<std::size_t> offer = panel.Pointed(window.WidthPixels(), window.HeightPixels(), client.Board()))
+        {
+          // The server decides. When it gives the order the board that comes back says so, and the way out is marked.
+          client.TakeOrder(*offer);
+          panel.Close();
+        }
+      }
+    }
+    else
+    {
+      TurnView(controls, window, mouse);
+    }
+    // The click that took an order, or one made on the panel as it closed, is not also a shot.
+    holdsFire = (holdsFire || panel.IsOpen()) && window.IsKeyDown(VK_LBUTTON);
     chase = window.IsKeyDown(VK_HOME) ? Game::ChaseRig{}
                                       : Game::Adjusted(chase, Axis(window, VK_UP, VK_DOWN), Axis(window, VK_RIGHT, VK_LEFT),
                                                        Axis(window, VK_PRIOR, VK_NEXT), frameSeconds);
@@ -489,6 +540,17 @@ enum class RunEnd : std::uint8_t
     {
       secondsSinceTick -= Game::TICK_SECONDS;
       Game::PlayerInput input{.move = ReadMove(controls, window), .weapon = controls.weapon};
+      if (panel.IsOpen())
+      {
+        // At the terminal the keys and the button are the panel's: the soldier stands and holds its fire.
+        input.move.forward = 0.0f;
+        input.move.right = 0.0f;
+        input.move.buttons = 0;
+      }
+      else if (holdsFire && (input.move.buttons & Game::Button::FIRE) != 0)
+      {
+        input.move.buttons ^= Game::Button::FIRE;
+      }
       if (client.IsPlaying())
       {
         // The shot goes to what the crosshair is on, as the player sees it at this tick.
@@ -509,8 +571,7 @@ enum class RunEnd : std::uint8_t
         tally.Count(client.Events(), client.Own());
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
         hud.SetStanding(client.FightStanding());
-        // The music is for when nobody is being fought (ADR-038).
-        audio.SetCalm(client.FightStanding().soldiers == 0);
+        guide.Step(client.Board());
         if (cast.has_value())
         {
           cast->Play(client.Events());
@@ -617,12 +678,21 @@ enum class RunEnd : std::uint8_t
       }
       effectPipeline.Draw(commandList, graphics.FrameIndex(), frame, effectVertices);
       hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, hudVertices);
+      // Over the HUD: what the order asks and where it is, and over that the terminal's panel when it is open.
+      guide.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena,
+                  {.viewProjection = frame.viewProjection,
+                   .ownFeet = ownFeet,
+                   .standing = client.FightStanding().soldiers,
+                   .showsPrompt = atTerminal && !panel.IsOpen()},
+                  hudVertices);
+      panel.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena, hudVertices);
       overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     }
     graphics.EndFrame();
   }
 
-  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), server->HasMixedWaves(), soundProblems);
+  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), server->HasMixedWaves(),
+                 arena.Hub().has_value() && !arena.Sites().empty(), soundProblems);
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.
   graphics.WaitForGpu();
   return end;

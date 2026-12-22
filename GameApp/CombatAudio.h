@@ -40,12 +40,6 @@ public:
     return m_problems;
   }
 
-  /// Whether nobody is being fought. The music plays while it is so, and fades out when it is not.
-  void SetCalm(bool _calm) noexcept
-  {
-    m_calm = _calm;
-  }
-
   /// Once a frame, before anything is played in it: where the ears are now, and how long the frame took.
   void Update(const Neuron::SoundListener& _listener, float _secondsPassed);
 
@@ -86,8 +80,8 @@ private:
   SoundTable m_table;
   std::array<Clips, SOUND_USE_COUNT> m_clips;
   std::vector<std::string> m_problems;
-  std::minstd_rand m_dice; // which file, and how much higher or lower: nothing that has to be the same twice
-  bool m_calm = false;
+  std::minstd_rand m_dice;                              // which file, and how much higher or lower: nothing that has to be the same twice
+  float m_secondsSinceFight = MUSIC_CALM_AFTER_SECONDS; // since anything of a fight was last heard
   float m_musicLevel = 0.0f;
   std::vector<SoundCue> m_cues;
   BoltSounds m_boltSounds;

@@ -129,7 +129,9 @@ void CombatAudio::Update(const Neuron::SoundListener& _listener, float _secondsP
   }
   m_followedBolts = false;
   m_device->SetListener(_listener);
-  m_musicLevel = MusicLevelAfter(m_musicLevel, m_calm, _secondsPassed);
+  // The music is for when nobody is being fought: it goes with the first shot and returns when the shots have stopped.
+  m_secondsSinceFight = std::min(m_secondsSinceFight + _secondsPassed, MUSIC_CALM_AFTER_SECONDS);
+  m_musicLevel = MusicLevelAfter(m_musicLevel, IsCalmAfter(m_secondsSinceFight), _secondsPassed);
   m_device->SetMusicVolume(m_musicLevel * m_table.Of(SoundUse::Music).volume);
   if (m_circleStop < CIRCLE_STOPS)
   {
@@ -150,6 +152,10 @@ void CombatAudio::Play(std::span<const CombatEvent> _events, SoldierId _own)
   if (m_device->IsSilent())
   {
     return;
+  }
+  if (!_events.empty())
+  {
+    m_secondsSinceFight = 0.0f;
   }
   CuesOf(_events, _own, m_listener, m_table, m_cues);
   for (SoundCue& cue : m_cues)

@@ -249,6 +249,13 @@ public:
     Assert::IsTrue(Game::MUSIC_OUT_SECONDS < Game::MUSIC_IN_SECONDS);
   }
 
+  TEST_METHOD(ItIsCalmOnceNothingOfAFightHasHappenedForAWhile)
+  {
+    Assert::IsFalse(Game::IsCalmAfter(0.0f));
+    Assert::IsFalse(Game::IsCalmAfter(Game::MUSIC_CALM_AFTER_SECONDS - 0.1f));
+    Assert::IsTrue(Game::IsCalmAfter(Game::MUSIC_CALM_AFTER_SECONDS));
+  }
+
   // The table that ships, read from where the repository keeps it. The test is run from somewhere under the repository.
   TEST_METHOD(TheTableThatShipsHasNothingWrongAndEveryFileItNamesIsThere)
   {

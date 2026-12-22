@@ -2,6 +2,7 @@
 
 #include "GameServer.h"
 
+#include "GroundFile.h"
 #include "LoopbackTransport.h"
 #include "StepRecord.h"
 
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 using namespace DirectX;
@@ -24,10 +26,22 @@ namespace
 struct Table
 {
   explicit Table(const Game::WaveTuning& _waves = QuietWaves())
+    : Table(Game::Arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), {}), _waves)
+  {
+  }
+
+  explicit Table(Game::Arena _arena, const Game::WaveTuning& _waves = {})
     : wire(Neuron::LoopbackTransport::MakePair()),
-      server(Game::Arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), {}), _waves)
+      server(std::move(_arena), _waves)
   {
     server.Attach(*wire.first);
+  }
+
+  // Level land with a hub and three pads, which is ground that has orders.
+  static Game::Arena OrderLand()
+  {
+    return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                    Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\n"));
   }
 
   // Waves that never come, for the tests that are about the client's own soldier.
@@ -73,6 +87,12 @@ struct Table
         Assert::IsTrue(Game::Decode(message.bytes, snapshot));
         ++snapshots;
       }
+      else if (kind == Game::MessageKind::Board)
+      {
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
+        Assert::IsTrue(Game::Decode(message.bytes, board));
+        ++boards;
+      }
       else
       {
         Game::EventsMessage batch;
@@ -87,7 +107,9 @@ struct Table
   Game::GameServer server;
   Game::WelcomeMessage welcome;
   Game::SnapshotMessage snapshot;
+  Game::BoardMessage board;
   std::vector<Game::CombatEvent> events;
+  int boards = 0;
   int welcomes = 0;
   int snapshots = 0;
 };
@@ -397,6 +419,94 @@ public:
     // stands up again along the way, so the count is of slugs that landed, not of one soldier's health.)
     Assert::IsTrue(shots[0] > 40);
     Assert::IsTrue(shots[0] > shots[1] * 2);
+  }
+
+  TEST_METHOD(LandWithAHubHasOrdersAndNoWaves)
+  {
+    Table table(Table::OrderLand());
+    table.SayHello();
+    Assert::IsNotNull(table.server.Orders());
+    Assert::IsNull(table.server.Waves());
+    // The board comes once with the first step, and not again while nothing on it changes.
+    Assert::IsTrue(table.boards == 1);
+    Assert::IsTrue(table.board.board.offerCount == Game::BOARD_OFFERS);
+    Assert::IsTrue(table.board.board.stage == Game::OrderStage::None);
+    for (int tick = 0; tick < 900; ++tick)
+    {
+      table.server.Step();
+    }
+    table.Take();
+    Assert::IsTrue(table.boards == 1);
+    // Half a minute in, with the waves' first soldier long due, the player is alone.
+    Assert::IsTrue(table.snapshot.others.empty());
+    Assert::IsTrue(table.snapshot.wave == 0 && table.snapshot.standing == 0);
+  }
+
+  TEST_METHOD(GroundWithoutAHubKeepsItsWaves)
+  {
+    Table table;
+    table.SayHello();
+    Assert::IsNull(table.server.Orders());
+    Assert::IsNotNull(table.server.Waves());
+    for (int tick = 0; tick < 30; ++tick)
+    {
+      table.server.Step();
+    }
+    table.Take();
+    Assert::IsTrue(table.boards == 0);
+  }
+
+  TEST_METHOD(AnOrderAskedForFromTheMiddleOfTheHubIsNotGiven)
+  {
+    Table table(Table::OrderLand());
+    table.SayHello();
+    // The player starts in the middle of the hub, ten meters from the terminal.
+    table.Send(Neuron::Delivery::Reliable, Game::TakeOrderMessage{.offer = 0, .seen = table.board.board.offers[0]});
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.boards == 1);
+    Assert::IsTrue(table.server.Orders()->Board().stage == Game::OrderStage::None);
+  }
+
+  TEST_METHOD(AnOrderIsTakenByWalkingToTheTerminalAndAskingForIt)
+  {
+    Table table(Table::OrderLand());
+    table.SayHello();
+    const Game::Arena::HubDesc hub = table.server.Fight().World().Hub().value_or(Game::Arena::HubDesc{});
+
+    // Walk at the terminal until within reach of it, as a client would: by input alone.
+    std::uint32_t clientTick = 0;
+    for (int tick = 0; tick < 300; ++tick)
+    {
+      const float towardX = hub.terminalXMeters - table.snapshot.ownMotion.feet.x;
+      const float towardZ = hub.terminalZMeters - table.snapshot.ownMotion.feet.z;
+      if (std::hypot(towardX, towardZ) < Game::TERMINAL_REACH_METERS - 0.5f)
+      {
+        break;
+      }
+      Game::InputMessage input;
+      input.clientTick = ++clientTick;
+      input.frames.push_back({.move = Game::Quantized({.forward = 1.0f, .yawRadians = std::atan2(towardX, towardZ)})});
+      table.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+      table.Take();
+    }
+    Assert::IsTrue(std::hypot(hub.terminalXMeters - table.snapshot.ownMotion.feet.x,
+                              hub.terminalZMeters - table.snapshot.ownMotion.feet.z) < Game::TERMINAL_REACH_METERS);
+
+    const Game::OrderOffer wanted = table.board.board.offers[2];
+    table.Send(Neuron::Delivery::Reliable, Game::TakeOrderMessage{.offer = 2, .seen = wanted});
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.boards == 2);
+    Assert::IsTrue(table.board.board.stage == Game::OrderStage::Out);
+    Assert::IsTrue(table.board.board.active == wanted);
+    // The garrison is in the world, and the snapshot counts it.
+    const Game::GarrisonDesc garrison = Game::GarrisonOf(wanted.strength);
+    Assert::IsTrue(table.snapshot.others.size() == garrison.riflemen + garrison.runners);
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.snapshot.standing == garrison.riflemen + garrison.runners);
   }
 };
 

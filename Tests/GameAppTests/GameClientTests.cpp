@@ -56,6 +56,12 @@ struct StandInServer
         ++hellos;
         Send(Neuron::Delivery::Reliable, Game::WelcomeMessage{.soldier = PLAYER, .serverTick = tick});
       }
+      else if (kind == Game::MessageKind::TakeOrder)
+      {
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
+        Assert::IsTrue(Game::Decode(message.bytes, asked));
+        ++asks;
+      }
       else
       {
         Game::InputMessage input;
@@ -119,6 +125,8 @@ struct StandInServer
   std::uint32_t tick = 0;
   std::uint32_t newestTaken = 0;
   std::uint32_t applied = 0;
+  Game::TakeOrderMessage asked;
+  int asks = 0;
   int hellos = 0;
 };
 
@@ -404,6 +412,47 @@ public:
     Assert::AreEqual(table.client.OwnMotion().feet.z, after, 0.0f);
     Assert::IsTrue(before < halfway && halfway < after);
     Assert::AreEqual((before + after) * 0.5f, halfway, 1.0e-4f);
+  }
+
+  TEST_METHOD(TheBoardIsWhatTheServerLastSaid)
+  {
+    Table table;
+    while (!table.client.IsPlaying())
+    {
+      table.Step({});
+    }
+    // Ground without orders: the board stays empty, and asking for an order sends nothing.
+    Assert::IsTrue(table.client.Board() == Game::OrderBoard{});
+    table.client.TakeOrder(0);
+    table.Step({});
+    Assert::IsTrue(table.server.asks == 0);
+
+    Game::BoardMessage board;
+    board.board.offers = {Game::OrderOffer{.site = 1, .strength = 2, .reward = 200},
+                          Game::OrderOffer{.site = 3, .strength = 4, .reward = 400},
+                          Game::OrderOffer{.site = 5, .strength = 1, .reward = 100}};
+    board.board.offerCount = 3;
+    table.server.Send(Neuron::Delivery::Reliable, board);
+    table.Step({});
+    Assert::IsTrue(table.client.Board() == board.board);
+
+    // Asking for an offer names it and says what it was seen as, so that the server can tell a board that has changed.
+    table.client.TakeOrder(1);
+    table.Step({});
+    table.Step({});
+    Assert::IsTrue(table.server.asks == 1);
+    Assert::IsTrue(table.server.asked.offer == 1 && table.server.asked.seen == board.board.offers[1]);
+    // An offer the board does not have is not asked for.
+    table.client.TakeOrder(3);
+    table.Step({});
+    table.Step({});
+    Assert::IsTrue(table.server.asks == 1);
+
+    board.board.stage = Game::OrderStage::Out;
+    board.board.active = board.board.offers[1];
+    table.server.Send(Neuron::Delivery::Reliable, board);
+    table.Step({});
+    Assert::IsTrue(table.client.Board().stage == Game::OrderStage::Out);
   }
 };
 

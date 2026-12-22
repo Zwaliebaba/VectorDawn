@@ -98,6 +98,8 @@
     <ClCompile Include="SoldierAiTests.cpp" />
     <ClCompile Include="StepRecordTests.cpp" />
     <ClCompile Include="WaveDirectorTests.cpp" />
+    <ClCompile Include="OrderDeskTests.cpp" />
+    <ClCompile Include="OrderDirectorTests.cpp" />
     <ClCompile Include="WayFieldTests.cpp" />
   </ItemGroup>
   <ItemGroup>

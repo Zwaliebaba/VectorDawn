@@ -106,6 +106,16 @@ inline constexpr const char* SOUND_TABLE_FILE = "sounds.json";
   return (_last + 1 + _roll % (_count - 1)) % _count;
 }
 
+/// The music is for when nobody is being fought. A client is not told that there is a fight; what it does
+/// know is when something of one last happened: a shot, a hit, a shield or a soldier going. This long
+/// after the last of those it is calm again. A starting value.
+inline constexpr float MUSIC_CALM_AFTER_SECONDS = 8.0f;
+
+[[nodiscard]] constexpr bool IsCalmAfter(float _secondsSinceFight) noexcept
+{
+  return _secondsSinceFight >= MUSIC_CALM_AFTER_SECONDS;
+}
+
 /// How long the music takes to go when a fight starts, and to come back when it is over. Starting values.
 inline constexpr float MUSIC_OUT_SECONDS = 1.5f;
 inline constexpr float MUSIC_IN_SECONDS = 5.0f;

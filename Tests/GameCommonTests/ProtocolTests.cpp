@@ -319,8 +319,94 @@ public:
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Events);
     bytes[0] = std::byte{0};
     Assert::IsFalse(Game::PeekKind(bytes, kind));
-    bytes[0] = std::byte{6};
+    Game::Encode(Game::BoardMessage{}, bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Board);
+    Game::Encode(Game::TakeOrderMessage{}, bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::TakeOrder);
+    bytes[0] = std::byte{8};
     Assert::IsFalse(Game::PeekKind(bytes, kind));
+  }
+
+  TEST_METHOD(ABoardSurvivesTheWire)
+  {
+    Game::BoardMessage sent;
+    sent.board.offers = {Game::OrderOffer{.site = 4, .strength = 2, .reward = 200},
+                         Game::OrderOffer{.site = 7, .strength = 5, .reward = 500},
+                         Game::OrderOffer{.site = 0, .strength = 1, .reward = 100}};
+    sent.board.offerCount = 3;
+    sent.board.stage = Game::OrderStage::Homeward;
+    sent.board.active = {.site = 2, .strength = 3, .reward = 300};
+    sent.board.lastEnding = Game::OrderEnding::Failed;
+    sent.board.completed = 12;
+    sent.board.failed = 700;
+
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::BoardMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.board == sent.board);
+
+    // An open board carries no order, and only the offers that stand.
+    sent.board.stage = Game::OrderStage::None;
+    sent.board.active = {};
+    sent.board.offerCount = 1;
+    sent.board.offers[1] = {};
+    sent.board.offers[2] = {};
+    Game::Encode(sent, bytes);
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.board == sent.board);
+  }
+
+  TEST_METHOD(ABoardThatIsCutShortOrOutOfRangeIsRefused)
+  {
+    Game::BoardMessage sent;
+    sent.board.offers[0] = {.site = 1, .strength = 3, .reward = 300};
+    sent.board.offerCount = 1;
+    sent.board.stage = Game::OrderStage::Out;
+    sent.board.active = {.site = 2, .strength = 4, .reward = 400};
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::BoardMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+
+    for (std::size_t length = 0; length < bytes.size(); ++length)
+    {
+      Assert::IsFalse(Game::Decode(std::span<const std::byte>(bytes).first(length), received));
+    }
+    std::vector<std::byte> longer = bytes;
+    longer.push_back(std::byte{0});
+    Assert::IsFalse(Game::Decode(longer, received));
+
+    // The count of offers, the strength of the first, and the stage, each past what there is.
+    std::vector<std::byte> broken = bytes;
+    broken[1] = std::byte{4};
+    Assert::IsFalse(Game::Decode(broken, received));
+    broken = bytes;
+    broken[4] = std::byte{6};
+    Assert::IsFalse(Game::Decode(broken, received));
+    broken[4] = std::byte{0};
+    Assert::IsFalse(Game::Decode(broken, received));
+    broken = bytes;
+    broken[7] = std::byte{3};
+    Assert::IsFalse(Game::Decode(broken, received));
+  }
+
+  TEST_METHOD(AskingForAnOrderSurvivesTheWire)
+  {
+    const Game::TakeOrderMessage sent{.offer = 2, .seen = {.site = 5, .strength = 4, .reward = 400}};
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::TakeOrderMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.offer == 2 && received.seen == sent.seen);
+
+    for (std::size_t length = 0; length < bytes.size(); ++length)
+    {
+      Assert::IsFalse(Game::Decode(std::span<const std::byte>(bytes).first(length), received));
+    }
+    // An offer the board has no place for.
+    bytes[1] = std::byte{3};
+    Assert::IsFalse(Game::Decode(bytes, received));
   }
 };
 

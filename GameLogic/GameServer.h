@@ -1,5 +1,6 @@
 #pragma once
 
+#include "OrderDirector.h"
 #include "Protocol.h"
 #include "Simulation.h"
 #include "Transport.h"
@@ -18,7 +19,8 @@ namespace Game
 /// a client can neither fall far behind the fight nor save moves up and spend them at once.
 inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
 
-/// The server of the MVP: the fight, the waves, and the one client that plays in it. It talks to that
+/// The server: the fight, what the fight is about, and the one client that plays in it. On ground with
+/// a hub and sites the fight is about orders (ADR-037); anywhere else it is the MVP's endless waves. It talks to that
 /// client through the transport seam and by no other path, so it runs the same whether the client is in
 /// this process or not (ADR-015).
 ///
@@ -46,6 +48,10 @@ public:
     {
       m_waves->SetSoldierTuning(_tuning);
     }
+    if (m_orders.has_value())
+    {
+      m_orders->SetSoldierTuning(_tuning);
+    }
   }
 
   /// The same for the runners.
@@ -55,6 +61,10 @@ public:
     if (m_waves.has_value())
     {
       m_waves->SetRunnerTuning(_tuning);
+    }
+    if (m_orders.has_value())
+    {
+      m_orders->SetRunnerTuning(_tuning);
     }
   }
 
@@ -77,10 +87,15 @@ public:
   {
     return m_player;
   }
-  /// The waves, or null while nobody plays.
+  /// The waves, or null while nobody plays or the fight is about orders.
   [[nodiscard]] const WaveDirector* Waves() const noexcept
   {
     return m_waves.has_value() ? &*m_waves : nullptr;
+  }
+  /// The orders, or null while nobody plays or the ground has no hub to take them at.
+  [[nodiscard]] const OrderDirector* Orders() const noexcept
+  {
+    return m_orders.has_value() ? &*m_orders : nullptr;
   }
 
 private:
@@ -96,10 +111,13 @@ private:
   [[nodiscard]] SoldierCommand NextCommand();
   void SendSnapshot();
   void SendEvents();
+  void SendBoard();
 
   Simulation m_simulation;
   WaveTuning m_waveTuning;
   std::optional<WaveDirector> m_waves;
+  std::optional<OrderDirector> m_orders;
+  std::uint32_t m_boardRevisionSent = 0;
   Neuron::Transport* m_client = nullptr;
   SoldierId m_player = 0;
   std::deque<WaitingInput> m_waiting;

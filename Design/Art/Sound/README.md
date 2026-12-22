@@ -33,7 +33,7 @@ Effects are one channel, music is two. All are 48 kHz and 16-bit PCM. Effects ar
 | `BoltHum` | 0.50 s, loop | A bolt in flight | `BoltHum` |
 | `Footstep1`–`4` | 0.24 s | A boot on paving | Not yet |
 | `Dash` | 0.45 s | The dash | Not yet |
-| `MusicCalm` | 85.3 s, loop | Hub and walk out | `Music` (while no enemy stands) |
+| `MusicCalm` | 85.3 s, loop | Hub and walk out | `Music` (while nobody is being fought) |
 
 **Numbered files are versions of one sound.** Play a random one, never the same twice running. The autorifle fires ten times a second, and one
 clip repeated at that rate sounds like a machine and not like shots.

@@ -67,7 +67,7 @@
       "silentMeters": 45
     },
     "Music": {
-      "note": "Runs round while no enemy stands; it has no place, so no distances.",
+      "note": "Runs round while nobody is being fought; it has no place, so no distances.",
       "files": ["MusicCalm.wav"],
       "volume": 0.6
     }

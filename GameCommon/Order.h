@@ -1,0 +1,72 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace Game
+{
+
+// Orders, as the server and the client both know them (ADR-037; Design/04-first-outing.md, section 4).
+
+/// What an order asks for. Recover, Hold and Hunt come after this one.
+enum class OrderKind : std::uint8_t
+{
+  Clear // defeat everyone who stands at a site
+};
+
+/// One line of the board: what to do, where, against how many, and for what.
+struct OrderOffer
+{
+  OrderKind kind = OrderKind::Clear;
+  std::uint8_t site = 0;     // which of `Arena::Sites()`
+  std::uint8_t strength = 1; // from WEAKEST_ORDER_STRENGTH to STRONGEST_ORDER_STRENGTH
+  std::uint16_t reward = 0;  // what it pays at the hub, the day there is money
+
+  [[nodiscard]] friend bool operator==(const OrderOffer&, const OrderOffer&) = default;
+};
+
+inline constexpr std::uint8_t WEAKEST_ORDER_STRENGTH = 1;
+inline constexpr std::uint8_t STRONGEST_ORDER_STRENGTH = 5;
+/// What an order pays for each point of its strength.
+inline constexpr std::uint16_t REWARD_PER_STRENGTH = 100;
+
+/// How many offers stand on the board, where there are sites enough for them.
+inline constexpr std::size_t BOARD_OFFERS = 3;
+
+/// How far the order a player has taken has come.
+enum class OrderStage : std::uint8_t
+{
+  None,    // no order: the board is open
+  Out,     // taken, and somebody still stands at its site
+  Homeward // the site is cleared: it is done when the player walks back into the hub
+};
+
+/// How the last order ended.
+enum class OrderEnding : std::uint8_t
+{
+  None,
+  Completed,
+  Failed
+};
+
+/// Everything a client is told about orders. It changes a few times in a minute, so it travels by
+/// itself and reliably, and not in every snapshot.
+struct OrderBoard
+{
+  std::array<OrderOffer, BOARD_OFFERS> offers{};
+  std::uint8_t offerCount = 0; // how many of `offers` stand
+  OrderStage stage = OrderStage::None;
+  OrderOffer active; // the order that was taken, while `stage` is not None
+  OrderEnding lastEnding = OrderEnding::None;
+  std::uint16_t completed = 0; // how many orders the player brought home
+  std::uint16_t failed = 0;
+
+  [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
+};
+
+/// A player this close to the middle of the terminal can use it. The terminal is 1.2 meters wide, so
+/// this is about two meters from its face.
+inline constexpr float TERMINAL_REACH_METERS = 3.0f;
+
+} // namespace Game

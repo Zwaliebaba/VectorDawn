@@ -31,9 +31,9 @@ Accepted on 2026-12-22, with the code that implements it. It builds on [ADR-021]
 
 **JSON is read by a small reader of our own, `Neuron::ParseJson`, in NeuronCore.** About 300 lines: the whole of JSON as the standard has it, strict, no comments, nesting limited to 32. A package would have needed its own decision (R14), and `Windows.Data.Json` in the Windows SDK cannot be run by the tests that are built off Windows. A member named `note` is allowed anywhere in the table, since JSON has no comments.
 
-**A hit says which layer it met.** `CombatEvent` gains `onShield`, set by the server when the shield took any of the hit. It shares the byte that held `toHead`; the protocol is version 6. Without it the two hit sounds could not be told apart, and the design wants a player to hear which layer a shot met.
+**A hit says which layer it met.** `CombatEvent` gains `onShield`, set by the server when the shield took any of the hit. It shares the byte that held `toHead`; the protocol is version 7. Without it the two hit sounds could not be told apart, and the design wants a player to hear which layer a shot met.
 
-**Music plays while no enemy stands.** It runs round from the start at no volume, comes up over 5 seconds when the wave is down, and goes in 1.5 seconds when the next one stands. It has its own voice with two channels, no place, no reverb and no change of pitch. It is held whole in memory.
+**Music plays while nobody is being fought.** A client is not told that there is a fight, and "no enemy stands" is not it: the garrison of an order stands, asleep, for the whole walk out ([ADR-037](ADR-037-orders-and-the-terminal.md)). What the client does know is when something of a fight last happened. The music runs round from the start at no volume, goes in 1.5 seconds with the first shot, hit or fall of anyone, and comes up over 5 seconds once 8 seconds have passed without one. It has its own voice with two channels, no place, no reverb and no change of pitch. It is held whole in memory.
 
 **AGENTS.md and the checker** now allow `sounds.json` beside the `.wav` in `Assets/Sounds`.
 
@@ -41,7 +41,7 @@ Accepted on 2026-12-22, with the code that implements it. It builds on [ADR-021]
 
 - **33 MB of memory for the music**, 85 seconds of two channels as float samples, read at startup. Streaming it is the answer when there is more than one piece.
 - **The table is read once.** A change needs a restart.
-- **"No enemy stands" is the only sign of calm the client has.** The seconds between two waves count as calm, so the music returns between waves. Whether that is wanted is for the owner's ears; a hub and a walk out will want a better sign.
+- **Calm is a guess from silence.** A player who fires at nothing stops the music; a pause of 8 seconds in a fight brings it back. Whether that is wanted is for the owner's ears.
 - **Random choices are not repeatable**: which file plays and how its pitch strays differ from run to run. Nothing depends on them.
 
 ## What was verified, and what was not

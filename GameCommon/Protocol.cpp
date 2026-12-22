@@ -127,6 +127,26 @@ void WriteMove(Neuron::ByteWriter& _writer, const MoveInput& _move)
   _writer.WriteU8(static_cast<std::uint8_t>(_move.buttons & KNOWN_BUTTONS));
 }
 
+void WriteOffer(Neuron::ByteWriter& _writer, const OrderOffer& _offer)
+{
+  _writer.WriteU8(static_cast<std::uint8_t>(_offer.kind));
+  _writer.WriteU8(_offer.site);
+  _writer.WriteU8(_offer.strength);
+  _writer.WriteU16(_offer.reward);
+}
+
+// False for an offer no server makes. Which sites there are is the arena's to say, not the wire's.
+[[nodiscard]] bool ReadOffer(Neuron::ByteReader& _reader, OrderOffer& _outOffer) noexcept
+{
+  const std::uint8_t kind = _reader.ReadU8();
+  _outOffer.kind = static_cast<OrderKind>(kind);
+  _outOffer.site = _reader.ReadU8();
+  _outOffer.strength = _reader.ReadU8();
+  _outOffer.reward = _reader.ReadU16();
+  return kind <= static_cast<std::uint8_t>(OrderKind::Clear) && _outOffer.strength >= WEAKEST_ORDER_STRENGTH &&
+         _outOffer.strength <= STRONGEST_ORDER_STRENGTH;
+}
+
 [[nodiscard]] MoveInput ReadMove(Neuron::ByteReader& _reader) noexcept
 {
   MoveInput move;
@@ -192,7 +212,7 @@ bool PeekKind(std::span<const std::byte> _bytes, MessageKind& _outKind) noexcept
   }
   const auto wire = static_cast<std::uint8_t>(_bytes.front());
   _outKind = static_cast<MessageKind>(wire);
-  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::Events);
+  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::TakeOrder);
 }
 
 void Encode(const HelloMessage& _message, std::vector<std::byte>& _outBytes)
@@ -440,6 +460,88 @@ bool Decode(std::span<const std::byte> _bytes, EventsMessage& _outMessage)
     _outMessage.events.push_back(event);
   }
   return reader.OkAndDone();
+}
+
+void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes)
+{
+  Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::Board);
+  const OrderBoard& board = _message.board;
+  const std::size_t count = std::min<std::size_t>(board.offerCount, BOARD_OFFERS);
+  writer.WriteU8(static_cast<std::uint8_t>(count));
+  for (std::size_t index = 0; index < count; ++index)
+  {
+    WriteOffer(writer, board.offers[index]);
+  }
+  writer.WriteU8(static_cast<std::uint8_t>(board.stage));
+  if (board.stage != OrderStage::None)
+  {
+    WriteOffer(writer, board.active);
+  }
+  writer.WriteU8(static_cast<std::uint8_t>(board.lastEnding));
+  writer.WriteU16(board.completed);
+  writer.WriteU16(board.failed);
+}
+
+bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
+{
+  Neuron::ByteReader reader(_bytes);
+  if (!IsKind(reader, MessageKind::Board))
+  {
+    return false;
+  }
+  OrderBoard board;
+  const std::size_t count = reader.ReadU8();
+  if (!reader.Ok() || count > BOARD_OFFERS)
+  {
+    return false;
+  }
+  board.offerCount = static_cast<std::uint8_t>(count);
+  for (std::size_t index = 0; index < count; ++index)
+  {
+    if (!ReadOffer(reader, board.offers[index]))
+    {
+      return false;
+    }
+  }
+  const std::uint8_t stage = reader.ReadU8();
+  if (!reader.Ok() || stage > static_cast<std::uint8_t>(OrderStage::Homeward))
+  {
+    return false;
+  }
+  board.stage = static_cast<OrderStage>(stage);
+  if (board.stage != OrderStage::None && !ReadOffer(reader, board.active))
+  {
+    return false;
+  }
+  const std::uint8_t ending = reader.ReadU8();
+  board.lastEnding = static_cast<OrderEnding>(ending);
+  board.completed = reader.ReadU16();
+  board.failed = reader.ReadU16();
+  if (ending > static_cast<std::uint8_t>(OrderEnding::Failed) || !reader.OkAndDone())
+  {
+    return false;
+  }
+  _outMessage.board = board;
+  return true;
+}
+
+void Encode(const TakeOrderMessage& _message, std::vector<std::byte>& _outBytes)
+{
+  Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::TakeOrder);
+  writer.WriteU8(_message.offer);
+  WriteOffer(writer, _message.seen);
+}
+
+bool Decode(std::span<const std::byte> _bytes, TakeOrderMessage& _outMessage)
+{
+  Neuron::ByteReader reader(_bytes);
+  if (!IsKind(reader, MessageKind::TakeOrder))
+  {
+    return false;
+  }
+  _outMessage.offer = reader.ReadU8();
+  const bool offerKnown = ReadOffer(reader, _outMessage.seen);
+  return offerKnown && _outMessage.offer < BOARD_OFFERS && reader.OkAndDone();
 }
 
 } // namespace Game
