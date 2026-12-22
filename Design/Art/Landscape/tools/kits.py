@@ -90,7 +90,7 @@ def draw_plans(path):
 
 WALL, SUN, DEEP = (74, 85, 96), (117, 129, 135), (43, 52, 62)
 SIDE, LAMP, SCREEN, PALE = (140, 255, 31), (240, 176, 64), (110, 84, 38), (232, 236, 240)
-RED = (255, 31, 20)
+RED, CYAN, SKY = (255, 31, 20), (70, 200, 255), (176, 206, 232)
 LOZENGE = (2, 2, 4, 4, 8, 8, 6, 6, 4, 2, 2)  # the emblem's rows from the top, in squares
 
 
@@ -134,6 +134,12 @@ FRONTS = {
                   slab(-2, -1.6, 21, 24, DEEP), slab(1.6, 2, 21, 24, DEEP), (SIDE, [(-2.8, 8), (2.8, 8), (2.4, 14), (-2.4, 14)]),
                   (DEEP, [(-2.6, 8.2), (2.6, 8.2), (2.2, 13.8), (-2.2, 13.8)]), slab(-3.6, 3.6, 0, 5, SIDE), slab(-3.45, 3.45, 0, 4.85, DEEP),
                   slab(-3.0, 3.0, 0, 3.9, LAMP)] + emblem(8.8, 0.4, SIDE),
+    "JumpGate": [part for s in (-1, 1) for part in (
+        (WALL, [(s * 2.2, 2.5), (s * 4.84, 2.5), (s * 4.0, 7.3), (s * 3.4, 8.0), (s * 2.2, 8.0)]), slab(*sorted((s * 2.2, s * 5.0)), 0, 2.5, DEEP),
+        slab(s * 2.62 - 0.125, s * 2.62 + 0.125, 3.0, 6.6, SIDE))]
+    + [slab(-2.2, 2.2, 4.4, 6.2), slab(-0.75, 0.75, 4.58, 6.75, DEEP)] + emblem(5.0, 0.1, SIDE)
+    + [(color, [(r * a, 2.25 + r * b) for a, b in ((1, 0), (0.5, 0.866), (-0.5, 0.866), (-1, 0), (-0.5, -0.866), (0.5, -0.866))])
+       for r, color in ((2.05, CYAN), (1.85, SKY), (1.45, CYAN), (1.31, SKY), (0.9, CYAN), (0.8, SKY))],
     "Terminal": [slab(-0.6, 0.6, 0, 0.15), (WALL, [(-0.5, 0.15), (0.5, 0.15), (0.6, 2.1), (-0.6, 2.1)]), slab(-0.475, 0.475, 1.2, 1.8, SCREEN),
                  slab(-0.5, 0.5, 0.95, 1.08), slab(-0.25, 0.25, 0.6, 0.7, DEEP), slab(-0.58, 0.58, 1.95, 2.03, SIDE)],
     "Lamp": [slab(-0.35, 0.35, 0, 0.5, DEEP), slab(-0.29, -0.03, 0.2, 0.42, LAMP), slab(0.03, 0.29, 0.2, 0.42, LAMP)],
@@ -149,7 +155,7 @@ SOLDIER = [((40, 74, 24), [(-0.18, 0), (-0.04, 0), (-0.02, 0.9), (-0.18, 0.9)]),
 def draw_sizes(path):
     """The fronts at two scales, with the soldier beside them. They fix the size and the big shapes, not the detail."""
     width = 1920
-    picture = Image.new("RGB", (width, 1190), (176, 206, 232))
+    picture = Image.new("RGB", (width, 1190), SKY)
     pen = ImageDraw.Draw(picture)
 
     def shape(parts, x, base, zoom):
@@ -157,7 +163,7 @@ def draw_sizes(path):
             pen.polygon([(x + a * zoom, base - b * zoom) for a, b in corners], fill=color)
 
     zoom = 21
-    for names, base, gap in ((("LightTower", "RelayHouse", "DepotHall", "GuardHut", "HighBlock", "LowWall", "Fabricator"), 520, 3.6),
+    for names, base, gap in ((("LightTower", "RelayHouse", "DepotHall", "GuardHut", "HighBlock", "LowWall", "Fabricator", "JumpGate"), 520, 3.6),
                              (("PrintHall", "Workshop", "Pylon"), 1110, 3.6)):
         x = 60
         for name in names:

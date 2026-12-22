@@ -9,6 +9,7 @@ It also runs without Blender's own program, in a Python that has the bpy package
 Lengths are meters in Blender's axes: +Z is up and the front looks along -Y.
 """
 
+import functools
 import importlib.util
 import math
 import random
@@ -26,9 +27,16 @@ LINE = 0.1  # how high a line of Glow is
 TOWER_STRIP = 0.7  # reads from 350 m, which is as far as a pad is from the hub
 LOZENGE = (2, 2, 4, 4, 8, 8, 6, 6, 4, 2, 2)  # the emblem's rows from the top, in squares
 BROKEN = ("..XX....", "..XX....", ".XXXX...", ".XXX..X.", "XXX..XXX", "XX..XXXX", "...XXXXX", "..XXXX..", "...XXX..", "....XX..", "....XX..")
+# What a terminal is for, in squares of 8 cm: a list, a pair of scales, and a print head halfway along a layer.
+SIGNS = {
+    "SignOrders": ("XX.XXXXXX", ".........", "XX.XXXXXX", ".........", "XX.XXXXXX"),
+    "SignMarket": ("....X....", ".XXXXXXX.", ".X..X..X.", "XXX.X.XXX", "....X....", "..XXXXX.."),
+    "SignWorks": ("..XXXXX..", "...XXX...", "....X....", ".........", ".XXXX....", ".XXXXXXX."),
+}
 FRONT, RIGHT, BACK, LEFT = range(4)
 
-FOLDERS = {name: "Hub" for name in ("PrintHall", "Workshop", "Pylon", "Terminal", "Plaza", "Lamp")}
+FOLDERS = {name: "Hub" for name in ("PrintHall", "Workshop", "Pylon", "Terminal", "Plaza", "Lamp", "JumpGate", "JumpField",
+                                "SignOrders", "SignMarket", "SignWorks")}
 FOLDERS["MarksmanRifle"] = "Model"
 
 
@@ -540,6 +548,55 @@ def octagon(reach):
     return [(math.cos(a) * size, math.sin(a) * size) for a in ((n + 0.5) * math.pi / 4 for n in range(8))]
 
 
+def sign(name):
+    """The plate that stands on a terminal and says what it is for, the same from both sides."""
+    for x in (-0.25, 0.25):
+        box("Post", (x - 0.05, -0.05, 0.0), (x + 0.05, 0.05, 0.1), "SlabDeep")
+    place = Matrix.Rotation(math.pi / 2, 4, "X")
+    corner = 0.08
+    outline = [(-0.44, 0.08), (0.44, 0.08), (0.44, 0.7 - corner), (0.44 - corner, 0.7), (corner - 0.44, 0.7), (-0.44, 0.7 - corner)]
+    prism("Plate", outline, -0.07, 0.07, place, "Slab", "SlabDeep", "SlabDeep")
+    rows, square = SIGNS[name], 0.08
+    top = 0.39 + len(rows) * square / 2
+    for side in (FRONT, BACK):
+        for n, row in enumerate(rows):
+            for run in re.finditer("X+", row):
+                left, right = ((end - len(row) / 2) * square for end in run.span())
+                prism("Mark", rect(left, right, top - (n + 1) * square, top - n * square), 0.0, 0.02, wall(side, 0.07), "Lamp", "Lamp", "Lamp")
+
+
+def jump_gate():
+    """Two horns with a lintel between them. It is the same from the front and the back, because people come out of both."""
+    for side in (-1, 1):
+        rings = [(1.4, 1.5, -0.5), (1.4, 1.5, 2.42), (1.32, 1.42, 2.5), (0.9, 0.77, 7.3), (0.6, 0.72, 8.0)]
+        pier = loft("Pier", [(x, y, z, side * (2.2 + x), 0) for x, y, z in rings], ["SlabDeep", "SlabLight", "Slab", "SlabLight"], "SlabLight")
+        slope = (1.42 - 0.77) / (7.3 - 2.5)
+        for face in (FRONT, BACK):
+            turned = side if face == FRONT else -side
+            leaning = wall(face, 1.42, 2.5, slope, turned * 2.62)
+            cut(pier, leaning, rect(-0.125, 0.125, 0.5, 4.1), 0.12, "Glow", flare=0.5)
+            cut(pier, wall(face, 1.5, 0.0, 0.0, turned * 3.6), rect(-0.85, 0.85, 0.5, 1.9), 0.12, "SlabDeep", "Slab")
+        cut(pier, wall(LEFT if side > 0 else RIGHT, -2.2), rect(-0.45, 0.45, 0.6, 3.9), 0.2)
+        outer = wall(RIGHT if side > 0 else LEFT, 5.0)
+        cut(pier, outer, rect(-0.8, 0.8, 0.5, 1.9), 0.12, "SlabDeep", "Slab")
+    along = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    prism("Lintel", [(-0.82, 4.4), (0.82, 4.4), (0.9, 4.48), (0.75, 6.1), (0.65, 6.2), (-0.65, 6.2), (-0.75, 6.1), (-0.9, 4.48)], -2.2, 2.2, along,
+          sides=["SlabDeep", "SlabLight", "Slab", "SlabLight", "SlabLight", "SlabLight", "Slab", "SlabLight"])
+    box("Keystone", (-0.75, -1.0, 4.58), (0.75, 1.0, 6.75), "SlabDeep", 0.1)
+
+
+def jump_field():
+    """What stands in an open gate: hexagons one behind the other, narrower towards whoever walks up from either side."""
+    for y, outside, wide, deep in ((0.0, 2.05, 0.2, 0.2), (-0.4, 1.45, 0.14, 0.12), (0.4, 1.45, 0.14, 0.12), (-0.7, 0.9, 0.1, 0.1), (0.7, 0.9, 0.1, 0.1)):
+        corners = [(radius * math.cos(n * math.pi / 3), y + deep * end, radius * math.sin(n * math.pi / 3))
+                   for end in (-0.5, 0.5) for radius in (outside, outside - wide) for n in range(6)]
+        faces = []
+        for n in range(6):
+            m = (n + 1) % 6
+            faces += [(n, m, m + 6, n + 6), (n + 12, n + 18, m + 18, m + 12), (n, n + 12, m + 12, m), (n + 6, m + 6, m + 18, n + 18)]
+        make("Ring", corners, faces, ["Archive"] * len(faces))
+
+
 def plaza():
     corners, faces, materials = [], [], []
 
@@ -648,6 +705,7 @@ MAKERS = {
     "LowWall": low_wall, "HighBlock": high_block, "GuardHut": guard_hut, "LightTower": light_tower, "RelayHouse": relay_house,
     "DepotHall": depot_hall, "Emblem": emblem, "EmblemBroken": broken_emblem, "Fabricator": fabricator, "Case": case, "PrintHall": print_hall, "Workshop": workshop,
     "Pylon": pylon, "Terminal": terminal, "Plaza": plaza, "Lamp": lamp, "MarksmanRifle": marksman_rifle, "Backdrop": backdrop,
+    "JumpGate": jump_gate, "JumpField": jump_field, **{name: functools.partial(sign, name) for name in SIGNS},
 }
 
 
@@ -659,7 +717,8 @@ def make_piece(name, folder):
     bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True)
     addon.set_up_piece(name)
     MAKERS[name]()
-    open_below(-0.5)
+    if name != "JumpField":  # it hangs around its origin and is seen from below
+        open_below(-0.5)
     if name in ("Case", "Terminal"):
         open_below(0.0)
     bpy.context.view_layer.update()
