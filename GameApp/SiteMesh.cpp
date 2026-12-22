@@ -26,6 +26,7 @@ using Neuron::MeshVertex;
 
 constexpr std::wstring_view MODEL_DIRECTORY = L"Assets/Sites";
 constexpr std::wstring_view MODEL_EXTENSION = L".cmo";
+constexpr std::wstring_view FAR_LAND_FILE = L"FarLand.cmo";
 
 [[nodiscard]] std::filesystem::path FileOf(SitePieceKind _kind)
 {
@@ -144,6 +145,19 @@ std::vector<MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<co
     const std::vector<MeshVertex> boxes = MakeCoverVertices(blocks);
     vertices.insert(vertices.end(), boxes.begin(), boxes.end());
   }
+  return vertices;
+}
+
+std::vector<MeshVertex> MakeFarLandVertices(const std::filesystem::path& _directory)
+{
+  std::vector<MeshVertex> vertices;
+  Neuron::CmoModel model;
+  if (_directory.empty() || Neuron::LoadCmo(_directory / FAR_LAND_FILE, model) != Neuron::CmoFault::None || model.meshes.empty())
+  {
+    return vertices;
+  }
+  Neuron::MirrorX(model.meshes.front());
+  AppendModel(model.meshes.front(), SitePlacement{}, vertices);
   return vertices;
 }
 

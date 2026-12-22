@@ -145,7 +145,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
                         .ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF},
     .DepthStencilState = {.DepthEnable = TRUE,
                           .DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO,
-                          .DepthFunc = D3D12_COMPARISON_FUNC_LESS,
+                          .DepthFunc = D3D12_COMPARISON_FUNC_GREATER, // reversed depth: nearer is more
                           .StencilEnable = FALSE,
                           .StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK,
                           .StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK,

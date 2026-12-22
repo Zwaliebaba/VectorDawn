@@ -16,7 +16,7 @@ cbuffer Frame : register(b0)
   float3 g_groundColor;
   float g_unused3;
   float3 g_fogColor;
-  float g_unused4;
+  float g_fogEndMeters;
 };
 
 cbuffer Bones : register(b1)

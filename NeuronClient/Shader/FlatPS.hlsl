@@ -15,7 +15,7 @@ cbuffer Frame : register(b0)
   float3 g_groundColor;
   float g_unused3;
   float3 g_fogColor;
-  float g_unused4;
+  float g_fogEndMeters;
 };
 
 struct PixelInput
@@ -40,5 +40,8 @@ float4 main(PixelInput _input) : SV_Target
 
   float distanceMeters = length(_input.worldPosition - g_cameraPosition);
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
+  // Toward the end of sight the fog closes, so that the farthest land goes into the sky and has no edge.
+  float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
+  fog = lerp(fog, 1.0f, closing);
   return float4(lerp(lit, g_fogColor, fog), 1.0f);
 }

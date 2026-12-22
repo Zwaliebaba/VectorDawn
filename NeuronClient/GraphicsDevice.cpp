@@ -22,7 +22,8 @@ namespace
 
 constexpr DXGI_FORMAT BACK_BUFFER_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
 constexpr D3D_FEATURE_LEVEL FEATURE_LEVEL = D3D_FEATURE_LEVEL_12_0;
-constexpr float FAR_DEPTH = 1.0f;
+// Depth is reversed (ADR-040): nothing is farther than zero.
+constexpr float FAR_DEPTH = 0.0f;
 
 [[nodiscard]] D3D12_HEAP_PROPERTIES HeapOf(D3D12_HEAP_TYPE _type) noexcept
 {

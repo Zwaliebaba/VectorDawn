@@ -14,7 +14,9 @@ struct Camera
   float pitchRadians = 0.0f;
   float verticalFovRadians = 1.0f; // about 57 degrees
   float nearMeters = 0.1f;
-  float farMeters = 1000.0f;
+  // Far enough for the land that is only looked at (ADR-040). Depth runs backward, from one at the near
+  // plane to zero at the far one, which is what lets a far plane this distant stand behind a near one this close.
+  float farMeters = 7000.0f;
 };
 
 /// What a free camera is asked to do in one frame.

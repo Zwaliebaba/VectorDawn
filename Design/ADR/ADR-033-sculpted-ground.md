@@ -19,7 +19,7 @@ Buildings are placed as [ADR-030](ADR-030-buildings.md) has them.
 - **The player starts in the middle of the hub.** `Game::Arena::Start` says where, and the server spawns the player there. An arena that says nothing starts in the middle of its field, as before.
 - **The executable looks for `Assets/Landscape` beside itself** and loads it when the ground is there, and makes the MVP's arena when it is not or is refused. The server and the client are each handed a copy of the one arena that was loaded.
 - **F9 reads the ground again and starts the session over**, for sculpting: export from Blender, press, walk. **F8 starts over on the other ground**, the sculpted land or the MVP's computed arena, which a test that compares two fights is run on. A session is everything from the window to the run report, so the key ends one and begins the next: the window closes and opens, the server starts anew, and the report of the session that ended is written first.
-- **The fog is thinner on the sculpted land**: about 45% at 500 meters, where the MVP's setting gives 71%, so that the towers show from the hub as the outing asks.
+- **The fog is thinner on the sculpted land**: about 45% at 500 meters, where the MVP's setting gives 71%, so that the towers show from the hub as the outing asks. It is thinner again, and closes at the end of sight, since [ADR-040](ADR-040-the-far-land.md).
 - **The hub's pieces join `Game::SitePieceKind`**, with the blocks of `pieces.py`, and their models are deployed in `Assets/Sites`.
 
 ## What it forecloses
@@ -32,7 +32,7 @@ Buildings are placed as [ADR-030](ADR-030-buildings.md) has them.
 - **The checksum on joining.** The outing's design has the server send the ground's checksum and refuse a client with other ground. While both are in one process and are handed the same arena, they cannot differ. It comes with the first server that is its own executable, and the protocol is not changed for it now.
 - **Ways between sites.** Slopes stop people and soldiers find a way to the player since [ADR-034](ADR-034-steep-ground-and-ways.md). The way between two sites is still unknown to them.
 - **Which sites stand.** The design picks five of the eight pads from a seed. Every pad has a site here, and nothing guards any of them: the fight is still the MVP's waves, arriving around the player wherever that is.
-- **Lamps and the backdrop.** `pieces.py` has no places for lamps. `FarLand.cmo`, which took the place of `Backdrop.cmo` on the same day, is not drawn. Since the ground lost its high rim, the empty sky shows below the horizon until it is.
+- **Lamps and the backdrop.** `pieces.py` has no places for lamps. `FarLand.cmo`, which took the place of `Backdrop.cmo` on the same day, is drawn since [ADR-040](ADR-040-the-far-land.md).
 - **Level of detail.** The ground is 131,072 triangles in one draw and the sites and the hub about 35,000 more. The design expects that to be drawable whole, and it has not been timed.
 
 ## What was and was not checked
