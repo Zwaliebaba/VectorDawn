@@ -245,6 +245,32 @@ public:
       }
     }
   }
+
+  // The search hands corners out in rings by distance, not strictly nearest first. On open level ground
+  // the shortest way over the grid is known exactly, so any corner settled too early would show here.
+  TEST_METHOD(EveryCornerOfOpenGroundIsExactlyAsFarAsTheGridAllows)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::WayField ways(arena);
+    ways.LeadTo(At(100.0f, 100.0f));
+
+    const float diagonalExtra = std::sqrt(2.0f) - 1.0f;
+    for (std::uint32_t cornerZ = 5; cornerZ <= 95; ++cornerZ)
+    {
+      for (std::uint32_t cornerX = 5; cornerX <= 95; ++cornerX)
+      {
+        const float xMeters = static_cast<float>(cornerX) * FIELD.spacingMeters;
+        const float zMeters = static_cast<float>(cornerZ) * FIELD.spacingMeters;
+        const float alongX = std::abs(xMeters - 100.0f);
+        const float alongZ = std::abs(zMeters - 100.0f);
+        const float expected = std::max(alongX, alongZ) + diagonalExtra * std::min(alongX, alongZ);
+        if (expected <= Game::WayField::REACH_METERS - 1.0f)
+        {
+          Assert::AreEqual(expected, ways.MetersFrom(At(xMeters, zMeters)), 0.01f);
+        }
+      }
+    }
+  }
 };
 
 } // namespace GameLogicTests
