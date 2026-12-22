@@ -25,29 +25,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    # The version of clang-format is reproducible here: Ubuntu ships 18.1.3 from apt, where the
-    # Windows runner's is whatever Visual Studio happened to bundle -- and 18 and 22 break a long
-    # argument list in different places, so a floating version would flap.
+    # clang-format is pinned, because 18 and 22 break a long argument list in different places and a
+    # floating version would flap. It comes from pip, a few megabytes in one file, and not from apt:
+    # apt once took nine minutes over the same version and ran the job into its time limit.
+    # PINNED_VERSION in Build/CheckFormat.py is the one place that carries the number.
     steps:
       - uses: actions/checkout@v4
 
-      # First, because it takes a second and needs nothing installed, and it catches the class of
+      # First, because it takes a second and needs nothing downloaded, and it catches the class of
       # mistake that would otherwise surface as a confusing build failure: a file missing from a
       # project, a header in a subdirectory clang-tidy will never see, or Debug and Release drifting
       # apart.
       - name: Check the build shape and the project registries
         run: python3 Build/CheckProjectFiles.py
 
-      - name: Install clang-format 18
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the pinned clang-format
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-format-18
+          version=$(PYTHONPATH=Build python -c 'import CheckFormat; print(CheckFormat.PINNED_VERSION)')
+          python -m pip install --disable-pip-version-check --only-binary :all: --retries 5 --timeout 30 "clang-format==$version"
+          clang-format --version
 
       # A checker that is wrong is a green tick over a rule nobody is enforcing. Here because this is
       # where the clang-format that decides is; build.yml runs the same tests with the clang-tidy
       # that decides.
       - name: Test the checkers
-        run: python3 Build/TestCheckers.py
+        run: python Build/TestCheckers.py
 
       - name: Check formatting
-        run: python3 Build/CheckFormat.py --clang-format clang-format-18
+        run: python Build/CheckFormat.py --clang-format clang-format

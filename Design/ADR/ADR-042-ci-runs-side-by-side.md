@@ -26,7 +26,7 @@ The three other full runs of that afternoon took 533, 656 and 683 s. Runners dif
 1. The folder of `vstest.console.exe` is named.
 2. The build passes `UseMultiToolTask`, which compiles the files of a project side by side, and `EnforceProcessCountAcrossBuilds`, which holds all projects together to one compiler per core. They are on CI's command line only; no project file changes.
 3. clang-tidy runs beside the build, on two machines with half of the translation units each (`RunClangTidy.py --shard 1/2`). It makes the shader headers itself, with the `FxCompile` target through the solution.
-4. `CheckProjectFiles.py` runs in the Linux job.
+4. `CheckProjectFiles.py` runs in the Linux job, before anything is downloaded. That job takes clang-format from pip and not from apt, which once took nine minutes over one package and ran the job into its limit. The two builds of 18.1.3 gave the same output for all 262 source files in three styles.
 5. The Linux job is a workflow of its own, `checks.yml`, that always runs. `build.yml` does not start when only `Design/` and Markdown changed.
 
 ## What it saved
