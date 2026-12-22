@@ -27,6 +27,16 @@ RunnerRenderer::RunnerRenderer(Neuron::GraphicsDevice& _graphics, const RunnerRi
 {
 }
 
+void RunnerRenderer::DrawShadows(ID3D12GraphicsCommandList* _commandList, Neuron::ShadowMaps& _shadows, const RunnerPack& _pack)
+{
+  for (const RunnerPack::Member& member : _pack.Members())
+  {
+    member.animator.Palette(DirectX::XMLoadFloat4x4(&member.modelToWorld), m_palette);
+    // A body the frame has no draw left for goes without a shadow.
+    (void)_shadows.Draw(_commandList, m_runner, m_palette);
+  }
+}
+
 std::uint32_t RunnerRenderer::Draw(ID3D12GraphicsCommandList* _commandList, Neuron::SkinnedPipeline& _pipeline, const RunnerPack& _pack)
 {
   std::uint32_t leftOut = 0;

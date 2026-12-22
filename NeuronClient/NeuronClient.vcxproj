@@ -91,6 +91,8 @@
     <ClInclude Include="Camera.h" />
     <ClInclude Include="FlatPipeline.h" />
     <ClInclude Include="SkyPipeline.h" />
+    <ClInclude Include="ShadowMaps.h" />
+    <ClInclude Include="ShadowView.h" />
     <ClInclude Include="GraphicsDevice.h" />
     <ClInclude Include="GraphicsFault.h" />
     <ClInclude Include="Mesh.h" />
@@ -126,6 +128,8 @@
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="FlatPipeline.cpp" />
     <ClCompile Include="SkyPipeline.cpp" />
+    <ClCompile Include="ShadowMaps.cpp" />
+    <ClCompile Include="ShadowView.cpp" />
     <ClCompile Include="GraphicsDevice.cpp" />
     <ClCompile Include="Mesh.cpp" />
     <ClCompile Include="SplashPicture.cpp" />
@@ -150,6 +154,12 @@
       <ShaderType>Pixel</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\SkyVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\ShadowMeshVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\ShadowSkinnedVS.hlsl">
       <ShaderType>Vertex</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\FlatPS.hlsl">

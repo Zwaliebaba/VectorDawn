@@ -3,6 +3,7 @@
 #include "FlatPipeline.h"
 #include "GraphicsDevice.h"
 #include "SkinnedMesh.h"
+#include "ShadowMaps.h"
 #include "SkinnedPipeline.h"
 #include "SoldierCast.h"
 #include "SoldierLook.h"
@@ -25,6 +26,10 @@ class SoldierRenderer
 public:
   SoldierRenderer(Neuron::GraphicsDevice& _graphics, const SoldierRig& _rig);
 
+  /// Let every member of the cast shade the ground, themselves and each other: draw them into the moving
+  /// shadow map, which has been begun, in the pose they are then drawn in.
+  void DrawShadows(ID3D12GraphicsCommandList* _commandList, Neuron::ShadowMaps& _shadows, const SoldierCast& _cast);
+
   /// Draw every member of the cast under the frame's light. Once per frame, between the device's
   /// BeginFrame and EndFrame, before or after the flat pipeline's draws. It returns how many soldiers
   /// were left out because the frame ran out of draws: each soldier takes two.
@@ -32,7 +37,7 @@ public:
   /// `_own` is the player's own soldier: it is drawn in the player's colors and everyone else as hostile.
   /// Without it nobody has a side, and everyone is drawn as the model was authored.
   std::uint32_t Draw(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const Neuron::FlatPipeline::FrameDesc& _frame,
-                     const SoldierCast& _cast, std::optional<SoldierId> _own = std::nullopt);
+                     const Neuron::ShadowMaps& _shadows, const SoldierCast& _cast, std::optional<SoldierId> _own = std::nullopt);
 
   /// The pipeline the soldiers were drawn with, for whoever draws more skinned bodies in the same frame
   /// after `Draw`: a frame begins a skinned pipeline once, and counts its draws together.

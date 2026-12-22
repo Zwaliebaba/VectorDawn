@@ -94,6 +94,7 @@
     <ClCompile Include="WavFileTests.cpp" />
     <ClCompile Include="SoundVoicesTests.cpp" />
     <ClCompile Include="CameraTests.cpp" />
+    <ClCompile Include="ShadowViewTests.cpp" />
     <ClCompile Include="BonePoseTests.cpp" />
     <ClCompile Include="BoneTransformTests.cpp" />
     <ClCompile Include="CmoModelTests.cpp" />

@@ -6,7 +6,8 @@ namespace Neuron
 {
 
 Mesh::Mesh(GraphicsDevice& _graphics, std::span<const MeshVertex> _vertices)
-  : m_vertexCount(static_cast<std::uint32_t>(_vertices.size()))
+  : m_bounds(BoundsOf(_vertices)),
+    m_vertexCount(static_cast<std::uint32_t>(_vertices.size()))
 {
   // A buffer of no bytes cannot be created, and a mesh of no triangles draws nothing.
   if (_vertices.empty())
