@@ -73,4 +73,4 @@ The arena leaves out loot and the death rules, so before the Loop step this wind
 
 ## Source
 
-The three screenshots, and [the video the owner linked](https://www.youtube.com/watch?v=TfGuVyzj9QM). **The video has not been watched and its captions could not be read**, so nothing above comes from it. One caption is legible in the map screenshot ("of cool except it doesn't really work if you're up in the corner"); what it refers to is not clear from the picture.
+The three screenshots, and the video the owner linked, ["Earthrise Gameplay - First Impressions" by Taldren](https://www.youtube.com/watch?v=TfGuVyzj9QM). **Only the video's title and maker could be read.** It has not been watched and its captions could not be fetched, so nothing above comes from it. One caption is legible in the map screenshot ("of cool except it doesn't really work if you're up in the corner"); what it refers to is not clear from the picture.
