@@ -160,11 +160,11 @@ A kit marks its own cover: each low wall names the places behind it. The soldier
 
 ## 6. Why go back out
 
-**The order pays at the hub, and not at the site.** An order is complete when the player walks back in. Dying fails it, which combat and the arena already says of a party that is wiped. The player reappears at the hub with everything they carried, as decided for the arena, and has lost the order and its pay.
+**The order pays at the hub, and not at the site.** *Decided.* An order is complete when the player walks back in. Dying fails it, which combat and the arena already says of a party that is wiped. The player reappears at the hub with everything they carried, as decided for the arena, and has lost the order and its pay.
 
-**Pressing on.** When an order's task is done, the player may accept one more from the field, at a higher strength and one and a half times the pay. Both are paid at the hub, or neither. One extension, not a chain. It asks the question the whole game rests on, whether to go home now or risk it, with no loot rules built.
+**Pressing on.** When an order's task is done, the player may accept one more from the field, at a higher strength. Both are paid at the hub, or neither. One extension, not a chain. *Decided.* The second pays one and a half times its usual reward. *Proposed.* It asks the question the whole game rests on, whether to go home now or risk it, with no loot rules built.
 
-**Money buys ways to fight, not strength.** An order pays 100 for each point of strength. The quartermaster sells two modules in the outing:
+**Money buys ways to fight, not strength.** The quartermaster sells two modules in the outing. *Decided.* Which two, the prices and the pay of 100 for each point of an order's strength are *Proposed*:
 
 | Module | Price | What it changes |
 |---|---|---|
@@ -175,7 +175,7 @@ Dash is owned from the start. A frame has three slots, so all three fit and noth
 
 This is thin on purpose, and it runs out: after about six orders both are bought. Then only the orders themselves can bring a player back, which is exactly what section 2 asks.
 
-**XP and skills wait** for the rest of the arena. Skills give modest bonuses, and they would hide whether the orders hold up without them.
+**XP and skills wait** for the rest of the arena. *Decided.* Skills give modest bonuses, and they would hide whether the orders hold up without them.
 
 **The save is one file on the server:** money and owned modules. It can be wiped, as decided for the arena.
 
@@ -232,7 +232,6 @@ One person's judgment is weak evidence, and the developer is the worst judge of 
 ## 11. Open questions
 
 1. **Which editor.** The recommendation is Blender with an export script. The other two are an edit mode inside the game and a terrain generator.
-2. **What brings the player back.** The recommendation is pay at the hub, pressing on, and money for modules, with XP and skills left out.
-3. **Who models the runner,** and when. It is not needed until step 1 passes.
+2. **Who models the runner,** and when. It is not needed until step 1 passes.
 
 These are engineering decisions, recorded as ADRs when they are built: how a kind of enemy is described, the path search, text, and the terrain file, which replaces ADR-008.
