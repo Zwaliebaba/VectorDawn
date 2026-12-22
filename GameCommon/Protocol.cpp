@@ -480,6 +480,8 @@ void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteU8(static_cast<std::uint8_t>(board.lastEnding));
   writer.WriteU16(board.completed);
   writer.WriteU16(board.failed);
+  writer.WriteU32(board.money);
+  writer.WriteU16(board.lastPay);
 }
 
 bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
@@ -517,6 +519,8 @@ bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
   board.lastEnding = static_cast<OrderEnding>(ending);
   board.completed = reader.ReadU16();
   board.failed = reader.ReadU16();
+  board.money = reader.ReadU32();
+  board.lastPay = reader.ReadU16();
   if (ending > static_cast<std::uint8_t>(OrderEnding::Failed) || !reader.OkAndDone())
   {
     return false;

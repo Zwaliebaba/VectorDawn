@@ -10,6 +10,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -30,9 +32,9 @@ struct Table
   {
   }
 
-  explicit Table(Game::Arena _arena, const Game::WaveTuning& _waves = {})
+  explicit Table(Game::Arena _arena, const Game::WaveTuning& _waves = {}, const std::filesystem::path& _save = {})
     : wire(Neuron::LoopbackTransport::MakePair()),
-      server(std::move(_arena), _waves)
+      server(std::move(_arena), _waves, _save)
   {
     server.Attach(*wire.first);
   }
@@ -507,6 +509,30 @@ public:
     table.server.Step();
     table.Take();
     Assert::IsTrue(table.snapshot.standing == garrison.riflemen + garrison.runners);
+  }
+
+  TEST_METHOD(TheMoneyThatWasKeptIsOnTheFirstBoard)
+  {
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "VectorDawnTests" / "GameServerKept.save";
+    Assert::IsTrue(Game::WriteSave(path, {.money = 1300}));
+    {
+      Table table(Table::OrderLand(), {}, path);
+      table.SayHello();
+      Assert::IsTrue(table.boards == 1);
+      Assert::IsTrue(table.board.board.money == 1300);
+      Assert::IsTrue(table.board.board.lastPay == 0);
+    }
+    // Playing without bringing an order home leaves the file as it was.
+    Assert::IsTrue(Game::ReadSave(path) == Game::Save{.money = 1300});
+    std::error_code failed;
+    std::filesystem::remove(path, failed);
+  }
+
+  TEST_METHOD(WithoutASaveThePlayerStartsWithNothing)
+  {
+    Table table(Table::OrderLand());
+    table.SayHello();
+    Assert::IsTrue(table.board.board.money == 0);
   }
 };
 

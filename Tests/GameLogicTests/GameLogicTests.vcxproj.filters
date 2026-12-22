@@ -42,6 +42,9 @@
     <ClCompile Include="OrderDeskTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="SaveTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="OrderDirectorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

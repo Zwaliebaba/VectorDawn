@@ -141,10 +141,13 @@ void OrderPanel::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
   AddOverlayRect(_vertices, layout.panel, PANEL_COLOR);
   AddFrame(_vertices, layout.panel, border, ORDER_COLOR);
   AddText(_vertices, "ORDERS", layout.panel.left + padding, layout.panel.top + padding, titleCell, ORDER_COLOR);
-  // How the player has done so far, at the right of the title.
+  // At the right of the title: the money, and below it how the player has done so far.
+  const std::string money = "CREDITS " + std::to_string(_board.money);
+  AddText(_vertices, money, layout.panel.right - padding - TextWidthPixels(money, nameCell), layout.panel.top + padding, nameCell,
+          ORDER_TEXT_COLOR);
   const std::string tally = "HOME " + std::to_string(_board.completed) + "  FAILED " + std::to_string(_board.failed);
   AddText(_vertices, tally, layout.panel.right - padding - TextWidthPixels(tally, smallCell),
-          layout.panel.top + padding + TextHeightPixels(titleCell) - TextHeightPixels(smallCell), smallCell, ORDER_DIM_COLOR);
+          layout.panel.top + padding + TextHeightPixels(nameCell) + std::floor(6.0f * scale), smallCell, ORDER_DIM_COLOR);
 
   const std::optional<std::size_t> pointed = Pointed(_widthPixels, _heightPixels, _board);
   const std::size_t offers = std::min<std::size_t>(_board.offerCount, BOARD_OFFERS);

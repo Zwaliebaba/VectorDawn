@@ -2,6 +2,7 @@
 
 #include "OrderDirector.h"
 #include "Protocol.h"
+#include "Save.h"
 #include "Simulation.h"
 #include "Transport.h"
 #include "WaveDirector.h"
@@ -9,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <optional>
 #include <vector>
 
@@ -28,7 +30,9 @@ inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
 class GameServer
 {
 public:
-  explicit GameServer(Arena _arena, const WaveTuning& _waves = {});
+  /// `_save` is the file the player's money is kept in from one run to the next (ADR-041). It is read
+  /// here and written whenever the money changes. Without one nothing is kept.
+  explicit GameServer(Arena _arena, const WaveTuning& _waves = {}, std::filesystem::path _save = {});
 
   /// The connection of the one client. The caller keeps it alive for as long as the server is stepped.
   void Attach(Neuron::Transport& _client) noexcept
@@ -117,6 +121,9 @@ private:
   WaveTuning m_waveTuning;
   std::optional<WaveDirector> m_waves;
   std::optional<OrderDirector> m_orders;
+  std::optional<WayField> m_waysReady; // made before anyone plays, and handed to the orders
+  std::filesystem::path m_savePath;
+  Save m_save; // as it is in the file
   std::uint32_t m_boardRevisionSent = 0;
   Neuron::Transport* m_client = nullptr;
   SoldierId m_player = 0;

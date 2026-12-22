@@ -72,6 +72,9 @@
     <ClInclude Include="OrderDesk.h">
       <Filter>Server</Filter>
     </ClInclude>
+    <ClInclude Include="Save.h">
+      <Filter>Server</Filter>
+    </ClInclude>
     <ClInclude Include="OrderDirector.h">
       <Filter>Server</Filter>
     </ClInclude>
@@ -82,6 +85,9 @@
       <Filter>Ai</Filter>
     </ClCompile>
     <ClCompile Include="OrderDesk.cpp">
+      <Filter>Server</Filter>
+    </ClCompile>
+    <ClCompile Include="Save.cpp">
       <Filter>Server</Filter>
     </ClCompile>
     <ClCompile Include="OrderDirector.cpp">

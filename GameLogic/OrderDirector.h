@@ -68,6 +68,17 @@ public:
   /// out, the player is alive and within reach of the terminal, and that offer still stands.
   [[nodiscard]] bool Take(std::size_t _offer, const OrderOffer& _seen, Simulation& _simulation);
 
+  /// What the player has, as it was kept from an earlier run. An order that is brought home adds its reward.
+  void SetMoney(std::uint32_t _money) noexcept;
+  [[nodiscard]] std::uint32_t Money() const noexcept
+  {
+    return m_board.money;
+  }
+
+  /// Hand over the ways of this arena, worked out beforehand. Making them takes tens of milliseconds
+  /// in a build without optimization, which is a step that is felt when it falls in a fight.
+  void GiveWays(WayField&& _ways);
+
   void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept;
   void SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept;
 
@@ -131,7 +142,7 @@ private:
   std::size_t m_riflemenOut = 0;
   std::size_t m_runnersOut = 0;
   std::vector<bool> m_groupAwake;
-  std::optional<WayField> m_ways; // the ways on foot to the player, made when the first rifleman wakes
+  std::optional<WayField> m_ways; // the ways on foot to the player, made when the first rifleman wakes unless they were given
   std::uint32_t m_ticksUntilWays = 0;
   std::uint32_t m_standing = 0;
   std::uint32_t m_orderTicks = 0;
