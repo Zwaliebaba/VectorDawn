@@ -53,6 +53,14 @@ struct SiteSolid
 /// The blocks of a kind. A building leans above head height, so it is a stack of them; a prop has none.
 [[nodiscard]] std::span<const SiteSolid> SolidsOf(SitePieceKind _kind) noexcept;
 
+/// Who holds a piece, which is what its light is colored by (ADR-046). The rules of the fight do not read it.
+enum class SiteHolder : std::uint8_t
+{
+  Canon,     // the green the models are made in
+  Apocrypha, // everyone an order is against
+  Nobody     // a machine that runs by itself: the misprints'
+};
+
 /// A piece standing in the world. It is turned by quarter turns only, so that its blocks stay on the
 /// axes and the collision of boxes is enough.
 struct SitePlacement
@@ -62,6 +70,7 @@ struct SitePlacement
   float baseMeters = 0.0f; // the height its origin stands at
   float zMeters = 0.0f;
   std::uint8_t quarterTurns = 0; // to the right seen from above: at 0 the front faces +Z, at 1 it faces +X
+  SiteHolder holder = SiteHolder::Canon;
 };
 
 /// From a piece's own space to the world's, as a row-vector matrix. The server's boxes and the client's

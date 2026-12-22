@@ -218,7 +218,8 @@ Arena MakeMvpArena()
                   placement.zMeters + placement.halfDepthMeters}});
   }
 
-  return {std::move(ground), std::move(cover), PlaceKit(SiteKitKind::Outpost, OUTPOST_X_METERS, padMeters, OUTPOST_Z_METERS)};
+  return {std::move(ground), std::move(cover),
+          PlaceKit(SiteKitKind::Outpost, SiteHolder::Apocrypha, OUTPOST_X_METERS, padMeters, OUTPOST_Z_METERS)};
 }
 
 Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places)
@@ -252,7 +253,8 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
     else if (place.kind == "Pad")
     {
       const SiteKitKind kit = KITS[pads++ % std::size(KITS)];
-      placed = PlaceKit(kit, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      // Orders are to clear sites, so every site is the enemy's.
+      placed = PlaceKit(kit, SiteHolder::Apocrypha, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
       sites.push_back({.kit = kit, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters});
     }
     else if (place.kind == "Fabricator")
@@ -261,7 +263,8 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
                         .xMeters = place.xMeters,
                         .baseMeters = groundMeters,
                         .zMeters = place.zMeters,
-                        .quarterTurns = place.quarterTurns});
+                        .quarterTurns = place.quarterTurns,
+                        .holder = SiteHolder::Nobody});
     }
     pieces.insert(pieces.end(), placed.begin(), placed.end());
   }

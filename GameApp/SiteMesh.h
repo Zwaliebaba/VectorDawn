@@ -34,7 +34,7 @@ private:
 
 /// Everything that stands in the world as one list of triangles in the world's space, three vertices to
 /// a triangle, clockwise seen from the front. A face takes the color of its material, and a material
-/// that glows becomes a light of its own. A piece without a model is drawn as the blocks that stop a shot.
+/// that glows becomes a light of its own. The material named Glow takes the color of who holds the piece (ADR-046). A piece without a model is drawn as the blocks that stop a shot.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<const SitePlacement> _pieces);
 
 /// The land that is only looked at (ADR-040): `FarLand.cmo` of `_directory`, at the origin of the world

@@ -224,11 +224,33 @@ public:
   TEST_METHOD(AKitTurnsAboutTheMiddleOfItsPad)
   {
     // The relay house stands eight meters north of the middle. A quarter turn to the right puts it east.
-    const std::vector<Game::SitePlacement> turned = Game::PlaceKit(Game::SiteKitKind::Relay, 100.0f, 0.0f, 100.0f, 1);
+    const std::vector<Game::SitePlacement> turned =
+      Game::PlaceKit(Game::SiteKitKind::Relay, Game::SiteHolder::Apocrypha, 100.0f, 0.0f, 100.0f, 1);
     Assert::IsTrue(turned.front().kind == Game::SitePieceKind::RelayHouse);
     Assert::AreEqual(108.0f, turned.front().xMeters, 1.0e-5f);
     Assert::AreEqual(100.0f, turned.front().zMeters, 1.0e-5f);
     Assert::IsTrue(turned.front().quarterTurns == 3);
+  }
+
+  TEST_METHOD(TheHubIsTheCanonsAndEverySiteIsTheEnemys)
+  {
+    const Game::Heightfield ground = Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f);
+    const Game::GroundPlace places[] = {{.kind = "Hub", .xMeters = 40.0f, .zMeters = 40.0f},
+                                        {.kind = "Pad", .xMeters = 150.0f, .zMeters = 150.0f},
+                                        {.kind = "Fabricator", .xMeters = 40.0f, .zMeters = 150.0f}};
+    const Game::Arena arena = Game::MakeLandscapeArena(ground, places);
+    std::size_t held = 0;
+    for (const Game::SitePlacement& piece : arena.Pieces())
+    {
+      const bool atTheHub = piece.xMeters < 100.0f && piece.zMeters < 100.0f;
+      const bool fabricator = piece.kind == Game::SitePieceKind::Fabricator;
+      const Game::SiteHolder holder = atTheHub     ? Game::SiteHolder::Canon
+                                      : fabricator ? Game::SiteHolder::Nobody
+                                                   : Game::SiteHolder::Apocrypha;
+      Assert::IsTrue(piece.holder == holder);
+      held += holder == Game::SiteHolder::Apocrypha ? 1 : 0;
+    }
+    Assert::IsTrue(held > 0);
   }
 
   TEST_METHOD(TheDeployedLandscapeLoadsAndEverySiteStandsOnLevelGround)

@@ -77,8 +77,11 @@ std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept
   return {};
 }
 
-std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns)
+std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, SiteHolder _holder, float _xMeters, float _padMeters, float _zMeters,
+                                    std::uint8_t _quarterTurns)
 {
+  // The Apocrypha's emblem is the Canon's, broken.
+  const SitePieceKind emblem = _holder == SiteHolder::Apocrypha ? EmblemBroken : Emblem;
   std::vector<SitePlacement> placements;
   for (const SiteKitPiece& piece : PiecesOf(_kit))
   {
@@ -88,7 +91,7 @@ std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, float _xMeters, float _pad
     {
       for (std::uint8_t turns = 0; turns < 4; ++turns)
       {
-        placements.push_back({.kind = Emblem,
+        placements.push_back({.kind = emblem,
                               .xMeters = placed.xMeters + FRONTS[turns].xMeters * EMBLEM_OUT_METERS,
                               .baseMeters = _padMeters + EMBLEM_UP_METERS,
                               .zMeters = placed.zMeters + FRONTS[turns].zMeters * EMBLEM_OUT_METERS,
@@ -99,6 +102,10 @@ std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, float _xMeters, float _pad
   const Spot& caseAt = CASES[static_cast<std::size_t>(_kit)];
   placements.push_back(
     Placed({.kind = Case, .xMeters = caseAt.xMeters, .zMeters = caseAt.zMeters}, _xMeters, _padMeters, _zMeters, _quarterTurns));
+  for (SitePlacement& placement : placements)
+  {
+    placement.holder = _holder;
+  }
   return placements;
 }
 
