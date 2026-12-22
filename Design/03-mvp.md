@@ -82,7 +82,7 @@ The player and AI share the [soldier and rifle](Art/Model/README.md). The soldie
 - On Killed, project the shot direction onto the victim's right and forward axes. Choose the dominant direction and play the corresponding fall once. Death overrides the upper-body actions.
 - The dash still relies on movement and a flare. A dedicated backward gait and diagonal blends remain open. Reload is available as an animation. The current simulation has no magazine timer.
 
-The asset tests exercise poses and weapon attachment on the CPU. The game's own reader, skinned pipeline and animation are in [ADR-019](ADR/ADR-019-skinned-meshes.md) and [ADR-020](ADR/ADR-020-soldier-animation.md): changes of gait are blended, and backing up is the Run clip played backward until there is a clip for it. Drawing the soldiers in the executable remains.
+The asset tests exercise poses and weapon attachment on the CPU. The game's own reader, skinned pipeline and animation are in [ADR-019](ADR/ADR-019-skinned-meshes.md) and [ADR-020](ADR/ADR-020-soldier-animation.md): changes of gait are blended, and backing up is the Run clip played backward until there is a clip for it.
 
 ## 7. The AI soldier
 

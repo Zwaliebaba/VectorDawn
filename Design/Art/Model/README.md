@@ -232,7 +232,7 @@ g++ -std=c++17 -O2 CheckSoldierPose.cpp -o check_pose && ./check_pose ..
 
 The soldier and the rifles have no generator any more. Their `.cmo` files are the originals: change those. The script that first
 made them, `build.py`, was removed on 2026-12-22, because it made an older soldier than the one here. `rig.py` stays for the runner
-and the citizens, which take their skeleton and shapes from it. It still holds the old soldier's shapes and poses.
+and the citizens, which take their skeleton and mesh builder from it.
 
 ## The runner
 

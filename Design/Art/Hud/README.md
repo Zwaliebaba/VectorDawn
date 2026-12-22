@@ -1,6 +1,6 @@
 # HUD icons and pictures
 
-What the HUD looks like, for [Design/05-hud.md](../../05-hud.md). The icons are the real files the game is to load. The pictures are mockups.
+What the HUD looks like, for [Design/05-hud.md](../../05-hud.md). The icons are the files the game loads, from its copy in `VectorDawn/Assets/Hud`. The pictures are mockups.
 
 ![The icons, read back from the .dds files](icons.png)
 

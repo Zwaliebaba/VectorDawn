@@ -10,7 +10,7 @@ It uses the same statuses as the [design foundation](00-foundation.md): **Decide
 
 So the arena is split in two. *Decided.* **The outing** comes first and is solo. **The rest of the arena** follows and keeps every decision and every test it has now. Nothing is dropped and the order of the foundation's steps does not change.
 
-**The outing starts when the MVP passes.** The MVP has not been play tested yet. If the gunfight is not fun, orders and landscape will not save it, and this document waits. The strength of the orders takes its numbers from that test, and is marked **MVP** in section 4.
+**The MVP is closed,** after four play tests ([how it ended](03-mvp.md#how-it-ended)). The strength of the orders takes its numbers from that test, and is marked **MVP** in section 4.
 
 ## 2. The question it answers
 
@@ -151,7 +151,7 @@ This does not conflict with the decision that sites are placed by the system and
 
 ![Six views at eye level](Art/Landscape/views.jpg)
 
-The [map](Art/Landscape/tools/preview.py) is drawn from the ground the game has. Red ground is steeper than 40 degrees. The views are a mock-up with the light, sky, shadows and far land that the engine does not have yet. They were made outside the repository.
+The [map](Art/Landscape/tools/preview.py) is drawn from the ground the game has. Red ground is steeper than 40 degrees. The views are a mock-up and not the game. They were made outside the repository.
 
 - **512 meters square,** as combat and the arena proposes: 256 by 256 cells at the present two meters.
 - **One hub and eight pads.** *Proposed.* A session puts a site on five of them, picked by the server from a seed that it sends to the client when it joins. The map is learned; what stands on it changes.

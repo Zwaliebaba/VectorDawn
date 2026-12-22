@@ -1,6 +1,6 @@
 # Effect textures (.dds)
 
-Five textures for the lights of the fight. The game reads them from here at start
+Five textures for the lights of the fight. The game reads its copy in `VectorDawn/Assets/Effects` at start
 ([ADR-027](../../ADR/ADR-027-effect-textures.md)): `Game::LoadEffectTextures` loads them as the layers of the effect
 pipeline's one texture, in the order of `Game::EffectTexture`, which is the order of this table. If one is missing or they
 stop being one size and format, the fight is drawn without textures.
