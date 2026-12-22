@@ -5,19 +5,40 @@
 #include "SoldierRig.h"
 
 #include <filesystem>
+#include <system_error>
 
 namespace GameAppTests
 {
 
-/// The real soldier and rifle, read once from Design/Art/Model for every test that needs them. The tests
-/// run from somewhere inside the repository, so the models are found by walking up from there.
+[[nodiscard]] inline std::filesystem::path FindGameAssetRoot()
+{
+  std::error_code ignored;
+  std::filesystem::path at = std::filesystem::absolute(std::filesystem::current_path(), ignored);
+  while (!at.empty())
+  {
+    const std::filesystem::path candidate = at / "VectorDawn";
+    if (std::filesystem::is_regular_file(candidate / "Assets/Models/soldier.cmo", ignored))
+    {
+      return candidate;
+    }
+    const std::filesystem::path above = at.parent_path();
+    if (above == at)
+    {
+      break;
+    }
+    at = above;
+  }
+  return {};
+}
+
+/// The real soldier and rifle, read once from Assets/Models for every test that needs them.
 [[nodiscard]] inline const Game::SoldierRig& TestRig()
 {
   static const Game::SoldierRig RIG = []
   {
-    const std::filesystem::path directory = Game::FindSoldierModelDirectory(std::filesystem::current_path());
+    const std::filesystem::path directory = Game::FindSoldierModelDirectory(FindGameAssetRoot());
     Microsoft::VisualStudio::CppUnitTestFramework::Assert::IsFalse(directory.empty(),
-                                                                   L"Design/Art/Model was not found above the working directory.");
+                                                                   L"Assets/Models was not found above the working directory.");
     Game::SoldierRig rig;
     Microsoft::VisualStudio::CppUnitTestFramework::Assert::IsTrue(Game::SoldierRig::Load(directory, rig),
                                                                   L"The soldier and rifle models did not load.");

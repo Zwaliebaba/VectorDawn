@@ -123,9 +123,8 @@ private:
   Neuron::BonePose m_rest;
 };
 
-/// The directory that holds the soldier's model files, looked for under `_start` and every directory
-/// above it. Empty when none of them has it. The MVP runs from inside the repository and reads the
-/// models where the design keeps them.
+/// The deployed directory that holds the soldier's model files, looked for under `_start` and every
+/// directory above it. Empty when no Assets/Models directory is found.
 [[nodiscard]] std::filesystem::path FindSoldierModelDirectory(const std::filesystem::path& _start);
 
 } // namespace Game

@@ -19,7 +19,7 @@ constexpr std::array<std::wstring_view, SOLDIER_CLIP_COUNT> CLIP_NAMES = {
   L"Idle",  L"Walk",   L"Run",         L"Sprint", L"StrafeLeft", L"StrafeRight", L"Aim",
   L"Shoot", L"Reload", L"HitReaction", L"Death",  L"DeathLeft",  L"DeathRight",  L"DeathForward"};
 
-constexpr std::wstring_view MODEL_DIRECTORY = L"Design/Art/Model";
+constexpr std::wstring_view MODEL_DIRECTORY = L"Assets/Models";
 constexpr std::wstring_view SOLDIER_FILE = L"soldier.cmo";
 constexpr std::wstring_view RIFLE_FILE = L"rifle_animated.cmo";
 
