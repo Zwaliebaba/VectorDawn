@@ -172,25 +172,26 @@ The cover used most. A thick barrier that a standing soldier shoots over. Three 
 Cover that cannot be seen over. A sealed machine housing or stack of printed stock: chamfered slab, a recessed SlabDeep panel in each side, a lighter band around the top. Flat roof. No Glow.
 
 ### GuardHut — 6.0 x 4.0 x 4.0 m, up to 2,000 triangles
-A guard post. A door 1.8 m wide and 3.4 m high with its frame in the front, amber inside. Right of it a band of two Lamp panes of 0.6 m, and the same band on the back. A Glow line 10 cm high above the door along the whole front, and around the corners for 1 m. Vertical to 2.5 m, then leaning in to 5.4 x 3.4 m at the flat roof.
+A guard post. A door 1.8 m wide and 3.4 m high with its frame in the front, amber inside. Right of it a band of two Lamp panes of 0.6 m, and the same band on the back. Above the door a heavy edge with a Glow line 12 cm high runs along the whole front, and the same on the back. On each side two small Glow panes over a vent. Vertical to 2.5 m, then leaning in to 5.4 x 3.4 m at the flat roof.
 
-### LightTower — 4.0 x 4.0 x 22 m, up to 1,500 triangles
+### LightTower — 4.0 x 4.0 x 26 m, up to 1,500 triangles
 The landmark, as the red towers on the ridge in the concept. It can be recognized from 400 m, so its outline matters more than its detail.
 
 | Part | Solid size | From to |
 |---|---|---|
 | Foot | 4.0 x 4.0 | 0 to 2.5 m |
-| Shaft, narrowing | 2.4 x 2.4 | 2.5 to 17 m |
+| Shaft, spreading towards the foot | 3.0 x 3.0 | 2.5 to 9 m |
+| Shaft, narrow | 2.1 x 2.1 | 9 to 17 m |
 | Head, wider than the shaft | 4.6 x 4.6 | 17 to 20.4 m |
-| Mast | None | 20.4 to 22 m |
+| Mast | None | 20.4 to 26 m |
 
-**The head is the light:** a Glow strip 0.7 m high (*Decided*) on all four sides, and no other light on the tower. The foot is SlabDeep and leaves the middle of each side flat for an Emblem. When a site is cleared the strip changes to the color of the faction that cleared it, so from red to green when the Canon takes it from the Apocrypha.
+**The head is the light:** four Glow panes 1.1 m high on all four sides, which is more than the 0.7 m that was *Decided* for reading it from the hub, and a thin lit rim above them. Three small panes in the shaft and two crosses on the mast are the only other light. The foot is SlabDeep and leaves the middle of each side flat for an Emblem. When a site is cleared the light changes to the color of the faction that cleared it, so from red to green when the Canon takes it from the Apocrypha.
 
 ### RelayHouse — 8.0 x 8.0 x 6.0 m, and a dish on top to 13 m, up to 4,000 triangles
-The building with the radar dish in the concept. Vertical walls to 2.5 m, then leaning in to 6.8 x 6.8 m at the roof. A doorway 2.4 m wide and 3.4 m high with its frame in the front, amber inside, a Glow line 10 cm high all around at 3.6 m, and one band of Lamp windows below it on the back and on each side. On the roof a SlabDeep pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` because it will turn one day.
+The building with the radar dish in the concept. Vertical walls to 2.5 m, then leaning in to 6.8 x 6.8 m at the roof. A doorway 2.4 m wide and 3.4 m high with its frame in the front, amber inside, a Glow line 12 cm high all around at 3.6 m with a band of four Glow panes above it, and one band of Lamp windows below it on the back and on each side. On the roof a SlabDeep pedestal, 1.2 m wide and 2 m high, with a lit ring at its foot carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` because it will turn one day.
 
 ### DepotHall — 14.0 x 6.0 x 4.5 m, up to 4,000 triangles
-A long, low store. Three loading doors 3.6 m wide and 3.4 m high with their frames in the front, closed and with ribs, each with a band of Lamp panes at its top and a Glow line 10 cm high above it. It is a work building, so it shows more amber than Glow. Shallow upright ribs on the back with vents between them. Vertical to 2.5 m, then leaning in to 13.2 x 5.2 m. Flat roof with three raised hatches of at most 10 cm.
+A long, low store. Three loading doors 3.6 m wide and 3.4 m high with their frames in the front, closed and with ribs, each with a band of Lamp panes at its top under one heavy edge with a Glow line 12 cm high. It is a work building, so it shows more amber than Glow. Shallow upright ribs on the back with vents and bands of three Glow panes between them, and one such band on each side. Vertical to 2.5 m, then leaning in to 13.2 x 5.2 m. Flat roof with three raised hatches of at most 10 cm.
 
 ### Fabricator — 8.0 x 6.0 x 5.0 m, up to 4,000 triangles
 The abandoned machine that misprints come out of. It stands alone in the wilderness and belongs to no site. It is the one piece that looks wrong: **a building whose print failed partway.** The left half is finished. On the right the slabs are shifted, one wall is printed twice 20 cm apart, and layers are missing near the top. A bent mast leans over the roof to 7.4 m and stops no shots.
@@ -227,7 +228,9 @@ The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Lamp panel at
 Glow lines about 25 cm wide follow the leaning edges and the rims of the low mass and the bastion. Beside the emblem stands a pair of towers, each with two slits of Glow in one frame. A rib of Glow runs up between two fins from the bastion past the crown. The base, the tower and the crown have bands of Glow panes, and the corners of the roofs a block of Glow. This is a landmark of the hub, which may be lit up to 10%.
 
 ### Workshop — 20 x 8 x 5 m, up to 4,000 triangles
-The low hall on the right of the concept. Four bays with amber inside along the front, each with a band of four Lamp panes above it that ends below 4 m, and a pair of buttresses beside it that stay inside the solid size, their tops cut at 45 degrees. A Glow line 10 cm high under the roof edge, and two chimneys to 9 m with an amber rim. Vertical to 2.5 m, then leaning in to 19 x 7 m. It is a work building, with more amber than Glow. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
+The low hall on the right of the concept. Four bays with a pair of amber panels along the front, each with a band of four Lamp panes above it that ends below 4 m, and a pair of buttresses beside it that stay inside the solid size, their tops cut at 45 degrees. Over all four lies one heavy edge with a Glow line 14 cm high. Vertical to 2.5 m, then leaning in to 19 x 7 m.
+
+On the roof stands a second storey with a band of Glow panes on every side, solid at 11 x 4.2 m from 5 to 7.6 m, and beside it three chimneys with an amber rim, solid at 1.2 x 1.2 m, one to 9.4 m and two to 11.2 m. The rest of the roof is free to stand on. It is a work building, with more amber than Glow. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
 
 ### Pylon — 3.0 x 3.0 x 9 m, up to 500 triangles
 Two of them mark the way out. A SlabDeep foot, vertical to 2.5 m, then narrowing to 1.1 m. One Glow band 0.3 m high near the top.

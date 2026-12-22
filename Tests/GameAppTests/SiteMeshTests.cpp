@@ -201,8 +201,8 @@ public:
   {
     const Game::SiteModels none = Game::SiteModels::Load({});
     const Game::SitePlacement pieces[] = {{.kind = Game::SitePieceKind::LightTower}, {.kind = Game::SitePieceKind::Case}};
-    // Three blocks of six faces, two triangles a face; the case stops nothing and shows nothing.
-    Assert::IsTrue(Game::MakeSiteVertices(none, pieces).size() == std::size_t{3} * 36);
+    // Four blocks of six faces, two triangles a face; the case stops nothing and shows nothing.
+    Assert::IsTrue(Game::MakeSiteVertices(none, pieces).size() == std::size_t{4} * 36);
   }
 
   TEST_METHOD(TheFarLandIsReadAndLeavesTheGroundFree)
