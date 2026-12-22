@@ -24,11 +24,16 @@ enum class SitePieceKind : std::uint8_t
   RelayHouse,
   DepotHall,
   Fabricator,
-  Case,        // from here on a piece stops nothing
-  Emblem,      // the Canon's
-  EmblemBroken // the Apocrypha's
+  Case,         // a prop: it stops nothing
+  Emblem,       // the Canon's, and it stops nothing
+  EmblemBroken, // the Apocrypha's
+  PrintHall,    // from here on the pieces of the hub
+  Workshop,
+  Pylon,
+  Terminal,
+  Plaza // the paving, which is walked on as the ground under it
 };
-inline constexpr std::size_t SITE_PIECE_KIND_COUNT = 10;
+inline constexpr std::size_t SITE_PIECE_KIND_COUNT = 15;
 
 /// The name of a kind, which its model file carries: `GuardHut` is read from `GuardHut.cmo`.
 [[nodiscard]] std::wstring_view NameOf(SitePieceKind _kind) noexcept;

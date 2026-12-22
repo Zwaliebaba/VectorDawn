@@ -74,9 +74,8 @@ void GameServer::TakeHello(const HelloMessage& _hello)
   {
     return;
   }
-  const Heightfield& ground = m_simulation.World().Ground();
-  m_player =
-    m_simulation.Spawn((ground.MinXMeters() + ground.MaxXMeters()) * 0.5f, (ground.MinZMeters() + ground.MaxZMeters()) * 0.5f, 0.0f);
+  const Arena::StartDesc& start = m_simulation.World().Start();
+  m_player = m_simulation.Spawn(start.xMeters, start.zMeters, 0.0f);
   m_waves.emplace(m_player, m_waveTuning);
 
   Encode(WelcomeMessage{.soldier = m_player, .serverTick = m_simulation.Tick()}, m_bytes);

@@ -18,6 +18,9 @@
     <ClCompile Include="ArenaTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="GroundFileTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SitePieceTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
