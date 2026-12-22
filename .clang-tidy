@@ -10,7 +10,7 @@
 #
 # ── Status: CI gates this over the whole tree ──────────────────────────────────────────────
 #
-# `.github/workflows/build.yml` runs clang-tidy on the Windows job, after the build, over every
+# `.github/workflows/build.yml` runs clang-tidy on Windows, beside the build, over every
 # hand-written translation unit in the tree (AGENTS.md §6), through Build/RunClangTidy.py, which
 # reads each file's switches from its .vcxproj. It runs through clang's MSVC driver
 # (`--driver-mode=cl`) against the same switches the .vcxproj files set, because the
@@ -48,8 +48,8 @@
 
 # Four rules of AGENTS.md §1 this file cannot express — R2's banned type affixes, R7's file naming
 # and .vcxproj/.filters registration, R11's standing spelling families, and §2's flat project
-# directories — are checked by Build/CheckProjectFiles.py, which runs in the same CI job that
-# builds (AGENTS.md §6). A check that exists somewhere is worth more than a rule everyone is
+# directories — are checked by Build/CheckProjectFiles.py, which runs in CI on every
+# change (AGENTS.md §6). A check that exists somewhere is worth more than a rule everyone is
 # asked to remember.
 #
 # readability-identifier-length is deliberately NOT enabled. Its defaults reject the domain
