@@ -31,7 +31,12 @@ public:
   /// Draw a mesh in a pose. `_palette` holds one matrix for each bone of the mesh, from ComputeSkinPalette,
   /// and takes a vertex all the way to the world. False, with nothing drawn, when the frame has made
   /// MAX_DRAWS_PER_FRAME draws already, or the palette is not the one the mesh needs.
-  [[nodiscard]] bool Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const DirectX::XMFLOAT4X4> _palette);
+  ///
+  /// `_materials` is what to draw the mesh's parts with, one for each part in order (ADR-025): two
+  /// soldiers of one mesh in different colors. Empty draws each part with its own; any other count that
+  /// is not the mesh's is refused like a wrong palette.
+  [[nodiscard]] bool Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const DirectX::XMFLOAT4X4> _palette,
+                          std::span<const SkinnedMaterial> _materials = {});
 
 private:
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;

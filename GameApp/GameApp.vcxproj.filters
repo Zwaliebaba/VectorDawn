@@ -93,5 +93,23 @@
     <ClCompile Include="SoldierRenderer.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClInclude Include="CombatEffects.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="CombatEffects.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="EffectShape.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="EffectShape.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="SoldierLook.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="SoldierLook.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

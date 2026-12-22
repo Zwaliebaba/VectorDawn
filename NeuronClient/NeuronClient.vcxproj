@@ -102,6 +102,8 @@
     <ClInclude Include="SoundClip.h" />
     <ClInclude Include="SoundDevice.h" />
     <ClInclude Include="Window.h" />
+    <ClInclude Include="EffectPipeline.h" />
+    <ClInclude Include="EffectVertex.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -120,6 +122,7 @@
     <ClCompile Include="SkinnedMesh.cpp" />
     <ClCompile Include="SkinnedMeshData.cpp" />
     <ClCompile Include="SkinnedPipeline.cpp" />
+    <ClCompile Include="EffectPipeline.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FXCompile Include="Shader\OverlayPS.hlsl">
@@ -138,6 +141,12 @@
       <ShaderType>Pixel</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\SkinnedVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\EffectPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\EffectVS.hlsl">
       <ShaderType>Vertex</ShaderType>
     </FXCompile>
   </ItemGroup>
