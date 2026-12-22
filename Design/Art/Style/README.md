@@ -49,15 +49,15 @@ The world is slate, stone and sky. Saturated color belongs to light.
 
 | Name | Surface | Roof in sun | Wall in sun | Wall in shade | Use |
 |---|---|---|---|---|---|
-| Slate light | `#758187` | `#768388` | `#5C666A` | `#2E3842` | Chamfers, roofs, buttress faces |
-| Slate | `#4A5560` | `#485560` | `#38414A` | `#19222C` | Main walls |
-| Slate deep | `#2B343E` | `#27313C` | `#1C252D` | `#0A1119` | Recesses, plinths, machinery |
-| Paving | `#56606C` | `#55606C` | `#424B53` | `#1F2833` | Plaza, roads, pads |
-| Rock cool | `#8F8C88` | `#908E89` | `#726F6A` | `#3A3E42` | Mountains, far ground |
-| Rock warm | `#A9826C` | `#AA846C` | `#876753` | `#463933` | Near hills, contested land |
+| Slate light | `#758187` | `#7B8792` | `#909799` | `#304055` | Chamfers, roofs, buttress faces |
+| Slate | `#4A5560` | `#4C5867` | `#5A636C` | `#1B273A` | Main walls |
+| Slate deep | `#2B343E` | `#293341` | `#313A44` | `#0B1422` | Recesses, plinths, machinery |
+| Paving | `#56606C` | `#596475` | `#69707A` | `#212E42` | Plaza, roads, pads |
+| Rock cool | `#8F8C88` | `#979293` | `#B0A49A` | `#3D4655` | Mountains, far ground |
+| Rock warm | `#A18A7C` | `#AA9086` | `#C6A28C` | `#45454D` | Near hills, contested land |
 | Sea | `#3E5568` | | | | The sea, one flat tone. *Proposed* |
 
-**The sun is going to stand lower,** at about 33 degrees instead of 53. *Decided.* Facets and shadows then show the shape of the land. Level ground becomes darker and walls that face the sun lighter. The three calculated columns hold for the sun the game has today, and are calculated again when it moves.
+**The sun stands at 33 degrees,** in the west and a little to the south. *Decided* for the height; the direction is [ADR-047](../../ADR/ADR-047-the-sky-and-the-light.md)'s. The sun is warm and the shade is lit blue by the sky, so facets show the shape of the land. The three calculated columns hold for this light, and are calculated again when it changes.
 
 **Each faction has its own color, and everyone sees the same one.** *Decided.* The Canon is green and the Apocrypha is red, *Decided*; violet for the independents is *Proposed*. A new character is a print of the Canon, so the green base and soldier in the concept are the Canon's.
 
@@ -199,8 +199,8 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 - **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Warm rock near and on contested hills, cool rock far away. Slopes over 40° are walls and look like it. Ridgelines stay calm. No plants in the first set.
 - **The skyline is planned.** Each direction has one shape that is known at once, such as a pointed peak, a level table or the capital. *Proposed.*
 - **Facets grow with distance:** about 11 m on walked ground, 20 to 80 m beyond it. The game's 2 m grid makes the edges of the large facets slightly jagged up close. *Proposed.*
-- **Haze ends in the color of the sky at the horizon,** never in a gray of its own. Lights fade less than rock, so that a tower still shows who holds it. *Proposed.*
-- **The sky is a gradient,** deep blue above and pale at the horizon. *Proposed.*
+- **Haze ends in the color of the sky at the horizon,** never in a gray of its own. *In the game.* Lights fade less than rock, so that a tower still shows who holds it. *Proposed.*
+- **The sky is a gradient,** deep blue above and pale at the horizon, with white clouds. *In the game.*
 - **The sea is still, flat and dark.** No waves and no reflections. *Proposed.*
 - **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*
 - **Far buildings keep the rules of near ones,** drawn coarser: a line has the width that the table in section 5 gives for its distance. *Proposed.*

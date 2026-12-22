@@ -29,6 +29,7 @@
 #include "RunnerRig.h"
 #include "ServerHost.h"
 #include "SiteMesh.h"
+#include "SkyPipeline.h"
 #include "SoldierCast.h"
 #include "SoldierRenderer.h"
 #include "SoldierRig.h"
@@ -63,11 +64,18 @@ using namespace DirectX;
 namespace
 {
 
-// The light of the place, in linear light. Placeholders until the world has a look of its own.
-constexpr XMFLOAT3 SKY_COLOR{0.32f, 0.49f, 0.66f};
-constexpr XMFLOAT3 SUN_COLOR{1.0f, 0.93f, 0.8f};
-constexpr XMFLOAT3 SKY_LIGHT_COLOR{0.2f, 0.27f, 0.36f};
-constexpr XMFLOAT3 GROUND_LIGHT_COLOR{0.1f, 0.09f, 0.08f};
+// The light of the place, in linear light (ADR-047): a warm sun 33 degrees up, against shade that is lit
+// blue by the sky. The fog ends in the color of the horizon.
+constexpr XMFLOAT3 HORIZON_COLOR{0.33f, 0.57f, 0.86f};
+constexpr XMFLOAT3 ZENITH_COLOR{0.05f, 0.2f, 0.6f};
+constexpr XMFLOAT3 CLOUD_LIT_COLOR{1.0f, 0.96f, 0.92f};
+constexpr XMFLOAT3 CLOUD_SHADE_COLOR{0.42f, 0.58f, 0.82f};
+constexpr XMFLOAT3 SUN_COLOR{1.65f, 1.38f, 1.1f};
+constexpr XMFLOAT3 SKY_LIGHT_COLOR{0.2f, 0.33f, 0.57f};
+constexpr XMFLOAT3 GROUND_LIGHT_COLOR{0.13f, 0.13f, 0.16f};
+// In the west and a little to the south. Walking out from the hub the player sees the lit side of the
+// enemy's sites, and the ridges show a lit and a shaded side.
+constexpr XMVECTORF32 TOWARD_SUN{{{-0.57f, 0.391f, -0.19f, 0.0f}}};
 constexpr float FOG_PER_METER = 0.0025f;
 // The sculpted land has land around it that is only looked at (ADR-040): the capital stands two kilometers
 // from the hub and has to show, so the fog is thin, about a fifth at 500 meters and two thirds at the capital.
@@ -336,6 +344,7 @@ enum class RunEnd : std::uint8_t
   }
   Neuron::GraphicsDevice graphics(window.Handle(), window.WidthPixels(), window.HeightPixels());
   Neuron::FlatPipeline pipeline(graphics);
+  const Neuron::SkyPipeline sky(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
   const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.LooseCover()));
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
@@ -416,14 +425,19 @@ enum class RunEnd : std::uint8_t
   client.Attach(link);
 
   Neuron::FlatPipeline::FrameDesc frame;
-  XMStoreFloat3(&frame.towardSun, XMVector3Normalize(XMVectorSet(0.45f, 0.8f, -0.4f, 0.0f)));
+  XMStoreFloat3(&frame.towardSun, XMVector3Normalize(TOWARD_SUN));
   frame.sunColor = SUN_COLOR;
   frame.skyColor = SKY_LIGHT_COLOR;
   frame.groundColor = GROUND_LIGHT_COLOR;
-  frame.fogColor = SKY_COLOR;
+  frame.fogColor = HORIZON_COLOR;
   frame.fogPerMeter = sculpted ? LANDSCAPE_FOG_PER_METER : FOG_PER_METER;
   // And it closes at the end of sight, so that the sea goes into the sky and has no edge.
   frame.fogEndMeters = sculpted ? Neuron::Camera{}.farMeters : 0.0f;
+  const Neuron::SkyPipeline::SkyDesc skyDesc{.horizonColor = HORIZON_COLOR,
+                                             .zenithColor = ZENITH_COLOR,
+                                             .cloudLitColor = CLOUD_LIT_COLOR,
+                                             .cloudShadeColor = CLOUD_SHADE_COLOR,
+                                             .towardSun = frame.towardSun};
 
   window.SetMouseGrab(true);
   PlayerControls controls;
@@ -637,11 +651,12 @@ enum class RunEnd : std::uint8_t
     camera.pitchRadians = view.pitchRadians;
 
     graphics.Resize(window.WidthPixels(), window.HeightPixels());
-    XMStoreFloat4x4(&frame.viewProjection, Neuron::ViewProjection(camera, static_cast<float>(graphics.WidthPixels()) /
-                                                                            static_cast<float>(graphics.HeightPixels())));
+    const float aspect = static_cast<float>(graphics.WidthPixels()) / static_cast<float>(graphics.HeightPixels());
+    XMStoreFloat4x4(&frame.viewProjection, Neuron::ViewProjection(camera, aspect));
     frame.cameraPositionMeters = camera.positionMeters;
 
-    ID3D12GraphicsCommandList* const commandList = graphics.BeginFrame({.red = SKY_COLOR.x, .green = SKY_COLOR.y, .blue = SKY_COLOR.z});
+    ID3D12GraphicsCommandList* const commandList =
+      graphics.BeginFrame({.red = HORIZON_COLOR.x, .green = HORIZON_COLOR.y, .blue = HORIZON_COLOR.z});
     pipeline.Begin(commandList, graphics.FrameIndex(), frame);
     pipeline.Draw(commandList, ground, IDENTITY);
     pipeline.Draw(commandList, cover, IDENTITY);
@@ -695,6 +710,8 @@ enum class RunEnd : std::uint8_t
         }
       }
     }
+    // Behind everything solid, and under the lights of the fight.
+    sky.Draw(commandList, camera, aspect, skyDesc);
     if (client.IsPlaying())
     {
       // The lights of the fight go over everything solid and under the HUD.
