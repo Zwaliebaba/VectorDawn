@@ -8,7 +8,7 @@ It uses the same statuses as the [design foundation](00-foundation.md): **Decide
 
 **The arena is already the PvE step.** *Decided, in the foundation.* It has generated orders, five enemy types and a landscape half a kilometer across. It is also for up to eight players, with four weapon families, seven modules, skills, and tests that need six people. That is too much to build before learning whether the core of it works.
 
-So the arena is split in two. **The outing** comes first and is solo. **The rest of the arena** follows and keeps every decision and every test it has now. Nothing is dropped and the order of the foundation's steps does not change.
+So the arena is split in two. *Decided.* **The outing** comes first and is solo. **The rest of the arena** follows and keeps every decision and every test it has now. Nothing is dropped and the order of the foundation's steps does not change.
 
 **The outing starts when the MVP passes.** The MVP has not been play tested yet. If the gunfight is not fun, orders and landscape will not save it, and this document waits. The strength of the orders takes its numbers from that test, and is marked **MVP** in section 4.
 
@@ -225,9 +225,8 @@ One person's judgment is weak evidence, and the developer is the worst judge of 
 
 ## 11. Open questions
 
-1. **Splitting the arena.** The recommendation is the solo outing first and the rest of the arena after it.
-2. **How the landscape is made.** The recommendation is composed in code.
-3. **What brings the player back.** The recommendation is pay at the hub, pressing on, and money for modules, with XP and skills left out.
-4. **Who models the runner,** and when. It is not needed until step 1 passes.
+1. **How the landscape is made.** The recommendation is composed in code.
+2. **What brings the player back.** The recommendation is pay at the hub, pressing on, and money for modules, with XP and skills left out.
+3. **Who models the runner,** and when. It is not needed until step 1 passes.
 
 These are engineering decisions, recorded as ADRs when they are built: how a kind of enemy is described, the path search, text, and the terrain recipe, which extends or replaces ADR-008.
