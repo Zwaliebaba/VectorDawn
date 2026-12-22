@@ -37,4 +37,8 @@ private:
 /// that glows becomes a light of its own. A piece without a model is drawn as the blocks that stop a shot.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<const SitePlacement> _pieces);
 
+/// The land that is only looked at (ADR-040): `FarLand.cmo` of `_directory`, at the origin of the world
+/// without a turn, as the same kind of triangles. Empty when the file is not there or is refused.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeFarLandVertices(const std::filesystem::path& _directory);
+
 } // namespace Game

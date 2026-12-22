@@ -312,7 +312,7 @@ The player only sees it in enemy hands, at 40 to 120 m, so its outline has to sa
 
 **`FarLand` is one model of rock, sea and capital,** up to 22,000 triangles. Rock goes out to 2.7 km and sea to 6 km. The facets grow with the distance, from 20 to 82 m. It shares every vertex of the ground's edge, so there is no gap, and it has to be built again when the edge of the ground is changed. It is written by build_landscape.py and not modeled. Its Glow is the capital's and belongs to the Canon.
 
-**The game draws it at the origin of the world, without a turn,** by the same path as a building. It needs three things that the engine does not have yet: a far plane at 7 km, reversed depth so that distant faces do not flicker, and fog that ends in the color of the sky at the horizon.
+**The game draws it at the origin of the world, without a turn,** by the same path as a building. It needed three things of the engine, which it has since [ADR-040](../ADR/ADR-040-the-far-land.md): a far plane at 7 km, reversed depth so that distant faces do not flicker, and fog that ends in the color of the sky at the horizon.
 
 ### Capital — 360 m high, up to 6,000 triangles
 

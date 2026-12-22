@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "Arena.h"
 #include "SiteMesh.h"
 #include "TestRig.h"
 
@@ -7,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -168,6 +170,49 @@ public:
     const Game::SitePlacement pieces[] = {{.kind = Game::SitePieceKind::LightTower}, {.kind = Game::SitePieceKind::Case}};
     // Three blocks of six faces, two triangles a face; the case stops nothing and shows nothing.
     Assert::IsTrue(Game::MakeSiteVertices(none, pieces).size() == std::size_t{3} * 36);
+  }
+
+  TEST_METHOD(TheFarLandIsReadAndLeavesTheGroundFree)
+  {
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(FindGameAssetRoot()));
+    Assert::IsTrue(vertices.size() >= std::size_t{3} * 10000);
+    Assert::AreEqual(std::size_t{0}, vertices.size() % 3);
+    for (const Neuron::MeshVertex& vertex : vertices)
+    {
+      // Around the 512 meters that are walked on and not over them, and out to the sea's end at six kilometers.
+      const float fromMiddleMeters = std::max(std::abs(vertex.position.x), std::abs(vertex.position.z));
+      Assert::IsTrue(fromMiddleMeters >= 256.0f - 0.01f);
+      Assert::IsTrue(fromMiddleMeters <= 6000.0f + 0.01f);
+    }
+  }
+
+  TEST_METHOD(TheFarLandMeetsTheEdgeOfTheGround)
+  {
+    // It is built to the ground's edge and has to be built again when the edge is changed: a gap here
+    // is a far land older than the ground.
+    const std::optional<Game::Arena> land = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(FindGameAssetRoot()));
+    if (!land.has_value())
+    {
+      Assert::Fail(L"The landscape is not deployed.");
+      return;
+    }
+    std::size_t onTheEdge = 0;
+    for (const Neuron::MeshVertex& vertex : Game::MakeFarLandVertices(Game::FindSiteModelDirectory(FindGameAssetRoot())))
+    {
+      if (std::max(std::abs(vertex.position.x), std::abs(vertex.position.z)) <= 256.0f + 0.01f)
+      {
+        ++onTheEdge;
+        Assert::AreEqual(land->Ground().HeightMeters(vertex.position.x, vertex.position.z), vertex.position.y, 0.02f);
+      }
+    }
+    // Every grid step of all four sides, at the least.
+    Assert::IsTrue(onTheEdge >= std::size_t{4} * 256);
+  }
+
+  TEST_METHOD(WithoutItsFileThereIsNoFarLand)
+  {
+    Assert::IsTrue(Game::MakeFarLandVertices({}).empty());
+    Assert::IsTrue(Game::MakeFarLandVertices(FindGameAssetRoot() / L"Assets" / L"Models").empty());
   }
 };
 

@@ -36,7 +36,10 @@ void MoveFreeCamera(Camera& _camera, const FreeCameraInput& _input, float _secon
 XMMATRIX XM_CALLCONV ViewProjection(const Camera& _camera, float _aspect) noexcept
 {
   const XMMATRIX view = XMMatrixLookToLH(XMLoadFloat3(&_camera.positionMeters), Forward(_camera), g_XMIdentityR1);
-  const XMMATRIX projection = XMMatrixPerspectiveFovLH(_camera.verticalFovRadians, _aspect, _camera.nearMeters, _camera.farMeters);
+  // The two planes change places, and that is all of reversed depth on this side: the near plane lands on
+  // one and the far plane on zero. A float has most of its steps near zero, and a projection spends most of
+  // the depth range near the camera; turned around, the two even out (ADR-040).
+  const XMMATRIX projection = XMMatrixPerspectiveFovLH(_camera.verticalFovRadians, _aspect, _camera.farMeters, _camera.nearMeters);
   return XMMatrixMultiply(view, projection);
 }
 

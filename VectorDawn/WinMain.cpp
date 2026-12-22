@@ -68,8 +68,9 @@ constexpr XMFLOAT3 SUN_COLOR{1.0f, 0.93f, 0.8f};
 constexpr XMFLOAT3 SKY_LIGHT_COLOR{0.2f, 0.27f, 0.36f};
 constexpr XMFLOAT3 GROUND_LIGHT_COLOR{0.1f, 0.09f, 0.08f};
 constexpr float FOG_PER_METER = 0.0025f;
-// The sculpted land is twice as wide, and its towers have to show from the hub: about half fog at 500 meters.
-constexpr float LANDSCAPE_FOG_PER_METER = 0.0012f;
+// The sculpted land has land around it that is only looked at (ADR-040): the capital stands two kilometers
+// from the hub and has to show, so the fog is thin, about a fifth at 500 meters and two thirds at the capital.
+constexpr float LANDSCAPE_FOG_PER_METER = 0.0005f;
 
 // A count of the mouse turns the view by this much. A setting, the day there are settings.
 constexpr float LOOK_RADIANS_PER_COUNT = 0.0022f;
@@ -322,6 +323,9 @@ enum class RunEnd : std::uint8_t
   // blocks that stop a shot, so the fight is never against something unseen.
   const Neuron::Mesh site(
     graphics, Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces()));
+  // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
+  const Neuron::Mesh farLand(graphics, sculpted ? Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()))
+                                                : std::vector<Neuron::MeshVertex>{});
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -398,6 +402,8 @@ enum class RunEnd : std::uint8_t
   frame.groundColor = GROUND_LIGHT_COLOR;
   frame.fogColor = SKY_COLOR;
   frame.fogPerMeter = sculpted ? LANDSCAPE_FOG_PER_METER : FOG_PER_METER;
+  // And it closes at the end of sight, so that the sea goes into the sky and has no edge.
+  frame.fogEndMeters = sculpted ? Neuron::Camera{}.farMeters : 0.0f;
 
   window.SetMouseGrab(true);
   PlayerControls controls;
@@ -614,6 +620,7 @@ enum class RunEnd : std::uint8_t
     pipeline.Draw(commandList, ground, IDENTITY);
     pipeline.Draw(commandList, cover, IDENTITY);
     pipeline.Draw(commandList, site, IDENTITY);
+    pipeline.Draw(commandList, farLand, IDENTITY);
     if (client.IsPlaying())
     {
       // Everyone to draw: the others as the client shows them, and the player's own soldier as predicted.

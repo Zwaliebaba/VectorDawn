@@ -34,7 +34,7 @@ struct FrameConstants
   XMFLOAT3 groundColor;
   float unused3;
   XMFLOAT3 fogColor;
-  float unused4;
+  float fogEndMeters;
 };
 
 // A constant buffer view covers a multiple of 256 bytes.
@@ -136,7 +136,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
                         .ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF},
     .DepthStencilState = {.DepthEnable = TRUE,
                           .DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL,
-                          .DepthFunc = D3D12_COMPARISON_FUNC_LESS,
+                          .DepthFunc = D3D12_COMPARISON_FUNC_GREATER, // reversed depth: nearer is more
                           .StencilEnable = FALSE,
                           .StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK,
                           .StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK,
@@ -213,7 +213,7 @@ void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32
                                  .groundColor = _frame.groundColor,
                                  .unused3 = 0.0f,
                                  .fogColor = _frame.fogColor,
-                                 .unused4 = 0.0f};
+                                 .fogEndMeters = _frame.fogEndMeters};
   m_frameSlot = _frameIndex % GraphicsDevice::FRAME_COUNT;
   m_drawsThisFrame = 0;
   const std::uint64_t slotBytes = FRAME_CONSTANTS_BYTES * m_frameSlot;

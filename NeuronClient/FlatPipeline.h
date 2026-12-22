@@ -27,6 +27,9 @@ public:
     DirectX::XMFLOAT3 groundColor{}; // and from below
     DirectX::XMFLOAT3 fogColor{};
     float fogPerMeter = 0.0f; // zero is no fog
+    // From half this distance the fog thickens until, at it, nothing is left but the fog's color: what
+    // stands at the end of sight goes into the sky and has no edge. Zero is no end.
+    float fogEndMeters = 0.0f;
   };
 
   explicit FlatPipeline(GraphicsDevice& _graphics);

@@ -17,7 +17,7 @@ struct ClipPoint
 {
   float x;     // -1 at the left edge of the picture, 1 at the right
   float y;     // -1 at the bottom, 1 at the top
-  float depth; // 0 at the near plane, 1 at the far one
+  float depth; // 1 at the near plane, 0 at the far one: depth is reversed (ADR-040)
   float w;     // positive in front of the camera
 };
 
@@ -79,13 +79,42 @@ public:
     Assert::IsTrue(Project(camera, XMVectorAdd(ahead, g_XMIdentityR1)).y > 0.0f);
   }
 
-  TEST_METHOD(DepthGrowsWithDistance)
+  TEST_METHOD(DepthFallsFromOneAtTheNearPlaneToZeroAtTheFar)
   {
     const Neuron::Camera camera;
+    Assert::AreEqual(1.0f, Project(camera, XMVectorSet(0.0f, 0.0f, camera.nearMeters, 0.0f)).depth, 1.0e-4f);
+    Assert::AreEqual(0.0f, Project(camera, XMVectorSet(0.0f, 0.0f, camera.farMeters, 0.0f)).depth, 1.0e-6f);
     const ClipPoint close = Project(camera, XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f));
     const ClipPoint distant = Project(camera, XMVectorSet(0.0f, 0.0f, 200.0f, 0.0f));
-    Assert::IsTrue(close.depth < distant.depth);
+    Assert::IsTrue(close.depth > distant.depth);
     Assert::IsTrue(Project(camera, XMVectorSet(0.0f, 0.0f, -5.0f, 0.0f)).w < 0.0f); // behind the camera
+  }
+
+  TEST_METHOD(TheFarLandIsInsideTheFarPlane)
+  {
+    // The sea of the far land ends six kilometers from the middle of the world (ADR-040).
+    const Neuron::Camera camera;
+    Assert::IsTrue(camera.farMeters >= 7000.0f);
+  }
+
+  TEST_METHOD(DepthTellsSurfacesApartFromArmsLengthToTheHorizon)
+  {
+    // With the far plane seven kilometers out, two faces this far apart at this distance still get
+    // depths a float tells apart, and by a wide margin: a thousand of its steps or more. The old way
+    // round, a centimeter at fifty meters was under a step.
+    struct Pair
+    {
+      float atMeters;
+      float apartMeters;
+    };
+    const Neuron::Camera camera;
+    for (const Pair& pair : {Pair{1.0f, 0.01f}, Pair{50.0f, 0.01f}, Pair{500.0f, 0.1f}, Pair{2000.0f, 1.0f}, Pair{6000.0f, 5.0f}})
+    {
+      const float nearer = Project(camera, XMVectorSet(0.0f, 0.0f, pair.atMeters, 0.0f)).depth;
+      const float farther = Project(camera, XMVectorSet(0.0f, 0.0f, pair.atMeters + pair.apartMeters, 0.0f)).depth;
+      const float step = std::nextafter(nearer, 0.0f) - nearer;
+      Assert::IsTrue((farther - nearer) / step > 1000.0f);
+    }
   }
 
   TEST_METHOD(AFreeCameraFliesWhereItLooks)
