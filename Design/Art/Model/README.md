@@ -12,7 +12,7 @@
 | `runner.cmo` | The runner, a failed print of the soldier: 1 skinned mesh, 5928 vertices, 3124 triangles, 4 materials, 18 bones, 5 clips. See [the runner](#the-runner) |
 | `runner_preview.png` | The same views of the runner, by `tools/runner.py` |
 | `preview.png` | Studio views rendered directly from the CMOs with `tools/preview.py` |
-| `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`, `runner.py` for the runner and `citizens.py` for [the citizens](../Citizen/README.md)) and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
+| `tools/` | Python: `runner.py` makes the runner, `citizens.py` [the citizens](../Citizen/README.md), both from `rig.py` and `cmo_io.py`; `render.py` and `preview.py` draw the previews; and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
 
 ## Conventions
 
@@ -221,20 +221,18 @@ wstr = uint32 count of UTF-16LE code units including the terminating zero, then 
 - The model is a hand-built approximation of one front view. The back, the backpack and the rifle details are invented.
 - The rifle uses an open stock, a separate support grip and a faceted barrel. Its attachment frame and muzzle position are unchanged.
 
-## Regenerating
+## Previews and checks
 
 ```
 cd tools
-python3 build.py ..            # regenerates the rifles (needs numpy)
 python3 preview.py ..          # regenerates ../preview.png (needs numpy and Pillow)
 g++ -std=c++17 -O2 test_reader.cpp -o test_reader && ./test_reader ..
 g++ -std=c++17 -O2 CheckSoldierPose.cpp -o check_pose && ./check_pose ..
 ```
 
-Proportions, colours, bone positions and the pose functions are all in `rig.py`.
-
-`soldier.cmo` is no longer what `rig.py` makes: its mesh and the stance in Idle and HitReaction were revised in the file on 2026-12-22.
-`build.py` therefore leaves it alone. `build.py <directory> --soldier` writes the old soldier, with the old stance.
+The soldier and the rifles have no generator any more. Their `.cmo` files are the originals: change those. The script that first
+made them, `build.py`, was removed on 2026-12-22, because it made an older soldier than the one here. `rig.py` stays for the runner
+and the citizens, which take their skeleton and shapes from it. It still holds the old soldier's shapes and poses.
 
 ## The runner
 
