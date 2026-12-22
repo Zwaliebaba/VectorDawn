@@ -221,6 +221,8 @@ The large building on the left of the concept, and the place where the player is
 
 The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Lamp panel at the back that ends below 4 m, and a Glow frame 15 cm wide. Above it is the emblem in a frame of 5.6 by 6 m: the stepped lozenge of the concept, as drawn in [`Emblem.svg`](Style/Emblem.svg), 3.2 m wide and 4.4 m high, in Glow. Never a plain cross. Glow lines 10 cm wide follow the leaning edges. A larger emblem would take the hall over the 5% of light that a landmark may have.
 
+On the base stand a pair of towers beside the emblem, each with two slits of Glow in one frame, a shoulder between the buttresses of each side, and a stack on each back corner. They stop no shots either, and end below 10.5 m. The base and the crown have bands of Glow panes, the roof corners a block of Glow, and a rib of Glow runs up between two fins from the emblem past the roofs, on the front and the back.
+
 ### Workshop — 20 x 8 x 5 m, up to 4,000 triangles
 The low hall on the right of the concept. Four bays with amber inside along the front, each with a band of four Lamp panes above it that ends below 4 m, and a pair of buttresses beside it that stay inside the solid size, their tops cut at 45 degrees. A Glow line 10 cm high under the roof edge, and two chimneys to 9 m with an amber rim. Vertical to 2.5 m, then leaning in to 19 x 7 m. It is a work building, with more amber than Glow. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
 
