@@ -33,6 +33,26 @@ std::uint32_t WaveDirector::SoldiersIn(std::uint32_t _wave) const noexcept
   return static_cast<std::uint32_t>(std::min<std::uint64_t>(grown, m_tuning.mostSoldiers));
 }
 
+std::uint32_t WaveDirector::RunnersIn(std::uint32_t _wave) const noexcept
+{
+  if (_wave == 0 || !m_tuning.mixesRunners)
+  {
+    return 0;
+  }
+  const std::uint64_t timesGrown = _wave / std::max<std::uint32_t>(m_tuning.wavesOfEachSize, 1);
+  const std::uint64_t grown = m_tuning.firstWaveRunners + timesGrown * m_tuning.runnersAddedPerWave;
+  return static_cast<std::uint32_t>(std::min<std::uint64_t>(grown, m_tuning.mostRunners));
+}
+
+void WaveDirector::SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept
+{
+  m_tuning.runner = _tuning;
+  for (RunnerAi& mind : m_runnerMinds)
+  {
+    mind.Retune(_tuning);
+  }
+}
+
 void WaveDirector::SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
 {
   m_tuning.soldier = _tuning;
@@ -52,6 +72,12 @@ void WaveDirector::Step(Simulation& _simulation)
   {
     const Soldier* soldier = _simulation.Find(m_soldiers[index]);
     m_standing += soldier != nullptr && IsAlive(soldier->vitals) ? 1U : 0U;
+  }
+  // A runner that stands is of this wave: the last wave did not end before every one of its own had fallen.
+  for (const SoldierId id : m_runners)
+  {
+    const Soldier* runner = _simulation.Find(id);
+    m_standing += runner != nullptr && IsAlive(runner->vitals) ? 1U : 0U;
   }
 
   if (m_standing == 0)
@@ -81,6 +107,16 @@ void WaveDirector::Step(Simulation& _simulation)
       _simulation.Command(soldier->id, m_minds[index].Think(_simulation.World(), *soldier, player, m_random));
     }
   }
+  // The design has misprints go for everyone. Here they go for the player alone: a soldier of the waves
+  // knows no enemy but the player, and would be struck from behind without turning round.
+  for (std::size_t index = 0; index < m_runners.size(); ++index)
+  {
+    const Soldier* runner = _simulation.Find(m_runners[index]);
+    if (runner != nullptr && IsAlive(runner->vitals))
+    {
+      _simulation.Command(runner->id, m_runnerMinds[index].Think(*runner, player, m_random));
+    }
+  }
 }
 
 void WaveDirector::StepPlayer(Simulation& _simulation)
@@ -107,12 +143,13 @@ void WaveDirector::StartWave(Simulation& _simulation)
 {
   ++m_wave;
   m_quietTicks = 0;
-  m_standing = SoldiersIn(m_wave);
+  const std::uint32_t soldiers = SoldiersIn(m_wave);
+  m_standing = soldiers + RunnersIn(m_wave);
 
   const Soldier* player = _simulation.Find(m_player);
   const XMVECTOR center = player != nullptr ? XMLoadFloat3(&player->motion.feet) : XMVectorZero();
 
-  for (std::size_t index = 0; index < m_standing; ++index)
+  for (std::size_t index = 0; index < soldiers; ++index)
   {
     if (index < m_soldiers.size())
     {
@@ -129,6 +166,39 @@ void WaveDirector::StartWave(Simulation& _simulation)
     m_minds.emplace_back(m_tuning.soldier);
     // Every other soldier goes around cover the other way.
     m_minds.back().SetFlank(m_minds.size() % 2 == 0 ? -1.0f : 1.0f);
+  }
+  SendPack(_simulation);
+}
+
+void WaveDirector::SendPack(Simulation& _simulation)
+{
+  const std::uint32_t runners = RunnersIn(m_wave);
+  if (runners == 0)
+  {
+    return;
+  }
+  const Soldier* player = _simulation.Find(m_player);
+  const XMVECTOR center = player != nullptr ? XMLoadFloat3(&player->motion.feet) : XMVectorZero();
+
+  // The pack comes from one side, anywhere around the player, in a row across the way it will run.
+  const float bearingRadians = m_random.Unit() * XM_2PI;
+  const XMVECTOR outward = FacingOf(bearingRadians);
+  const XMVECTOR middle = XMVectorAdd(center, XMVectorScale(outward, m_tuning.packArrivesMeters));
+  for (std::uint32_t index = 0; index < runners; ++index)
+  {
+    const float alongRow = (static_cast<float>(index) - static_cast<float>(runners - 1) * 0.5f) * m_tuning.packSpacingMeters;
+    const XMVECTOR place = XMVectorAdd(middle, XMVectorScale(AcrossOf(outward), alongRow));
+    if (index < m_runners.size())
+    {
+      _simulation.Place(m_runners[index], XMVectorGetX(place), XMVectorGetZ(place));
+      m_runnerMinds[index].Reset();
+    }
+    else
+    {
+      m_runners.push_back(_simulation.Spawn(XMVectorGetX(place), XMVectorGetZ(place), bearingRadians + XM_PI, BodyKind::Runner));
+      m_runnerMinds.emplace_back(m_tuning.runner);
+    }
+    _simulation.Restore(m_runners[index], m_tuning.runner.strength);
   }
 }
 

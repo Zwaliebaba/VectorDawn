@@ -81,6 +81,8 @@
     <ClInclude Include="GameServer.h" />
     <ClInclude Include="ServerHost.h" />
     <ClInclude Include="Random.h" />
+    <ClInclude Include="RunnerAi.h" />
+    <ClInclude Include="RunnerMotion.h" />
     <ClInclude Include="Simulation.h" />
     <ClInclude Include="StepRecord.h" />
     <ClInclude Include="SoldierAi.h" />
@@ -92,6 +94,8 @@
     </ClCompile>
     <ClCompile Include="GameServer.cpp" />
     <ClCompile Include="ServerHost.cpp" />
+    <ClCompile Include="RunnerAi.cpp" />
+    <ClCompile Include="RunnerMotion.cpp" />
     <ClCompile Include="Simulation.cpp" />
     <ClCompile Include="StepRecord.cpp" />
     <ClCompile Include="SoldierAi.cpp" />

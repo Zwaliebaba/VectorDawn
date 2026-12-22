@@ -41,6 +41,13 @@ inline constexpr float DASH_METERS_PER_SECOND = 22.5f;
 inline constexpr float DASH_ENERGY_POINTS = 40.0f;
 inline constexpr float ENERGY_REFILL_POINTS_PER_SECOND = 10.0f;
 
+// The runner, the first of the misprints (Design/04-first-outing.md, section 3): plating and no shield,
+// faster than a sprint, and one box as wide as it is long, so that it needs no turning to be hit fairly.
+inline constexpr float RUNNER_PLATING_POINTS = 60.0f;
+inline constexpr float RUNNER_METERS_PER_SECOND = 8.5f;
+inline constexpr float RUNNER_HALF_WIDTH_METERS = 0.6f;
+inline constexpr float RUNNER_HEIGHT_METERS = 0.9f;
+
 // How far back the server will look for where a target was when an instant shot was fired at it: 400 milliseconds.
 // A shooter whose picture of the fight is older than this is shooting at the nearest moment the server still has.
 inline constexpr std::uint32_t MAX_REWIND_TICKS = 12;

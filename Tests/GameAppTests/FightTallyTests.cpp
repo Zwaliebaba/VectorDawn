@@ -71,6 +71,22 @@ public:
     Assert::IsTrue(tally.playerBoltShots == 2U && tally.playerBoltHits == 1U);
   }
 
+  TEST_METHOD(ARunnersBlowsAreCountedApartFromTheSoldiersShots)
+  {
+    std::vector<Game::CombatEvent> events{
+      EventOf(Game::CombatEventKind::Fired, FOE, FOE), EventOf(Game::CombatEventKind::Fired, OTHER_FOE, OTHER_FOE),
+      EventOf(Game::CombatEventKind::Fired, OTHER_FOE, OTHER_FOE), EventOf(Game::CombatEventKind::Hit, OTHER_FOE, PLAYER),
+      EventOf(Game::CombatEventKind::Hit, FOE, PLAYER)};
+    // The other foe is a runner: two blows, one of which landed.
+    events[1].weapon = Game::WeaponKind::Strike;
+    events[2].weapon = Game::WeaponKind::Strike;
+    events[3].weapon = Game::WeaponKind::Strike;
+    Game::FightTally tally;
+    tally.Count(events, PLAYER);
+    Assert::IsTrue(tally.enemyShots == 1U && tally.enemyHits == 1U);
+    Assert::IsTrue(tally.enemyBlows == 2U && tally.enemyBlowsLanded == 1U);
+  }
+
   TEST_METHOD(ASoldierHitByAnotherSoldierIsNobodysHit)
   {
     // Friendly fire among the soldiers says nothing of how they shoot at the player.

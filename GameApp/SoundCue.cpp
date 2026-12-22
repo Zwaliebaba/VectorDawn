@@ -37,6 +37,10 @@ void AddCuesOf(const CombatEvent& _event, SoldierId _own, std::vector<SoundCue>&
   {
   case CombatEventKind::Fired:
   {
+    if (_event.weapon == WeaponKind::Strike)
+    {
+      return; // a blow has no report: the one that lands is heard as the hit it is
+    }
     const CombatSound shot = _event.weapon == WeaponKind::PulseRifle ? CombatSound::PulseRifleShot : CombatSound::AutorifleShot;
     _outCues.push_back(byOwn ? FlatCue(shot, OWN_SHOT_VOLUME)
                              : PlacedCue(shot, _event.position, OTHER_SHOT_VOLUME, SHOT_FALLOFF, SHOT_PRIORITY));

@@ -57,6 +57,18 @@ public:
     Assert::IsTrue(cues[1].sound == Game::CombatSound::AutorifleShot);
   }
 
+  TEST_METHOD(ARunnersBlowHasNoShotAndIsHeardWhenItLands)
+  {
+    Game::CombatEvent blow = EventOf(Game::CombatEventKind::Fired, FOE, FOE, {0.0f, 0.0f, 1.0f});
+    blow.weapon = Game::WeaponKind::Strike;
+    Assert::IsTrue(CuesOf({blow}).empty());
+    Game::CombatEvent landed = EventOf(Game::CombatEventKind::Hit, FOE, PLAYER);
+    landed.weapon = Game::WeaponKind::Strike;
+    const std::vector<Game::SoundCue> cues = CuesOf({blow, landed});
+    Assert::AreEqual(std::size_t{1}, cues.size());
+    Assert::IsTrue(cues[0].sound == Game::CombatSound::Hit && !cues[0].placed);
+  }
+
   TEST_METHOD(ThePlayersOwnShotIsFlatWhereverItWasFired)
   {
     const std::vector<Game::SoundCue> cues = CuesOf({EventOf(Game::CombatEventKind::Fired, PLAYER, PLAYER, {30.0f, 0.0f, 0.0f})});

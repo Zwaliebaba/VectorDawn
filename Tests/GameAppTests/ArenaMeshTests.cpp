@@ -98,6 +98,16 @@ public:
     }
     // Two triangles to each of six faces: the directions cancel.
     Assert::AreEqual(0.0f, XMVectorGetX(XMVector3Length(facingSum)), 1.0e-4f);
+
+    // The same box in a color of the caller's choosing, for a body that has no model yet.
+    const std::uint32_t pale = Neuron::PackColor(200, 204, 210);
+    const std::vector<Neuron::MeshVertex> painted = Game::MakeBoxVertices({&box, 1}, pale);
+    Assert::IsTrue(painted.size() == 36);
+    for (std::size_t index = 0; index < painted.size(); ++index)
+    {
+      Assert::IsTrue(painted[index].colorSrgb == pale);
+      Assert::AreEqual(vertices[index].position.y, painted[index].position.y, 0.0f);
+    }
   }
 };
 

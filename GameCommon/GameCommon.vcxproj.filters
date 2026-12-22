@@ -54,6 +54,9 @@
     <ClInclude Include="SoldierShape.h">
       <Filter>Combat</Filter>
     </ClInclude>
+    <ClInclude Include="BodyKind.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
     <ClInclude Include="Weapon.h">
       <Filter>Combat</Filter>
     </ClInclude>

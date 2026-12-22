@@ -42,8 +42,10 @@ Game::SnapshotMessage FullSnapshot()
                                .pitchRadians = -0.5f,
                                .shieldPoints = 0.2f,
                                .platingPoints = 110.0f,
-                               .weapon = Game::WeaponKind::Autorifle,
-                               .dashing = index % 2 == 0});
+                               .weapon = index % 3 == 0 ? Game::WeaponKind::Strike : Game::WeaponKind::Autorifle,
+                               .dashing = index % 2 == 0,
+                               .kind = index % 3 == 0 ? Game::BodyKind::Runner : Game::BodyKind::Soldier,
+                               .windUp = static_cast<float>(index % 5) * 0.25f});
   }
   return snapshot;
 }
@@ -192,6 +194,11 @@ public:
     std::vector<std::byte> unknownWeapon = bytes;
     unknownWeapon[unknownWeapon.size() - 10] = std::byte{9}; // the weapon of the last frame, before its view time and aim
     Assert::IsFalse(Game::Decode(unknownWeapon, received));
+    // A runner's blow is a weapon the server tells of and no player may ask for.
+    unknownWeapon[unknownWeapon.size() - 10] = static_cast<std::byte>(Game::WeaponKind::Strike);
+    Assert::IsFalse(Game::Decode(unknownWeapon, received));
+    unknownWeapon[unknownWeapon.size() - 10] = static_cast<std::byte>(Game::WeaponKind::Autorifle);
+    Assert::IsTrue(Game::Decode(unknownWeapon, received));
   }
 
   TEST_METHOD(AFullSnapshotFitsADatagramAndRoundTrips)
@@ -225,8 +232,21 @@ public:
     Assert::AreEqual(-0.5f, view.pitchRadians, 1.0e-4f);
     Assert::AreEqual(1.0f, view.shieldPoints, 0.0f); // 0.2 rounds up: not broken yet
     Assert::AreEqual(110.0f, view.platingPoints, 0.0f);
-    Assert::IsTrue(view.weapon == Game::WeaponKind::Autorifle && !view.dashing);
+    // The third is a runner halfway into a blow, and the fourth a soldier.
+    Assert::IsTrue(view.weapon == Game::WeaponKind::Strike && !view.dashing);
+    Assert::IsTrue(view.kind == Game::BodyKind::Runner);
+    Assert::AreEqual(0.75f, view.windUp, 0.0f);
     Assert::IsTrue(received.others[4].dashing);
+    Assert::IsTrue(received.others[4].kind == Game::BodyKind::Soldier && received.others[4].weapon == Game::WeaponKind::Autorifle);
+    Assert::AreEqual(0.0f, received.others[5].windUp, 0.0f);
+
+    // A kind or a weapon that does not exist is refused. The byte that holds both is the last but one of a view.
+    std::vector<std::byte> unknownKind = bytes;
+    unknownKind[unknownKind.size() - 2] = std::byte{0x20};
+    Assert::IsFalse(Game::Decode(unknownKind, received));
+    std::vector<std::byte> unknownWeapon = bytes;
+    unknownWeapon[unknownWeapon.size() - 2] = std::byte{0x03};
+    Assert::IsFalse(Game::Decode(unknownWeapon, received));
 
     Assert::IsTrue(EveryCutIsRefused<Game::SnapshotMessage>(bytes));
   }
@@ -259,7 +279,7 @@ public:
     sent.events.push_back({.kind = Game::CombatEventKind::Killed,
                            .source = 1,
                            .target = 2,
-                           .weapon = Game::WeaponKind::Autorifle,
+                           .weapon = Game::WeaponKind::Strike,
                            .position = {4.0f, 5.0f, 6.0f},
                            .direction = {1.0f, 0.0f, 0.0f},
                            .toHead = true});
@@ -270,6 +290,7 @@ public:
     Assert::IsTrue(received.serverTick == 55U);
     Assert::AreEqual(2, static_cast<int>(received.events.size()));
     Assert::IsTrue(received.events[1].kind == Game::CombatEventKind::Killed && received.events[1].toHead);
+    Assert::IsTrue(received.events[1].weapon == Game::WeaponKind::Strike);
     Assert::AreEqual(2, static_cast<int>(received.events[1].target));
     Assert::AreEqual(6.0f, received.events[1].position.z, 0.0f);
     Assert::AreEqual(1.0f, received.events[0].direction.z, 0.0f);

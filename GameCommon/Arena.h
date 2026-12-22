@@ -65,6 +65,9 @@ public:
   /// Push a character out of the boxes it cannot step onto, and keep it inside the field.
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV KeepClear(DirectX::FXMVECTOR _feet) const noexcept;
 
+  /// Keep a point inside the field, at whatever height, and do nothing about the boxes.
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV KeepInside(DirectX::FXMVECTOR _feet) const noexcept;
+
   /// The distance along a ray to the ground or to cover, if either is within `_maxMeters`.
   /// `_direction` has length one.
   [[nodiscard]] std::optional<float> XM_CALLCONV RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,

@@ -45,6 +45,18 @@
     <ClCompile Include="Simulation.cpp">
       <Filter>Simulation</Filter>
     </ClCompile>
+    <ClInclude Include="RunnerMotion.h">
+      <Filter>Simulation</Filter>
+    </ClInclude>
+    <ClCompile Include="RunnerMotion.cpp">
+      <Filter>Simulation</Filter>
+    </ClCompile>
+    <ClInclude Include="RunnerAi.h">
+      <Filter>Ai</Filter>
+    </ClInclude>
+    <ClCompile Include="RunnerAi.cpp">
+      <Filter>Ai</Filter>
+    </ClCompile>
     <ClInclude Include="Random.h">
       <Filter>Ai</Filter>
     </ClInclude>

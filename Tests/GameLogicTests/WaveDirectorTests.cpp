@@ -35,6 +35,7 @@ Game::WaveTuning WildShots()
   tuning.soldier.aimErrorRadians = 1.5f;
   tuning.ticksBetweenWaves = 90;
   tuning.wavesOfEachSize = 1;
+  tuning.mixesRunners = false;
   return tuning;
 }
 
@@ -43,6 +44,7 @@ Game::WaveTuning HardSoldiers()
 {
   Game::WaveTuning tuning;
   tuning.soldier = Game::SoldierTuningFor(4);
+  tuning.mixesRunners = false;
   return tuning;
 }
 
@@ -66,7 +68,9 @@ struct Fight
       XMStoreFloat3(&line, XMVectorSubtract(XMLoadFloat3(&mark->motion.feet), XMLoadFloat3(&Player().motion.feet)));
       command.weapon = mark->vitals.shieldPoints > 0.0f ? Game::WeaponKind::PulseRifle : Game::WeaponKind::Autorifle;
       command.move.yawRadians = std::atan2(line.x, line.z);
-      command.move.pitchRadians = std::atan2(line.y - 0.4f, std::hypot(line.x, line.z));
+      // From the chest to the middle of a soldier, or of a runner, which is lower.
+      const float dropMeters = mark->kind == Game::BodyKind::Runner ? 0.95f : 0.4f;
+      command.move.pitchRadians = std::atan2(line.y - dropMeters, std::hypot(line.x, line.z));
       command.move.buttons = Game::Button::FIRE;
     }
     simulation.Command(player, command);
@@ -93,12 +97,15 @@ struct Fight
   [[nodiscard]] const Game::Soldier* Nearest() const
   {
     const Game::Soldier* nearest = nullptr;
-    for (const Game::SoldierId id : director.Soldiers())
+    for (const std::vector<Game::SoldierId>* ids : {&director.Soldiers(), &director.Runners()})
     {
-      const Game::Soldier* soldier = simulation.Find(id);
-      if (Game::IsAlive(soldier->vitals) && (nearest == nullptr || ApartMeters(*soldier, Player()) < ApartMeters(*nearest, Player())))
+      for (const Game::SoldierId id : *ids)
       {
-        nearest = soldier;
+        const Game::Soldier* soldier = simulation.Find(id);
+        if (Game::IsAlive(soldier->vitals) && (nearest == nullptr || ApartMeters(*soldier, Player()) < ApartMeters(*nearest, Player())))
+        {
+          nearest = soldier;
+        }
       }
     }
     return nearest;
@@ -108,6 +115,16 @@ struct Fight
   {
     int alive = 0;
     for (const Game::SoldierId id : director.Soldiers())
+    {
+      alive += Game::IsAlive(simulation.Find(id)->vitals) ? 1 : 0;
+    }
+    return alive;
+  }
+
+  [[nodiscard]] int RunnersAlive() const
+  {
+    int alive = 0;
+    for (const Game::SoldierId id : director.Runners())
     {
       alive += Game::IsAlive(simulation.Find(id)->vitals) ? 1 : 0;
     }
@@ -220,6 +237,7 @@ public:
       tuning.soldier = Game::SoldierTuningFor(4);
       tuning.soldier.aimErrorRadians = 0.0f;
       tuning.mendsPlayerBetweenWaves = mends;
+      tuning.mixesRunners = false;
       Fight fight(tuning);
       Assert::IsTrue(fight.StepToNextWave(false, 100));
       // The player lets its shield be shot half away before it answers.
@@ -348,6 +366,124 @@ public:
     const Game::Soldier& here = *first.simulation.Find(first.director.Soldiers().front());
     const Game::Soldier& there = *third.simulation.Find(third.director.Soldiers().front());
     Assert::IsTrue(here.motion.feet.x != there.motion.feet.x || here.motion.feet.z != there.motion.feet.z);
+  }
+
+  TEST_METHOD(APackGrowsWithTheWavesOneWaveOutOfStepWithTheSoldiers)
+  {
+    const Game::WaveDirector byDefault(1);
+    Assert::AreEqual(0U, byDefault.RunnersIn(0));
+    const std::uint32_t packs[] = {1, 2, 2, 3, 3, 4, 4, 5, 5, 5};
+    for (std::uint32_t wave = 1; wave <= 10; ++wave)
+    {
+      Assert::AreEqual(packs[wave - 1], byDefault.RunnersIn(wave));
+      if (wave > 1 && wave < 9)
+      {
+        // Every wave is one body more than the last.
+        Assert::AreEqual(byDefault.SoldiersIn(wave - 1) + byDefault.RunnersIn(wave - 1) + 1,
+                         byDefault.SoldiersIn(wave) + byDefault.RunnersIn(wave));
+      }
+    }
+    Assert::AreEqual(5U, byDefault.RunnersIn(0xFFFFFFFFU));
+
+    Game::WaveTuning alone;
+    alone.mixesRunners = false;
+    const Game::WaveDirector soldiersAlone(1, alone);
+    Assert::AreEqual(0U, soldiersAlone.RunnersIn(4));
+  }
+
+  TEST_METHOD(APackArrivesTogetherAtADistanceInEveryWave)
+  {
+    // Runners that never get to strike, so that the test is about where they arrive.
+    Game::WaveTuning tuning = WildShots();
+    tuning.wavesOfEachSize = 2;
+    tuning.mixesRunners = true;
+    tuning.runner.runMetersPerSecond = 0.0f;
+    tuning.runner.strength = 0.5f;
+    Fight fight(tuning);
+    Assert::IsTrue(fight.StepToNextWave(false, 200));
+    Assert::AreEqual(1, fight.RunnersAlive());
+    Assert::AreEqual(2U, fight.director.Standing());
+    const Game::Soldier& first = *fight.simulation.Find(fight.director.Runners().front());
+    Assert::IsTrue(first.kind == Game::BodyKind::Runner);
+    Assert::AreEqual(45.0f, ApartMeters(first, fight.Player()), 0.01f);
+    // Plating and no shield, at the strength of its tuning.
+    Assert::AreEqual(0.0f, first.vitals.shieldPoints, 0.0f);
+    Assert::AreEqual(Game::RUNNER_PLATING_POINTS * 0.5f, first.vitals.platingPoints, 1.0e-4f);
+
+    // The wave is over when the soldier and the runner have both fallen, and not before.
+    for (int ticks = 0; ticks < 3000 && fight.RunnersAlive() + fight.Alive() > 1; ++ticks)
+    {
+      fight.Step(true);
+    }
+    fight.Step(false);
+    Assert::AreEqual(1U, fight.director.Standing());
+    Assert::AreEqual(1U, fight.director.Wave());
+    Assert::IsTrue(fight.StepToNextWave(true, 3000));
+
+    // The second wave has a pack of two: the one that fell is not where it fell, and they are side by side.
+    Assert::AreEqual(2, fight.RunnersAlive());
+    Assert::AreEqual(3U, fight.director.Standing());
+    const Game::Soldier& one = *fight.simulation.Find(fight.director.Runners()[0]);
+    const Game::Soldier& other = *fight.simulation.Find(fight.director.Runners()[1]);
+    Assert::AreEqual(tuning.packSpacingMeters, ApartMeters(one, other), 0.01f);
+    Assert::IsTrue(ApartMeters(one, fight.Player()) > 44.9f && ApartMeters(one, fight.Player()) < 45.1f);
+    Assert::IsTrue(ApartMeters(other, fight.Player()) > 44.9f && ApartMeters(other, fight.Player()) < 45.1f);
+  }
+
+  TEST_METHOD(RunnersCanBeSwitchedOffAndOnBetweenWaves)
+  {
+    Game::WaveTuning tuning = WildShots();
+    tuning.mixesRunners = true;
+    tuning.runner.runMetersPerSecond = 0.0f;
+    Fight fight(tuning);
+    Assert::IsTrue(fight.StepToNextWave(false, 200));
+    Assert::AreEqual(2, fight.RunnersAlive());
+
+    // Switched off in the middle of a wave: the pack that is here stays until it has fallen.
+    fight.director.SetMixesRunners(false);
+    fight.Step(false);
+    Assert::AreEqual(2, fight.RunnersAlive());
+    Assert::AreEqual(3U, fight.director.Standing());
+    Assert::IsTrue(fight.StepToNextWave(true, 3000));
+    Assert::AreEqual(0, fight.RunnersAlive());
+    Assert::AreEqual(2, fight.Alive());
+    Assert::AreEqual(2U, fight.director.Standing());
+
+    fight.director.SetMixesRunners(true);
+    Assert::IsTrue(fight.StepToNextWave(true, 3000));
+    Assert::AreEqual(4, fight.RunnersAlive());
+    Assert::AreEqual(3, fight.Alive());
+  }
+
+  TEST_METHOD(RunnersOfAWaveReachThePlayerAndTheirTuningCanBeChanged)
+  {
+    Game::WaveTuning tuning = WildShots();
+    tuning.mixesRunners = true;
+    tuning.runner = Game::RunnerTuningFor(4);
+    Fight fight(tuning);
+    Assert::IsTrue(fight.StepToNextWave(false, 200));
+    for (int ticks = 0; ticks < 240; ++ticks)
+    {
+      fight.Step(false);
+    }
+    // Forty-five meters in under six seconds, and blows since.
+    Assert::IsTrue(fight.Player().vitals.shieldPoints < Game::LIGHT_SHIELD_POINTS);
+    const Game::Soldier& runner = *fight.simulation.Find(fight.director.Runners().front());
+    Assert::IsTrue(ApartMeters(runner, fight.Player()) < 2.0f);
+
+    // A runner told to stand still does, from the next tick.
+    Game::RunnerAiTuning still = tuning.runner;
+    still.runMetersPerSecond = 0.0f;
+    fight.director.SetRunnerTuning(still);
+    Game::SoldierCommand away;
+    away.move.forward = 1.0f;
+    for (int ticks = 0; ticks < 60; ++ticks)
+    {
+      fight.simulation.Command(fight.player, away);
+      fight.director.Step(fight.simulation);
+      fight.simulation.Step();
+    }
+    Assert::IsTrue(ApartMeters(runner, fight.Player()) > 8.0f);
   }
 
   TEST_METHOD(SoldiersStandUpWithTheStrengthOfTheirTuning)

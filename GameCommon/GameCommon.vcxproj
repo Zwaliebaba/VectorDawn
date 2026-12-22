@@ -79,6 +79,7 @@
   <ItemGroup>
     <ClInclude Include="pch.h" />
     <ClInclude Include="Arena.h" />
+    <ClInclude Include="BodyKind.h" />
     <ClInclude Include="Box.h" />
     <ClInclude Include="GroundFile.h" />
     <ClInclude Include="Heightfield.h" />

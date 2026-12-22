@@ -51,6 +51,18 @@
     <ClCompile Include="SoldierAnimatorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="RunnerAnimatorTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="RunnerLookTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="RunnerPackTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="RunnerRigTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoldierCastTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

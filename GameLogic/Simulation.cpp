@@ -3,6 +3,7 @@
 #include "Simulation.h"
 
 #include "Box.h"
+#include "RunnerMotion.h"
 #include "SoldierShape.h"
 #include "Tuning.h"
 
@@ -18,7 +19,7 @@ namespace Game
 
 XMVECTOR XM_CALLCONV ShotOriginOf(const Soldier& _soldier) noexcept
 {
-  return ShotOriginAt(XMLoadFloat3(&_soldier.motion.feet));
+  return ShotOriginOf(_soldier.kind, XMLoadFloat3(&_soldier.motion.feet));
 }
 
 Simulation::Simulation(Arena _arena)
@@ -26,10 +27,12 @@ Simulation::Simulation(Arena _arena)
 {
 }
 
-SoldierId Simulation::Spawn(float _xMeters, float _zMeters, float _yawRadians)
+SoldierId Simulation::Spawn(float _xMeters, float _zMeters, float _yawRadians, BodyKind _kind)
 {
   Soldier soldier;
   soldier.id = m_nextId++;
+  soldier.kind = _kind;
+  soldier.vitals = VitalsOf(_kind, 1.0f);
   soldier.command.move.yawRadians = _yawRadians;
   m_soldiers.push_back(soldier);
   m_trails.emplace_back();
@@ -81,7 +84,7 @@ void Simulation::Restore(SoldierId _id, float _strength)
 {
   if (Soldier* soldier = FindMutable(_id))
   {
-    soldier->vitals = VitalsOf(_strength);
+    soldier->vitals = VitalsOf(soldier->kind, _strength);
     soldier->motion.energyPoints = LIGHT_ENERGY_POINTS;
     soldier->motion.velocity = {};
     soldier->motion.dashTicksLeft = 0;
@@ -120,7 +123,14 @@ void Simulation::Step()
     {
       continue;
     }
-    StepMotion(soldier.motion, soldier.command.move, m_arena);
+    if (soldier.kind == BodyKind::Runner)
+    {
+      StepRunnerMotion(soldier.motion, soldier.command.move, m_arena);
+    }
+    else
+    {
+      StepMotion(soldier.motion, soldier.command.move, m_arena);
+    }
     StepVitals(soldier.vitals);
   }
   for (std::size_t index = 0; index < m_soldiers.size(); ++index)
@@ -149,7 +159,7 @@ void Simulation::Step()
 }
 
 bool XM_CALLCONV Simulation::Trace(FXMVECTOR _origin, FXMVECTOR _direction, float _maxMeters, SoldierId _owner, float _ticksAgo,
-                                   Impact& _outImpact) noexcept
+                                   bool _sparesRunners, Impact& _outImpact) noexcept
 {
   const std::optional<float> world = m_arena.RayMeters(_origin, _direction, _maxMeters);
   Impact impact{.meters = world.value_or(_maxMeters)};
@@ -158,18 +168,21 @@ bool XM_CALLCONV Simulation::Trace(FXMVECTOR _origin, FXMVECTOR _direction, floa
   for (std::size_t index = 0; index < m_soldiers.size(); ++index)
   {
     Soldier& soldier = m_soldiers[index];
-    if (soldier.id == _owner || !IsAlive(soldier.vitals))
+    if (soldier.id == _owner || !IsAlive(soldier.vitals) || (_sparesRunners && soldier.kind == BodyKind::Runner))
     {
       continue;
     }
     const XMVECTOR feet = FeetAgo(index, _ticksAgo);
-    const std::optional<float> head = RayBoxMeters(_origin, _direction, impact.meters, HeadAt(feet));
-    if (head.has_value())
+    if (const std::optional<Box> headBox = HeadOf(soldier.kind, feet); headBox.has_value())
     {
-      impact = {.meters = head.value_or(0.0f), .soldier = &soldier, .toHead = true};
-      hitSomething = true;
+      const std::optional<float> head = RayBoxMeters(_origin, _direction, impact.meters, *headBox);
+      if (head.has_value())
+      {
+        impact = {.meters = head.value_or(0.0f), .soldier = &soldier, .toHead = true};
+        hitSomething = true;
+      }
     }
-    const std::optional<float> body = RayBoxMeters(_origin, _direction, impact.meters, BodyAt(feet));
+    const std::optional<float> body = RayBoxMeters(_origin, _direction, impact.meters, BodyOf(soldier.kind, feet));
     // The head was tested first, so on the same soldier the body only wins when the ray reaches it sooner.
     if (body.has_value() && (impact.soldier != &soldier || body.value_or(0.0f) < impact.meters))
     {
@@ -217,7 +230,7 @@ void Simulation::StepBolts()
     Impact impact;
     // A bolt flies through the fight as its shooter saw it: it meets a soldier where that soldier was drawn
     // on the shooter's screen. So the lead a player gives is the bolt's flight and nothing hidden on top.
-    if (Trace(position, direction, reachMeters, bolt.owner, bolt.seenTicksAgo, impact))
+    if (Trace(position, direction, reachMeters, bolt.owner, bolt.seenTicksAgo, false, impact))
     {
       if (impact.soldier != nullptr)
       {
@@ -262,7 +275,9 @@ void Simulation::Fire(Soldier& _soldier)
   }
 
   Impact impact;
-  if (Trace(origin, direction, spec.reachMeters, _soldier.id, _soldier.command.seenTicksAgo, impact) && impact.soldier != nullptr)
+  const bool sparesRunners = weapon == WeaponKind::Strike && _soldier.kind == BodyKind::Runner;
+  if (Trace(origin, direction, spec.reachMeters, _soldier.id, _soldier.command.seenTicksAgo, sparesRunners, impact) &&
+      impact.soldier != nullptr)
   {
     Damage(_soldier.id, *impact.soldier, weapon, DamageAt(spec, impact.meters), impact.toHead,
            XMVectorAdd(origin, XMVectorScale(direction, impact.meters)), direction);

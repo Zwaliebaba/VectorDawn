@@ -138,11 +138,21 @@ void WriteMove(Neuron::ByteWriter& _writer, const MoveInput& _move)
   return move;
 }
 
-[[nodiscard]] bool ReadWeapon(Neuron::ByteReader& _reader, WeaponKind& _outWeapon) noexcept
+// The last weapon a player may ask for, and the last one the server may tell of.
+constexpr WeaponKind LAST_PLAYER_WEAPON = WeaponKind::Autorifle;
+constexpr WeaponKind LAST_WEAPON = WeaponKind::Strike;
+
+// What one byte of a soldier's view holds: its weapon, its kind, and whether it is dashing.
+constexpr std::uint8_t VIEW_WEAPON_BITS = 0x0FU;
+constexpr std::uint8_t VIEW_KIND_BITS = 0x70U;
+constexpr std::uint8_t VIEW_KIND_SHIFT = 4;
+constexpr std::uint8_t VIEW_DASHING_BIT = 0x80U;
+
+[[nodiscard]] bool ReadWeapon(Neuron::ByteReader& _reader, WeaponKind _last, WeaponKind& _outWeapon) noexcept
 {
   const std::uint8_t wire = _reader.ReadU8();
   _outWeapon = static_cast<WeaponKind>(wire);
-  return wire <= static_cast<std::uint8_t>(WeaponKind::Autorifle);
+  return wire <= static_cast<std::uint8_t>(_last);
 }
 
 [[nodiscard]] Neuron::ByteWriter Begin(std::vector<std::byte>& _outBytes, MessageKind _kind)
@@ -257,7 +267,7 @@ bool Decode(std::span<const std::byte> _bytes, InputMessage& _outMessage)
   {
     InputFrame frame;
     frame.move = ReadMove(reader);
-    if (!ReadWeapon(reader, frame.weapon))
+    if (!ReadWeapon(reader, LAST_PLAYER_WEAPON, frame.weapon))
     {
       return false;
     }
@@ -304,7 +314,10 @@ void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes)
     writer.WriteI16(PitchToWire(view.pitchRadians));
     writer.WriteU8(PointsToWire(view.shieldPoints));
     writer.WriteU8(PointsToWire(view.platingPoints));
-    writer.WriteU8(static_cast<std::uint8_t>(static_cast<std::uint8_t>(view.weapon) | (view.dashing ? 0x80U : 0U)));
+    writer.WriteU8(static_cast<std::uint8_t>((static_cast<std::uint8_t>(view.weapon) & VIEW_WEAPON_BITS) |
+                                             ((static_cast<std::uint8_t>(view.kind) << VIEW_KIND_SHIFT) & VIEW_KIND_BITS) |
+                                             (view.dashing ? VIEW_DASHING_BIT : 0U)));
+    writer.WriteU8(FractionToWire(view.windUp));
   }
 }
 
@@ -355,9 +368,13 @@ bool Decode(std::span<const std::byte> _bytes, SnapshotMessage& _outMessage)
     view.shieldPoints = static_cast<float>(reader.ReadU8());
     view.platingPoints = static_cast<float>(reader.ReadU8());
     const std::uint8_t packed = reader.ReadU8();
-    view.weapon = static_cast<WeaponKind>(packed & 0x7FU);
-    view.dashing = (packed & 0x80U) != 0;
-    if (!IsUsable(view.feet) || (packed & 0x7FU) > static_cast<std::uint8_t>(WeaponKind::Autorifle))
+    const auto weapon = static_cast<std::uint8_t>(packed & VIEW_WEAPON_BITS);
+    const auto kind = static_cast<std::uint8_t>((packed & VIEW_KIND_BITS) >> VIEW_KIND_SHIFT);
+    view.weapon = static_cast<WeaponKind>(weapon);
+    view.kind = static_cast<BodyKind>(kind);
+    view.dashing = (packed & VIEW_DASHING_BIT) != 0;
+    view.windUp = FractionFromWire(reader.ReadU8());
+    if (!IsUsable(view.feet) || weapon > static_cast<std::uint8_t>(LAST_WEAPON) || kind > static_cast<std::uint8_t>(LAST_BODY_KIND))
     {
       return false;
     }
@@ -406,7 +423,7 @@ bool Decode(std::span<const std::byte> _bytes, EventsMessage& _outMessage)
     event.kind = static_cast<CombatEventKind>(kind);
     event.source = reader.ReadU16();
     event.target = reader.ReadU16();
-    const bool weaponKnown = ReadWeapon(reader, event.weapon);
+    const bool weaponKnown = ReadWeapon(reader, LAST_WEAPON, event.weapon);
     event.position = ReadFloat3(reader);
     event.direction = ReadFloat3(reader);
     event.toHead = reader.ReadU8() != 0;

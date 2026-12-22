@@ -108,6 +108,36 @@
     <ClCompile Include="SoldierRig.cpp">
       <Filter>Animation</Filter>
     </ClCompile>
+    <ClInclude Include="RunnerAnimator.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="RunnerAnimator.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="RunnerPack.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="RunnerPack.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="RunnerRig.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="RunnerRig.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
+    <ClInclude Include="RunnerRenderer.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="RunnerRenderer.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="RunnerLook.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="RunnerLook.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClInclude Include="SoldierRenderer.h">
       <Filter>Rendering</Filter>
     </ClInclude>
