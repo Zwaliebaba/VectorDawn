@@ -42,3 +42,7 @@
 # these on its own; saying so outright means a normalization pass can never touch one.
 *.png           binary
 *.jpg           binary
+
+# The landscape as Blender exports it: the heights, and the markers as text the game reads.
+*.ground        binary
+*.places        text eol=lf

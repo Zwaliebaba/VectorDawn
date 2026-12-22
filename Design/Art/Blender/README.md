@@ -11,7 +11,7 @@ In Blender, choose Edit > Preferences > Add-ons, open the menu at the top right,
 1. Save a new file in its folder, such as `Design/Art/Site/LowWall.blend`. The add-on finds the repository from there.
 2. Choose the piece and press **Set up piece**. You get the materials, a wire block for the solid size, an arrow that shows the front, and a soldier for scale. These sit in the collection `Guide`, which is never exported. Pressing it again renews the guides and leaves your model alone.
 3. Model inside the wire. Use as many objects and modifiers as you like. Hide an object to leave it out.
-4. Press **Check and export piece**. It writes `LowWall.cmo` beside the file and lists in the panel what differs from the brief. The list does not stop the export, so a rough shape can be tried early.
+4. Press **Check and export piece**. It writes `LowWall.cmo` beside the file, puts the same file in the game's `VectorDawn/Assets/Sites`, or `Assets/Models` for a weapon, and lists in the panel what differs from the brief. The list does not stop the export, so a rough shape can be tried early. A piece the game did not have before also has to be added to `VectorDawn.vcxproj`, and the list says so.
 
 The checks are the solid size, the height, the half meter below ground, the number of triangles, and the names of the materials. The export stops for a face without a material, or more than 65,535 vertices.
 
@@ -30,11 +30,12 @@ So choose for each piece: change the code, or open the `.blend` and never use `-
 
 ## The landscape
 
-Open [Landscape.blend](../Landscape/Landscape.blend). It holds the sketched ground, the markers and rings for the flat areas. Sculpting is locked to up and down.
+Open [Landscape.blend](../Landscape/Landscape.blend). It holds the sketched ground, the markers, rings for the flat areas, and the buildings on them. Sculpting is locked to up and down.
 
-- **Check and export ground** writes `Landscape.ground` and `Landscape.places` beside it. It says which pad is not flat, cannot be reached on foot, or stands too close to another. It takes about a second.
+- **Check and export ground** writes `Landscape.ground` and `Landscape.places` into the game's `VectorDawn/Assets/Landscape`. It says which pad is not flat, cannot be reached on foot, or stands too close to another. It takes about a second.
 - **Straighten ground** puts vertices that moved sideways back. The export refuses a ground that needs it.
-- If the file does not open because your Blender is older, delete it and make it again: `blender -b --factory-startup --python make_landscape.py`. The script never replaces a file that is there.
+- **Show buildings** stands the hub, a site on every pad and the fabricators on the ground, as the game has them, from the `.cmo` files. Choose one kind of site, or Mixed. They follow a marker that you move. After sculpting under one, or after exporting a changed piece, press it again. They cannot be selected and are never exported, and **Hide buildings** takes them away. The game chooses the sites itself, so any pad has to suit any of them.
+- If the file does not open because your Blender is older, delete it and make it again: `blender -b --factory-startup --python make_landscape.py`. **That starts again from the sketch.** The script never replaces a file that is there.
 
 `Landscape.ground` is little-endian: the letters `VDGR`, the version (1), the number of samples along X and Z as 32-bit integers, then as floats the spacing, the first X, the first Z, the height of step 0 and the height of one step, all in meters. The heights follow as 16-bit steps, in rows along X from south to north. A line of `Landscape.places` is a name, X, Z, and the quarter turns of its front: 0 looks north and 1 east. **The game does not read either file yet,** so the format can still change.
 

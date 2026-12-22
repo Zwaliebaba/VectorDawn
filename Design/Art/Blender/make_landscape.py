@@ -1,4 +1,4 @@
-"""Makes Landscape.blend, the file the sculpting starts from: the sketched ground, the markers and the materials.
+"""Makes Landscape.blend, the file the sculpting starts from: the sketched ground, the markers, and the buildings on them.
 
     blender -b --factory-startup --python make_landscape.py -- [path of the new file]
 
@@ -102,6 +102,8 @@ def main():
     sculpt.lock_x = sculpt.lock_y = True
     ground.data.use_mirror_x = False
     bpy.ops.object.mode_set(mode="OBJECT")
+    count, missing = vectordawn.show_buildings()
+    print(f"{count} pieces shown, {len(missing)} without a model: {', '.join(missing) or 'none'}")
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == "VIEW_3D":
