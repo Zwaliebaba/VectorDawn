@@ -8,16 +8,18 @@
 #include <wrl/client.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
 namespace Neuron
 {
 
 /// The Direct3D 12 device, the swap chain of one window, and the frame that is being drawn (ADR-012).
-/// One thread uses it. A frame is BeginFrame, the draws, EndFrame.
+/// One thread uses it. A frame is BeginFrame, the maps the picture reads, BeginPicture, the draws, EndFrame.
 class GraphicsDevice
 {
 public:
@@ -65,12 +67,27 @@ public:
   /// Follow the window to a new client size. Neither size may be zero.
   void Resize(std::uint32_t _widthPixels, std::uint32_t _heightPixels);
 
-  /// Start a frame: the back buffer and the depth buffer are bound and cleared, and the viewport covers them.
-  /// The command list is the one to record draws on until EndFrame.
-  [[nodiscard]] ID3D12GraphicsCommandList* BeginFrame(const ClearColor& _clearColor);
+  /// Start a frame. The command list is the one to record on until EndFrame: first what is drawn into
+  /// targets of its own and read by the picture, and after BeginPicture the picture itself.
+  [[nodiscard]] ID3D12GraphicsCommandList* BeginFrame();
+
+  /// Start the picture: the back buffer and the depth buffer are bound and cleared, and the viewport covers
+  /// them. The picture is one stretch from here to EndFrame, because a GPU that draws in tiles pays for
+  /// every change of target.
+  void BeginPicture(const ClearColor& _clearColor);
 
   /// Submit the frame and present it at the next vertical blank.
   void EndFrame();
+
+  /// How long the GPU was at work on one frame: before BeginPicture, and on the picture.
+  struct GpuTime
+  {
+    std::chrono::nanoseconds beforePicture{0};
+    std::chrono::nanoseconds picture{0};
+  };
+
+  /// The time of the last frame the GPU has finished, once: nothing until there is another one.
+  [[nodiscard]] std::optional<GpuTime> TakeGpuTime() noexcept;
 
   /// A buffer on the GPU holding a copy of `_bytes`, for data that does not change: a mesh's vertices.
   /// Not to be called between BeginFrame and EndFrame.
@@ -104,6 +121,9 @@ private:
   void CreateDevice();
   void CreateSwapChain(HWND _window);
   void CreateTargets();
+  void CreateTimestamps();
+  void MarkTime(std::uint32_t _mark) noexcept;
+  void ReadTimestamps();
   [[nodiscard]] bool TryWaitForGpu() noexcept;
   [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE BackBufferView() const noexcept;
 
@@ -120,6 +140,12 @@ private:
   Microsoft::WRL::ComPtr<ID3D12Fence> m_fence;
   std::unique_ptr<void, HandleCloser> m_fenceEvent;
   std::array<std::uint64_t, FRAME_COUNT> m_fenceValues{};
+  // A frame leaves its marks in its own slot, and they are read when the GPU has let go of that slot.
+  Microsoft::WRL::ComPtr<ID3D12QueryHeap> m_timestamps;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_timestampReadback;
+  std::array<bool, FRAME_COUNT> m_isTimed{};
+  std::uint64_t m_timestampsPerSecond = 0;
+  std::optional<GpuTime> m_gpuTime;
   std::uint32_t m_renderTargetViewBytes = 0;
   std::uint32_t m_frameIndex = 0;
   std::uint32_t m_widthPixels = 0;

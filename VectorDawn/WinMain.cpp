@@ -30,6 +30,8 @@
 #include "RunnerRenderer.h"
 #include "RunnerRig.h"
 #include "ServerHost.h"
+#include "ShadowMaps.h"
+#include "ShadowView.h"
 #include "SiteMesh.h"
 #include "SkyPipeline.h"
 #include "SoldierCast.h"
@@ -39,6 +41,7 @@
 #include "SoundDevice.h"
 #include "SoundTable.h"
 #include "SplashPicture.h"
+#include "StepRecord.h"
 #include "Tuning.h"
 #include "Weapon.h"
 #include "Window.h"
@@ -233,12 +236,28 @@ constexpr float RUNNER_REAR_UP_SCALE = 0.8f;
   return std::filesystem::path(folder.data()) / "VectorDawn" / "VectorDawn.save";
 }
 
+// A body that has no model, as the box that is drawn for it.
+struct BoxedBody
+{
+  const Neuron::Mesh* mesh = nullptr;
+  XMFLOAT4X4 world{};
+};
+
+// How long the GPU was at work on the frames of a run, and how large the last of them was.
+struct GpuRecord
+{
+  Game::StepRecord shadows;
+  Game::StepRecord picture;
+  std::uint32_t widthPixels = 0;
+  std::uint32_t heightPixels = 0;
+};
+
 // What a run leaves behind for tuning: how the server kept its pace, how often the prediction was put
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
                     const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, bool _hasMixedWaves,
-                    bool _hasOrders, std::span<const std::string> _soundProblems)
+                    bool _hasOrders, const GpuRecord& _gpu, std::span<const std::string> _soundProblems)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -274,6 +293,12 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   _pace.stepTime.Write(out);
   out << "how late a step started, milliseconds: mean " << _pace.lateness.MeanMilliseconds() << ", 99% within "
       << _pace.lateness.QuantileMilliseconds(0.99) << ", longest " << _pace.lateness.LongestMilliseconds() << "\n\n";
+  // What a frame costs the GPU, of the 16.7 milliseconds that 60 frames a second leave it (ADR-048).
+  out << "graphics, milliseconds of the GPU for each of " << _gpu.picture.Steps() << " frames at " << _gpu.widthPixels << " by "
+      << _gpu.heightPixels << ":\n";
+  out << "  the shadows of what moves: mean " << _gpu.shadows.MeanMilliseconds() << ", 99% within "
+      << _gpu.shadows.QuantileMilliseconds(0.99) << '\n';
+  out << "  the picture: mean " << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << "\n\n";
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
   if (_hasOrders)
@@ -347,6 +372,7 @@ enum class RunEnd : std::uint8_t
   Neuron::GraphicsDevice graphics(window.Handle(), window.WidthPixels(), window.HeightPixels());
   Neuron::FlatPipeline pipeline(graphics);
   const Neuron::SkyPipeline sky(graphics);
+  Neuron::ShadowMaps shadows(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
   const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.LooseCover()));
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
@@ -475,12 +501,14 @@ enum class RunEnd : std::uint8_t
   bool holdsFire = false;
   std::vector<Game::SoldierView> others;
   std::vector<Game::SoldierView> upright; // those of `others` that are drawn as soldiers
+  std::vector<BoxedBody> boxes;           // and those that have no model
 
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
   std::chrono::steady_clock::time_point lastFrame = start;
   float secondsSinceTick = 0.0f;
   std::uint64_t clientTicks = 0;
   Game::FightTally tally;
+  GpuRecord gpu;
   while (window.PumpMessages())
   {
     if (window.IsKeyDown(VK_ESCAPE))
@@ -670,13 +698,8 @@ enum class RunEnd : std::uint8_t
     XMStoreFloat4x4(&frame.viewProjection, Neuron::ViewProjection(camera, aspect));
     frame.cameraPositionMeters = camera.positionMeters;
 
-    ID3D12GraphicsCommandList* const commandList =
-      graphics.BeginFrame({.red = HORIZON_COLOR.x, .green = HORIZON_COLOR.y, .blue = HORIZON_COLOR.z});
-    pipeline.Begin(commandList, graphics.FrameIndex(), frame);
-    pipeline.Draw(commandList, ground, IDENTITY);
-    pipeline.Draw(commandList, cover, IDENTITY);
-    pipeline.Draw(commandList, site, IDENTITY);
-    pipeline.Draw(commandList, farLand, IDENTITY);
+    // Who is drawn, and in which pose. The shadow map and the picture draw the same bodies.
+    boxes.clear();
     if (client.IsPlaying())
     {
       // Everyone to draw: the others as the client shows them, and the player's own soldier as predicted.
@@ -689,40 +712,80 @@ enum class RunEnd : std::uint8_t
                         .platingPoints = client.OwnVitals().platingPoints,
                         .weapon = controls.weapon,
                         .dashing = client.OwnMotion().dashTicksLeft > 0});
-      // Without its model a runner is a box, and a fallen one is gone. Zero plating is how a snapshot says a body has fallen.
       upright.clear();
       for (const Game::SoldierView& other : others)
       {
+        // Without its model a body is a box, and a fallen one is gone. Zero plating is how a snapshot says a body has fallen.
+        const bool stands = other.platingPoints > 0.0f;
         if (other.kind == Game::BodyKind::Soldier)
         {
           upright.push_back(other);
+          if (stands && !cast.has_value())
+          {
+            boxes.push_back({.mesh = &soldier, .world = MovedTo(other.feet)});
+          }
         }
-        else if (!pack.has_value() && other.platingPoints > 0.0f)
+        else if (stands && !pack.has_value())
         {
-          pipeline.Draw(commandList, other.windUp > 0.0f ? runnerStriking : runner, RunnerBoxWorld(other));
+          boxes.push_back({.mesh = other.windUp > 0.0f ? &runnerStriking : &runner, .world = RunnerBoxWorld(other)});
         }
       }
-      if (cast.has_value() && soldiers.has_value())
+      if (cast.has_value())
       {
         // The cast reads the gait from how far the feet moved, so it gets the feet as drawn and the frame's real time.
         cast->Advance(frameSeconds, upright);
-        soldiers->Draw(commandList, graphics.FrameIndex(), frame, *cast, client.Own());
-        if (pack.has_value() && runners.has_value())
-        {
-          // The pack takes its runners out of everyone shown. They share the soldiers' pipeline, which this frame has begun.
-          pack->Advance(frameSeconds, others);
-          runners->Draw(commandList, soldiers->Pipeline(), *pack);
-        }
       }
-      else
+      if (pack.has_value())
       {
-        for (const Game::SoldierView& other : upright)
-        {
-          if (other.platingPoints > 0.0f)
-          {
-            pipeline.Draw(commandList, soldier, MovedTo(other.feet));
-          }
-        }
+        // The pack takes its runners out of everyone shown.
+        pack->Advance(frameSeconds, others);
+      }
+    }
+
+    ID3D12GraphicsCommandList* const commandList = graphics.BeginFrame();
+    // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map is drawn once.
+    if (!shadows.HasStill())
+    {
+      const std::array<Neuron::Bounds, 3> still{ground.Around(), cover.Around(), site.Around()};
+      shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still));
+      shadows.Draw(commandList, ground, IDENTITY);
+      shadows.Draw(commandList, cover, IDENTITY);
+      shadows.Draw(commandList, site, IDENTITY);
+      shadows.End(commandList);
+    }
+    shadows.BeginMoving(commandList, graphics.FrameIndex(),
+                        Neuron::MakeMovingShadowView(frame.towardSun, camera, Neuron::ShadowMaps::MOVING_SIZE_TEXELS));
+    for (const BoxedBody& box : boxes)
+    {
+      shadows.Draw(commandList, *box.mesh, box.world);
+    }
+    if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
+    {
+      soldiers->DrawShadows(commandList, shadows, *cast);
+      if (pack.has_value() && runners.has_value())
+      {
+        runners->DrawShadows(commandList, shadows, *pack);
+      }
+    }
+    shadows.End(commandList);
+
+    graphics.BeginPicture({.red = HORIZON_COLOR.x, .green = HORIZON_COLOR.y, .blue = HORIZON_COLOR.z});
+    pipeline.Begin(commandList, graphics.FrameIndex(), frame, shadows);
+    pipeline.Draw(commandList, ground, IDENTITY);
+    pipeline.Draw(commandList, cover, IDENTITY);
+    pipeline.Draw(commandList, site, IDENTITY);
+    pipeline.Draw(commandList, farLand, IDENTITY);
+    for (const BoxedBody& box : boxes)
+    {
+      pipeline.Draw(commandList, *box.mesh, box.world);
+    }
+    if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
+    {
+      soldiers->Draw(commandList, graphics.FrameIndex(), frame, shadows, *cast, client.Own());
+      if (pack.has_value() && runners.has_value())
+      {
+        // The runners share the soldiers' pipeline, which this frame has begun.
+        runners->Draw(commandList, soldiers->Pipeline(), *pack);
       }
     }
     // Behind everything solid, and under the lights of the fight.
@@ -756,10 +819,17 @@ enum class RunEnd : std::uint8_t
       overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     }
     graphics.EndFrame();
+    if (const std::optional<Neuron::GraphicsDevice::GpuTime> time = graphics.TakeGpuTime())
+    {
+      gpu.shadows.Add(time->beforePicture);
+      gpu.picture.Add(time->picture);
+    }
   }
+  gpu.widthPixels = graphics.WidthPixels();
+  gpu.heightPixels = graphics.HeightPixels();
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), server->HasMixedWaves(),
-                 arena.Hub().has_value() && !arena.Sites().empty(), soundProblems);
+                 arena.Hub().has_value() && !arena.Sites().empty(), gpu, soundProblems);
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.
   graphics.WaitForGpu();
   return end;

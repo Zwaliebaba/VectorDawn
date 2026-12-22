@@ -35,11 +35,12 @@ struct FrameConstants
   float unused3;
   XMFLOAT3 fogColor;
   float fogEndMeters;
+  ShadowMaps::Constants shadows;
 };
 
 // A constant buffer view covers a multiple of 256 bytes.
-constexpr std::uint64_t FRAME_CONSTANTS_BYTES = 256;
-static_assert(sizeof(FrameConstants) == 160);
+constexpr std::uint64_t FRAME_CONSTANTS_BYTES = 512;
+static_assert(sizeof(FrameConstants) == 304);
 static_assert(sizeof(FrameConstants) <= FRAME_CONSTANTS_BYTES);
 
 // What the vertex shader declares as `cbuffer Bones`: MAX_SKIN_BONES matrices, one slot for each draw of a frame.
@@ -50,6 +51,7 @@ constexpr std::uint64_t PALETTES_PER_FRAME_BYTES = PALETTE_BYTES * SkinnedPipeli
 constexpr UINT FRAME_PARAMETER = 0;
 constexpr UINT BONES_PARAMETER = 1;
 constexpr UINT MATERIAL_PARAMETER = 2;
+constexpr UINT SHADOW_MAPS_PARAMETER = 3;
 constexpr UINT MATERIAL_VALUES = 12;
 static_assert(sizeof(SkinnedMaterial) == MATERIAL_VALUES * sizeof(float));
 
@@ -72,8 +74,8 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 [[nodiscard]] ComPtr<ID3D12RootSignature> CreateRootSignature(ID3D12Device* _device)
 {
   // The frame's constants as a buffer every stage reads, the bones of the draw as a buffer for the vertex
-  // stage, and the material of the part as values in the signature itself.
-  D3D12_ROOT_PARAMETER parameters[3] = {};
+  // stage, the material of the part as values in the signature itself, and the shadow maps for the pixel stage.
+  D3D12_ROOT_PARAMETER parameters[4] = {};
   parameters[FRAME_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
   parameters[FRAME_PARAMETER].Descriptor.ShaderRegister = 0;
   parameters[FRAME_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -84,11 +86,15 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   parameters[MATERIAL_PARAMETER].Constants.ShaderRegister = 2;
   parameters[MATERIAL_PARAMETER].Constants.Num32BitValues = MATERIAL_VALUES;
   parameters[MATERIAL_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[SHADOW_MAPS_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.pDescriptorRanges = &ShadowMaps::MAPS_RANGE;
+  parameters[SHADOW_MAPS_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
-  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = 3,
+  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = 4,
                                                 .pParameters = parameters,
-                                                .NumStaticSamplers = 0,
-                                                .pStaticSamplers = nullptr,
+                                                .NumStaticSamplers = 1,
+                                                .pStaticSamplers = &ShadowMaps::SAMPLER,
                                                 .Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
   ComPtr<ID3DBlob> serialized;
   ComPtr<ID3DBlob> errors;
@@ -199,7 +205,8 @@ SkinnedPipeline::SkinnedPipeline(GraphicsDevice& _graphics)
   m_palettes = CreateMappedBuffer(_graphics.Device(), PALETTES_PER_FRAME_BYTES * GraphicsDevice::FRAME_COUNT, m_palettesMapped);
 }
 
-void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline::FrameDesc& _frame)
+void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline::FrameDesc& _frame,
+                            const ShadowMaps& _shadows)
 {
   const FrameConstants constants{.viewProjection = _frame.viewProjection,
                                  .cameraPosition = _frame.cameraPositionMeters,
@@ -213,7 +220,8 @@ void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32
                                  .groundColor = _frame.groundColor,
                                  .unused3 = 0.0f,
                                  .fogColor = _frame.fogColor,
-                                 .fogEndMeters = _frame.fogEndMeters};
+                                 .fogEndMeters = _frame.fogEndMeters,
+                                 .shadows = _shadows.Current()};
   m_frameSlot = _frameIndex % GraphicsDevice::FRAME_COUNT;
   m_drawsThisFrame = 0;
   const std::uint64_t slotBytes = FRAME_CONSTANTS_BYTES * m_frameSlot;
@@ -222,6 +230,7 @@ void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32
   _commandList->SetPipelineState(m_pipelineState.Get());
   _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   _commandList->SetGraphicsRootConstantBufferView(FRAME_PARAMETER, m_frameConstants->GetGPUVirtualAddress() + slotBytes);
+  _shadows.Bind(_commandList, SHADOW_MAPS_PARAMETER);
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
