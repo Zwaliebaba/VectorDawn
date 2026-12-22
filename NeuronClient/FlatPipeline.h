@@ -4,6 +4,7 @@
 
 #include "GraphicsDevice.h"
 #include "Mesh.h"
+#include "ShadowMaps.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +12,8 @@
 namespace Neuron
 {
 
-/// The first look (ADR-012): untextured, faceted triangles under a sun and a sky, fading into fog.
+/// The first look (ADR-012): untextured, faceted triangles under a sun that casts shadows (ADR-048) and
+/// a sky, fading into fog.
 /// A frame binds it once with Begin and then draws meshes with it.
 class FlatPipeline
 {
@@ -34,9 +36,9 @@ public:
 
   explicit FlatPipeline(GraphicsDevice& _graphics);
 
-  /// Bind the pipeline and the frame's constants. Once per frame: a second call in the same frame
+  /// Bind the pipeline, the frame's constants and what the sun does not reach. Once per frame: a second call in the same frame
   /// would overwrite constants the first one's draws still read.
-  void Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FrameDesc& _frame);
+  void Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FrameDesc& _frame, const ShadowMaps& _shadows);
 
   /// Draw a mesh. `_world` takes the mesh's space to the world's, as a row-vector matrix.
   void Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _mesh, const DirectX::XMFLOAT4X4& _world) const;

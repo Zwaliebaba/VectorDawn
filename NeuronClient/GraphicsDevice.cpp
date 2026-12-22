@@ -7,6 +7,7 @@
 #include <d3d12sdklayers.h>
 
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #pragma comment(lib, "d3d12.lib")
@@ -28,6 +29,12 @@ constexpr const char* SHADER_MODEL_MISSING =
   "This PC's graphics do not support shader model 6.7, which Vector:Dawn needs. Update Windows and the graphics driver, and try again.";
 // Depth is reversed (ADR-040): nothing is farther than zero.
 constexpr float FAR_DEPTH = 0.0f;
+
+// The marks a frame leaves on the GPU's clock.
+constexpr std::uint32_t FRAME_BEGAN = 0;
+constexpr std::uint32_t PICTURE_BEGAN = 1;
+constexpr std::uint32_t FRAME_ENDED = 2;
+constexpr std::uint32_t MARKS_PER_FRAME = 3;
 
 [[nodiscard]] D3D12_HEAP_PROPERTIES HeapOf(D3D12_HEAP_TYPE _type) noexcept
 {
@@ -126,6 +133,7 @@ GraphicsDevice::GraphicsDevice(HWND _window, std::uint32_t _widthPixels, std::ui
   }
 
   CreateTargets();
+  CreateTimestamps();
 }
 
 GraphicsDevice::~GraphicsDevice()
@@ -265,12 +273,18 @@ void GraphicsDevice::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPix
   CreateTargets();
 }
 
-ID3D12GraphicsCommandList* GraphicsDevice::BeginFrame(const ClearColor& _clearColor)
+ID3D12GraphicsCommandList* GraphicsDevice::BeginFrame()
 {
   ID3D12CommandAllocator* const allocator = m_allocators[m_frameIndex].Get();
   RequireSuccess(allocator->Reset(), "The command allocator could not be reset.");
   RequireSuccess(m_commandList->Reset(allocator, nullptr), "The command list could not be reset.");
+  MarkTime(FRAME_BEGAN);
+  return m_commandList.Get();
+}
 
+void GraphicsDevice::BeginPicture(const ClearColor& _clearColor)
+{
+  MarkTime(PICTURE_BEGAN);
   const D3D12_RESOURCE_BARRIER toRenderTarget =
     TransitionOf(m_backBuffers[m_frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
   m_commandList->ResourceBarrier(1, &toRenderTarget);
@@ -292,8 +306,6 @@ ID3D12GraphicsCommandList* GraphicsDevice::BeginFrame(const ClearColor& _clearCo
   const D3D12_RECT scissor{0, 0, static_cast<LONG>(m_widthPixels), static_cast<LONG>(m_heightPixels)};
   m_commandList->RSSetViewports(1, &viewport);
   m_commandList->RSSetScissorRects(1, &scissor);
-
-  return m_commandList.Get();
 }
 
 void GraphicsDevice::EndFrame()
@@ -301,6 +313,11 @@ void GraphicsDevice::EndFrame()
   const D3D12_RESOURCE_BARRIER toPresent =
     TransitionOf(m_backBuffers[m_frameIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
   m_commandList->ResourceBarrier(1, &toPresent);
+  MarkTime(FRAME_ENDED);
+  const UINT firstMark = MARKS_PER_FRAME * m_frameIndex;
+  m_commandList->ResolveQueryData(m_timestamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, firstMark, MARKS_PER_FRAME, m_timestampReadback.Get(),
+                                  sizeof(std::uint64_t) * firstMark);
+  m_isTimed[m_frameIndex] = true;
   RequireSuccess(m_commandList->Close(), "The command list could not be closed.");
 
   ID3D12CommandList* const lists[] = {m_commandList.Get()};
@@ -319,6 +336,60 @@ void GraphicsDevice::EndFrame()
     WaitForSingleObject(m_fenceEvent.get(), INFINITE);
   }
   m_fenceValues[m_frameIndex] = submitted + 1;
+  ReadTimestamps();
+}
+
+std::optional<GraphicsDevice::GpuTime> GraphicsDevice::TakeGpuTime() noexcept
+{
+  return std::exchange(m_gpuTime, std::nullopt);
+}
+
+void GraphicsDevice::CreateTimestamps()
+{
+  const D3D12_QUERY_HEAP_DESC heapDesc{.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP, .Count = MARKS_PER_FRAME * FRAME_COUNT, .NodeMask = 0};
+  RequireSuccess(m_device->CreateQueryHeap(&heapDesc, IID_PPV_ARGS(&m_timestamps)), "The timestamp heap could not be created.");
+  const D3D12_HEAP_PROPERTIES heap = HeapOf(D3D12_HEAP_TYPE_READBACK);
+  const D3D12_RESOURCE_DESC bufferDesc = BufferOf(sizeof(std::uint64_t) * heapDesc.Count);
+  RequireSuccess(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                                   IID_PPV_ARGS(&m_timestampReadback)),
+                 "The timestamp buffer could not be created.");
+  RequireSuccess(m_queue->GetTimestampFrequency(&m_timestampsPerSecond), "The GPU's clock could not be read.");
+}
+
+void GraphicsDevice::MarkTime(std::uint32_t _mark) noexcept
+{
+  m_commandList->EndQuery(m_timestamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, MARKS_PER_FRAME * m_frameIndex + _mark);
+}
+
+void GraphicsDevice::ReadTimestamps()
+{
+  // The slot of the frame that is recorded next holds the marks of an earlier one, which the GPU has finished.
+  if (!m_isTimed[m_frameIndex])
+  {
+    return;
+  }
+  m_isTimed[m_frameIndex] = false;
+  std::array<std::uint64_t, MARKS_PER_FRAME> marks{};
+  const std::size_t firstByte = sizeof(marks) * m_frameIndex;
+  const D3D12_RANGE read{.Begin = firstByte, .End = firstByte + sizeof(marks)};
+  void* mapped = nullptr;
+  RequireSuccess(m_timestampReadback->Map(0, &read, &mapped), "The timestamp buffer could not be mapped.");
+  std::memcpy(marks.data(), static_cast<const std::byte*>(mapped) + firstByte, sizeof(marks));
+  const D3D12_RANGE nothingWritten{.Begin = 0, .End = 0};
+  m_timestampReadback->Unmap(0, &nothingWritten);
+
+  // A clock that was reset between two marks, as when the GPU sleeps, tells nothing.
+  if (m_timestampsPerSecond == 0 || marks[PICTURE_BEGAN] < marks[FRAME_BEGAN] || marks[FRAME_ENDED] < marks[PICTURE_BEGAN])
+  {
+    return;
+  }
+  const auto lasted = [this](std::uint64_t _ticks)
+  {
+    const std::chrono::duration<double> seconds(static_cast<double>(_ticks) / static_cast<double>(m_timestampsPerSecond));
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(seconds);
+  };
+  m_gpuTime = GpuTime{.beforePicture = lasted(marks[PICTURE_BEGAN] - marks[FRAME_BEGAN]),
+                      .picture = lasted(marks[FRAME_ENDED] - marks[PICTURE_BEGAN])};
 }
 
 ComPtr<ID3D12Resource> GraphicsDevice::CreateStaticBuffer(std::span<const std::byte> _bytes)

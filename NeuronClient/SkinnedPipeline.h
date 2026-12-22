@@ -2,6 +2,7 @@
 
 #include "FlatPipeline.h"
 #include "GraphicsDevice.h"
+#include "ShadowMaps.h"
 #include "SkinnedMesh.h"
 
 #include <DirectXMath.h>
@@ -24,9 +25,10 @@ public:
 
   explicit SkinnedPipeline(GraphicsDevice& _graphics);
 
-  /// Bind the pipeline and the frame's constants, which are the flat pipeline's. Once per frame: a second
+  /// Bind the pipeline, the frame's constants, which are the flat pipeline's, and the shadow maps. Once per frame: a second
   /// call in the same frame would overwrite bones the first one's draws still read.
-  void Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline::FrameDesc& _frame);
+  void Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline::FrameDesc& _frame,
+             const ShadowMaps& _shadows);
 
   /// Draw a mesh in a pose. `_palette` holds one matrix for each bone of the mesh, from ComputeSkinPalette,
   /// and takes a vertex all the way to the world. False, with nothing drawn, when the frame has made
