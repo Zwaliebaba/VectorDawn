@@ -84,6 +84,27 @@
     <FXCompile Include="Shader\ShadowSkinnedVS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
+    <ClInclude Include="GroundLight.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="HaloPipeline.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="HaloPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <FXCompile Include="Shader\HaloVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\HaloShrinkPS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\HaloSpreadPS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\HaloComposePS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
     <ClInclude Include="GraphicsDevice.h">
       <Filter>Rendering</Filter>
     </ClInclude>

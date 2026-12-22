@@ -111,5 +111,8 @@ float4 main(PixelInput _input) : SV_Target
   // Toward the end of sight the fog closes, so that the farthest land goes into the sky and has no edge.
   float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
   fog = lerp(fog, 1.0f, closing);
-  return float4(lerp(color, g_fogColor, fog), 1.0f);
+  // Alpha is how much of the color is a light's own, which is what the halo is made from (ADR-049).
+  float brightest = max(max(color.r, color.g), max(color.b, 0.0001f));
+  float own = saturate(max(max(glow.r, glow.g), glow.b) / brightest);
+  return float4(lerp(color, g_fogColor, fog), own * (1.0f - fog));
 }

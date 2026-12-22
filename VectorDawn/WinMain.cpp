@@ -17,8 +17,10 @@
 #include "GameClient.h"
 #include "GraphicsDevice.h"
 #include "GroundRelief.h"
+#include "HaloPipeline.h"
 #include "Hud.h"
 #include "HudIcon.h"
+#include "LightSpill.h"
 #include "Mesh.h"
 #include "Order.h"
 #include "OrderGuide.h"
@@ -248,6 +250,7 @@ struct GpuRecord
 {
   Game::StepRecord shadows;
   Game::StepRecord picture;
+  Game::StepRecord screen;
   std::uint32_t widthPixels = 0;
   std::uint32_t heightPixels = 0;
 };
@@ -298,7 +301,9 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << _gpu.heightPixels << ":\n";
   out << "  the shadows of what moves: mean " << _gpu.shadows.MeanMilliseconds() << ", 99% within "
       << _gpu.shadows.QuantileMilliseconds(0.99) << '\n';
-  out << "  the picture: mean " << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << "\n\n";
+  out << "  the picture: mean " << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << '\n';
+  out << "  the halo and the HUD: mean " << _gpu.screen.MeanMilliseconds() << ", 99% within " << _gpu.screen.QuantileMilliseconds(0.99)
+      << "\n\n";
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
   if (_hasOrders)
@@ -373,12 +378,15 @@ enum class RunEnd : std::uint8_t
   Neuron::FlatPipeline pipeline(graphics);
   const Neuron::SkyPipeline sky(graphics);
   Neuron::ShadowMaps shadows(graphics);
+  Neuron::HaloPipeline halo(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
   const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.LooseCover()));
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
   // blocks that stop a shot, so the fight is never against something unseen.
-  const Neuron::Mesh site(
-    graphics, Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces()));
+  const std::vector<Neuron::MeshVertex> siteVertices =
+    Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces());
+  const Neuron::Mesh site(graphics, siteVertices);
+  pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
   const Neuron::Mesh farLand(graphics, sculpted ? Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()))
                                                 : std::vector<Neuron::MeshVertex>{});
@@ -694,6 +702,7 @@ enum class RunEnd : std::uint8_t
     camera.pitchRadians = view.pitchRadians;
 
     graphics.Resize(window.WidthPixels(), window.HeightPixels());
+    halo.Resize(graphics);
     const float aspect = static_cast<float>(graphics.WidthPixels()) / static_cast<float>(graphics.HeightPixels());
     XMStoreFloat4x4(&frame.viewProjection, Neuron::ViewProjection(camera, aspect));
     frame.cameraPositionMeters = camera.positionMeters;
@@ -769,7 +778,7 @@ enum class RunEnd : std::uint8_t
     }
     shadows.End(commandList);
 
-    graphics.BeginPicture({.red = HORIZON_COLOR.x, .green = HORIZON_COLOR.y, .blue = HORIZON_COLOR.z});
+    graphics.BeginPicture();
     pipeline.Begin(commandList, graphics.FrameIndex(), frame, shadows);
     pipeline.Draw(commandList, ground, IDENTITY);
     pipeline.Draw(commandList, cover, IDENTITY);
@@ -806,6 +815,13 @@ enum class RunEnd : std::uint8_t
         effects.Build(effectVertices, XMLoadFloat3(&frame.cameraPositionMeters));
       }
       effectPipeline.Draw(commandList, graphics.FrameIndex(), frame, effectVertices);
+    }
+    graphics.EndPicture();
+    halo.Build(commandList);
+    graphics.BeginScreen();
+    halo.Compose(commandList);
+    if (client.IsPlaying())
+    {
       hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, controls.yawRadians, hudVertices);
       // Over the HUD: what the order asks and where it is, and over that the terminal's panel when it is open.
       guide.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena,
@@ -823,6 +839,7 @@ enum class RunEnd : std::uint8_t
     {
       gpu.shadows.Add(time->beforePicture);
       gpu.picture.Add(time->picture);
+      gpu.screen.Add(time->afterPicture);
     }
   }
   gpu.widthPixels = graphics.WidthPixels();
