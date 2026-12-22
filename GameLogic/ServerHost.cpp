@@ -8,6 +8,7 @@
 #include "Tuning.h"
 
 #include <chrono>
+#include <mutex>
 #include <utility>
 
 namespace Game
@@ -53,6 +54,12 @@ std::uint16_t ServerHost::Port() const noexcept
   return m_listener->Port();
 }
 
+ServerHost::Pace ServerHost::PaceSoFar() const
+{
+  const std::scoped_lock lock(m_paceMutex);
+  return m_pace;
+}
+
 void ServerHost::Run(const std::stop_token& _stop)
 {
   std::chrono::steady_clock::time_point nextTick = std::chrono::steady_clock::now();
@@ -66,10 +73,18 @@ void ServerHost::Run(const std::stop_token& _stop)
         m_server.Attach(*m_client);
       }
     }
+    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     m_server.Step();
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    // Only a fight is worth timing: before the client is in, a step does nothing.
+    if (m_server.Waves() != nullptr)
+    {
+      const std::scoped_lock lock(m_paceMutex);
+      m_pace.stepTime.Add(now - started);
+      m_pace.lateness.Add(started - nextTick);
+    }
 
     nextTick += TICK_DURATION;
-    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     if (now - nextTick > LONGEST_CATCH_UP)
     {
       nextTick = now;

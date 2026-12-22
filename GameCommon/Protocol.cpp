@@ -290,6 +290,9 @@ void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteFloat(_message.ownVitals.shieldPoints);
   writer.WriteFloat(_message.ownVitals.platingPoints);
   writer.WriteU32(_message.ownVitals.ticksSinceHit);
+  writer.WriteU16(_message.wave);
+  writer.WriteU8(_message.standing);
+  writer.WriteU16(_message.playerDeaths);
 
   writer.WriteU8(static_cast<std::uint8_t>(count));
   for (std::size_t index = 0; index < count; ++index)
@@ -327,6 +330,9 @@ bool Decode(std::span<const std::byte> _bytes, SnapshotMessage& _outMessage)
   _outMessage.ownVitals.shieldPoints = reader.ReadFloat();
   _outMessage.ownVitals.platingPoints = reader.ReadFloat();
   _outMessage.ownVitals.ticksSinceHit = reader.ReadU32();
+  _outMessage.wave = reader.ReadU16();
+  _outMessage.standing = reader.ReadU8();
+  _outMessage.playerDeaths = reader.ReadU16();
   if (!IsUsable(motion.feet) || !IsUsable(motion.velocity) || !IsUsable(motion.dashDirection) || !IsUsable(motion.energyPoints) ||
       !IsUsable(_outMessage.ownVitals.shieldPoints) || !IsUsable(_outMessage.ownVitals.platingPoints))
   {

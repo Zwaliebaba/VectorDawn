@@ -33,6 +33,12 @@
     <ClCompile Include="ServerHost.cpp">
       <Filter>Server</Filter>
     </ClCompile>
+    <ClInclude Include="StepRecord.h">
+      <Filter>Server</Filter>
+    </ClInclude>
+    <ClCompile Include="StepRecord.cpp">
+      <Filter>Server</Filter>
+    </ClCompile>
     <ClInclude Include="Simulation.h">
       <Filter>Simulation</Filter>
     </ClInclude>

@@ -143,6 +143,14 @@ void GameServer::SendSnapshot()
   snapshot.serverTick = m_simulation.Tick();
   snapshot.lastClientTickApplied = m_lastClientTickApplied;
   snapshot.ownId = m_player;
+  if (m_waves.has_value())
+  {
+    // The counts are held to what their fields carry; a fight that long has other problems.
+    const WaveDirector& waves = *m_waves;
+    snapshot.wave = static_cast<std::uint16_t>(std::min(waves.Wave(), 0xFFFFU));
+    snapshot.standing = static_cast<std::uint8_t>(std::min(waves.Standing(), 0xFFU));
+    snapshot.playerDeaths = static_cast<std::uint16_t>(std::min(waves.PlayerDeaths(), 0xFFFFU));
+  }
   for (const Soldier& soldier : m_simulation.Soldiers())
   {
     if (soldier.id == m_player)

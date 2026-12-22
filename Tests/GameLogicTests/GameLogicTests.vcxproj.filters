@@ -27,6 +27,9 @@
     <ClCompile Include="RandomTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="StepRecordTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoldierAiTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

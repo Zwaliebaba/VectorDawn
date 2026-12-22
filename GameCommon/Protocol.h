@@ -16,7 +16,7 @@ namespace Game
 // The wire protocol of the MVP (ADR-009). Every message starts with one byte that says what it is.
 // Decoding trusts nothing: a message that is cut short, too long, or out of range is refused whole.
 
-inline constexpr std::uint8_t PROTOCOL_VERSION = 3;
+inline constexpr std::uint8_t PROTOCOL_VERSION = 4;
 
 enum class MessageKind : std::uint8_t
 {
@@ -99,6 +99,11 @@ struct SnapshotMessage
   SoldierId ownId = 0;
   MotionState ownMotion;
   Vitals ownVitals;
+  // How the fight stands: the wave being fought, counted from one, how many of it still stand, and how
+  // often the player has fallen.
+  std::uint16_t wave = 0;
+  std::uint8_t standing = 0;
+  std::uint16_t playerDeaths = 0;
   std::vector<SoldierView> others; // at most MAX_SNAPSHOT_SOLDIERS
 };
 
