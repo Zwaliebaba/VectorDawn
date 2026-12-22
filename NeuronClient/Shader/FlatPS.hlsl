@@ -35,7 +35,8 @@ float4 main(PixelInput _input) : SV_Target
 
   float sunlight = saturate(dot(normal, g_towardSun));
   float3 ambient = lerp(g_groundColor, g_skyColor, normal.y * 0.5f + 0.5f);
-  float3 lit = albedo * (ambient + g_sunColor * sunlight);
+  // Alpha is how much of the color the scene lights. At zero the face is a light of its own: a lamp, a glowing strip.
+  float3 lit = albedo * lerp(float3(1.0f, 1.0f, 1.0f), ambient + g_sunColor * sunlight, _input.color.a);
 
   float distanceMeters = length(_input.worldPosition - g_cameraPosition);
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);

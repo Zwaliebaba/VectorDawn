@@ -20,6 +20,7 @@
 #include "QuicApi.h"
 #include "QuicConnection.h"
 #include "ServerHost.h"
+#include "SiteMesh.h"
 #include "SoldierCast.h"
 #include "SoldierRenderer.h"
 #include "SoldierRig.h"
@@ -235,7 +236,11 @@ void Run()
   Neuron::GraphicsDevice graphics(window.Handle(), window.WidthPixels(), window.HeightPixels());
   Neuron::FlatPipeline pipeline(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
-  const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.Cover()));
+  const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.LooseCover()));
+  // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
+  // blocks that stop a shot, so the fight is never against something unseen.
+  const Neuron::Mesh site(
+    graphics, Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces()));
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
 
   // The skinned soldier, read from deployed Assets (ADR-019). Without the models, the fight is drawn with
@@ -432,6 +437,7 @@ void Run()
     pipeline.Begin(commandList, graphics.FrameIndex(), frame);
     pipeline.Draw(commandList, ground, IDENTITY);
     pipeline.Draw(commandList, cover, IDENTITY);
+    pipeline.Draw(commandList, site, IDENTITY);
     if (client.IsPlaying())
     {
       // Everyone to draw: the others as the client shows them, and the player's own soldier as predicted.
