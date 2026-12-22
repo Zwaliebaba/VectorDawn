@@ -39,12 +39,12 @@ LIMBS = {  # root, middle and end of each limb, with the side its middle joint b
 }
 
 # ---------------------------------------------------------------- geometry
-SLAB, LIGHT, DEEP, GREEN, GLOW = "Slab", "SlabLight", "SlabDeep", "ArmorGreen", "Glow"
+SLAB, LIGHT, DEEP, GLOW = "Slab", "SlabLight", "SlabDeep", "Glow"
 MATERIALS = [
     (SLAB, (.290, .333, .376), (0, 0, 0), (.16, .16, .16), 24.0),
     (LIGHT, (.459, .506, .529), (0, 0, 0), (.22, .22, .22), 30.0),
     (DEEP, (.169, .204, .243), (0, 0, 0), (.05, .05, .05), 10.0),
-    rig.SOLDIER_MATS[0], rig.GLOW,
+    (GLOW, (.910, .925, .941), (.910, .925, .941), (0, 0, 0), 1.0),  # the misprint's white: no faction's color is in this file
 ]
 
 
@@ -138,9 +138,9 @@ def build_runner():
     plate(SLAB, "R_LowerLeg", (-.150, .425, .110), (.130, .130, .040), Rz(D(6)))
     plate(LIGHT, "L_UpperLeg", (.226, .800, .010), (.034, .200, .140), Rz(D(3)))        # a thigh plate, on one leg only
 
-    # Right shoulder: the same plate three times, 6 cm further each time. The last is the only one in armor green.
+    # Right shoulder: the same plate three times, 6 cm further each time. None is green, because green is the Canon's.
     step = np.array([-.036, .012, -.0465])
-    for n, mat in enumerate((SLAB, LIGHT, GREEN)):
+    for n, mat in enumerate((SLAB, LIGHT, DEEP)):
         turned(np.array([-.292, 1.500, .012]) + n*step, Rz(D(4*n)), lambda mat=mat: m.loft(
             [Rg(-.085, .078, .092, .030, "R_UpperArm"), Rg(-.065, .090, .105, .034, "R_UpperArm"), Rg(.030, .090, .105, .036, "R_UpperArm"),
              Rg(.070, .055, .066, .022, "R_UpperArm")], [DEEP, mat, mat]))
