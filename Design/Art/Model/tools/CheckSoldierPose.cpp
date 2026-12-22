@@ -128,7 +128,7 @@ int main(int _argc, char** _argv)
   const std::string dir = _argc > 1 ? _argv[1] : "..";
   auto model = cmo::Load(dir + "/soldier.cmo");
   auto& mesh = model.meshes.at(0);
-  Check(mesh.clips.size() == 14 && mesh.bones.size() == 20);
+  Check(mesh.clips.size() == 16 && mesh.bones.size() == 20);
   for (bool mirror : {false, true})
   {
     if (mirror)
@@ -140,6 +140,8 @@ int main(int _argc, char** _argv)
     CheckGait(mesh, L"Sprint", 7.5f, .1f, 0, mirror);
     CheckGait(mesh, L"StrafeLeft", 5.5f, .1f, 1, mirror);
     CheckGait(mesh, L"StrafeRight", 5.5f, .1f, -1, mirror);
+    CheckGait(mesh, L"RunBackward", -5.5f, .1f, 0, mirror);
   }
+  Check(!Game::IsLoop(L"Jump") && cmo::FindClip(mesh, L"Jump"));
   CheckActions(mesh);
 }

@@ -2,7 +2,7 @@
 
 | File | Contents |
 |---|---|
-| `soldier.cmo` | 1 skinned mesh, 10320 vertices, 5436 triangles, 6 materials, 20 bones, 14 clips |
+| `soldier.cmo` | 1 skinned mesh, 10320 vertices, 5436 triangles, 6 materials, 20 bones, 16 clips |
 | `rifle.cmo` | 1 static mesh, 4368 vertices, 2356 triangles, 4 materials, no skeleton |
 | `rifle_animated.cmo` | Optional skinned version of the same rifle, 2 bones and a synchronized Reload clip |
 | `CmoReader.h` | Header-only C++17 reader: parsing, clip sampling, skin palette, handedness conversion |
@@ -30,7 +30,7 @@
 - Skinning: at most two influences per vertex, weights sum to 1. Blends sit at the waist, neck, elbows, wrists,
   knees and ankles (696 of 10320 vertices); everything else has weight 1.0 on `boneIndex[0]`. Unused slots are index 0, weight 0.
   Plain linear blend skinning is assumed, so elbows and knees thin slightly at deep bends.
-- `MeshExtents` describes the bind pose. For the soldier with rifle across all fourteen raw clips, use padded local culling
+- `MeshExtents` describes the bind pose. For the soldier with rifle across all sixteen raw clips, use padded local culling
   bounds of x -1.70..1.70, y -0.02..1.90, z -1.70..1.76 (sampled at 240 Hz, before mirroring).
   The four falls extend in different directions. For pitched or blended poses update bounds from the posed skeleton.
 
@@ -107,6 +107,11 @@ cmo::ComputeSkinPalette(weapon, weaponGlobal, weaponPalette);
 | Sprint | 0.4333 s | 53 per bone (120 Hz) | 3.25 m per cycle at 7.5 m/s |
 | DeathLeft, DeathRight | 1.3 s each | 79 per bone (60 Hz) | Fall onto the corresponding side |
 | DeathForward | 1.4 s | 85 per bone (60 Hz) | Knees first, then forearms |
+| RunBackward | 0.4667 s | 57 per bone (120 Hz) | 2.567 m per cycle at 5.5 m/s, backward. The left boot lands at 0 s, as in the other gaits |
+| Jump | 0.9 s | 55 per bone (60 Hz) | In place, does not loop, holds the last frame. The game lifts the soldier; the top is at 0.46 s |
+
+The game does not play RunBackward and Jump yet, and `VectorDawn/Assets/Models/soldier.cmo` does not hold them. Copy this file there
+together with the code that uses them: a test counts the clips of that file.
 
 ### Moving fire
 

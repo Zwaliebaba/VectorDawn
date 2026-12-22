@@ -264,15 +264,15 @@ A ring of faceted peaks around the land, as in the concept's distance, so that t
 
 ## 10. Still open for the MVP
 
-These are separate from the outing and were already agreed to follow the MVP's play test.
+These are separate from the outing and were already agreed to follow the MVP's play test. The two clips are made ahead of it; the autorifle waits.
 
 | Piece | What it needs |
 |---|---|
 | **Autorifle** | A second weapon, so that the two can be told apart. As long as the pulse rifle, with a thin barrel instead of its thick shroud, a large box magazine that hangs below, no vents, no optic and almost no Glow. Muzzle at 0.56 m in front of the origin and 0.10 m above, butt 0.31 m behind, as the present rifle. To reload with the soldier's clip it needs the bones Root and Magazine and the magazine in the same place as `rifle_animated.cmo`. Up to 3,000 triangles |
-| **Jump clip** | For `soldier.cmo`. 0.9 s, does not loop: push off in the first 0.1 s, legs drawn up at the highest point near 0.46 s, legs reaching down at the end. In place, holding the last frame |
-| **RunBackward clip** | For `soldier.cmo`. 0.4667 s, loops, made for 5.5 m/s backward, which is 2.567 m for each cycle. Shorter steps than Run, upright, weight over the heels |
+| **Jump clip** | *Made,* in [soldier.cmo](Model/soldier.cmo). 0.9 s, does not loop: push off in the first 0.1 s, legs drawn up at the highest point near 0.46 s, legs reaching down at the end. In place, holding the last frame |
+| **RunBackward clip** | *Made,* in [soldier.cmo](Model/soldier.cmo). 0.4667 s, loops, made for 5.5 m/s backward, which is 2.567 m for each cycle. Shorter steps than Run, upright, weight over the heels |
 
-The clips have to go into the existing file with its bones unchanged, because the game finds them by name.
+The clips are in the existing file with its bones unchanged, because the game finds them by name. The game's own copy, in `VectorDawn/Assets/Models`, gets them with the code that plays them.
 
 ## 11. Export
 

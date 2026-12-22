@@ -33,7 +33,7 @@ inline bool IsFall(const std::wstring& _name)
 
 inline bool IsLoop(const std::wstring& _name)
 {
-  return !IsFall(_name) && _name != L"Shoot" && _name != L"HitReaction" && _name != L"Reload";
+  return !IsFall(_name) && _name != L"Shoot" && _name != L"HitReaction" && _name != L"Reload" && _name != L"Jump";
 }
 
 // Construct once per animated instance, after handedness conversion. The mesh
