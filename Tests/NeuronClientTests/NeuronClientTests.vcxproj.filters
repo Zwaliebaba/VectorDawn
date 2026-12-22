@@ -51,5 +51,8 @@
     <ClCompile Include="DdsImageTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="SplashPictureTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
