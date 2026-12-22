@@ -525,6 +525,27 @@ class NamesAndPlaces(CheckerTest):
     tree.write("Engine/Assets/Models/Rig.h", "#pragma once\n")
     self.assert_finding(tree, "§2", "Engine/Assets/Models/Rig.h", "linted by nothing")
 
+  def test_a_model_is_the_one_in_design_art(self) -> None:
+    tree = self.tree()
+    tree.write("Design/Art/Site/LowWall.cmo", "a wall\n")
+    tree.write("Design/Art/Site/Capital.cmo", "a model the game does not have\n")
+    tree.write("Engine/Assets/Sites/LowWall.cmo", "a wall\n")
+    tree.write("Engine/Assets/Models/rifle.cmo", "a model with no original\n")
+    self.assert_clean(tree)
+    tree.write("Design/Art/Site/LowWall.cmo", "a higher wall\n")
+    self.assert_finding(tree, "ADR-052", "Engine/Assets/Sites/LowWall.cmo", "differs from Design/Art/Site/LowWall.cmo")
+    self.assertEqual(len(tree.findings()), 1, tree.findings())
+
+  def test_a_model_has_one_original_and_one_copy(self) -> None:
+    tree = self.tree()
+    for path in ("Design/Art/Site/LowWall.cmo", "Design/Art/Hub/LowWall.cmo", "Engine/Assets/Sites/LowWall.cmo"):
+      tree.write(path, "a wall\n")
+    self.assert_finding(tree, "ADR-052", "more than one original")
+    tree = self.tree()
+    for path in ("Engine/Assets/Models/LowWall.cmo", "Engine/Assets/Sites/LowWall.cmo"):
+      tree.write(path, "a wall\n")
+    self.assert_finding(tree, "ADR-052", "has the name of")
+
   def test_a_filter_by_kind_of_file(self) -> None:
     tree = self.tree()
     placement = dict(ENGINE_FILTERS)

@@ -122,7 +122,8 @@ foot lies up to 11 mm below flat ground, because that clip was set down on the p
 | Jump | 0.9 s | 55 per bone (60 Hz) | In place, does not loop, holds the last frame. The game lifts the soldier; the top is at 0.46 s |
 
 The game does not play RunBackward and Jump yet, and `VectorDawn/Assets/Models/soldier.cmo` does not hold them. Copy this file there
-together with the code that uses them: a test counts the clips of that file.
+together with the code that uses them: a test counts the clips of that file. It is the one model that the build does not copy by itself
+([ADR-052](../../ADR/ADR-052-models-follow-design-art.md)), because the game's soldier also has a newer mesh than this one.
 
 ### Moving fire
 
