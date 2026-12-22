@@ -26,6 +26,9 @@ inline constexpr std::uint32_t ORDER_BACK_COLOR = Neuron::PackColor(10, 14, 10, 
 /// How long the guide says how the last order ended: four seconds.
 inline constexpr std::uint16_t ORDER_ENDING_TICKS = 120;
 
+/// How long the money counts up to what it has become when an order pays: a second and a half.
+inline constexpr std::uint16_t PAY_COUNT_TICKS = 45;
+
 /// What a site is called: its kit and its number among the sites, counted from one. `RELAY 1`.
 [[nodiscard]] std::string SiteNameOf(const Arena& _arena, std::uint8_t _site);
 /// An order in a few words: `CLEAR RELAY 1`.
@@ -57,7 +60,7 @@ void AddOverlayRect(std::vector<Neuron::OverlayVertex>& _vertices, const HudRect
 
 /// What the player is told about the order outside the terminal (ADR-037): a line at the top of the
 /// picture that says what is asked, a mark over where to go with the distance to it, how the last
-/// order ended, and at the terminal the key that opens it. Like the HUD it makes triangles and draws nothing.
+/// order ended and what it paid, the money at the top left (ADR-042), and at the terminal the key that opens it. Like the HUD it makes triangles and draws nothing.
 class OrderGuide
 {
 public:
@@ -69,6 +72,9 @@ public:
   {
     return m_ticksLeft > 0 ? m_ending : OrderEnding::None;
   }
+
+  /// The money to show: what the player has, or on its way up to that while an order is being paid.
+  [[nodiscard]] std::uint32_t ShownMoney(const OrderBoard& _board) const noexcept;
 
   struct ViewDesc
   {
@@ -86,6 +92,7 @@ private:
   std::uint16_t m_completed = 0;
   std::uint16_t m_failed = 0;
   std::uint16_t m_ticksLeft = 0;
+  std::uint16_t m_payTicksLeft = 0; // while the money counts up
   OrderEnding m_ending = OrderEnding::None;
 };
 

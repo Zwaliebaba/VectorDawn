@@ -25,7 +25,8 @@ constexpr std::chrono::milliseconds LONGEST_CATCH_UP{250};
 
 } // namespace
 
-std::unique_ptr<ServerHost> ServerHost::Start(const Neuron::QuicApi& _api, Arena _arena, std::uint16_t _port, const WaveTuning& _waves)
+std::unique_ptr<ServerHost> ServerHost::Start(const Neuron::QuicApi& _api, Arena _arena, std::uint16_t _port, const WaveTuning& _waves,
+                                              const std::filesystem::path& _save)
 {
   std::unique_ptr<Neuron::DevCertificate> certificate = Neuron::DevCertificate::Create();
   if (certificate == nullptr)
@@ -37,14 +38,14 @@ std::unique_ptr<ServerHost> ServerHost::Start(const Neuron::QuicApi& _api, Arena
   {
     return nullptr;
   }
-  return std::make_unique<ServerHost>(std::move(certificate), std::move(listener), std::move(_arena), _waves);
+  return std::make_unique<ServerHost>(std::move(certificate), std::move(listener), std::move(_arena), _waves, _save);
 }
 
 ServerHost::ServerHost(std::unique_ptr<Neuron::DevCertificate> _certificate, std::unique_ptr<Neuron::QuicListener> _listener, Arena _arena,
-                       const WaveTuning& _waves)
+                       const WaveTuning& _waves, const std::filesystem::path& _save)
   : m_certificate(std::move(_certificate)),
     m_listener(std::move(_listener)),
-    m_server(std::move(_arena), _waves),
+    m_server(std::move(_arena), _waves, _save),
     m_isMixed(_waves.mixesRunners),
     m_thread([this](const std::stop_token& _stop) { Run(_stop); })
 {

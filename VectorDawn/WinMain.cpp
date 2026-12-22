@@ -207,6 +207,20 @@ constexpr float RUNNER_REAR_UP_SCALE = 0.8f;
   return std::filesystem::path(path.data()).parent_path();
 }
 
+// The file the player's money is kept in from one run to the next (ADR-042): in the folder Windows
+// gives each user for what an application keeps on this machine, which a packaged application may
+// write to as well. Where Windows names no such folder, nothing is kept.
+[[nodiscard]] std::filesystem::path SavePath()
+{
+  std::array<wchar_t, 1024> folder{};
+  const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", folder.data(), static_cast<DWORD>(folder.size()));
+  if (length == 0 || length >= folder.size())
+  {
+    return {};
+  }
+  return std::filesystem::path(folder.data()) / "VectorDawn" / "VectorDawn.save";
+}
+
 // What a run leaves behind for tuning: how the server kept its pace, how often the prediction was put
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
@@ -255,6 +269,7 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
     // On land with a hub the fight is about orders, and no waves come (ADR-037).
     const Game::OrderBoard& board = _client.Board();
     out << "orders brought home: " << board.completed << ", failed: " << board.failed << '\n';
+    out << "money: " << board.money << ", the last order paid " << board.lastPay << '\n';
   }
   else
   {
@@ -378,7 +393,7 @@ enum class RunEnd : std::uint8_t
   {
     throw std::runtime_error("MsQuic could not be opened.");
   }
-  const std::unique_ptr<Game::ServerHost> server = Game::ServerHost::Start(quic, arena, 0);
+  const std::unique_ptr<Game::ServerHost> server = Game::ServerHost::Start(quic, arena, 0, {}, SavePath());
   if (server == nullptr)
   {
     throw std::runtime_error("The server could not be started.");

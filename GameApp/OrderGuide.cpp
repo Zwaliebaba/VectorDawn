@@ -24,6 +24,8 @@ constexpr float SMALL_CELL_PIXELS = 2.0f;
 constexpr float LINE_GAP_PIXELS = 10.0f;
 constexpr float PLATE_BORDER_PIXELS = 8.0f;
 constexpr float PROMPT_BELOW_CENTER_PIXELS = 96.0f;
+constexpr float MONEY_LEFT_PIXELS = 48.0f;
+constexpr float MONEY_TOP_PIXELS = 48.0f;
 constexpr float MARK_REACH_PIXELS = 9.0f;   // from the middle of the mark to a corner
 constexpr float MARK_MARGIN_PIXELS = 64.0f; // a mark for a place out of view stays this far inside the edge
 constexpr float MARK_TEXT_GAP_PIXELS = 6.0f;
@@ -153,13 +155,26 @@ void OrderGuide::Step(const OrderBoard& _board) noexcept
   {
     --m_ticksLeft;
   }
+  if (m_payTicksLeft > 0)
+  {
+    --m_payTicksLeft;
+  }
   if (_board.completed != m_completed || _board.failed != m_failed)
   {
+    // An order that was brought home has just paid, and the money is seen to arrive.
+    m_payTicksLeft = _board.completed != m_completed && _board.lastEnding == OrderEnding::Completed ? PAY_COUNT_TICKS : std::uint16_t{0};
     m_ending = _board.lastEnding;
     m_ticksLeft = _board.lastEnding == OrderEnding::None ? 0 : ORDER_ENDING_TICKS;
     m_completed = _board.completed;
     m_failed = _board.failed;
   }
+}
+
+std::uint32_t OrderGuide::ShownMoney(const OrderBoard& _board) const noexcept
+{
+  // What is still to come is the share of the pay that the ticks left are of the whole count.
+  const std::uint32_t pay = std::min<std::uint32_t>(_board.lastPay, _board.money);
+  return _board.money - pay * m_payTicksLeft / PAY_COUNT_TICKS;
 }
 
 void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, const OrderBoard& _board, const Arena& _arena,
@@ -175,10 +190,20 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
   const float smallCell = TextCellPixels(SMALL_CELL_PIXELS, layout.scale);
   float top = std::floor(LINE_TOP_PIXELS * layout.scale);
 
+  // The money, at the top left where nothing of the fight is. It is lime while an order is being paid.
+  {
+    const std::string money = "CREDITS " + std::to_string(ShownMoney(_board));
+    const float left = std::floor(MONEY_LEFT_PIXELS * layout.scale);
+    const float moneyTop = std::floor(MONEY_TOP_PIXELS * layout.scale);
+    AddPlate(_vertices, {left, moneyTop, left + TextWidthPixels(money, cell), moneyTop + TextHeightPixels(cell)}, layout.scale);
+    AddText(_vertices, money, left, moneyTop, cell, Saying() == OrderEnding::Completed ? ORDER_COLOR : ORDER_TEXT_COLOR);
+  }
+
   // How the last order ended goes first, for as long as it is said.
   if (Saying() == OrderEnding::Completed)
   {
     top = AddLine(_vertices, "ORDER COMPLETE", layout.centerX, top, cell, layout.scale, ORDER_COLOR);
+    top = AddLine(_vertices, "PAID " + std::to_string(_board.lastPay), layout.centerX, top, cell, layout.scale, ORDER_TEXT_COLOR);
   }
   else if (Saying() == OrderEnding::Failed)
   {

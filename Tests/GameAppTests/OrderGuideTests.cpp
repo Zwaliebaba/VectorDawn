@@ -196,7 +196,7 @@ public:
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, out);
     Assert::IsTrue(CountOf(out, Game::ORDER_COLOR) == VerticesOf("CLEAR RELAY 1") + 6);
     // The site is 240 meters east of the hub.
-    Assert::IsTrue(CountOf(out, Game::ORDER_TEXT_COLOR) == VerticesOf("6 STANDING") + VerticesOf("240 M"));
+    Assert::IsTrue(CountOf(out, Game::ORDER_TEXT_COLOR) == VerticesOf("6 STANDING") + VerticesOf("240 M") + VerticesOf("CREDITS 0"));
     Assert::IsTrue(out.size() % 3 == 0 && out.size() < Neuron::MAX_OVERLAY_VERTICES / 4);
 
     // Cleared: it says so, and the distance is the one home.
@@ -205,7 +205,8 @@ public:
     std::vector<Neuron::OverlayVertex> home;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, home);
     Assert::IsTrue(CountOf(home, Game::ORDER_COLOR) == VerticesOf("RELAY 1 CLEARED") + 6);
-    Assert::IsTrue(CountOf(home, Game::ORDER_TEXT_COLOR) == VerticesOf("RETURN TO THE HUB") + VerticesOf("240 M"));
+    Assert::IsTrue(CountOf(home, Game::ORDER_TEXT_COLOR) ==
+                   VerticesOf("RETURN TO THE HUB") + VerticesOf("240 M") + VerticesOf("CREDITS 0"));
   }
 
   TEST_METHOD(AMarkOutOfViewIsHollow)
@@ -239,7 +240,7 @@ public:
     Assert::IsTrue(guide.Saying() == Game::OrderEnding::Completed);
     std::vector<Neuron::OverlayVertex> vertices;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
-    Assert::IsTrue(CountOf(vertices, Game::ORDER_COLOR) == VerticesOf("ORDER COMPLETE"));
+    Assert::IsTrue(CountOf(vertices, Game::ORDER_COLOR) == VerticesOf("ORDER COMPLETE") + VerticesOf("CREDITS 0"));
     Assert::IsTrue(CountOf(vertices, Game::ORDER_DIM_COLOR) == 0);
     for (int tick = 0; tick < Game::ORDER_ENDING_TICKS - 1; ++tick)
     {
@@ -269,6 +270,56 @@ public:
     std::vector<Neuron::OverlayVertex> with;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, {}, arena, view, with);
     Assert::IsTrue(CountOf(with, Game::ORDER_COLOR) == CountOf(without, Game::ORDER_COLOR) + VerticesOf("E - ORDERS"));
+  }
+
+  TEST_METHOD(TheMoneyIsAlwaysShownAndCountsUpWhenAnOrderPays)
+  {
+    const Game::Arena arena = OrderLand();
+    Game::OrderGuide guide;
+    const Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, 0.0f), 60.0f, 60.0f);
+    Game::OrderBoard board;
+    board.money = 400;
+    // Money that was kept from an earlier run is simply there: nothing counts up.
+    guide.Step(board);
+    Assert::IsTrue(guide.ShownMoney(board) == 400);
+    std::vector<Neuron::OverlayVertex> vertices;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
+    Assert::IsTrue(CountOf(vertices, Game::ORDER_TEXT_COLOR) == VerticesOf("CREDITS 400"));
+
+    // An order comes home and pays 300: the money starts where it was and arrives in a second and a half.
+    board.completed = 1;
+    board.lastEnding = Game::OrderEnding::Completed;
+    board.lastPay = 300;
+    board.money = 700;
+    guide.Step(board);
+    Assert::IsTrue(guide.ShownMoney(board) == 400);
+    std::uint32_t last = 400;
+    for (int tick = 0; tick < Game::PAY_COUNT_TICKS; ++tick)
+    {
+      guide.Step(board);
+      Assert::IsTrue(guide.ShownMoney(board) >= last && guide.ShownMoney(board) <= 700);
+      last = guide.ShownMoney(board);
+    }
+    Assert::IsTrue(last == 700);
+    // While that is said the money is lime with the news, and what was paid is said under it.
+    vertices.clear();
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
+    Assert::IsTrue(CountOf(vertices, Game::ORDER_COLOR) == VerticesOf("ORDER COMPLETE") + VerticesOf("CREDITS 700"));
+    Assert::IsTrue(CountOf(vertices, Game::ORDER_TEXT_COLOR) == VerticesOf("PAID 300"));
+  }
+
+  TEST_METHOD(AFailedOrderCountsNoMoneyUp)
+  {
+    Game::OrderGuide guide;
+    Game::OrderBoard board;
+    board.money = 400;
+    board.lastPay = 300; // of an order before it
+    guide.Step(board);
+    board.failed = 1;
+    board.lastEnding = Game::OrderEnding::Failed;
+    board.lastPay = 0;
+    guide.Step(board);
+    Assert::IsTrue(guide.ShownMoney(board) == 400);
   }
 };
 

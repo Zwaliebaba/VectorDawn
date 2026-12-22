@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 using namespace DirectX;
 
@@ -25,6 +26,7 @@ constexpr std::uint32_t WAYS_EVERY_TICKS = 10;
 // Riflemen stand in groups of this many.
 constexpr std::size_t GROUP_RIFLEMEN = 2;
 constexpr std::uint16_t MOST_COUNTED = 0xFFFFU;
+constexpr std::uint32_t MOST_MONEY = 0xFFFFFFFFU;
 
 constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> GARRISONS = {
   GarrisonDesc{.riflemen = 2, .runners = 0}, GarrisonDesc{.riflemen = 2, .runners = 2}, GarrisonDesc{.riflemen = 3, .runners = 3},
@@ -113,6 +115,18 @@ void OrderDirector::SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept
   {
     mind.Retune(_tuning);
   }
+}
+
+void OrderDirector::SetMoney(std::uint32_t _money) noexcept
+{
+  m_board.money = _money;
+  ++m_revision;
+}
+
+void OrderDirector::GiveWays(WayField&& _ways)
+{
+  m_ways.emplace(std::move(_ways));
+  m_ticksUntilWays = 0;
 }
 
 bool OrderDirector::Take(std::size_t _offer, const OrderOffer& _seen, Simulation& _simulation)
@@ -230,6 +244,9 @@ void OrderDirector::End(OrderEnding _ending, Simulation& _simulation)
   m_groupAwake.clear();
   m_standing = 0;
 
+  // The order pays at the hub, and only when it is brought home (Design/04-first-outing.md, section 6).
+  m_board.lastPay = _ending == OrderEnding::Completed ? m_board.active.reward : std::uint16_t{0};
+  m_board.money += std::min<std::uint32_t>(m_board.lastPay, MOST_MONEY - m_board.money);
   m_board.stage = OrderStage::None;
   m_board.active = {};
   m_board.lastEnding = _ending;
