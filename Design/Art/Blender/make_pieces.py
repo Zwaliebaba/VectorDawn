@@ -183,14 +183,14 @@ def line(thing, place, left, right, height, thick=LINE, depth=RECESS):
     cut(thing, place, rect(left, right, height - thick / 2, height + thick / 2), depth, "Glow", flare=0.5)
 
 
-def panes(thing, place, middle, low, count, size=0.6, gap=0.12, depth=RECESS, high=None):
-    """A band of equal amber panes in one frame."""
+def panes(thing, place, middle, low, count, size=0.6, gap=0.12, depth=RECESS, high=None, light="Lamp"):
+    """A band of equal panes in one frame, amber unless told otherwise."""
     high = high or size
     width = count * size + (count - 1) * gap
     cut(thing, place, rect(middle - width / 2 - gap, middle + width / 2 + gap, low - gap, low + high + gap), depth - 0.06)
     for n in range(count):
         left = middle - width / 2 + n * (size + gap)
-        cut(thing, place, rect(left, left + size, low, low + high), depth, "Lamp")
+        cut(thing, place, rect(left, left + size, low, low + high), depth, light)
 
 
 def door(thing, side, half, middle, width, height):
@@ -418,6 +418,7 @@ def case():
 
 
 def print_hall():
+    """The parts that stand on the base stop no shots, and all of them end below 10.5 m, halfway up the body's solid."""
     lean = 3.0 / 13.0
     rings = [(13, 8, -0.5), (13, 8, 2.5), *capped(13, 8, 4.0), (9.5, 7.5, 4.0), (6.5, 4.5, 17.0),
              (4.9, 4.35, 17.0), *capped(4.6, 4.1, 18.4), (4.15, 3.95, 18.4), *capped(3.9, 3.7, 19.7), (3.5, 3.4, 19.7), *capped(3.2, 3.1, 21.0)]
@@ -439,10 +440,14 @@ def print_hall():
         joints(body, place, (-spread, spread), 0.3, 11.6, 0.2, 0.15)
         if side != FRONT:
             cut(body, place, rect(-1.7, 1.7, 5.0, 10.6), 0.2)
-            cut(body, place, rect(-1.3, 1.3, 5.4, 10.2), 0.3, "Slab")
+            for x in (-0.65, 0.65):
+                cut(body, place, rect(x - 0.15, x + 0.15, 5.4, 10.2), 0.3, "Glow")
     for side, half, places in ((BACK, 8, (-9, -3, 3, 9)), (LEFT, 13, (-4.5, 0, 4.5)), (RIGHT, 13, (-4.5, 0, 4.5)), (FRONT, 8, (-9.2, 9.2))):
         for x in places:
             cut(body, wall(side, half), rect(x - 1.7, x + 1.7, 0.5, 2.0), 0.1)
+            panes(body, wall(side, half), x, 1.05, 3, 0.8, 0.2, high=0.36, light="Glow")
+            if side != FRONT:  # the front has the emblem and the gate, and is at its 5% of light without it
+                line(body, wall(side, half), x - 1.7, x + 1.7, 3.3)
         joints(body, wall(side, half), [x + 2.6 for x in places[:-1]] if side != FRONT else (-5.9, 5.9), -0.7, 3.6, 0.2, 0.15)
 
     portal = loft("Gate", [(5.0, 1.4, -0.5, 0, -6.65), (5.0, 1.4, 2.5, 0, -6.65), *capped(4.5, 1.4, 6.0, 0, -6.65)],
@@ -453,13 +458,46 @@ def print_hall():
         cut(solid, place, rect(-3.45, 3.45, -0.8, 4.85), 1.0)
         lit(solid, place, -2.9, 2.9, 0.4, 3.9, 4, 1.05, 0.2)
 
+    box("Canopy", (-4.3, -8.5, 5.15), (4.3, -7.9, 5.55), light, 0.06)
+
+    # Bands of panes in the crown, and on the front and the back a rib of light between two fins that runs up past the roofs.
+    for side, half in ((FRONT, 4.35), (BACK, 4.35), (LEFT, 4.9), (RIGHT, 4.9)):
+        for x in (-2.7, 2.7) if side in (FRONT, BACK) else (-1.7, 1.7):
+            panes(body, wall(side, half, 17.0), x, 0.45, 2, 0.8, 0.15, high=0.4, light="Glow")
+    for turn in (FRONT, BACK):
+        along = Matrix.Rotation(turn * math.pi / 2, 4, "Z") @ Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+        for x in (-0.58, 0.58):
+            prism("Fin", [(-5.62, 14.1), (-3.0, 14.1), (-3.0, 21.9), (-3.45, 21.9)], x - 0.4, x + 0.4, along, "SlabLight", sides=["Slab", "Slab", light, "Slab"])
+        prism("Rib", [(-5.38, 14.4), (-3.0, 14.4), (-3.0, 21.5), (-3.42, 21.5)], -0.18, 0.18, along, "Glow", sides=["Glow"] * 4)
+
     upright = Matrix.Rotation(math.pi / 2, 4, "X")  # an outline of X and Z, drawn out toward the front
     for sign in (-1, 1):
+        # The pair of towers beside the emblem, each with two slits of light in one deep frame.
+        tower = loft("Flank tower", [(1.6, 1.35, 4.0, sign * 7.7, -6.6), *capped(1.15, 0.95, 10.3, sign * 7.7, -5.9)],
+                     ["Slab", light], "SlabDeep")
+        slits = wall(FRONT, 7.95, 4.0, 1.1 / 6.3, sign * 7.7)
+        cut(tower, slits, rect(-0.75, 0.75, 0.9, 5.4), 0.15)
+        for x in (-0.33, 0.33):
+            cut(tower, slits, rect(x - 0.12, x + 0.12, 1.15, 5.15), RECESS, "Glow")
+        for y in (-6.45, -5.35):
+            box("Edge light", (sign * 7.7 - 0.9, y - 0.2, 10.25), (sign * 7.7 - 0.5, y + 0.2, 10.45), "Glow")
+            box("Edge light", (sign * 7.7 + 0.5, y - 0.2, 10.25), (sign * 7.7 + 0.9, y + 0.2, 10.45), "Glow")
+        # The shoulder between the two buttresses on each side, so that the outline steps up instead of leaning up.
+        shoulder = loft("Shoulder", [(2.3, 2.9, 4.0, sign * 9.9, 0), *capped(1.7, 2.4, 8.4, sign * 9.3, 0)], ["Slab", light], "SlabDeep")
+        outside = wall(RIGHT if sign > 0 else LEFT, 12.2, 4.0, 1.2 / 4.4)
+        panes(shoulder, outside, 0, 2.3, 4, 0.8, 0.2, high=0.6, light="Glow")
+        joints(shoulder, outside, (-1.0, 1.0), 0.3, 1.7, 0.2, 0.15)
+        stack = loft("Stack", [(0.75, 0.75, 4.0, sign * 11.2, 6.0), (0.75, 0.75, 5.0, sign * 11.2, 6.0), (0.55, 0.55, 5.2, sign * 11.2, 6.0),
+                               *capped(0.5, 0.5, 9.9, sign * 11.2, 6.0)], ["SlabDeep", light, "Slab", light], light)
+        for side, half, across in ((FRONT, -5.45, sign * 11.2), (RIGHT if sign > 0 else LEFT, 11.75, sign * 6.0)):
+            joints(stack, wall(side, half, 5.2, 0.05 / 4.7, across), (0.0,), 0.5, 4.2, 0.3, 0.12)
+        tube("Stack tip", (sign * 11.2, 6.0, 9.85), (sign * 11.2, 6.0, 10.4), 0.18, "Glow", 0.1, 6)
+
         def slab(points):
             return points if sign > 0 else [(-x, z) for x, z in reversed(points)]
         flank = slab([(4.4, 4.0), (8.6, 4.0), (6.3, 6.0), (4.4, 6.0)])
         kinds = ["Slab", light, light, "Slab"] if sign > 0 else [light, light, "Slab", "Slab"]
-        prism("Gate buttress", flank, 6.6, 7.9, upright, "Slab", sides=kinds)
+        prism("Gate buttress", flank, 6.6, 7.7, upright, "Slab", sides=kinds)
         for y in (-4.1, 4.1):
             top = 4.0 + 3.2 / (1 - lean) * 0.985
             long = slab([(9.3, 4.0), (12.7, 4.0), (12.7 - (top - 4.0), top)])
@@ -467,9 +505,12 @@ def print_hall():
             prism("Buttress", long, -y - 0.8, -y + 0.8, upright, "Slab", sides=kinds)
         loft("Mast", [(0.32, 0.32, 21.0, sign * 1.8, 0), (0.32, 0.32, 21.7, sign * 1.8, 0), (0.16, 0.16, 21.7, sign * 1.8, 0),
                       (0.12, 0.12, 24.0, sign * 1.8, 0)], ["SlabDeep"] * 3, "SlabDeep", "SlabDeep")
+        for z in (21.7, 22.9):
+            box("Mast collar", (sign * 1.8 - 0.26, -0.26, z), (sign * 1.8 + 0.26, 0.26, z + 0.25), "Glow")
         for x, y, z in ((6.0, -4.0, 17.0), (6.0, 4.0, 17.0), (4.35, -3.75, 18.4), (4.35, 3.75, 18.4)):
             if z < 18:
                 box("Crown block", (sign * x - 0.4, y - 0.4, z), (sign * x + 0.4, y + 0.4, z + 0.6), "SlabLight", 0.06)
+                box("Edge light", (sign * x - 0.3, y - 0.3, z + 0.55), (sign * x + 0.3, y + 0.3, z + 0.85), "Glow")
 
 
 def workshop():
