@@ -189,7 +189,19 @@
     <ClInclude Include="EffectTexture.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="HudIcon.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="TextureFiles.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClCompile Include="EffectTexture.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="HudIcon.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="TextureFiles.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClInclude Include="SoldierLook.h">

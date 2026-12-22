@@ -112,6 +112,7 @@
     <ClInclude Include="SplashPicture.h" />
     <ClInclude Include="Window.h" />
     <ClInclude Include="EffectPipeline.h" />
+    <ClInclude Include="TextureLayers.h" />
     <ClInclude Include="EffectVertex.h" />
   </ItemGroup>
   <ItemGroup>
@@ -136,6 +137,7 @@
     <ClCompile Include="SkinnedMeshData.cpp" />
     <ClCompile Include="SkinnedPipeline.cpp" />
     <ClCompile Include="EffectPipeline.cpp" />
+    <ClCompile Include="TextureLayers.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FXCompile Include="Shader\OverlayPS.hlsl">

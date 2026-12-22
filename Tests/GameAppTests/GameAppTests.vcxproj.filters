@@ -93,6 +93,9 @@
     <ClCompile Include="EffectTextureTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="HudIconTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoldierLookTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

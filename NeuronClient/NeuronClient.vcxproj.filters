@@ -159,7 +159,13 @@
     <ClInclude Include="EffectPipeline.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="TextureLayers.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClCompile Include="EffectPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="TextureLayers.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClInclude Include="DdsImage.h">

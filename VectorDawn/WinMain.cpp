@@ -16,6 +16,7 @@
 #include "GameClient.h"
 #include "GraphicsDevice.h"
 #include "Hud.h"
+#include "HudIcon.h"
 #include "Mesh.h"
 #include "Order.h"
 #include "OrderGuide.h"
@@ -373,7 +374,8 @@ enum class RunEnd : std::uint8_t
   const std::filesystem::path soundDirectory = Game::FindSoundDirectory(ExecutableDirectory());
   Game::CombatAudio audio(sound, arena, Game::LoadSoundTable(soundDirectory, soundProblems), soundDirectory);
   soundProblems.insert(soundProblems.end(), audio.Problems().begin(), audio.Problems().end());
-  Neuron::OverlayPipeline overlay(graphics);
+  // The icons of the HUD, read from deployed Assets (ADR-050).
+  Neuron::OverlayPipeline overlay(graphics, Game::LoadHudIcons(Game::FindHudIconDirectory(ExecutableDirectory())));
   Game::Hud hud;
   std::vector<Neuron::OverlayVertex> hudVertices;
   // What is said about orders, and the panel of the hub's terminal (ADR-037). Both say nothing on ground without a hub.

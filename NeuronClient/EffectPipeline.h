@@ -4,6 +4,7 @@
 #include "EffectVertex.h"
 #include "FlatPipeline.h"
 #include "GraphicsDevice.h"
+#include "TextureLayers.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,8 +37,7 @@ public:
 private:
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipelineState;
-  Microsoft::WRL::ComPtr<ID3D12Resource> m_layers;
-  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_layersHeap; // one view: all the layers
+  TextureLayers m_layers;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_vertices;
   std::byte* m_verticesMapped = nullptr; // stays mapped for as long as the buffer lives
 };

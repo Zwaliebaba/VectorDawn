@@ -511,6 +511,7 @@ class NamesAndPlaces(CheckerTest):
     tree.write("Engine/Assets/Landscape/Landscape.ground", "not really a ground\n")
     tree.write("Engine/Assets/Landscape/Landscape.places", "not really a table\n")
     tree.write("Engine/Assets/Effects/glow.dds", "not really a texture\n")
+    tree.write("Engine/Assets/Hud/dash.dds", "not really an icon\n")
     tree.write("Engine/Assets/Sounds/Dash.wav", "not really a sound\n")
     self.assert_clean(tree)
 
