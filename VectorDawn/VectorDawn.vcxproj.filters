@@ -72,6 +72,9 @@
     <Filter Include="Assets\Sites">
       <UniqueIdentifier>{bec41f79-a0dc-44f2-afcc-a6571c645970}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Assets\Sounds">
+      <UniqueIdentifier>{50f7ae5b-9159-4203-bfd2-161dc28376e1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="app.manifest">
@@ -93,6 +96,78 @@
     </None>
     <None Include="Assets\Models\soldier.cmo">
       <Filter>Assets\Models</Filter>
+    </None>
+    <None Include="Assets\Sounds\AutorifleShot1.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\AutorifleShot2.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\AutorifleShot3.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\BoltHum.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\BoltStrike1.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\BoltStrike2.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\BoltStrike3.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\Dash.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\Death.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\Footstep1.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\Footstep2.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\Footstep3.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\Footstep4.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\HitPlating1.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\HitPlating2.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\HitPlating3.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\HitShield1.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\HitShield2.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\HitShield3.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\MusicCalm.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\PulseShot1.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\PulseShot2.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\PulseShot3.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\ShieldBreak.wav">
+      <Filter>Assets\Sounds</Filter>
     </None>
     <None Include="Assets\Sites\Backdrop.cmo">
       <Filter>Assets\Sites</Filter>

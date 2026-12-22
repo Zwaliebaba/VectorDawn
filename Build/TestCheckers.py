@@ -489,6 +489,7 @@ class NamesAndPlaces(CheckerTest):
     tree.write("Engine/Assets/Models/soldier.cmo", "not really a model\n")
     tree.write("Engine/Assets/Sites/LowWall.cmo", "not really a building\n")
     tree.write("Engine/Assets/Effects/glow.dds", "not really a texture\n")
+    tree.write("Engine/Assets/Sounds/Dash.wav", "not really a sound\n")
     self.assert_clean(tree)
 
   def test_a_content_folder_holds_its_own_kind_only(self) -> None:

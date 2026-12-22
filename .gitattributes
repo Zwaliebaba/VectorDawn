@@ -43,6 +43,9 @@
 *.png           binary
 *.jpg           binary
 
+# Sounds, written by Design/Art/Sound/tools/build.py.
+*.wav           binary
+
 # The landscape as Blender exports it: the heights, and the markers as text the game reads.
 *.ground        binary
 *.places        text eol=lf
