@@ -227,7 +227,9 @@ The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Lamp panel at
 Glow lines about 25 cm wide follow the leaning edges and the rims of the low mass and the bastion. Beside the emblem stands a pair of towers, each with two slits of Glow in one frame. A rib of Glow runs up between two fins from the bastion past the crown. The base, the tower and the crown have bands of Glow panes, and the corners of the roofs a block of Glow. This is a landmark of the hub, which may be lit up to 10%.
 
 ### Workshop — 20 x 8 x 5 m, up to 4,000 triangles
-The low hall on the right of the concept. Four bays with amber inside along the front, each with a band of four Lamp panes above it that ends below 4 m, and a pair of buttresses beside it that stay inside the solid size, their tops cut at 45 degrees. A Glow line 10 cm high under the roof edge, and two chimneys to 9 m with an amber rim. Vertical to 2.5 m, then leaning in to 19 x 7 m. It is a work building, with more amber than Glow. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
+The low hall on the right of the concept. Four bays with a pair of amber panels along the front, each with a band of four Lamp panes above it that ends below 4 m, and a pair of buttresses beside it that stay inside the solid size, their tops cut at 45 degrees. Over all four lies one heavy edge with a Glow line 14 cm high. Vertical to 2.5 m, then leaning in to 19 x 7 m.
+
+On the roof stands a second storey with a band of Glow panes on every side, solid at 11 x 4.2 m from 5 to 7.6 m, and beside it three chimneys with an amber rim, solid at 1.2 x 1.2 m, one to 9.4 m and two to 11.2 m. The rest of the roof is free to stand on. It is a work building, with more amber than Glow. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
 
 ### Pylon — 3.0 x 3.0 x 9 m, up to 500 triangles
 Two of them mark the way out. A SlabDeep foot, vertical to 2.5 m, then narrowing to 1.1 m. One Glow band 0.3 m high near the top.

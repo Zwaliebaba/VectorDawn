@@ -534,31 +534,55 @@ def print_hall():
 
 
 def workshop():
+    """A long low hall with four bays under one heavy edge, a second storey set back on it, and three chimneys."""
     body, lean = building("Workshop", 10, 4, 9.5, 3.5, 5.0)
     place = wall(FRONT, 4)
     side_on = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # an outline of Y and Z, drawn out along X
     for x in (-7.5, -2.5, 2.5, 7.5):
-        cut(body, place, rect(x - 1.55, x + 1.55, -0.7, 3.85), 0.29)
-        cut(body, place, rect(x - 1.4, x + 1.4, -0.8, 2.7), 0.32)
-        lit(body, place, x - 1.3, x + 1.3, 0.35, 2.6, 3, 0.34)
-        for n in range(4):
-            left = x - 1.38 + n * 0.72
-            cut(body, place, rect(left, left + 0.6, 3.0, 3.6), 0.34, "Lamp")
-        for edge in (x - 1.9, x + 1.9):
-            prism("Buttress", [(-3.9, -0.5), (-3.62, 4.15), (-4.03, 3.74), (-4.03, -0.5)], edge - 0.3, edge + 0.3, side_on,
+        cut(body, place, rect(x - 1.55, x + 1.55, -0.7, 3.85), 0.24)
+        cut(body, place, rect(x - 1.0, x + 1.0, -0.8, 2.6), 0.32)
+        lit(body, place, x - 0.9, x + 0.9, 0.2, 2.5, 2, 0.34)
+        panes(body, place, x, 2.95, 4, 0.6, 0.12, 0.34, 0.6)
+        for edge in (x - 1.95, x + 1.95):
+            prism("Buttress", [(-3.9, -0.5), (-3.62, 4.15), (-4.03, 3.74), (-4.03, -0.5)], edge - 0.38, edge + 0.38, side_on,
                   sides=["Slab", "SlabLight", "Slab", "Slab"])
-        vents(body, wall(BACK, 4), -x, 0.7, 2.6, 5)
-    line(body, wall(FRONT, 4, 2.5, lean), -9.2, 9.2, 2.05)
-    line(body, wall(BACK, 4, 2.5, lean), -9.2, 9.2, 2.05)
+        for edge in (x - 1.28, x + 1.28):
+            for n in range(5):
+                cut(body, place, rect(edge - 0.18, edge + 0.18, 0.5 + n * 0.4, 0.65 + n * 0.4), 0.32)
+        panes(body, wall(BACK, 4), -x, 1.2, 3, 0.8, 0.2, high=0.36, light="Glow")
+        vents(body, wall(BACK, 4), -x, 0.3, 2.8, 2)
+    edge = prism("Edge", [(-3.3, 3.95), (-3.3, 4.85), (-3.72, 4.85), (-4.03, 4.5), (-4.03, 3.95)], -9.55, 9.55, side_on,
+                 sides=["Slab", "SlabLight", "SlabLight", "Slab", "SlabDeep"])
+    line(edge, wall(FRONT, 4.03), -9.3, 9.3, 4.22, 0.14, 0.2)
+    line(body, wall(BACK, 4, 2.5, lean), -9.2, 9.2, 2.05, 0.15)
     joints(body, wall(BACK, 4, 2.5, lean), (-5, 0, 5), 0.1, 1.7, 0.2)
     joints(body, wall(BACK, 4), (-5, 0, 5), -0.7, 2.4, 0.2)
     for side in (LEFT, RIGHT):
         panes(body, wall(side, 10), 0, 1.2, 4)
-    for x in (5.6, 7.7):
-        tube("Chimney foot", (x, 1.2, 5.0), (x, 1.2, 5.7), 0.75, "SlabDeep")
-        tube("Chimney", (x, 1.2, 5.7), (x, 1.2, 8.55), 0.55, "SlabDeep")
-        tube("Chimney rim", (x, 1.2, 8.55), (x, 1.2, 8.8), 0.55, "Lamp")
-        tube("Chimney top", (x, 1.2, 8.8), (x, 1.2, 9.0), 0.6, "SlabDeep")
+        line(body, wall(side, 10, 2.5, lean), -3.0, 3.0, 1.9, 0.15)
+        joints(body, wall(side, 10, 2.5, lean), (-1.5, 1.5), 0.1, 1.6, 0.2)
+
+    # The second storey, with a green band of panes on every side.
+    slope = 0.4 / 2.6
+    upper = loft("Upper storey", [(5.7, 2.3, 4.9, -3.5, 0.6), *capped(5.3, 1.9, 7.6, -3.5, 0.6)], ["Slab", "SlabLight"], "SlabLight")
+    front = wall(FRONT, 1.7, 5.0, slope, -3.5)
+    panes(upper, front, -1.6, 1.1, 5, 0.9, 0.2, high=0.7, light="Glow")
+    cut(upper, front, rect(2.2, 4.4, 0.5, 1.9), 0.12)
+    vents(upper, front, 3.3, 0.6, 1.8, 4, 0.24)
+    panes(upper, wall(BACK, 2.9, 5.0, slope, 3.5), 0, 1.1, 5, 0.9, 0.2, high=0.7, light="Glow")
+    panes(upper, wall(LEFT, 9.2, 5.0, slope, -0.6), 0, 1.1, 2, 0.9, 0.2, high=0.7, light="Glow")
+    panes(upper, wall(RIGHT, 2.2, 5.0, slope, 0.6), 0, 1.1, 2, 0.9, 0.2, high=0.7, light="Glow")
+    for x in (-8.5, 1.5):
+        for y in (-0.95, 2.15):
+            box("Edge light", (x - 0.22, y - 0.22, 7.55), (x + 0.22, y + 0.22, 7.9), "Glow")
+    box("Roof block", (-6.0, 0.0, 7.55), (-4.0, 1.4, 8.2), "Slab", 0.08)
+
+    for x, top in ((3.9, 9.4), (5.9, 11.2), (7.9, 11.2)):
+        tube("Chimney foot", (x, 0.9, 4.95), (x, 0.9, 5.7), 0.8, "SlabDeep")
+        tube("Chimney", (x, 0.9, 5.7), (x, 0.9, top - 0.45), 0.62, "SlabDeep")
+        tube("Chimney ring", (x, 0.9, 7.3), (x, 0.9, 7.6), 0.72, "Slab")
+        tube("Chimney rim", (x, 0.9, top - 0.45), (x, 0.9, top - 0.15), 0.62, "Lamp")
+        tube("Chimney top", (x, 0.9, top - 0.15), (x, 0.9, top), 0.7, "SlabDeep")
 
 
 def pylon():

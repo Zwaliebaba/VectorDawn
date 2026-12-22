@@ -23,7 +23,8 @@ SOLIDS = {
     "Fabricator": [(8.0, 6.0, 0.0, 2.5, 0, 0), (7.6, 5.6, 2.5, 4.4, 0, 0), (2.0, 5.1, 4.4, 5.0, 2.5, 0)],
     "PrintHall": [(26.0, 16.0, 0.0, 4.0, 0, 0), (18.0, 13.2, 4.0, 13.0, 0, -0.6), (1.2, 1.2, 13.0, 19.0, -6.9, 4.1), (1.2, 1.2, 13.0, 19.0, 6.9, 4.1),
                   (9.5, 9.7, 13.0, 17.0, 0, -0.45), (8.1, 7.2, 17.0, 23.0, 0, 0), (5.6, 5.6, 23.0, 27.0, 0, 0)],
-    "Workshop": [(20.0, 8.0, 0.0, 2.5, 0, 0), (19.5, 7.5, 2.5, 5.0, 0, 0)],
+    "Workshop": [(20.0, 8.0, 0.0, 2.5, 0, 0), (19.5, 7.5, 2.5, 5.0, 0, 0), (11.0, 4.2, 5.0, 7.6, -3.5, 0.6),
+                 (1.2, 1.2, 5.0, 9.4, 3.9, 0.9), (1.2, 1.2, 5.0, 11.2, 5.9, 0.9), (1.2, 1.2, 5.0, 11.2, 7.9, 0.9)],
     "Pylon": [(3.0, 3.0, 0.0, 2.5, 0, 0), (2.05, 2.05, 2.5, 9.0, 0, 0)],
     # Two piers with a lintel between them. The way through is 4.4 m wide and 4.4 m high.
     "JumpGate": [(2.8, 3.0, 0.0, 2.5, -3.6, 0), (2.8, 3.0, 0.0, 2.5, 3.6, 0), (4.4, 1.65, 4.4, 6.2, 0, 0),
@@ -43,7 +44,7 @@ SPACES = {
 }
 
 # The highest point, where something that stops nothing stands on the solid: a dish, a mast, a chimney.
-HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 9.0, "LightTower": 22.0, "PrintHall": 34.0}
+HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 11.2, "LightTower": 22.0, "PrintHall": 34.0}
 
 TRIANGLES = {
     "LowWall": 300, "HighBlock": 400, "GuardHut": 2000, "LightTower": 1500, "RelayHouse": 4000, "DepotHall": 4000, "Fabricator": 4000,

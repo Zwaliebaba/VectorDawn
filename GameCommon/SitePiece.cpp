@@ -37,7 +37,12 @@ constexpr SiteSolid PRINT_HALL[] = {{26.0f, 16.0f, 0.0f, 4.0f},
                                     {9.5f, 9.7f, 13.0f, 17.0f, 0.0f, 0.45f},
                                     {8.1f, 7.2f, 17.0f, 23.0f},
                                     {5.6f, 5.6f, 23.0f, 27.0f}};
-constexpr SiteSolid WORKSHOP[] = {{20.0f, 8.0f, 0.0f, 2.5f}, {19.5f, 7.5f, 2.5f, 5.0f}};
+constexpr SiteSolid WORKSHOP[] = {{20.0f, 8.0f, 0.0f, 2.5f},
+                                  {19.5f, 7.5f, 2.5f, 5.0f},
+                                  {11.0f, 4.2f, 5.0f, 7.6f, 3.5f, -0.6f},
+                                  {1.2f, 1.2f, 5.0f, 9.4f, -3.9f, -0.9f},
+                                  {1.2f, 1.2f, 5.0f, 11.2f, -5.9f, -0.9f},
+                                  {1.2f, 1.2f, 5.0f, 11.2f, -7.9f, -0.9f}};
 constexpr SiteSolid PYLON[] = {{3.0f, 3.0f, 0.0f, 2.5f}, {2.05f, 2.05f, 2.5f, 9.0f}};
 constexpr SiteSolid TERMINAL[] = {{1.2f, 0.8f, 0.0f, 2.1f}};
 
