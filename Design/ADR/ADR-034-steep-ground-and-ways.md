@@ -60,3 +60,9 @@ Not checked:
 
 - Nothing was run on Windows before CI, and nothing with a player in it. How a ridge feels to walk into, whether the hop is too much, and whether soldiers on this land look sensible are for the first play.
 - The client's prediction against the limit under delay.
+
+## Later: the search goes by rings (2026-12-22)
+
+Leading the field ran on every tenth tick and took 12 to 15 ms in a build without optimization, so the test that a full wave is stepped within 15 ms at the 99th percentile sat on its limit from the day the ways landed, and failed on the shared Debug machine twice (bd35fc7 and 11bfa77). Measured with g++ at `-O0`, the test's own 1800 ticks five times over: before the ways a mean step of 0.05 ms and a 99th percentile of 0.1 ms; with the ways 1.1 ms and 12 to 15 ms. The orders of ADR-037 changed neither figure.
+
+The binary heap is replaced by rings: a list of corners per `spacing` meters of distance, worked through from the nearest ring outward. No step is shorter than the spacing, so a step always lands in a later ring, and a corner is settled with the same distance as before. On the sculpted land, 24 places, every distance read on a 3 meter raster is bit for bit the same as from the heap, at `-O0` and at `-O2`. Leading the field there went from 6.3 ms to 1.3 ms at `-O0` and from 0.85 ms to 0.35 ms at `-O2`; the test's 99th percentile went from about 15 ms to between 1.6 and 2.7 ms. The limit of the test is unchanged.

@@ -46,7 +46,7 @@ constexpr Neuron::SoundListener LISTENER{};
 [[nodiscard]] std::vector<Game::BoltSoundChange> Follow(Game::BoltSounds& _sounds, const std::vector<Game::CombatEffects::Bolt>& _bolts)
 {
   std::vector<Game::BoltSoundChange> changes;
-  _sounds.Follow(_bolts, PLAYER, LISTENER, changes);
+  _sounds.Follow(_bolts, PLAYER, LISTENER, Game::SoundTable{}, changes);
   return changes;
 }
 

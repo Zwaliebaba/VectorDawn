@@ -30,6 +30,7 @@ struct CombatEvent
   DirectX::XMFLOAT3 position{};  // where the shot left from for `Fired`, the point of impact otherwise
   DirectX::XMFLOAT3 direction{}; // the way the shot travels
   bool toHead = false;
+  bool onShield = false; // the shot met the shield before anything else; a client hears which layer it was
 };
 
 } // namespace Game

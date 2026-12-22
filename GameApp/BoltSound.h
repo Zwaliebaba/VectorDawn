@@ -5,6 +5,7 @@
 #include "CombatEffects.h"
 #include "CombatEvent.h"
 #include "SoundSpace.h"
+#include "SoundTable.h"
 
 #include <cstdint>
 #include <span>
@@ -16,7 +17,7 @@ namespace Game
 // What bolts in flight sound like (ADR-029). A bolt is not on the wire; `CombatEffects` flies each one
 // from the event that says it was fired, and the sound follows the bolt as it is drawn.
 
-// Starting values, to be tuned by ear.
+// Starting values, to be tuned by ear. The distances are what holds without a `sounds.json` (ADR-038).
 
 /// A bolt hums as it flies, and is heard only when it comes close: the sound is the bolt passing, not the bolt.
 inline constexpr Neuron::SoundFalloff BOLT_HUM_FALLOFF{.fullMeters = 3.0f, .silentMeters = 45.0f};
@@ -46,8 +47,9 @@ public:
   /// What this frame's bolts call for, for the player whose soldier is `_own`. Replaces `_outChanges`.
   /// Every bolt of another soldier that is in flight and within hearing hums; the player's own do not,
   /// since they only ever fly away. A bolt that was in flight a frame ago and has since ended on the
-  /// ground or on cover strikes, whoever fired it. A hum that is not named again has ended.
-  void Follow(std::span<const CombatEffects::Bolt> _bolts, SoldierId _own, const Neuron::SoundListener& _listener,
+  /// ground or on cover strikes, whoever fired it. A hum that is not named again has ended. How loud,
+  /// how high and how far a hum and a strike carry is `_table`'s to say.
+  void Follow(std::span<const CombatEffects::Bolt> _bolts, SoldierId _own, const Neuron::SoundListener& _listener, const SoundTable& _table,
               std::vector<BoltSoundChange>& _outChanges);
 
 private:

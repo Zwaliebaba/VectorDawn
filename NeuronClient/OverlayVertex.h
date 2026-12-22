@@ -27,8 +27,9 @@ static_assert(sizeof(OverlayVertex) == 12);
          (static_cast<std::uint32_t>(_alpha) << 24U);
 }
 
-/// The most vertices one frame's overlay holds.
-inline constexpr std::size_t MAX_OVERLAY_VERTICES = 6144;
+/// The most vertices one frame's overlay holds. Text is triangles too, at about sixty vertices a letter
+/// (ADR-037), so this is the HUD and some four hundred letters.
+inline constexpr std::size_t MAX_OVERLAY_VERTICES = 24576;
 
 /// How many of `_vertexCount` vertices are drawn: no more than the most, and no part of a triangle.
 [[nodiscard]] constexpr std::size_t DrawnOverlayVertices(std::size_t _vertexCount) noexcept

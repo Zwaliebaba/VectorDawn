@@ -36,7 +36,22 @@
     <ClCompile Include="HudTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="BlockTextTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderGuideTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderPanelTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoundCueTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="BodySoundTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundTableTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
     <ClCompile Include="BoltSoundTests.cpp">

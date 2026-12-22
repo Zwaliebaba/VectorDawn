@@ -56,5 +56,5 @@ A script that changes target at once and aims to 0.04 radians lets no runner arr
 - Whether a mixed wave is the better fight, which is the question of the step and the owner's to answer.
 - Whether the leap reads as a leap. The alternatives are a climb with a clip of its own, or cover that stops a runner as it stops a soldier.
 - A blow has no sound of its own and a runner none at all, so one that comes from behind is not heard coming. It is the first thing to add if runners feel unfair.
-- Bodies do not collide, so a pack can stand in one spot.
-- The model: [ADR-032](ADR-032-the-runner-model.md) draws `runner.cmo` in place of the box, and keeps the box for when the file is not found.
+- Bodies did not collide, so a pack could stand in one spot. [ADR-035](ADR-035-bodies-give-way.md) keeps them apart.
+- The model: [ADR-036](ADR-036-the-runner-model.md) draws `runner.cmo` in place of the box, and keeps the box for when the file is not found.

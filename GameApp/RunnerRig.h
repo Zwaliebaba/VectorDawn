@@ -25,7 +25,7 @@ inline constexpr std::size_t RUNNER_CLIP_COUNT = 5;
 /// The moment of the Strike clip at which the blow lands (Design/Art/Model/README.md).
 inline constexpr float RUNNER_STRIKE_LANDS_SECONDS = 0.4f;
 
-/// The runner as it comes off disk, made ready to animate (ADR-032): mirrored into the left-handed world,
+/// The runner as it comes off disk, made ready to animate (ADR-036): mirrored into the left-handed world,
 /// with its clips found once. One rig serves every runner; it does not change after it is made.
 class RunnerRig
 {

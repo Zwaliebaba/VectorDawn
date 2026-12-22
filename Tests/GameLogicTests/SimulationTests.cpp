@@ -49,6 +49,13 @@ float SecondsToKill(Game::WeaponKind _first, Game::WeaponKind _second)
   return 1.0e9f;
 }
 
+float ApartMeters(const Game::Simulation& _simulation, Game::SoldierId _one, Game::SoldierId _other)
+{
+  const XMFLOAT3& one = _simulation.Find(_one)->motion.feet;
+  const XMFLOAT3& other = _simulation.Find(_other)->motion.feet;
+  return std::hypot(one.x - other.x, one.z - other.z);
+}
+
 int CountEvents(const Game::Simulation& _simulation, Game::CombatEventKind _kind)
 {
   int count = 0;
@@ -76,6 +83,37 @@ public:
     Assert::AreEqual(3.5f, kineticOnly, 0.35f);
     // The right weapon on each layer is the fastest way, before the half second a real switch costs.
     Assert::IsTrue(energyThenKinetic < energyOnly && energyThenKinetic < kineticOnly);
+  }
+
+  TEST_METHOD(AHitSaysWhetherItMetTheShield)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId rifleman = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    (void)simulation.Spawn(100.0f, 130.0f, 0.0f);
+    simulation.Command(rifleman, Firing(Game::WeaponKind::Autorifle));
+    bool sawShield = false;
+    bool sawPlating = false;
+    bool platingBeforeBreak = false;
+    bool broke = false;
+    for (int step = 0; step < 400; ++step)
+    {
+      simulation.Step();
+      for (const Game::CombatEvent& event : simulation.Events())
+      {
+        if (event.kind == Game::CombatEventKind::ShieldBroke)
+        {
+          broke = true;
+        }
+        else if (event.kind == Game::CombatEventKind::Hit)
+        {
+          sawShield = sawShield || event.onShield;
+          sawPlating = sawPlating || !event.onShield;
+          platingBeforeBreak = platingBeforeBreak || (!event.onShield && !broke);
+        }
+      }
+    }
+    Assert::IsTrue(sawShield && sawPlating && broke);
+    Assert::IsFalse(platingBeforeBreak);
   }
 
   TEST_METHOD(ABoltTakesTimeToArriveAndASlugDoesNot)
@@ -438,6 +476,143 @@ public:
     simulation.Step();
     Assert::AreEqual(0, CountEvents(simulation, Game::CombatEventKind::Hit));
     simulation.Place(999, 0.0f, 0.0f); // nobody: nothing happens
+  }
+
+  TEST_METHOD(TwoBodiesThatGiveWayAreShovedApartAtAPaceAndShareIt)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId one = simulation.Spawn(100.0f, 100.0f, 0.0f, Game::BodyKind::Runner);
+    const Game::SoldierId other = simulation.Spawn(100.4f, 100.0f, 0.0f, Game::BodyKind::Runner);
+    simulation.SetGivesWay(one, true);
+    simulation.SetGivesWay(other, true);
+
+    simulation.Step();
+    // Not at once: each has gone half of the most a tick allows.
+    Assert::AreEqual(100.0f - 0.5f * Game::MOST_SHOVE_METERS_PER_TICK, simulation.Find(one)->motion.feet.x, 1.0e-4f);
+    Assert::AreEqual(100.4f + 0.5f * Game::MOST_SHOVE_METERS_PER_TICK, simulation.Find(other)->motion.feet.x, 1.0e-4f);
+
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      simulation.Step();
+    }
+    // And then no further than the room the two take: two runners, 1.2 meters.
+    Assert::AreEqual(2.0f * Game::RUNNER_HALF_WIDTH_METERS, ApartMeters(simulation, one, other), 1.0e-3f);
+    Assert::AreEqual(100.2f, 0.5f * (simulation.Find(one)->motion.feet.x + simulation.Find(other)->motion.feet.x), 1.0e-3f);
+  }
+
+  TEST_METHOD(ABodyThatDoesNotGiveWayIsNeverMoved)
+  {
+    // A player's soldier is predicted by its owner from the ground alone: nobody shoves it, and two of them pass through each other.
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId player = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId second = simulation.Spawn(100.1f, 100.0f, 0.0f);
+    const Game::SoldierId runner = simulation.Spawn(100.0f, 100.3f, 0.0f, Game::BodyKind::Runner);
+    simulation.SetGivesWay(runner, true);
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      simulation.Step();
+    }
+    Assert::AreEqual(100.0f, simulation.Find(player)->motion.feet.x, 0.0f);
+    Assert::AreEqual(100.0f, simulation.Find(player)->motion.feet.z, 0.0f);
+    Assert::AreEqual(100.1f, simulation.Find(second)->motion.feet.x, 0.0f);
+    // The runner went the whole way out of both.
+    Assert::IsTrue(ApartMeters(simulation, player, runner) >= Game::CHARACTER_RADIUS_METERS + Game::RUNNER_HALF_WIDTH_METERS - 1.0e-3f);
+    Assert::IsTrue(ApartMeters(simulation, second, runner) >= Game::CHARACTER_RADIUS_METERS + Game::RUNNER_HALF_WIDTH_METERS - 1.0e-3f);
+  }
+
+  TEST_METHOD(TwoOnOneSpotStillComeApart)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId one = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId other = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    simulation.SetGivesWay(one, true);
+    simulation.SetGivesWay(other, true);
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      simulation.Step();
+    }
+    Assert::AreEqual(2.0f * Game::CHARACTER_RADIUS_METERS, ApartMeters(simulation, one, other), 1.0e-3f);
+  }
+
+  TEST_METHOD(TheFallenAreInNobodysWay)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId fallen = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId shooter = simulation.Spawn(100.0f, 80.0f, 0.0f);
+    const Game::SoldierId walker = simulation.Spawn(120.0f, 100.0f, 0.0f);
+    simulation.SetGivesWay(fallen, true);
+    simulation.SetGivesWay(walker, true);
+    simulation.Command(shooter, Firing(Game::WeaponKind::Autorifle));
+    for (int tick = 0; tick < 600 && Game::IsAlive(simulation.Find(fallen)->vitals); ++tick)
+    {
+      simulation.Step();
+    }
+    Assert::IsFalse(Game::IsAlive(simulation.Find(fallen)->vitals));
+    simulation.Command(shooter, {});
+
+    simulation.Place(walker, 100.1f, 100.0f);
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      simulation.Step();
+    }
+    Assert::AreEqual(100.1f, simulation.Find(walker)->motion.feet.x, 1.0e-4f);
+    Assert::AreEqual(100.0f, simulation.Find(fallen)->motion.feet.x, 1.0e-4f);
+  }
+
+  TEST_METHOD(OneAboveAnotherIsNotInItsWay)
+  {
+    // A runner goes up onto a block 2 meters high and stops near its far edge. A soldier then stands against that side, under it.
+    Game::Simulation simulation(LevelArena({{.min = {98.0f, 0.0f, 98.0f}, .max = {102.0f, 2.0f, 102.0f}}}));
+    const Game::SoldierId above = simulation.Spawn(90.0f, 100.0f, 0.0f, Game::BodyKind::Runner);
+    const Game::SoldierId below = simulation.Spawn(120.0f, 100.0f, 0.0f);
+    simulation.SetGivesWay(above, true);
+    simulation.SetGivesWay(below, true);
+    simulation.Command(above, {.move = {.forward = 0.3f, .yawRadians = XM_PIDIV2}});
+    for (int tick = 0; tick < 600 && simulation.Find(above)->motion.feet.x < 101.7f; ++tick)
+    {
+      simulation.Step();
+    }
+    simulation.Command(above, {});
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      simulation.Step();
+    }
+    const XMFLOAT3 aboveFeet = simulation.Find(above)->motion.feet;
+    Assert::AreEqual(2.0f, aboveFeet.y, 1.0e-3f);
+
+    simulation.Place(below, 102.4f, 100.0f);
+    const XMFLOAT3 belowFeet = simulation.Find(below)->motion.feet;
+    Assert::IsTrue(ApartMeters(simulation, above, below) < Game::CHARACTER_RADIUS_METERS + Game::RUNNER_HALF_WIDTH_METERS);
+    for (int tick = 0; tick < 10; ++tick)
+    {
+      simulation.Step();
+    }
+    Assert::AreEqual(belowFeet.x, simulation.Find(below)->motion.feet.x, 1.0e-4f);
+    Assert::AreEqual(aboveFeet.x, simulation.Find(above)->motion.feet.x, 1.0e-4f);
+  }
+
+  TEST_METHOD(CoverStopsAShove)
+  {
+    // Two runners side by side against a block: the one beside it is not shoved onto it, and a soldier is not shoved into it.
+    Game::Simulation simulation(LevelArena({{.min = {98.0f, 0.0f, 98.0f}, .max = {100.0f, 2.0f, 102.0f}}}));
+    const Game::SoldierId atCover = simulation.Spawn(100.7f, 100.0f, 0.0f, Game::BodyKind::Runner);
+    const Game::SoldierId beside = simulation.Spawn(101.0f, 100.0f, 0.0f, Game::BodyKind::Runner);
+    const Game::SoldierId soldier = simulation.Spawn(100.4f, 110.0f, 0.0f);
+    const Game::SoldierId pressing = simulation.Spawn(100.5f, 110.0f, 0.0f);
+    simulation.Place(soldier, 100.4f, 101.0f);
+    simulation.Place(pressing, 100.5f, 101.0f);
+    for (const Game::SoldierId id : {atCover, beside, soldier, pressing})
+    {
+      simulation.SetGivesWay(id, true);
+    }
+    for (int tick = 0; tick < 20; ++tick)
+    {
+      simulation.Step();
+    }
+    Assert::AreEqual(0.0f, simulation.Find(atCover)->motion.feet.y, 1.0e-4f);
+    Assert::IsTrue(simulation.Find(atCover)->motion.feet.x > 100.0f + Game::RUNNER_HALF_WIDTH_METERS);
+    Assert::IsTrue(simulation.Find(soldier)->motion.feet.x >= 100.0f + Game::CHARACTER_RADIUS_METERS - 1.0e-3f);
+    Assert::AreEqual(0.0f, simulation.Find(soldier)->motion.feet.y, 1.0e-4f);
   }
 };
 

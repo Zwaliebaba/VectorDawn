@@ -486,6 +486,48 @@ public:
     Assert::IsTrue(ApartMeters(runner, fight.Player()) > 8.0f);
   }
 
+  TEST_METHOD(APackCrowdsThePlayerWithoutStandingInEachOther)
+  {
+    // Five runners at once on a player that stands still, with the longest rest between blows there is.
+    Game::WaveTuning tuning = WildShots();
+    tuning.mixesRunners = true;
+    tuning.firstWaveRunners = 5;
+    tuning.runner = Game::RunnerTuningFor(4);
+    tuning.runner.restTicks = 255;
+    Fight fight(tuning);
+    Assert::IsTrue(fight.StepToNextWave(false, 200));
+    Assert::AreEqual(5, fight.RunnersAlive());
+    for (int ticks = 0; ticks < 240; ++ticks)
+    {
+      fight.Step(false);
+    }
+
+    float nearestPairMeters = 1.0e9f;
+    float furthestFromPlayerMeters = 0.0f;
+    for (int ticks = 0; ticks < 300; ++ticks)
+    {
+      fight.Step(false);
+      const std::vector<Game::SoldierId>& runners = fight.director.Runners();
+      for (std::size_t first = 0; first < runners.size(); ++first)
+      {
+        const Game::Soldier& one = *fight.simulation.Find(runners[first]);
+        furthestFromPlayerMeters = std::max(furthestFromPlayerMeters, ApartMeters(one, fight.Player()));
+        // Nobody stands in the player either.
+        Assert::IsTrue(ApartMeters(one, fight.Player()) > Game::CHARACTER_RADIUS_METERS + Game::RUNNER_HALF_WIDTH_METERS - 0.05f);
+        for (std::size_t second = first + 1; second < runners.size(); ++second)
+        {
+          nearestPairMeters = std::min(nearestPairMeters, ApartMeters(one, *fight.simulation.Find(runners[second])));
+        }
+      }
+    }
+    Assert::AreEqual(5, fight.RunnersAlive());
+    // Each runner is 1.2 meters wide. Pressed together they give a little, and no more than a hand's width.
+    Assert::IsTrue(nearestPairMeters > 2.0f * Game::RUNNER_HALF_WIDTH_METERS - 0.1f);
+    // And all five are within reach of a blow, around the player and not in a queue behind one another.
+    Assert::IsTrue(furthestFromPlayerMeters < tuning.runner.strikeFromMeters);
+    Assert::IsTrue(fight.Player().vitals.shieldPoints < Game::LIGHT_SHIELD_POINTS);
+  }
+
   TEST_METHOD(SoldiersStandUpWithTheStrengthOfTheirTuning)
   {
     // The MVP's soldiers are built weaker than the player (ADR-014), and the player is not.

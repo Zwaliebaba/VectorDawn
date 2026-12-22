@@ -69,11 +69,23 @@
     <ClInclude Include="WaveDirector.h">
       <Filter>Ai</Filter>
     </ClInclude>
+    <ClInclude Include="OrderDesk.h">
+      <Filter>Server</Filter>
+    </ClInclude>
+    <ClInclude Include="OrderDirector.h">
+      <Filter>Server</Filter>
+    </ClInclude>
     <ClInclude Include="WayField.h">
       <Filter>Ai</Filter>
     </ClInclude>
     <ClCompile Include="WaveDirector.cpp">
       <Filter>Ai</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderDesk.cpp">
+      <Filter>Server</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderDirector.cpp">
+      <Filter>Server</Filter>
     </ClCompile>
     <ClCompile Include="WayField.cpp">
       <Filter>Ai</Filter>

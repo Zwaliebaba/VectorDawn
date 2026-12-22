@@ -17,6 +17,14 @@ using namespace DirectX;
 namespace Game
 {
 
+namespace
+{
+
+// Nearer than this two bodies are on one spot, and the line between them says nothing.
+constexpr float SAME_SPOT_METERS = 1.0e-4f;
+
+} // namespace
+
 XMVECTOR XM_CALLCONV ShotOriginOf(const Soldier& _soldier) noexcept
 {
   return ShotOriginOf(_soldier.kind, XMLoadFloat3(&_soldier.motion.feet));
@@ -92,6 +100,14 @@ void Simulation::Restore(SoldierId _id, float _strength)
   }
 }
 
+void Simulation::SetGivesWay(SoldierId _id, bool _givesWay)
+{
+  if (Soldier* soldier = FindMutable(_id))
+  {
+    soldier->givesWay = _givesWay;
+  }
+}
+
 void Simulation::Command(SoldierId _id, const SoldierCommand& _command)
 {
   if (Soldier* soldier = FindMutable(_id))
@@ -110,6 +126,75 @@ Soldier* Simulation::FindMutable(SoldierId _id) noexcept
 {
   const auto found = std::ranges::find(m_soldiers, _id, &Soldier::id);
   return found != m_soldiers.end() ? &*found : nullptr;
+}
+
+void Simulation::KeepApart()
+{
+  // Twice over every pair: first those that both give way, which share the shove, and then those of
+  // which one stands its ground, so that nobody is left inside a body that will not move for it.
+  for (const bool bothGiveWay : {true, false})
+  {
+    for (std::size_t first = 0; first < m_soldiers.size(); ++first)
+    {
+      for (std::size_t second = first + 1; second < m_soldiers.size(); ++second)
+      {
+        Soldier& one = m_soldiers[first];
+        Soldier& other = m_soldiers[second];
+        if ((one.givesWay && other.givesWay) != bothGiveWay || (!one.givesWay && !other.givesWay) || !IsAlive(one.vitals) ||
+            !IsAlive(other.vitals))
+        {
+          continue;
+        }
+        // One that is above the other, on a box or in a leap, is not in its way.
+        if (one.motion.feet.y >= other.motion.feet.y + BodyHeightMeters(other.kind) ||
+            other.motion.feet.y >= one.motion.feet.y + BodyHeightMeters(one.kind))
+        {
+          continue;
+        }
+        const XMVECTOR between = XMVectorSetY(XMVectorSubtract(XMLoadFloat3(&other.motion.feet), XMLoadFloat3(&one.motion.feet)), 0.0f);
+        const float apartMeters = XMVectorGetX(XMVector3Length(between));
+        const float roomMeters = BodyRadiusMeters(one.kind) + BodyRadiusMeters(other.kind);
+        if (apartMeters >= roomMeters)
+        {
+          continue;
+        }
+        // Two on one spot have no way apart of their own: they are given one, the same every time.
+        const XMVECTOR away =
+          apartMeters > SAME_SPOT_METERS ? XMVectorScale(between, 1.0f / apartMeters) : FacingOf(static_cast<float>(first));
+        const float shoveMeters = std::min(roomMeters - apartMeters, MOST_SHOVE_METERS_PER_TICK);
+        const float share = bothGiveWay ? 0.5f : 1.0f;
+        if (one.givesWay)
+        {
+          Shove(one, XMVectorScale(away, -shoveMeters * share));
+        }
+        if (other.givesWay)
+        {
+          Shove(other, XMVectorScale(away, shoveMeters * share));
+        }
+      }
+    }
+  }
+}
+
+void XM_CALLCONV Simulation::Shove(Soldier& _soldier, FXMVECTOR _byMeters) const noexcept
+{
+  const XMVECTOR feet = XMLoadFloat3(&_soldier.motion.feet);
+  XMVECTOR shoved = XMVectorAdd(feet, _byMeters);
+  if (_soldier.kind == BodyKind::Runner)
+  {
+    // A runner's own motion would stand it on top of whatever it is shoved into. Cover stops the shove instead.
+    shoved = m_arena.KeepInside(shoved);
+    if (RunnerFloorMeters(m_arena, XMVectorGetX(shoved), XMVectorGetZ(shoved)) - XMVectorGetY(feet) > STEP_HEIGHT_METERS)
+    {
+      return;
+    }
+  }
+  else
+  {
+    shoved = m_arena.KeepClear(shoved);
+  }
+  // The height is its own motion's to settle in the next tick: on the ground it follows the floor, and in the air it falls.
+  XMStoreFloat3(&_soldier.motion.feet, shoved);
 }
 
 void Simulation::Step()
@@ -133,6 +218,7 @@ void Simulation::Step()
     }
     StepVitals(soldier.vitals);
   }
+  KeepApart();
   for (std::size_t index = 0; index < m_soldiers.size(); ++index)
   {
     m_trails[index][m_tick % m_trails[index].size()] = m_soldiers[index].motion.feet;
@@ -199,7 +285,12 @@ void XM_CALLCONV Simulation::Damage(SoldierId _source, Soldier& _target, WeaponK
                                     FXMVECTOR _position, FXMVECTOR _direction)
 {
   const DamageResult result = ApplyDamage(_target.vitals, SpecOf(_weapon).type, _points, _toHead);
-  CombatEvent event{.kind = CombatEventKind::Hit, .source = _source, .target = _target.id, .weapon = _weapon, .toHead = _toHead};
+  CombatEvent event{.kind = CombatEventKind::Hit,
+                    .source = _source,
+                    .target = _target.id,
+                    .weapon = _weapon,
+                    .toHead = _toHead,
+                    .onShield = result.shieldPoints > 0.0f};
   XMStoreFloat3(&event.position, _position);
   XMStoreFloat3(&event.direction, _direction);
   m_events.push_back(event);

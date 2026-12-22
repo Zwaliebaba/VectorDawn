@@ -121,6 +121,14 @@ void GameClient::TakeMessages()
         m_events.insert(m_events.end(), events.events.begin(), events.events.end());
       }
     }
+    else if (kind == MessageKind::Board)
+    {
+      BoardMessage board;
+      if (Decode(message.bytes, board))
+      {
+        m_board = board.board;
+      }
+    }
     else if (kind == MessageKind::Welcome)
     {
       WelcomeMessage welcome;
@@ -130,6 +138,16 @@ void GameClient::TakeMessages()
       }
     }
   }
+}
+
+void GameClient::TakeOrder(std::size_t _offer)
+{
+  if (m_server == nullptr || !m_server->IsOpen() || _offer >= m_board.offerCount)
+  {
+    return;
+  }
+  Encode(TakeOrderMessage{.offer = static_cast<std::uint8_t>(_offer), .seen = m_board.offers[_offer]}, m_bytes);
+  m_server->Send(Neuron::Delivery::Reliable, m_bytes);
 }
 
 void GameClient::TakeSnapshot(SnapshotMessage& _snapshot)

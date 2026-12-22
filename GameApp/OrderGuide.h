@@ -1,0 +1,92 @@
+#pragma once
+
+#include <DirectXMath.h>
+
+#include "Arena.h"
+#include "Hud.h"
+#include "Order.h"
+#include "OverlayVertex.h"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace Game
+{
+
+// What is said about orders is drawn in the terminal's own lime, which can be told from every color of
+// the fight's HUD. A failed order is said in the red of a death.
+inline constexpr std::uint32_t ORDER_COLOR = Neuron::PackColor(176, 255, 64, 245);
+inline constexpr std::uint32_t ORDER_TEXT_COLOR = Neuron::PackColor(236, 240, 226, 245);
+inline constexpr std::uint32_t ORDER_DIM_COLOR = Neuron::PackColor(128, 138, 120, 230);
+inline constexpr std::uint32_t ORDER_FAILED_COLOR = Neuron::PackColor(255, 84, 70, 245);
+inline constexpr std::uint32_t ORDER_BACK_COLOR = Neuron::PackColor(10, 14, 10, 190);
+
+/// How long the guide says how the last order ended: four seconds.
+inline constexpr std::uint16_t ORDER_ENDING_TICKS = 120;
+
+/// What a site is called: its kit and its number among the sites, counted from one. `RELAY 1`.
+[[nodiscard]] std::string SiteNameOf(const Arena& _arena, std::uint8_t _site);
+/// An order in a few words: `CLEAR RELAY 1`.
+[[nodiscard]] std::string TitleOf(const Arena& _arena, const OrderOffer& _offer);
+
+/// Whether somebody with its feet at `_feet` is within reach of the hub's terminal. The server asks the
+/// same of the same distance before it gives an order.
+[[nodiscard]] bool XM_CALLCONV IsAtTerminal(const Arena& _arena, DirectX::FXMVECTOR _feet) noexcept;
+
+/// Where the order sends the player now: the site while somebody stands there, the hub once it is
+/// cleared, and nowhere without an order.
+[[nodiscard]] std::optional<DirectX::XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _board) noexcept;
+
+/// Where a point of the world is in the picture.
+struct ScreenMark
+{
+  float xPixels = 0.0f;
+  float yPixels = 0.0f;
+  bool isInView = false; // false when the point is off the picture or behind the camera: the mark is then at the edge nearest to it
+};
+
+/// Find a point of the world in a picture of this size. `_viewProjection` is the frame's. A point that
+/// is not in view is held `_marginPixels` inside the edge, on the side to turn to.
+[[nodiscard]] ScreenMark XM_CALLCONV PlaceScreenMark(DirectX::FXMMATRIX _viewProjection, DirectX::FXMVECTOR _world,
+                                                     std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _marginPixels) noexcept;
+
+/// A rectangle of an overlay.
+void AddOverlayRect(std::vector<Neuron::OverlayVertex>& _vertices, const HudRect& _rect, std::uint32_t _color);
+
+/// What the player is told about the order outside the terminal (ADR-037): a line at the top of the
+/// picture that says what is asked, a mark over where to go with the distance to it, how the last
+/// order ended, and at the terminal the key that opens it. Like the HUD it makes triangles and draws nothing.
+class OrderGuide
+{
+public:
+  /// Take in the board once for each step of the client.
+  void Step(const OrderBoard& _board) noexcept;
+
+  /// How the last order ended, while that is being said.
+  [[nodiscard]] OrderEnding Saying() const noexcept
+  {
+    return m_ticksLeft > 0 ? m_ending : OrderEnding::None;
+  }
+
+  struct ViewDesc
+  {
+    DirectX::XMFLOAT4X4 viewProjection{}; // of the frame
+    DirectX::XMFLOAT3 ownFeet{};          // the player's own soldier, as drawn
+    std::uint32_t standing = 0;           // how many of the garrison still stand
+    bool showsPrompt = false;             // the player is at the terminal and it is not open
+  };
+
+  /// Add the guide to an overlay for a picture of this size.
+  void Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, const OrderBoard& _board, const Arena& _arena, const ViewDesc& _view,
+             std::vector<Neuron::OverlayVertex>& _vertices) const;
+
+private:
+  std::uint16_t m_completed = 0;
+  std::uint16_t m_failed = 0;
+  std::uint16_t m_ticksLeft = 0;
+  OrderEnding m_ending = OrderEnding::None;
+};
+
+} // namespace Game

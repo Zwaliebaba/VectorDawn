@@ -69,6 +69,18 @@
     <ClInclude Include="SoundCue.h">
       <Filter>Audio</Filter>
     </ClInclude>
+    <ClInclude Include="BodySound.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="BodySound.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClInclude Include="SoundTable.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="SoundTable.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
     <ClInclude Include="BoltSound.h">
       <Filter>Audio</Filter>
     </ClInclude>
@@ -87,7 +99,25 @@
     <ClInclude Include="Hud.h">
       <Filter>Hud</Filter>
     </ClInclude>
+    <ClInclude Include="BlockText.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="OrderGuide.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="OrderPanel.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
     <ClCompile Include="Hud.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockText.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderGuide.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderPanel.cpp">
       <Filter>Hud</Filter>
     </ClCompile>
     <ClInclude Include="SoldierAnimator.h">

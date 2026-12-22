@@ -7,6 +7,9 @@
     <Filter Include="Network">
       <UniqueIdentifier>{44db9bd7-de30-5360-95f9-d7c915dac3dd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Data">
+      <UniqueIdentifier>{6dec1a91-efc7-5378-b6e8-01b4d6f410c0}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Platform">
       <UniqueIdentifier>{7420f2e3-a260-53fd-969f-2687a1df0dd8}</UniqueIdentifier>
     </Filter>
@@ -36,6 +39,12 @@
     <ClInclude Include="WindowsHeaders.h">
       <Filter>Platform</Filter>
     </ClInclude>
+    <ClInclude Include="Json.h">
+      <Filter>Data</Filter>
+    </ClInclude>
+    <ClCompile Include="Json.cpp">
+      <Filter>Data</Filter>
+    </ClCompile>
     <ClInclude Include="PreciseTimer.h">
       <Filter>Platform</Filter>
     </ClInclude>
