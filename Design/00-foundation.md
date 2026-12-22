@@ -191,6 +191,8 @@ The first environment concept is the committed art direction. *Decided.* It show
 - **Low-poly is the scope plan.** It is what makes a custom engine and one artist viable.
 - **Tone.** The concept is clean and almost cheerful, which contrasts with a totalitarian setting. That contrast can be the identity: a bright, orderly, printed world with something wrong underneath.
 
+The rules that follow from it for shapes, color, light and assets are in the [art style guide](Art/Style/README.md). Two of them are *Decided*: each faction has its own color, the same for every viewer, with the Canon green and the Apocrypha red; and the Canon and the Apocrypha build from one kit of parts, orderly for the one and patched for the other.
+
 Players have no vehicles at launch. *Decided.* The aircraft in the concept are world dressing and NPC transport.
 
 ## 7. First-release scope and build order

@@ -1,0 +1,73 @@
+"""What is modeled for the first outing, in numbers: sizes, layouts, budgets and materials (Design/Art/ArtBrief.md).
+
+This is the one place a size is written down for the tools. The plans, the landscape sketch, and the guides and checks in
+Blender all read it. After a change here run kits.py, press "Set up piece" again in Blender, and correct the brief.
+
+It needs nothing but Python, because Blender loads it too. Lengths are meters: width, depth, height.
+"""
+
+PIECES = {
+    "LowWall": (6.0, 1.2, 1.3), "HighBlock": (4.0, 4.0, 2.6), "GuardHut": (6.0, 4.0, 3.5), "LightTower": (4.0, 4.0, 22.0),
+    "RelayHouse": (8.0, 8.0, 6.0), "DepotHall": (14.0, 6.0, 4.5), "Fabricator": (8.0, 6.0, 5.0),
+    "PrintHall": (26.0, 16.0, 24.0), "Workshop": (20.0, 8.0, 5.0), "Pylon": (3.0, 3.0, 9.0), "Terminal": (1.2, 0.8, 2.1),
+}
+
+# What stops people and shots, where that is not one block of the piece's size: width, depth, from, to, middle X, middle Y.
+# A part that starts above the ground may lean, and its size is the one halfway up.
+SOLIDS = {
+    "LightTower": [(4.0, 4.0, 0.0, 3.0, 0, 0), (2.4, 2.4, 3.0, 17.0, 0, 0), (4.6, 4.6, 17.0, 20.4, 0, 0)],
+    "RelayHouse": [(8.0, 8.0, 0.0, 3.0, 0, 0), (7.4, 7.4, 3.0, 6.0, 0, 0)],
+    "Fabricator": [(8.0, 6.0, 0.0, 4.4, 0, 0), (2.0, 6.0, 4.4, 5.0, 3.0, 0)],
+    "PrintHall": [(26.0, 16.0, 0.0, 4.0, 0, 0), (16.0, 12.0, 4.0, 17.0, 0, 0), (8.0, 8.0, 17.0, 21.0, 0, 0)],
+    "Pylon": [(3.0, 3.0, 0.0, 3.0, 0, 0), (2.4, 2.4, 3.0, 9.0, 0, 0)],
+}
+
+# Pieces that stop nothing: the space they have to stay inside, as lowest and highest corner in Blender's axes.
+SPACES = {
+    "Case": ((-0.3, -0.125, 0.0), (0.3, 0.125, 0.45)),
+    "Lamp": ((-0.35, -0.175, -0.5), (0.35, 0.175, 0.3)),
+    "Plaza": ((-34.0, -34.0, -0.1), (34.0, 34.0, 0.03)),
+    "MarksmanRifle": ((-0.12, -0.9, -0.25), (0.12, 0.35, 0.3)),
+    "Backdrop": ((-1500.0, -1500.0, -60.0), (1500.0, 1500.0, 220.0)),
+}
+
+# The highest point, where something that stops nothing stands on the solid: a dish, a mast, a chimney.
+HIGHEST = {"RelayHouse": 13.0, "Fabricator": 7.4, "Workshop": 9.0, "LightTower": 22.0, "PrintHall": 24.0}
+
+TRIANGLES = {
+    "LowWall": 300, "HighBlock": 400, "GuardHut": 900, "LightTower": 1500, "RelayHouse": 2500, "DepotHall": 1800, "Fabricator": 2500,
+    "PrintHall": 5000, "Workshop": 2500, "Pylon": 500, "Terminal": 1500, "Case": 400, "Lamp": 100, "Plaza": 1500, "MarksmanRifle": 3000,
+    "Backdrop": 3000,
+}
+
+# Base color, emission or None, specular, and how tight the highlight is. Colors are sRGB.
+MATERIALS = {
+    "Slab": ("#2E3A4B", None, 0.16, 24.0), "SlabLight": ("#56677D", None, 0.22, 30.0), "SlabDeep": ("#161C26", None, 0.05, 10.0),
+    "Metal": ("#161C27", None, 0.45, 56.0), "Pavement": ("#3A4656", None, 0.30, 40.0), "Glow": ("#6ED914", "#8CFF1F", 0.0, 1.0),
+    "Lamp": ("#FFC864", "#FFC864", 0.0, 1.0), "Warm": ("#FFD878", "#FFD878", 0.0, 1.0), "Screen": ("#0B1410", "#1E3A12", 0.3, 60.0),
+    "Rock": ("#6E7C8E", None, 0.05, 10.0), "Gunmetal": ("#161C27", None, 0.5, 56.0), "Polymer": ("#05070A", None, 0.1, 20.0),
+    "Lens": ("#AD4706", "#2B0D01", 0.9, 96.0),
+}
+
+# A placement is a piece, where its middle stands from the middle of the pad, and how many quarter turns to the right it
+# is turned. +X is right and +Z is up the plan, and a piece that is not turned has its front toward +Z.
+KITS = {
+    "Relay": ([("RelayHouse", 0, 8, 2), ("LightTower", -11, 10, 0), ("GuardHut", 12, 5, 3), ("LowWall", -8, -1, 0),
+               ("LowWall", 4, -4, 0), ("LowWall", -3, -12, 1), ("HighBlock", -13, -7, 0), ("LowWall", 11, -8, 1)], (0, 1.5)),
+    "Depot": ([("DepotHall", -2, 11, 2), ("LightTower", 11, 9, 0), ("HighBlock", -13, 2, 0), ("HighBlock", -5, -8, 0),
+               ("LowWall", 4, 1, 0), ("LowWall", 11, -5, 1), ("LowWall", -5, 0, 1), ("LowWall", 3, -13, 0)], (0, 5.5)),
+    "Outpost": ([("LightTower", 0, 0, 0), ("GuardHut", -10, 10, 2), ("GuardHut", 10, -10, 0), ("LowWall", 8, 9, 0),
+                 ("LowWall", -8, -9, 0), ("LowWall", 0, 14, 0), ("LowWall", -15, 0, 1), ("LowWall", 15, 1, 1),
+                 ("HighBlock", 0, -14, 0)], (-5, 3)),
+}
+HUB = [("PrintHall", 0, -21, 0), ("Workshop", 26, 2, 3), ("Pylon", -9, 27, 0), ("Pylon", 9, 27, 0), ("Terminal", -10, -5, 1)]
+
+
+def solids(name):
+    """The blocks of a piece that stop people and shots, or none."""
+    if name in SOLIDS:
+        return SOLIDS[name]
+    if name in PIECES:
+        width, depth, height = PIECES[name]
+        return [(width, depth, 0.0, height, 0, 0)]
+    return []

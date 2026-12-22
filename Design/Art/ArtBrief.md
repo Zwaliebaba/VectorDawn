@@ -71,7 +71,7 @@ Glow is the soldier's own material with its own values. Model it in lime. A piec
 
 **Origin.** The middle of the footprint, at ground level. For anything that stands on the ground the walls continue 0.5 m below the origin, so that no corner floats on uneven ground. Heights below are counted from the origin.
 
-**The solid size is exact.** The game stops people and shots with upright blocks that never turn at an angle, and the model has to fill them. If it does not, shots stop in the air or go through a wall.
+**The solid size is exact.** Where a part leans, as on RelayHouse, Pylon and Fabricator, the solid is as wide as the part halfway up. The sizes the exporter checks are in [pieces.py](Landscape/tools/pieces.py), and changing a number there is enough. The game stops people and shots with upright blocks that never turn at an angle, and the model has to fill them. If it does not, shots stop in the air or go through a wall.
 
 - **Up to 3 m high, every outer face is vertical and within 5 cm of the solid size.** Recesses up to 15 cm deep are fine. Bumps outside it are at most 10 cm.
 - **Above 3 m, walls may lean inward** where the table of a piece gives a second, narrower solid.
@@ -79,7 +79,7 @@ Glow is the soldier's own material with its own values. Model it in lime. A piec
 - **Doors are closed.** No building has an inside. A doorway is a recess with a lit or dark panel at the back.
 - **A quarter turn and a mirror image have to look right,** because sites are turned and mirrored. So no letters, numbers or signs that read one way. All four sides are seen, and so is the roof.
 
-**Mesh.** One object, joined, first and only mesh in its file. Modifiers applied. Normals face out. Shade flat, or shade smooth with sharp edges at 32 degrees as on the soldier. No loose or hidden faces, and no underside.
+**Mesh.** As many objects as is handy, and with modifiers: the export applies and joins them. Normals face out. Shade flat, or shade smooth with sharp edges at 32 degrees as on the soldier. No loose or hidden faces, and no underside.
 
 **Budgets.** In triangles, as a ceiling. They are generous for a modern graphics card. The hard limit is 65,536 vertices to a file, and with flat shading every triangle has three of its own.
 
@@ -116,7 +116,7 @@ One scene, `Landscape.blend`, for a square of 512 by 512 meters.
 | `Pad.006` | -45, 120 | 3 m |
 | `Pad.007` | 70, 165 | 8 m |
 | `Pad.008` | 180, 105 | 18 m, the high one |
-| `Fabricator.001` to `.003` | Yours to choose | Flat to a radius of 8 m, at least 60 m from any pad, at the foot of a ridge. Its -Y looks at open ground, in steps of 90 degrees |
+| `Fabricator.001` to `.003` | Suggested on the map, yours to move | Flat to a radius of 8 m, at least 60 m from any pad, at the foot of a ridge. Its -Y looks at open ground, in steps of 90 degrees |
 
 Markers stand at ground level. Moving a pad is allowed: keep pads 110 m apart. Four ridges, the paths and the reasons for them are on [the map](Landscape/map.png), which is a starting point and not a rule.
 
@@ -156,7 +156,7 @@ The landmark, as the red towers on the ridge in the concept. It can be recognize
 **The head is the light:** a Glow band 1.5 m high on all four sides. A thin Glow line runs down each side of the shaft. When a site is cleared the whole tower goes from red to lime.
 
 ### RelayHouse — 8.0 x 8.0 x 6.0 m, and a dish on top to 13 m, up to 2,500 triangles
-The building with the radar dish in the concept. Vertical walls to 3 m, then leaning in to 6.8 x 6.8 m at the roof. A dark doorway 2.4 m wide in the front, a Glow line all around at 3.3 m, small rows of Lamp windows on the back and sides. On the roof a Metal pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` before joining and keep that file, because it will turn one day.
+The building with the radar dish in the concept. Vertical walls to 3 m, then leaning in to 6.8 x 6.8 m at the roof. A dark doorway 2.4 m wide in the front, a Glow line all around at 3.3 m, small rows of Lamp windows on the back and sides. On the roof a Metal pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` because it will turn one day.
 
 ### DepotHall — 14.0 x 6.0 x 4.5 m, up to 1,800 triangles
 A long, low store. Three loading doors 3.6 m wide and 3.2 m high in the front, closed, with ribs, each with a Glow line above it. Four shallow buttresses on the back with vents between them. Flat roof with three raised hatches of at most 10 cm.
@@ -263,7 +263,7 @@ The clips have to go into the existing file with its bones unchanged, because th
 
 **Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it.
 
-**Blender cannot write that format by itself,** and the export script does not exist yet. The writer it needs does: [cmo_io.py](Model/tools/cmo_io.py). Modeling can start without it, because everything above is about the `.blend`. The script has to exist before the first piece can be seen in the game, and it is also what brings the soldier's skeleton into Blender for the runner. The landscape has its own export to a height file, described in the design, section 5.
+**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner and the autorifle's animation have to wait for that.
 
 **What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
 
