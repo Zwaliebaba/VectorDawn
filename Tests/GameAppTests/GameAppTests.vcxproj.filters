@@ -27,6 +27,9 @@
     <ClCompile Include="ArenaMeshTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="LightSpillTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SiteMeshTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
