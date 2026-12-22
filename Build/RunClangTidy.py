@@ -3,6 +3,7 @@
 
   python Build/RunClangTidy.py                         the whole tree
   python Build/RunClangTidy.py Engine/SceneTarget.cpp  only the files named
+  python Build/RunClangTidy.py --shard 1/2             the first of two halves, which CI runs side by side
 
 There is no compile database: the command line for each file is read from its .vcxproj, in the
 Debug|x64 configuration, and handed to clang's MSVC driver (--driver-mode=cl). Headers are linted
@@ -147,6 +148,20 @@ def translation_units(root: Path, files: list[str]) -> list[tuple[Project, Item]
   return units
 
 
+def parse_shard(text: str) -> tuple[int, int]:
+  """'2/3' is the second of three parts."""
+  match = re.fullmatch(r"(\d+)/(\d+)", text)
+  if not match or not 1 <= int(match.group(1)) <= int(match.group(2)):
+    raise argparse.ArgumentTypeError(f"'{text}' is not a part such as 1/2")
+  return int(match.group(1)), int(match.group(2))
+
+
+def take_shard(units: list[tuple[Project, Item]], shard: tuple[int, int]) -> list[tuple[Project, Item]]:
+  """One part of the units. They are dealt out in turn, so a project of slow files is spread over all parts."""
+  index, count = shard
+  return units[index - 1 :: count]
+
+
 def tool_version(executable: str) -> str | None:
   try:
     result = subprocess.run([executable, "--version"], capture_output=True, text=True, check=False)
@@ -171,6 +186,9 @@ def main(arguments: list[str] | None = None) -> int:
   parser.add_argument("--clang-tidy", default="clang-tidy", metavar="EXE", help="the clang-tidy binary to run")
   parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="how many files to lint at once")
   parser.add_argument(
+    "--shard", type=parse_shard, default=(1, 1), metavar="N/COUNT", help="lint only the Nth of COUNT parts of the tree"
+  )
+  parser.add_argument(
     "--root", type=Path, default=ProjectModel.REPO_ROOT, help="the tree to lint (default: this repository)"
   )
   options = parser.parse_args(arguments)
@@ -193,6 +211,8 @@ def main(arguments: list[str] | None = None) -> int:
     if wanted - known:
       return 2
     units = [(project, item) for project, item in units if f"{project.directory}/{item.path}" in wanted]
+  total = len(units)
+  units = take_shard(units, options.shard)
   if not units:
     print("RunClangTidy: no translation units in the tree yet; nothing to lint.")
     return 0
@@ -204,7 +224,8 @@ def main(arguments: list[str] | None = None) -> int:
   if os.name == "nt" and not os.environ.get("INCLUDE"):
     print("RunClangTidy: INCLUDE is not set. Run this from a Developer PowerShell.", file=sys.stderr)
     return 2
-  print(f"RunClangTidy: clang-tidy {version}, {len(units)} translation unit(s).")
+  part = "" if len(units) == total else f" of {total}, part {options.shard[0]}/{options.shard[1]}"
+  print(f"RunClangTidy: clang-tidy {version}, {len(units)} translation unit(s){part}.")
   pinned = pinned_version(root)
   if pinned and version != pinned:
     print(

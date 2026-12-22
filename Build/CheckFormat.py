@@ -25,7 +25,7 @@ from pathlib import Path
 
 import ProjectModel
 
-# What `apt-get install clang-format-18` gives the CI job (.github/workflows/build.yml).
+# What the CI job installs from pip (.github/workflows/checks.yml reads the number from here).
 PINNED_VERSION = "18.1.3"
 
 CPP_EXTENSIONS = (".h", ".cpp")
