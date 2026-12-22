@@ -6,7 +6,9 @@
 #include "Camera.h"
 #include "ChaseCamera.h"
 #include "CombatAudio.h"
+#include "CombatEffects.h"
 #include "DelayedTransport.h"
+#include "EffectPipeline.h"
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
@@ -216,6 +218,9 @@ void Run()
   Neuron::OverlayPipeline overlay(graphics);
   Game::Hud hud;
   std::vector<Neuron::OverlayVertex> hudVertices;
+  Neuron::EffectPipeline effectPipeline(graphics);
+  Game::CombatEffects effects(arena);
+  std::vector<Neuron::EffectVertex> effectVertices;
 
   // The server, on its own thread, and the one way to it: QUIC on localhost, behind the pretended network (ADR-017).
   // Declared in the order they must outlive each other.
@@ -317,6 +322,10 @@ void Run()
         {
           cast->Play(client.Events());
         }
+        // What the server reports is old by the trip there and back, and the player's own soldier is not.
+        effects.Play(client.Events(), {.own = client.Own(),
+                                       .leadSeconds = static_cast<float>(client.LeadTicks()) * Game::TICK_SECONDS,
+                                       .cast = cast.has_value() ? &*cast : nullptr});
       }
     }
 
@@ -362,7 +371,7 @@ void Run()
       {
         // The cast reads the gait from how far the feet moved, so it gets the feet as drawn and the frame's real time.
         cast->Advance(frameSeconds, others);
-        soldiers->Draw(commandList, graphics.FrameIndex(), frame, *cast);
+        soldiers->Draw(commandList, graphics.FrameIndex(), frame, *cast, client.Own());
       }
       else
       {
@@ -378,6 +387,10 @@ void Run()
     }
     if (client.IsPlaying())
     {
+      // The lights of the fight go over everything solid and under the HUD.
+      effects.Advance(frameSeconds, others, client.Own());
+      effects.Build(effectVertices);
+      effectPipeline.Draw(commandList, graphics.FrameIndex(), frame, effectVertices);
       hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, hudVertices);
       overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     }
