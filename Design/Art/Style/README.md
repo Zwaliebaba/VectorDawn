@@ -236,7 +236,7 @@ The soldier and rifle are counted; the other budgets are guesses in proportion t
 
 | Asset | Triangles | Materials |
 |---|---|---|
-| Soldier, in the game | 5,376 | 6 |
+| Soldier, in the game | 5,436 | 6 |
 | Rifle, in the game | 2,356 | 4 |
 | Runner | Up to 5,000 | Up to 6 |
 | Landmark building | 6,000–10,000 | Up to 5 |

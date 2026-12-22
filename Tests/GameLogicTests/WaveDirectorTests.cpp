@@ -27,11 +27,14 @@ float ApartMeters(const Game::Soldier& _a, const Game::Soldier& _b)
   return std::hypot(_a.motion.feet.x - _b.motion.feet.x, _a.motion.feet.z - _b.motion.feet.z);
 }
 
-// Soldiers that walk and shoot and hit nothing, for the tests that are about the waves and not the fight.
+// Soldiers that walk and shoot and hit nothing, for the tests that are about the waves and not the fight,
+// in the plainest waves there are: three seconds apart and one soldier more each time.
 Game::WaveTuning WildShots()
 {
   Game::WaveTuning tuning;
   tuning.soldier.aimErrorRadians = 1.5f;
+  tuning.ticksBetweenWaves = 90;
+  tuning.wavesOfEachSize = 1;
   return tuning;
 }
 
@@ -117,15 +120,19 @@ public:
   {
     const Game::WaveDirector byDefault(1);
     Assert::AreEqual(0U, byDefault.SoldiersIn(0));
+    // Two waves of each size: 1, 1, 2, 2 and so on up to five.
     Assert::AreEqual(1U, byDefault.SoldiersIn(1));
-    Assert::AreEqual(2U, byDefault.SoldiersIn(2));
-    Assert::AreEqual(8U, byDefault.SoldiersIn(8));
-    Assert::AreEqual(8U, byDefault.SoldiersIn(9));
-    Assert::AreEqual(8U, byDefault.SoldiersIn(0xFFFFFFFFU));
+    Assert::AreEqual(1U, byDefault.SoldiersIn(2));
+    Assert::AreEqual(2U, byDefault.SoldiersIn(3));
+    Assert::AreEqual(2U, byDefault.SoldiersIn(4));
+    Assert::AreEqual(5U, byDefault.SoldiersIn(9));
+    Assert::AreEqual(5U, byDefault.SoldiersIn(11));
+    Assert::AreEqual(5U, byDefault.SoldiersIn(0xFFFFFFFFU));
 
     Game::WaveTuning tuning;
     tuning.firstWaveSoldiers = 2;
     tuning.soldiersAddedPerWave = 2;
+    tuning.wavesOfEachSize = 1;
     tuning.mostSoldiers = 5;
     const Game::WaveDirector inPairs(1, tuning);
     Assert::AreEqual(2U, inPairs.SoldiersIn(1));
@@ -194,6 +201,41 @@ public:
     Assert::AreEqual(45.0f, ApartMeters(fresh, fight.Player()), 0.01f);
   }
 
+  TEST_METHOD(APlayerStillStandingIsMadeWholeWhenAWaveHasFallen)
+  {
+    for (const bool mends : {true, false})
+    {
+      // A soldier that hits what it shoots at, so that the player is hurt by the time it has won.
+      Game::WaveTuning tuning;
+      tuning.ticksBetweenWaves = 90;
+      tuning.soldier.aimErrorRadians = 0.0f;
+      tuning.mendsPlayerBetweenWaves = mends;
+      Fight fight(tuning);
+      Assert::IsTrue(fight.StepToNextWave(false, 100));
+      // The player lets its shield be shot half away before it answers.
+      for (int ticks = 0; ticks < 900 && fight.Player().vitals.shieldPoints > 0.5f * Game::LIGHT_SHIELD_POINTS; ++ticks)
+      {
+        fight.Step(false);
+      }
+      for (int ticks = 0; ticks < 900 && fight.Alive() > 0; ++ticks)
+      {
+        fight.Step(true);
+      }
+      Assert::AreEqual(0, fight.Alive());
+      Assert::IsTrue(Game::IsAlive(fight.Player().vitals));
+      const float platingLeft = fight.Player().vitals.platingPoints;
+      Assert::IsTrue(platingLeft < Game::LIGHT_PLATING_POINTS);
+
+      fight.Step(false);
+      Assert::AreEqual(mends ? Game::LIGHT_PLATING_POINTS : platingLeft, fight.Player().vitals.platingPoints, 1.0e-4f);
+      if (mends)
+      {
+        Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, fight.Player().vitals.shieldPoints, 1.0e-4f);
+      }
+      Assert::AreEqual(0U, fight.director.PlayerDeaths());
+    }
+  }
+
   TEST_METHOD(TheWavesDoNotEndAndNeverHoldMoreThanTheMost)
   {
     Game::WaveTuning tuning = WildShots();
@@ -202,7 +244,7 @@ public:
     Fight fight(tuning);
     for (std::uint32_t wave = 1; wave <= 6; ++wave)
     {
-      Assert::IsTrue(fight.StepToNextWave(true, 3000));
+      Assert::IsTrue(fight.StepToNextWave(true, 9000));
       Assert::AreEqual(wave, fight.director.Wave());
       Assert::AreEqual(wave < 3U ? static_cast<int>(wave) : 3, fight.Alive());
     }
@@ -290,9 +332,9 @@ public:
     Game::WaveTuning reseeded;
     reseeded.seed = 99;
     Fight third(reseeded, Game::MakeMvpArena(), 0.0f, 0.0f);
-    third.StepToNextWave(false, 100);
+    third.StepToNextWave(false, 200);
     first = Fight(Game::WaveTuning{}, Game::MakeMvpArena(), 0.0f, 0.0f);
-    first.StepToNextWave(false, 100);
+    first.StepToNextWave(false, 200);
     const Game::Soldier& here = *first.simulation.Find(first.director.Soldiers().front());
     const Game::Soldier& there = *third.simulation.Find(third.director.Soldiers().front());
     Assert::IsTrue(here.motion.feet.x != there.motion.feet.x || here.motion.feet.z != there.motion.feet.z);

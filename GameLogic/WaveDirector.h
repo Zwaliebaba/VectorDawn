@@ -17,9 +17,14 @@ struct WaveTuning
 {
   std::uint32_t firstWaveSoldiers = 1;
   std::uint32_t soldiersAddedPerWave = 1;
-  std::uint32_t mostSoldiers = 8;
+  // A wave is this many times as large as it is before it grows: at two, the waves hold 1, 1, 2, 2, 3 and so on.
+  std::uint32_t wavesOfEachSize = 2;
+  std::uint32_t mostSoldiers = 5;
   // The quiet between the last soldier of a wave falling and the next wave, and before the first one.
-  std::uint32_t ticksBetweenWaves = 3 * TICKS_PER_SECOND;
+  std::uint32_t ticksBetweenWaves = 5 * TICKS_PER_SECOND;
+  // A player still standing when a wave has fallen is made whole, plating and all. Plating does not
+  // mend by itself, so without this the waves are one long fight that only a death resets.
+  bool mendsPlayerBetweenWaves = true;
   // How long the player stays down. The waves do not wait.
   std::uint32_t playerRespawnTicks = 3 * TICKS_PER_SECOND;
   // A soldier that is new to the fight arrives this far from the player.

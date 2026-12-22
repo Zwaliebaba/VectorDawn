@@ -16,7 +16,7 @@ Accepted on 2026-12-21, with the code that implements it.
 - **It sees through one ray** from its shot origin to the middle of the target, against the ground and the cover. It does not fire without that line, and it holds its first shot until it has had the line for `reactionTicks`.
 - **Moving to a position is a straight walk**, with a sidestep when it is stopped by cover. There is no path finding. Its position while fighting is a point on a ring around the target, picked again every two seconds.
 - **Falling back is one run for each time the shield breaks**: a dash and a sprint straight away from the target, without firing, until it is 40 meters off or five seconds have passed. It then fights from the wider ring until its shield is back.
-- **A wave is a number of soldiers, and the soldiers are kept.** Wave *n* holds `firstWaveSoldiers + (n - 1) * soldiersAddedPerWave`, at most `mostSoldiers`: 1, 2, 3 and so on up to 8 by default. A soldier that fought before is restored where it fell; a soldier new to the fight is spawned 45 meters from the player. The simulation never holds more than `mostSoldiers` AI soldiers, however long the fight lasts.
+- **A wave is a number of soldiers, and the soldiers are kept.** Wave *n* holds `firstWaveSoldiers + (n - 1) * soldiersAddedPerWave`, at most `mostSoldiers`: 1, 2, 3 and so on up to 8 when this was written, and slower since (see the amendment below). A soldier that fought before is restored where it fell; a soldier new to the fight is spawned 45 meters from the player. The simulation never holds more than `mostSoldiers` AI soldiers, however long the fight lasts.
 - **Chance comes from `Game::Random`, a PCG32 with a seed in the tuning.** Nothing draws from the standard library's engines or from a clock, so the same seed and the same player input give the same fight. This is not a decision that the simulation is deterministic in the sense of AGENTS.md R16; it uses `float` throughout, and that decision is still open.
 - **Every number is a field of `SoldierAiTuning` or `WaveTuning`** with the starting value as its default, so that tuning in play is a change in one place.
 
@@ -24,6 +24,25 @@ Accepted on 2026-12-21, with the code that implements it.
 
 - An AI soldier cannot be given anything the command does not carry. A behavior that needs more, such as a thrown item, first becomes something a player can do.
 - Soldiers of a new wave do not arrive from the edge of the fight once the pool is full; they stand up where they fell, which can be next to the player. Moving them needs a way to place a soldier, which `Simulation` does not have. It is the first thing to revisit if a new wave feels unfair.
+
+## Amended on 2026-12-22: an easier enemy
+
+The owner's first play test: "the enemy is quite strong, I lose a lot." The defaults were the hardest soldier the design allows, in the hardest waves. On paper, with an aim error of 0.02 radians, nine of ten shots land on a standing target at 25 meters and a soldier never lets go of the trigger, so one soldier kills the player in about four seconds, which is what the player needs to kill it with perfect aim; three soldiers need a second and a half. And plating never mends, so the waves were one long fight that only a death reset.
+
+What changed is how the soldier behaves and how the waves come. Weapon damage and the time to kill between equals are untouched, because the duel of three to five seconds is what the MVP is to prove.
+
+| | Was | Is |
+|---|---|---|
+| `reactionTicks` | 9 (0.3 s) | 14 (0.47 s) |
+| `aimErrorRadians` | 0.02 | 0.04: a little over half the shots land on a standing target at 25 meters |
+| Trigger | held for as long as it sees the player | `burstTicks` 30 on, then `restTicks` 30 off, the rest drawn between half and one and a half times that so that soldiers do not fire as one |
+| Soldiers in wave *n* | 1, 2, 3 … 8 | `wavesOfEachSize` 2: 1, 1, 2, 2, 3 … up to `mostSoldiers` 5 |
+| `ticksBetweenWaves` | 3 s | 5 s |
+| The player between waves | as the last wave left it | `mendsPlayerBetweenWaves`: made whole when a wave has fallen, if still standing |
+
+By the same arithmetic one soldier now does about a quarter of the damage per second it did. None of this has been played. The old soldier is a tuning away (`reactionTicks` 9, `aimErrorRadians` 0.02, `restTicks` 0), and the tests of what a soldier can do at its best still run against it.
+
+Mending between waves departs from "plating does not regenerate" in [combat and the arena](../02-combat-and-arena.md). It belongs to the MVP's endless waves, which have no hub to repair at, and not to the game.
 
 ## What it leaves open
 

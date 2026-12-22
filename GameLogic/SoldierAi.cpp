@@ -53,6 +53,28 @@ void SoldierAi::Reset() noexcept
   *this = SoldierAi(tuning);
 }
 
+bool SoldierAi::HoldsTrigger(Random& _random) noexcept
+{
+  if (m_tuning.restTicks == 0 || m_tuning.burstTicks == 0)
+  {
+    return true;
+  }
+  if (m_restTicksLeft > 0)
+  {
+    --m_restTicksLeft;
+    return false;
+  }
+  if (m_burstTicksLeft == 0)
+  {
+    m_burstTicksLeft = m_tuning.burstTicks;
+  }
+  if (--m_burstTicksLeft == 0)
+  {
+    m_restTicksLeft = static_cast<std::uint8_t>(std::lround(static_cast<float>(m_tuning.restTicks) * (0.5f + _random.Unit())));
+  }
+  return true;
+}
+
 void SoldierAi::Remember(const Soldier& _target) noexcept
 {
   // The speed is what the eye sees, the ground covered since the last look, and not what the target's legs
@@ -141,7 +163,7 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
     command.move.buttons = static_cast<std::uint8_t>(command.move.buttons | Button::DASH);
   }
   const bool ready = m_ticksSeen >= m_tuning.reactionTicks && m_ticksUntilSwitched == 0;
-  if (m_mode == SoldierAiMode::Engage && ready && sightMeters <= SpecOf(m_weapon).reachMeters)
+  if (m_mode == SoldierAiMode::Engage && ready && sightMeters <= SpecOf(m_weapon).reachMeters && HoldsTrigger(_random))
   {
     command.move.buttons = static_cast<std::uint8_t>(command.move.buttons | Button::FIRE);
   }
