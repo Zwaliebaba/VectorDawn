@@ -195,6 +195,8 @@ The rules that follow from it for shapes, color, light and assets are in the [ar
 
 Players have no vehicles at launch. *Decided.* The aircraft in the concept are world dressing and NPC transport.
 
+**Jump gates connect what a side holds.** *Decided.* A player can step through a gate only to another gate that the player's own side holds, and not while carrying a Case or trade goods. So contested land is still crossed on foot, and hauling between markets (section 5.3) keeps its risk. Which places have a gate, and what a jump costs, are Open.
+
 ## 7. First-release scope and build order
 
 The scope first drafted for this document was cut to roughly half for a team of two to three people, with several systems shipping in a simpler first form. The project is now built by one person, and the world was cut again to match; what changed is listed under the table. The second column is where later Dawns take it. The cut is *Decided*. Both columns are ceilings, not targets, and the mechanics they count stay as proposed in section 5.

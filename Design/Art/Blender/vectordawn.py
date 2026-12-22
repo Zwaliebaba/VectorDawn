@@ -26,7 +26,7 @@ bl_info = {
 }
 
 PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "DepotHall", "Fabricator", "Case", "Terminal", "PrintHall",
-               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "Backdrop")
+               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "Backdrop", "JumpGate", "JumpField", "SignOrders", "SignMarket", "SignWorks")
 HELD = ("MarksmanRifle",)  # pieces the game loads from Assets/Models, and not from Assets/Sites
 SITES = ("Relay", "Depot", "Outpost")
 SHOWN = "Reference buildings"  # the collection that shows the buildings in the landscape
@@ -214,7 +214,7 @@ def set_up_piece(name):
         front, side = low[1], high[0]
     size = min(max(-front * 0.25, 0.1), 2.0)
     guide_mesh("Guide front", [(-size / 2, front - size * 0.5, 0), (size / 2, front - size * 0.5, 0), (0, front - size * 1.5, 0)], [(0, 1, 2)], guide)
-    if name not in ("Backdrop", "MarksmanRifle", "Emblem", "EmblemBroken"):
+    if name not in ("Backdrop", "MarksmanRifle", "Emblem", "EmblemBroken", "JumpField", "SignOrders", "SignMarket", "SignWorks"):
         soldier_guide(guide, side + 1.0)
     scene["vectordawn_piece"] = name
 
@@ -300,8 +300,8 @@ def gather(things, table):
     return mesh, triangles
 
 
-def section(triangles, height):
-    """How far the model reaches at one height: lowest X, lowest Y, highest X, highest Y. None where there is nothing."""
+def section(triangles, height, left=-math.inf, right=math.inf):
+    """How far the model reaches at one height, between two X: lowest X, lowest Y, highest X, highest Y. None where there is nothing."""
     points = []
     for a, b in ((0, 1), (1, 2), (2, 0)):
         p, q = triangles[:, a], triangles[:, b]
@@ -310,7 +310,16 @@ def section(triangles, height):
         along = ((height - p[:, 2]) / (q[:, 2] - p[:, 2]))[:, None]
         points.append((p + (q - p) * along)[:, :2])
     points = np.concatenate(points)
+    points = points[(points[:, 0] > left) & (points[:, 0] < right)]
     return None if len(points) == 0 else (*points.min(0), *points.max(0))
+
+
+def between(solids, height, x, width):
+    """The X that belong to one solid: to halfway the gap where another one stands beside it at that height."""
+    beside = [(other_x - other / 2, other_x + other / 2) for other, _, bottom, top, other_x, _ in solids if bottom < height < top]
+    left = [high for _, high in beside if high <= x - width / 2 + 0.001]
+    right = [low for low, _ in beside if low >= x + width / 2 - 0.001]
+    return ((max(left) + x - width / 2) / 2 - 0.01 if left else -math.inf, (min(right) + x + width / 2) / 2 + 0.01 if right else math.inf)
 
 
 def inside_out(mesh):
@@ -351,7 +360,7 @@ def remarks(name, triangles, mesh, pieces):
         short, out = {}, {}  # for each side, the worst place: how far off, and at what height
         for part in (0.15, 0.5, 0.85) if not lean else (0.5,):
             height = bottom + (top - bottom) * part + 0.0013
-            reach = section(triangles, height)
+            reach = section(triangles, height, *between(solids, height, x, width))
             if reach is None:
                 found.append(f"nothing at {height:.1f} m high, where the solid is {width:g} x {depth:g} m")
                 continue
