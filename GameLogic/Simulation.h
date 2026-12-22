@@ -45,7 +45,14 @@ struct Soldier
   Vitals vitals;
   SoldierCommand command;
   std::uint8_t ticksUntilShot = 0;
+  // Whether this body is moved out of the way of another it runs into (ADR-035). One that does not is
+  // never moved by anyone, and those that do go around it.
+  bool givesWay = false;
 };
+
+/// The furthest a body is moved out of another's way in one tick. Two that meet are shoved apart at
+/// this pace and do not jump, so for a few ticks they may still overlap.
+inline constexpr float MOST_SHOVE_METERS_PER_TICK = 0.2f;
 
 /// A bolt in flight. Bolts exist on the server only; a client is told that a weapon fired.
 struct Bolt
@@ -76,6 +83,11 @@ public:
 
   /// Stand a soldier on the floor at another point, at rest. It keeps its strength, and nobody can hit where it was.
   void Place(SoldierId _id, float _xMeters, float _zMeters);
+
+  /// Say whether a body gives way to the bodies it runs into. A body starts out as one that does not,
+  /// which is what a player's has to be: its owner predicts where it goes from the ground alone (ADR-016),
+  /// and cannot know who shoved it.
+  void SetGivesWay(SoldierId _id, bool _givesWay);
 
   /// What a soldier does from the next step on, until it is told otherwise.
   void Command(SoldierId _id, const SoldierCommand& _command);
@@ -123,6 +135,8 @@ private:
                                        float _ticksAgo, bool _sparesRunners, Impact& _outImpact) noexcept;
   void XM_CALLCONV Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead,
                           DirectX::FXMVECTOR _position, DirectX::FXMVECTOR _direction);
+  void KeepApart();
+  void XM_CALLCONV Shove(Soldier& _soldier, DirectX::FXMVECTOR _byMeters) const noexcept;
   void StepBolts();
   void Fire(Soldier& _soldier);
 
