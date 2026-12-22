@@ -1,6 +1,6 @@
 # Art brief for the first outing
 
-Everything that has to be modeled for [the first outing](../04-first-outing.md): what each piece is, how it looks, its exact size, its materials, its clips and how it is exported. The style is [the first environment concept](EnvironmentConcept01.png).
+Everything that has to be modeled for [the first outing](../04-first-outing.md): what each piece is, how it looks, its exact size, its materials, its clips and how it is exported. **The [style guide](Style/README.md) is leading.** *Decided.* It says how everything looks, and this brief applies it to each piece. Where the two differ, the guide is right and this brief is wrong.
 
 **Decided** are Blender, the concept's faceted look, misprints that look like failed prints, a terminal in the hub, and the solo slice this belongs to. **Every size, name, layout, color value and budget below is Proposed.** The sizes are the part to challenge before modeling starts, because the game collides with them. Changing a shape later costs nothing; changing a size moves the fight.
 
@@ -30,7 +30,8 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 15 | Lamp | Hub and sites | About 25 | 3 |
 | 16 | Marksman rifle | Weapon | Each marksman | 4 |
 | 17 | Runner | Creature, rigged | Up to 5 | 5 |
-| 18 | Backdrop | Scenery | 1 | Last |
+| 18 | Emblem | Site | 4 on each tower | 3 |
+| 19 | Backdrop | Scenery | 1 | Last |
 
 The build steps are those of the design, section 8. Step 1 needs no art. **Start with pieces 1 to 5:** together they make a complete Outpost site. The runner waits until its test has shown that the fight gets better.
 
@@ -40,30 +41,37 @@ The drawing fixes sizes and large shapes. The detail is yours.
 
 ## 2. Style
 
-- **Large flat planes with hard edges.** Every big edge has a chamfer of 5 to 10 cm that catches the light. No curves with more than eight sides, except the dish with sixteen.
-- **Walls lean and roofs step.** The concept's buildings narrow toward the top. Section 3 says from what height they may.
-- **Dark slabs, lit by lines.** About nine tenths of a building is dark slab. Its light sits in thin strips along edges, around doors and in small rows of windows.
+The guide has the rules. These are the ones that decide most about these pieces:
+
+- **Large flat planes with hard edges.** Every big edge has one flat 45 degree chamfer of 5 to 10 cm. Round things are prisms of 8 to 16 sides.
+- **Walls lean 8 to 15 degrees above 2.5 m, and roofs step.** Section 3 has what the game needs from that.
+- **Dark mass, lit edge.** At least half of every face stays empty. About 70% of the outline is one mass, 25% secondary blocks and 5% small parts.
+- **Glow is a line and shows who holds the place.** It covers at most 5% of what is seen of a landmark, which is PrintHall and LightTower, 1 to 3% of any other building, and 5% of a prop in one place.
+- **Lamp is a block and shows people and work.** It is a solid rectangle that ends below 4 m, and never a line. The chimney rims are the one exception.
+- **A strip of light is at least 10 cm high** on a building, which reads from 50 m. The game has no antialiasing, so a thinner one breaks up.
+- **Doors, windows and light sit 0.3 m deep in a frame.** The frame around a strip is wide enough for the strip to be seen from the side. A door is about 3.4 m high with amber inside. Windows are bands of 2 to 6 equal panes of 0.6 to 1.2 m.
 - **Nothing smaller than 5 cm on a building.** The camera is several meters away. On weapons and the terminal the limit is 1 cm.
-- **No textures and no painting.** Color comes from the material alone, and detail is geometry: recessed panels, ribs, bolts as small octagons.
-- **Printed, not built.** No bricks, planks, rust, dirt or damage. The exceptions are the Fabricator and the runner, which are errors.
+- **No textures and no painted shade.** Color comes from the material alone, and detail is geometry: recessed panels, ribs, bolts as small octagons.
+- **Printed, not built.** No bricks, planks, rust or dirt. The Fabricator and the runner are errors, and every error is cut clean.
 
 ### Materials
 
-Use these names exactly, on every model. The colors are sRGB hex values, as typed into Blender's hex field. They were picked by eye from the concept and are easy to change, because the game reads them from the file.
+Use these names exactly, on every model. The colors are sRGB hex values, as typed into Blender's hex field. They are the palette of the style guide, and the game reads them from the file.
 
 | Material | Base color | Emission | For |
 |---|---|---|---|
-| Slab | `#2E3A4B` | | Walls, the main color |
-| SlabLight | `#56677D` | | Roof edges, chamfered bands, raised panels |
-| SlabDeep | `#161C26` | | Recesses, doorways, joints |
-| Metal | `#161C27` | | Masts, pipes, feet. The rifle's Gunmetal |
-| Pavement | `#3A4656` | | The plaza |
-| Glow | `#6ED914` | `#8CFF1F` | **Whatever shows a side.** The game tints it in the color of the faction that holds the piece, the same for every player: lime for the Canon, red for the Apocrypha, white for misprints. *Decided* for the two factions, see the [style guide](Style/README.md) |
-| Lamp | `#FFC864` | `#FFC864` | Amber lamps and small windows. Never tinted |
-| Warm | `#FFD878` | `#FFD878` | Light from inside a doorway. Never tinted |
-| Screen | `#0B1410` | `#1E3A12` | The terminal's screen, on which the game draws |
+| Slab | `#4A5560` | | Walls, the main color |
+| SlabLight | `#758187` | | Chamfers, roofs, buttress faces |
+| SlabDeep | `#2B343E` | | Recesses, plinths, machinery, masts |
+| Pavement | `#56606C` | | The plaza |
+| Glow | `#6ED914` | `#8CFF1F` | **Whatever shows a side.** The game tints it in the color of the faction that holds the piece, the same for every player: green for the Canon, red for the Apocrypha, white for misprints. *Decided* for the two factions |
+| Lamp | `#F0B040` | `#F0B040` | Amber: ground lamps, windows, the inside of a doorway. Never tinted |
+| Screen | `#2B343E` | `#483513` | The terminal's screen, a dim amber on which the game draws |
+| Rock | `#8F8C88` | | The backdrop |
 
-Glow is the soldier's own material with its own values. Model it in lime. A piece that has no side has no Glow.
+**How many a piece may use:** PrintHall 5, any other building 4, and the tower, cover, pylon and props 3. On the buildings with 4 they are Slab, SlabDeep, Glow and Lamp, so their chamfers and roofs are Slab and show by the light that falls on them.
+
+Glow is the soldier's own material with its own values. Model it in green, and look at it in red and violet as well. A piece that has no side has no Glow.
 
 ## 3. Rules for every piece
 
@@ -71,17 +79,17 @@ Glow is the soldier's own material with its own values. Model it in lime. A piec
 
 **Origin.** The middle of the footprint, at ground level. For anything that stands on the ground the walls continue 0.5 m below the origin, so that no corner floats on uneven ground. Heights below are counted from the origin.
 
-**The solid size is exact.** Where a part leans, as on RelayHouse, Pylon and Fabricator, the solid is as wide as the part halfway up. The sizes the exporter checks are in [pieces.py](Landscape/tools/pieces.py), and changing a number there is enough. The game stops people and shots with upright blocks that never turn at an angle, and the model has to fill them. If it does not, shots stop in the air or go through a wall.
+**The solid size is exact.** Where a part leans, the solid is as wide as the part halfway up. The sizes the exporter checks are in [pieces.py](Landscape/tools/pieces.py), and changing a number there is enough. The game stops people and shots with upright blocks that never turn at an angle, and the model has to fill them. If it does not, shots stop in the air or go through a wall.
 
-- **Up to 3 m high, every outer face is vertical and within 5 cm of the solid size.** Recesses up to 15 cm deep are fine. Bumps outside it are at most 10 cm.
-- **Above 3 m, walls may lean inward** where the table of a piece gives a second, narrower solid.
+- **Up to 2.5 m high, every outer face is vertical and within 5 cm of the solid size.** Bumps outside it are at most 10 cm. A recess is 0.3 m deep and no deeper, because a shot into it stops at the frame. The Fabricator's mouth and the gate of PrintHall are the exceptions.
+- **Above 2.5 m, walls lean inward by 8 to 15 degrees.** The piece then has a second, narrower solid.
 - **A roof that can be stood on is flat** and at exactly the given height. That is every roof up to 6 m, because the jump jet reaches them. Nothing stands on such a roof except where a piece says so.
-- **Doors are closed.** No building has an inside. A doorway is a recess with a lit or dark panel at the back.
-- **A quarter turn and a mirror image have to look right,** because sites are turned and mirrored. So no letters, numbers or signs that read one way. All four sides are seen, and so is the roof.
+- **Doors are closed.** No building has an inside. A doorway is a recess that ends in an amber or a closed panel.
+- **A quarter turn and a mirror image have to look right,** because sites are turned and mirrored. So no letters or numbers, and nothing that is wrong when flipped. All four sides are seen, and so is the roof.
 
-**Mesh.** As many objects as is handy, and with modifiers: the export applies and joins them. Normals face out. Shade flat, or shade smooth with sharp edges at 32 degrees as on the soldier. No loose or hidden faces, and no underside.
+**Mesh.** As many objects as is handy, and with modifiers: the export applies and joins them. Normals face out. Shade flat. Only the runner is shaded smooth, with sharp edges at 32 degrees as on the soldier. No loose or hidden faces, and no underside.
 
-**Budgets.** In triangles, as a ceiling. They are generous for a modern graphics card. The hard limit is 65,536 vertices to a file, and with flat shading every triangle has three of its own.
+**Budgets.** In triangles, as a ceiling, from the style guide. They are guesses until a full scene has been timed. The hard limit is 65,535 vertices to a file, and with flat shading every triangle has three of its own.
 
 ## 4. The landscape
 
@@ -92,7 +100,7 @@ One scene, `Landscape.blend`, for a square of 512 by 512 meters.
 - **Move vertices only up and down.** In Sculpt Mode lock X and Y. No dynamic topology, no remesh, no added or deleted vertices, no overhangs and no caves. The object is called `Ground`.
 - **Heights stay between -10 and +120 m.**
 - **Shade flat.** Slightly uneven heights make the facets read. A perfectly smooth slope looks poured.
-- **Do not paint it.** The game colors ground by its slope: dark slate where it is flat and lighter rock where it is steep.
+- **Do not paint it.** The game colors it: warm rock `#A9826C` on and near the contested hills, cool rock `#8F8C88` toward the edge, and paving `#56606C` on the pads and paths. Today it still has the MVP's colors, by height.
 
 | Part | Where and how big | Why |
 |---|---|---|
@@ -134,49 +142,52 @@ A site is assembled by the game from pieces 2 to 7, in one of three layouts. **T
 
 Sizes are width (X) by depth (Y) by height (Z) in Blender's axes.
 
-### LowWall — 6.0 x 1.2 x 1.3 m, up to 300 triangles
-The cover used most. A thick barrier that a standing soldier shoots over and that hides one who crouches. Three slab segments with deep joints 15 cm wide between them, a flat lighter cap, and one Glow strip 1.1 m long and 10 cm high near the left end of each long side. Both long sides are alike. The cap is flat: people stand on it.
+### LowWall — 6.0 x 1.2 x 1.2 m, up to 300 triangles
+The cover used most. A thick barrier that a standing soldier shoots over. Three slab segments with deep joints 15 cm wide between them, which are grooves and not gaps, and a flat lighter cap. Both long sides are alike. The cap is flat: people stand on it. No Glow, because cover shows no side.
 
 ### HighBlock — 4.0 x 4.0 x 2.6 m, up to 400 triangles
-Cover that cannot be seen over. A sealed machine housing or stack of printed stock: chamfered slab, a recessed Metal panel in each side, a lighter band around the top. Flat roof. No Glow.
+Cover that cannot be seen over. A sealed machine housing or stack of printed stock: chamfered slab, a recessed SlabDeep panel in each side, a lighter band around the top. Flat roof. No Glow.
 
-### GuardHut — 6.0 x 4.0 x 3.5 m, up to 900 triangles
-A guard post. A closed door 1.8 m wide and 2.4 m high in the front, recessed 15 cm. One small Lamp window right of it, and two on the back. A Glow line above the door along the whole front, and around the corners for 1 m. Flat roof with a lighter edge.
+### GuardHut — 6.0 x 4.0 x 4.0 m, up to 2,000 triangles
+A guard post. A door 1.8 m wide and 3.4 m high with its frame in the front, amber inside. Right of it a band of two Lamp panes of 0.6 m, and the same band on the back. A Glow line 10 cm high above the door along the whole front, and around the corners for 1 m. Vertical to 2.5 m, then leaning in to 5.4 x 3.4 m at the flat roof.
 
 ### LightTower — 4.0 x 4.0 x 22 m, up to 1,500 triangles
 The landmark, as the red towers on the ridge in the concept. It can be recognized from 400 m, so its outline matters more than its detail.
 
 | Part | Solid size | From to |
 |---|---|---|
-| Foot | 4.0 x 4.0 | 0 to 3 m |
-| Shaft, narrowing | 2.4 x 2.4 | 3 to 17 m |
+| Foot | 4.0 x 4.0 | 0 to 2.5 m |
+| Shaft, narrowing | 2.4 x 2.4 | 2.5 to 17 m |
 | Head, wider than the shaft | 4.6 x 4.6 | 17 to 20.4 m |
 | Mast | None | 20.4 to 22 m |
 
-**The head is the light:** a Glow band 1.5 m high on all four sides. A thin Glow line runs down each side of the shaft. When a site is cleared the whole tower changes to the color of the faction that cleared it, so from red to lime when the Canon takes it from the Apocrypha.
+**The head is the light:** a Glow strip 0.5 m high on all four sides, and no other light on the tower. The foot is SlabDeep and leaves the middle of each side flat for an Emblem. When a site is cleared the strip changes to the color of the faction that cleared it, so from red to green when the Canon takes it from the Apocrypha.
 
-### RelayHouse — 8.0 x 8.0 x 6.0 m, and a dish on top to 13 m, up to 2,500 triangles
-The building with the radar dish in the concept. Vertical walls to 3 m, then leaning in to 6.8 x 6.8 m at the roof. A dark doorway 2.4 m wide in the front, a Glow line all around at 3.3 m, small rows of Lamp windows on the back and sides. On the roof a Metal pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` because it will turn one day.
+### RelayHouse — 8.0 x 8.0 x 6.0 m, and a dish on top to 13 m, up to 4,000 triangles
+The building with the radar dish in the concept. Vertical walls to 2.5 m, then leaning in to 6.8 x 6.8 m at the roof. A doorway 2.4 m wide and 3.4 m high with its frame in the front, amber inside, a Glow line 10 cm high all around at 3.6 m, and one band of Lamp windows below it on the back and on each side. On the roof a SlabDeep pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` because it will turn one day.
 
-### DepotHall — 14.0 x 6.0 x 4.5 m, up to 1,800 triangles
-A long, low store. Three loading doors 3.6 m wide and 3.2 m high in the front, closed, with ribs, each with a Glow line above it. Four shallow buttresses on the back with vents between them. Flat roof with three raised hatches of at most 10 cm.
+### DepotHall — 14.0 x 6.0 x 4.5 m, up to 4,000 triangles
+A long, low store. Three loading doors 3.6 m wide and 3.4 m high with their frames in the front, closed and with ribs, each with a band of Lamp panes at its top and a Glow line 10 cm high above it. It is a work building, so it shows more amber than Glow. Shallow upright ribs on the back with vents between them. Vertical to 2.5 m, then leaning in to 13.2 x 5.2 m. Flat roof with three raised hatches of at most 10 cm.
 
-### Fabricator — 8.0 x 6.0 x 5.0 m, up to 2,500 triangles
+### Fabricator — 8.0 x 6.0 x 5.0 m, up to 4,000 triangles
 The abandoned machine that misprints come out of. It stands alone in the wilderness and belongs to no site. It is the one piece that looks wrong: **a building whose print failed partway.** The left half is finished. On the right the slabs are shifted, one wall is printed twice 20 cm apart, and layers are missing near the top. A bent mast leans over the roof to 7.4 m and stops no shots.
 
-In the front is a mouth 4.8 m wide, 2.8 m high and 1.5 m deep, dark, in which runners appear. Around it a Glow line, which the game makes a weak, flickering white. The body fills its size to 4.4 m, except for the mouth. The right quarter rises to 5.0 m.
+In the front is a mouth 4.8 m wide, 2.8 m high and 1.5 m deep, dark, in which runners appear. Around it are broken slivers of Glow, some in the wrong place, which the game makes a weak, flickering white. It has no other light, as no abandoned place has. The body is vertical to 2.5 m and leans in to 7.2 x 5.2 m at 4.4 m. The right quarter rises to 5.0 m.
 
 ### Case — 0.6 x 0.25 x 0.45 m, up to 400 triangles
-What a Recover order brings home. A hard case with chamfered corners, a handle on top and an amber Lamp band around the middle, so that it can be seen on the ground at 30 m. Its origin is the middle of its underside. It has no part below the ground.
+What a Recover order brings home. A hard case with chamfered corners, a handle on top and one Lamp pane of 15 by 9 cm in the middle of each large face, so that it can be seen on the ground at 30 m. Its origin is the middle of its underside. It has no part below the ground.
 
 **It is carried on the back,** because both hands hold the rifle. The soldier's pack reaches 0.29 m behind the spine, so the case hangs behind that, upright, and its large flat face is the one toward the pack.
 
+### Emblem — 0.8 x 0.05 x 1.1 m, up to 200 triangles
+Until buildings can glow, a place that is held also shows an emblem, says the guide. This is the stepped lozenge of [`Emblem.svg`](Style/Emblem.svg) without its frame, in squares of 10 cm, all Glow. The origin is the middle of its lower edge at the back. The game hangs one on each side of a tower's foot, 0.8 m above the ground. It is a piece of its own because an emblem belongs to a faction and no faction is built into a model. **It is the Canon's.** What the Apocrypha's looks like is not decided, so a tower they hold has none yet.
+
 ## 6. The hub
 
-The plaza of the concept, small: one large building with a lit gate behind the player, a workshop on the right, and the way out between two pylons to the north. The hub is never turned. It is fixed, so signs and an emblem are allowed here.
+The plaza of the concept, small: one large building with a lit gate behind the player, a workshop on the right, and the way out between two pylons to the north. The hub is never turned. It is fixed, so an emblem can be part of a building here. Lettering is not used anywhere.
 
-### PrintHall — 26 x 16 x 24 m, up to 5,000 triangles
-The large building on the left of the concept, and the place where the player is printed. A stepped pyramid of leaning slabs with long buttresses to both sides, a lighter top and two thin masts.
+### PrintHall — 26 x 16 x 24 m, up to 10,000 triangles
+The large building on the left of the concept, and the place where the player is printed. A stepped pyramid of leaning slabs with a pair of long buttresses at 40 to 50 degrees, a crown of three setbacks and two masts, 1.5 to 2 times thicker than real ones. The buttresses stand on the base and stop no shots.
 
 | Part | Solid size | From to |
 |---|---|---|
@@ -185,26 +196,26 @@ The large building on the left of the concept, and the place where the player is
 | Top, narrowing | 8 x 8 | 17 to 21 m |
 | Masts | None | 21 to 24 m |
 
-The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Warm panel at the back and a Glow frame. Above it is a framed emblem 6 m wide and 8.5 m high: the stepped lozenge of the concept, as drawn in [`Emblem.svg`](Style/Emblem.svg), in Glow. Never a plain cross. Glow lines follow the leaning edges.
+The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Lamp panel at the back that ends below 4 m, and a Glow frame 15 cm wide. Above it is the emblem in a frame of 5.6 by 6 m: the stepped lozenge of the concept, as drawn in [`Emblem.svg`](Style/Emblem.svg), 3.2 m wide and 4.4 m high, in Glow. Never a plain cross. Glow lines 10 cm wide follow the leaning edges. A larger emblem would take the hall over the 5% of light that a landmark may have.
 
-### Workshop — 20 x 8 x 5 m, up to 2,500 triangles
-The low hall on the right of the concept. Four bays with Warm light between leaning buttresses along the front, a Glow line under the roof edge, a row of Lamp windows, and two chimneys to 9 m with an amber ring at the top. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
+### Workshop — 20 x 8 x 5 m, up to 4,000 triangles
+The low hall on the right of the concept. Four bays with amber inside along the front, each with a band of four Lamp panes above it that ends below 4 m, and a pair of buttresses beside it that stay inside the solid size, their tops cut at 45 degrees. A Glow line 10 cm high under the roof edge, and two chimneys to 9 m with an amber rim. Vertical to 2.5 m, then leaning in to 19 x 7 m. It is a work building, with more amber than Glow. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
 
 ### Pylon — 3.0 x 3.0 x 9 m, up to 500 triangles
-Two of them mark the way out. Vertical to 3 m, then narrowing to 1.8 m. A thin Glow line on each side and a Glow band near the top.
+Two of them mark the way out. A SlabDeep foot, vertical to 2.5 m, then narrowing to 1.1 m. One Glow band 0.3 m high near the top.
 
-### Terminal — 1.2 x 0.8 x 2.1 m, up to 1,500 triangles
-The machine that gives orders, pays and sells modules. A cash dispenser as the Canon would print it: a heavy foot, a slab body that leans back slightly, a lighter shelf at 1.0 m and a dark slot below it.
+### Terminal — 1.2 x 0.8 x 2.1 m, up to 400 triangles
+The machine that gives orders, pays and sells modules. A cash dispenser as the Canon would print it: a heavy foot, a slab body that leans back slightly, a shelf at 1.0 m and a deep slot below it. Materials: Slab, Screen and Glow.
 
-- **The screen** is a flat rectangle, 0.95 m wide and 0.6 m high, with its middle 1.5 m above the ground, tilted back by 10 degrees. It has the material Screen and nothing in front of it.
-- **A Glow band** runs around the top so that it can be found from anywhere in the hub, and a Glow frame around the screen.
+- **The screen** is a flat rectangle, 0.95 m wide and 0.6 m high, with its middle 1.5 m above the ground, tilted back by 10 degrees. It has the material Screen and nothing in front of it. It is amber, because amber marks what can be used.
+- **A Glow band** 8 cm high runs around the top so that it can be found from anywhere in the hub. It is the only Glow.
 - This is the one piece the player sees from one meter. It may have detail down to 1 cm.
 
 ### Plaza — a disc of 34 m radius, 3 cm above the ground, up to 1,500 triangles
 Large square slabs of 4 m with joints 4 cm wide, in Pavement, cut off at the edge as an octagon, with a Glow line 15 cm wide along it. It has no solid size: people walk on the ground below, so it stays this thin. This is the exception to the 0.5 m below ground; 10 cm is enough.
 
-### Lamp — 0.7 x 0.35 x 0.3 m, up to 100 triangles
-The amber ground lamps of the concept: a Metal housing with a large Lamp face to the front and back. It has no solid size. People walk through it, so it stands where they rarely do.
+### Lamp — 0.7 x 0.35 x 0.5 m, up to 100 triangles
+The amber ground lamps of the concept: a SlabDeep box with two Lamp panes to the front and back. It has no solid size. People walk through it, so it stands where they rarely do.
 
 ## 7. The runner
 
@@ -214,15 +225,15 @@ The amber ground lamps of the concept: a Metal housing with a large Lamp face to
 
 - **Waist high.** 0.8 m at the back and 0.9 m at the top of the head while running.
 - **Asymmetrical.** The left arm is a third longer than the right. The right shoulder plate is there three times, each shifted by 6 cm. The pack is fused into the back and points the wrong way.
-- **No face.** The helmet is closed where the visor should be, with one thin, crooked Glow line across it.
+- **No face.** The helmet is closed where the visor should be, with a few thin, crooked slivers of Glow across it.
 - **Weapons are its arms.** The long forearm ends in stacked, sharp plates.
 - **No flesh, no blood, no insect.** Every fault is a printing fault: repeated, stretched, mirrored, left out or fused.
 
-**Materials.** Slab, SlabLight, SlabDeep and Metal instead of the soldier's greens, because it belongs to neither side. ArmorGreen may appear on one single plate. Glow for the line on the helmet and one on the back.
+**Materials.** Slab, SlabLight and SlabDeep instead of the soldier's greens, because it belongs to neither side. ArmorGreen may appear on one single plate. Glow for the slivers on the helmet and one on the back, which the game makes a weak, flickering white.
 
 **Solid size.** One upright block 1.2 x 1.2 x 0.9 m that does not turn with it. Torso and head stay inside it in every clip except the falls. Hands and feet may reach 30 cm outside. That makes the body short: about 1.2 m from head to hip, with the legs folded under it.
 
-**Rig.** Start from the soldier's skeleton and keep its bone names: 18 bones, without the two hand sockets. Bones may be moved and lengthened. At most 32 bones and four influences to a vertex. Origin on the ground under the middle of the body. Up to 6,000 triangles.
+**Rig.** Start from the soldier's skeleton and keep its bone names: 18 bones, without the two hand sockets. Bones may be moved and lengthened. At most 32 bones and four influences to a vertex. Origin on the ground under the middle of the body. Up to 5,000 triangles and 6 materials.
 
 | Clip | Length | Loops | What happens |
 |---|---|---|---|
@@ -241,11 +252,11 @@ Weapons use the frame the present rifle has. In Blender's axes: the origin is th
 **The present rifle is the pulse rifle.** It needs no change.
 
 ### Marksman rifle — up to 3,000 triangles
-The player only sees it in enemy hands, at 40 to 120 m, so its outline has to say what it is. **Long and thin:** 1.25 m from butt to muzzle, a bare barrel for the last 0.45 m, a large optic with an amber Lens, a skeleton stock. The muzzle is at 0.90 m in front of the origin and 0.10 m above it, the butt 0.35 m behind. A single Glow line along the barrel, which the game can brighten before the shot.
+The player only sees it in enemy hands, at 40 to 120 m, so its outline has to say what it is. **Long and thin:** 1.25 m from butt to muzzle, a bare barrel for the last 0.45 m, a large optic with an amber Lens, a skeleton stock. It is kinetic, so it has a magazine and no vents. The muzzle is at 0.90 m in front of the origin and 0.10 m above it, the butt 0.35 m behind. A single Glow line along the barrel, which the game can brighten before the shot.
 
 ## 9. Backdrop
 
-A ring of faceted peaks around the land, as in the concept's distance, so that the horizon does not end at the edge. The inner radius is 700 m and the outer 1,500 m, peaks rise 80 to 220 m, highest in the north. Up to 3,000 triangles, material `Rock` with base color `#6E7C8E`. It is only looked at. The engine does not draw that far yet, which is why it comes last.
+A ring of faceted peaks around the land, as in the concept's distance, so that the horizon does not end at the edge. The inner radius is 700 m and the outer 1,500 m, peaks rise 80 to 220 m, highest in the north. Up to 3,000 triangles, material Rock, the cool one. It is only looked at. The engine does not draw that far yet, which is why it comes last.
 
 ## 10. Still open for the MVP
 
@@ -253,7 +264,7 @@ These are separate from the outing and were already agreed to follow the MVP's p
 
 | Piece | What it needs |
 |---|---|
-| **Autorifle** | A second weapon, so that the two can be told apart. Shorter and heavier than the pulse rifle: a thick shrouded barrel, a large box magazine, no optic and almost no Glow. Muzzle at 0.56 m in front of the origin and 0.10 m above, butt 0.31 m behind, as the present rifle. To reload with the soldier's clip it needs the bones Root and Magazine and the magazine in the same place as `rifle_animated.cmo`. Up to 3,000 triangles |
+| **Autorifle** | A second weapon, so that the two can be told apart. As long as the pulse rifle, with a thin barrel instead of its thick shroud, a large box magazine that hangs below, no vents, no optic and almost no Glow. Muzzle at 0.56 m in front of the origin and 0.10 m above, butt 0.31 m behind, as the present rifle. To reload with the soldier's clip it needs the bones Root and Magazine and the magazine in the same place as `rifle_animated.cmo`. Up to 3,000 triangles |
 | **Jump clip** | For `soldier.cmo`. 0.9 s, does not loop: push off in the first 0.1 s, legs drawn up at the highest point near 0.46 s, legs reaching down at the end. In place, holding the last frame |
 | **RunBackward clip** | For `soldier.cmo`. 0.4667 s, loops, made for 5.5 m/s backward, which is 2.567 m for each cycle. Shorter steps than Run, upright, weight over the heels |
 

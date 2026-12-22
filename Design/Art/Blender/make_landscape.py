@@ -75,7 +75,7 @@ def main():
         bpy.data.objects.remove(thing, do_unlink=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
-    vectordawn.make_materials({"Rock": ("#6E7C8E", None, 0.05, 10.0)})
+    vectordawn.make_materials({"Rock": ("#8F8C88", None, 0.05, 10.0)})
     ground = bpy.data.objects.new("Ground", ground_mesh())
     ground.data.materials.append(bpy.data.materials["Rock"])
     ground.lock_location = ground.lock_rotation = ground.lock_scale = (True, True, True)

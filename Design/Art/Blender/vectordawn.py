@@ -21,12 +21,12 @@ import numpy as np
 from mathutils import Matrix
 
 bl_info = {
-    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 0, 0), "blender": (4, 1, 0),
+    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 1, 0), "blender": (4, 1, 0),
     "location": "3D View > Sidebar > Vector:Dawn", "description": "Set up, check and export the game's art", "category": "Import-Export",
 }
 
 PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "DepotHall", "Fabricator", "Case", "Terminal", "PrintHall",
-               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Backdrop")
+               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "Backdrop")
 LEFT_OUT = ("Guide", "Reference")  # collections that are never exported
 SUNK_METERS = 0.5
 FLOATS_TOLERANCE = 0.05
@@ -194,7 +194,7 @@ def set_up_piece(name):
         front, side = low[1], high[0]
     size = min(max(-front * 0.25, 0.1), 2.0)
     guide_mesh("Guide front", [(-size / 2, front - size * 0.5, 0), (size / 2, front - size * 0.5, 0), (0, front - size * 1.5, 0)], [(0, 1, 2)], guide)
-    if name not in ("Backdrop", "MarksmanRifle"):
+    if name not in ("Backdrop", "MarksmanRifle", "Emblem"):
         soldier_guide(guide, side + 1.0)
     scene["vectordawn_piece"] = name
 
@@ -302,6 +302,8 @@ def remarks(name, triangles, mesh, pieces):
     unknown = [entry[0] for entry in mesh.materials if entry[0] not in pieces.MATERIALS]
     if unknown:
         found.append(f"materials the brief does not know: {', '.join(unknown)}")
+    if len(mesh.materials) > pieces.MOST_MATERIALS[name]:
+        found.append(f"{len(mesh.materials)} materials, and the style guide allows {pieces.MOST_MATERIALS[name]}")
     solids = pieces.solids(name)
     if not solids:
         least, most = pieces.SPACES[name]
@@ -322,7 +324,7 @@ def remarks(name, triangles, mesh, pieces):
             slack_in, slack_out = (0.3, 0.3) if lean else (FLOATS_TOLERANCE, BUMP_METERS)
             for side, is_, want, sign in zip(("left", "front", "right", "back"), reach, wanted, (-1, -1, 1, 1)):
                 over = (is_ - want) * sign
-                if name == "Fabricator" and lean and side == "left":
+                if name == "Fabricator" and bottom > 4.0 and side == "left":
                     continue
                 if over < -slack_in - 0.001:
                     short[side] = max(short.get(side, (0.0, 0.0)), (-over, height))
