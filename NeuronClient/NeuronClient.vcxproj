@@ -62,6 +62,8 @@
       <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
       <VariableName>g_%(Filename)</VariableName>
       <ObjectFileOutput />
+      <EnableDebuggingInformation>true</EnableDebuggingInformation>
+      <AdditionalOptions>/Fd "$(ProjectDir)CompiledShader\%(Filename).pdb" %(AdditionalOptions)</AdditionalOptions>
     </FXCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
