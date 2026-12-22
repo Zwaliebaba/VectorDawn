@@ -297,7 +297,7 @@ Interiors, a quartermaster, textures, signs, trees or plants, water, vehicles an
 - **No Glow, no Lamp and no signal color.** Clothes are stone, sand, clay, chalk and dark blue-gray. They show no faction, because a citizen has none to fight for.
 - **Variety comes from few models.** Two bodies, four outfits each, and colors for clothes, skin and hair that the game picks. A new outfit costs about ten lines in the script.
 
-**Size.** Men 1.8 m, women 1.7 m, within the 0.70 m wide block of the soldier. Up to 3,000 triangles and 6 materials. The soldier's first 18 bones, by the same names.
+**Size.** Men 1.8 m, women 1.7 m, arms within 0.70 m from side to side. Up to 3,000 triangles and 6 materials. The soldier's first 18 bones, by the same names.
 
 | Clip | Length | Loops | What happens |
 |---|---|---|---|
@@ -305,4 +305,13 @@ Interiors, a quartermaster, textures, signs, trees or plants, water, vehicles an
 | Walk | 1.0 s | Yes | Made for 1.3 m/s, heel first, arms swinging |
 | Run | 0.65 s | Yes | Made for 3.6 m/s. For someone in a hurry, or for a crowd that flees |
 
-**Open: what a shot does to them.** Friendly fire is always on, and these models have no clip for being hit. *Proposed:* shots pass through them, and only the client knows that they are there.
+**A citizen stops a shot and is not hurt by it.** *Decided.* So no clip for being hit or for dying is needed. The server has to know where every citizen is, and a crowd is cover.
+
+**Solid size.** *Proposed.* Two upright blocks that do not turn, as the soldier has: a body 0.60 x 0.60 m, and a head 0.32 x 0.32 m on top of it.
+
+| | Body, from the ground to | Head, up to |
+|---|---|---|
+| Men | 1.50 m | 1.80 m |
+| Women | 1.42 m | 1.70 m |
+
+Trunk and head stay inside them, except that a running head leans up to 5 cm forward out of its block. Arms, legs and hems may swing outside.
