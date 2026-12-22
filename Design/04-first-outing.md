@@ -98,6 +98,16 @@ Missions are the orders of combat and the arena, section 10: generated from temp
 
 **Recover.** Take a case from a site and carry it to the hub. The carrier cannot sprint and can still shoot and dash. Lifting the case raises the alarm: a pack is released from an abandoned fabricator and crosses the player's way home. Putting the case down is allowed, and sometimes right.
 
+**Where an order is taken.** At a terminal in the hub, a machine like a cash dispenser that the player walks up to. *Decided.* *Proposed:*
+
+- **One terminal does everything the hub has to do.** It shows the board, pays out, and sells the quartermaster's modules (section 6). There is no quartermaster to model, animate or give lines to, and a machine that issues orders suits the Canon.
+- **It works within two meters and on one key.** A panel opens over the picture, the mouse moves a pointer instead of the camera, and the same key closes it. The game does not pause, because a server with more players could not. The hub is safe in the outing, so nothing is lost by standing still.
+- **The server decides.** The client asks for an offer or a module, and the server checks that the player is at the terminal, that the offer still stands and that the money is there.
+- **It is a box with a lit panel first** and a model later. Its light is lime and can be seen from anywhere in the hub, so that it needs no marker.
+- **Pressing on happens in the field** and is a prompt there, not a second terminal (section 6).
+
+What this gives up is hearing of an order anywhere else. That is right for one player; with eight at one terminal, a second one is a copy.
+
 **How an order is made.** Three offers stand on the board at any time, never two for the same site. An offer is a kind, a site, a strength from 1 to 5 and a reward. The strength buys enemies from a budget: a runner costs 1, a rifleman 2, a marksman 3.
 
 | Strength | Budget | For example |
@@ -166,7 +176,7 @@ A kit marks its own cover: each low wall names the places behind it. The soldier
 
 **Pressing on.** When an order's task is done, the player may accept one more from the field, at a higher strength. Both are paid at the hub, or neither. One extension, not a chain. *Decided.* The second pays one and a half times its usual reward. *Proposed.* It asks the question the whole game rests on, whether to go home now or risk it, with no loot rules built.
 
-**Money buys ways to fight, not strength.** The quartermaster sells two modules in the outing. *Decided.* Which two, the prices and the pay of 100 for each point of an order's strength are *Proposed*:
+**Money buys ways to fight, not strength.** The quartermaster sells two modules in the outing, through the terminal. *Decided*, except that it is through the terminal, which is *Proposed*. Which two, the prices and the pay of 100 for each point of an order's strength are *Proposed*:
 
 | Module | Price | What it changes |
 |---|---|---|
@@ -192,7 +202,7 @@ This is thin on purpose, and it runs out: after about six orders both are bought
 | Frame and weapons | Light; pulse rifle, autorifle. Only the marksman carries its rifle | Heavy frame; marksman rifle and scatter caster for the player |
 | Modules | Dash, overcharge, jump jet | Barrier, ward, scanner, drain |
 | Progression | Money | XP and skills |
-| Interface | Numbers and short texts | Loadout screens |
+| Interface | Numbers and short texts, one terminal | Loadout screens |
 | Network | Unchanged | The line-of-sight filter, anti-cheat |
 
 **Text enters the game here.** The HUD has none ([ADR-022](ADR/ADR-022-hud-overlay.md)), and a price cannot be drawn as tally marks. Windows can draw a font into a texture at start-up, so it needs no new dependency, and it gets its ADR when it is built.
@@ -203,7 +213,7 @@ Each step can be played, and each can end the work early.
 
 1. **The runner, as a box, on the MVP's ground.** Waves mix riflemen and runners. *Continue when a mixed wave is better to fight than riflemen alone.* If it is not, the behavior changes before anything else is built.
 2. **The ground.** The height file, the export from Blender and the reload key, a first rough sculpt, the slope limit, path finding, one kit, a garrison that guards and uses cover. The player walks out and attacks. *Continue when the same garrison is attacked from two directions by choice.*
-3. **Orders.** The board, Clear and Recover, markers, text, the walk home, pressing on, the other two kits.
+3. **Orders.** The terminal with its panel and pointer, the board, Clear and Recover, markers, text, the walk home, pressing on, the other two kits.
 4. **The reason.** Money, the two modules, the marksman, the save.
 5. **The model.** The runner's body, made from the soldier's, and its five clips. It can start any time after step 1 passes, next to the others.
 
