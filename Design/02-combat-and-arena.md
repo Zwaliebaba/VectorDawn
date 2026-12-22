@@ -1,6 +1,6 @@
 # Vector:Dawn — Combat and the Arena
 
-This document specifies how a fight works on Tessel: the body, movement, weapons, modules and how shots are resolved. It also specifies the arena, which is the first thing the team builds: a small PvE proving ground where players complete orders against NPCs.
+This document specifies how a fight works on Tessel: the body, movement, weapons, modules and how shots are resolved. It also specifies the arena, which is the first thing built after the MVP: a small PvE proving ground where players complete orders against NPCs.
 
 It builds on the [design foundation](00-foundation.md) and uses the same statuses: **Decided**, **Proposed** and **Open**. All numbers are starting hypotheses for tuning unless marked Decided, and every name for a weapon, module, enemy or place is a working name.
 
@@ -35,7 +35,7 @@ Every rule below is meant to pass five tests. *Proposed.*
 2. **Skill over gear.** Aim, movement and teamwork decide more than the tier of the kit.
 3. **Readable in a crowd.** At 30 against 30 with friendly fire on, a player can tell friend from foe and a bolt from the background at a glance.
 4. **Tolerant of real networks.** It plays fairly at the latencies a single region produces.
-5. **Buildable by two or three people.** Few systems, each used twice. In particular, NPC soldiers and players use the same bodies, weapons and damage rules; only the brain differs.
+5. **Buildable by one person.** Few systems, each used twice. In particular, NPC soldiers and players use the same bodies, weapons and damage rules; only the brain differs.
 
 ## 3. The body
 

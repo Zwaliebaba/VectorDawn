@@ -24,8 +24,8 @@ Everything in this table is **Decided**.
 
 | Area | Decision |
 |---|---|
-| Ambition | A small team, with the intent to ship a public release |
-| Team | Two to three people |
+| Ambition | One developer, with the intent to ship a public release |
+| Team | One person |
 | First-release scope | The cut in section 7, as a ceiling |
 | Population | Must already be fun at 50–200 concurrent players per world |
 | Life outside the war | Tessel must be worth an evening to a player who has no interest in winning the current Dawn (section 4) |
@@ -49,13 +49,13 @@ Everything in this table is **Decided**.
 
 ## 3. What the decisions force
 
-**One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to a small team. It only holds while the population target stays small. Growth means more worlds, not bigger ones: one capped world per region, with a queue when it is full, starting in Europe.
+**One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to one developer. It only holds while the population target stays small. Growth means more worlds, not bigger ones: one capped world per region, with a queue when it is full, starting in Europe.
 
 **World size follows from density, not from lore.** A full-loot world is only tense if you actually meet people. Hosting guides for Rust, a full-loot game at the same population, recommend square maps of 3.5–4.5 km for roughly 100–250 players. Proposed: Tessel grows toward 15–20 km² of playable land, crossable on foot in about ten minutes. The first release is smaller (section 7).
 
 **True aim caps and shapes warfare.** Aimed combat needs a high server tick rate and lag compensation, so fights are designed for 5v5 up to about 30v30. Territory objectives must be sized so that 8–15 defenders can hold one. It also means a world serves one geographic region, because latency above roughly 120 ms makes aimed combat unfair.
 
-**Content must be systemic, not authored.** A custom engine and a team of two or three cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small.
+**Content must be systemic, not authored.** A custom engine and one developer cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small.
 
 **Cheating is economically motivated.** True aim on PC combined with full loot means an aimbot or wallhack steals real player time. Server authority, server-side visibility filtering (never send what the client should not see) and an anti-cheat plan are design requirements from the first milestone, not a later operations task.
 
@@ -128,7 +128,7 @@ Friendly fire is always on (*Decided*, in [combat and the arena](02-combat-and-a
 
 ### 5.3 Player-driven economy and territory control
 
-**Dawn cycles.** *Decided.* Territory control at low population tends to end with one guild owning the map and everyone else leaving. So the world runs in campaigns of eight weeks, each called a Dawn, with a week of Dusk between them. A Dawn is won by a side — the Canon, the Apocrypha or the independents — on points for territory held, with later weeks counting more, and guilds are ranked inside that result. Winning gives prestige only. When the next Dawn opens, territory ownership and structures reset, and each territory's resource specialty, production bonus and NPC garrison are reshuffled. Characters, skills and blueprints persist; of everything else, one fixed-size vault and one capped purse cross. A Dawn is also the natural moment to add a territory, which lets a small team grow the island in steps. The full specification is [the Dawn cycle](01-dawn-cycle.md).
+**Dawn cycles.** *Decided.* Territory control at low population tends to end with one guild owning the map and everyone else leaving. So the world runs in campaigns of eight weeks, each called a Dawn, with a week of Dusk between them. A Dawn is won by a side — the Canon, the Apocrypha or the independents — on points for territory held, with later weeks counting more, and guilds are ranked inside that result. Winning gives prestige only. When the next Dawn opens, territory ownership and structures reset, and each territory's resource specialty, production bonus and NPC garrison are reshuffled. Characters, skills and blueprints persist; of everything else, one fixed-size vault and one capped purse cross. A Dawn is also the natural moment to add a territory, which lets one developer grow the island in steps. The full specification is [the Dawn cycle](01-dawn-cycle.md).
 
 **The island remembers who held it.** *Decided.* Each territory keeps a permanent record of its holders, Dawn by Dawn. Ownership resets and the record does not. It gives nothing but the name on it.
 
@@ -160,7 +160,7 @@ Degradation and full loot are two sinks on the same gear, and stacked naively th
 
 ### 5.5 Classless progression and true-aim combat
 
-"Over 100 skills" is a content promise rather than a design. Without hard constraints it collapses into three meta builds and a balancing bill a small team cannot pay.
+"Over 100 skills" is a content promise rather than a design. Without hard constraints it collapses into three meta builds and a balancing bill one developer cannot pay.
 
 **Experience is earned from any activity and spent on skills.** *Decided.* Fighting, fabricating, hauling and trading all earn it.
 
@@ -195,7 +195,7 @@ Players have no vehicles at launch. *Decided.* The aircraft in the concept are w
 
 ## 7. First-release scope and build order
 
-The team is two to three people. The scope first drafted for this document was not buildable at that size, so the first release carries roughly half the content, and several systems ship in a simpler first form. The second column is where later Dawns take it. The cut is *Decided*. Both columns are ceilings, not targets, and the mechanics they count stay as proposed in section 5.
+The scope first drafted for this document was cut to roughly half for a team of two to three people, with several systems shipping in a simpler first form. The project is now built by one person (*Decided*), and the table below is still that earlier cut. What it becomes for one person is proposed under the table. The second column is where later Dawns take it. The cut is *Decided*. Both columns are ceilings, not targets, and the mechanics they count stay as proposed in section 5.
 
 | Area | First public release | Grown over later Dawns |
 |---|---|---|
@@ -211,10 +211,26 @@ The team is two to three people. The scope first drafted for this document was n
 | Blueprints | Fixed blueprints; chassis-and-parts assembly | Originals, copies and research |
 | Player vehicles | None | None |
 
+**The cut for one developer.** *Proposed, for the owner to review.* That the first release and the arena's group fight are cut down to match a team of one is *Decided*; the numbers are not. These are the ones that follow most directly from who builds the world and who is there to test it. Until they are accepted, the table above and the documents that quote it stand as written.
+
+| What | Sized for two to three | Proposed for one |
+|---|---|---|
+| World at first release | About 9 km² (3 km square) | About 4 km² (2 km square), growing to about 9 km² |
+| Contestable territories at first release | Five or six | Three, growing to six |
+| Population a world must already be fun at | 50–200 concurrent players | 30–100 concurrent players |
+| Arena | Up to sixteen players | Up to eight players |
+| The arena's focused group fight | Five against five, all players | Three against three players, and five against five with AI soldiers in the seats no player fills |
+
+Three things in it need the owner's eye more than the rest.
+
+- **The population is the costly one.** Pillar zero, the market sizes, the guild sizes and the number of territories all hang on 50–200. Halving it makes every one of those tighter, and section 4 says a thin sandbox has no content. The alternative is to keep 50–200 and cut only what one person has to build.
+- **Three against three is a weaker test than five against five.** The question is whether a player focused by a whole party lives long enough for support to act. Three attackers take about 1.25 seconds to kill a heavy frame on paper, where five take 0.75. So the test of five keeps its place, with AI soldiers making up the numbers, and that only holds if AI soldiers focus fire as players do.
+- **The content rows are not touched.** Weapons, frames, modules, skills, materials, NPC types and goods stay at the earlier cut. Whether they shrink as well is *Open*.
+
 **Build order.** *Proposed.* Each step is playable on its own, and public playtests start at the first one, because population and feedback are the scarcest resources.
 
 0. **MVP.** *Decided.* One player in a gunfight against AI soldiers on one small chunk of terrain, with the client and the server in one executable talking over MsQuic on localhost. It answers whether a truly aimed gunfight feels good over the real network path, and nothing else. The arena was too large to be a first build. The full specification is [the MVP](03-mvp.md).
-1. **Arena.** *Decided.* A PvE proving ground: up to sixteen players on one small map complete orders against NPC soldiers and misprints for XP and money. Friendly fire is on, so players can fight each other, but no PvP mode is built. Saves are simple files that can be wiped. It proves true aim, the netcode, the feel of power armor and the order loop, and the team can play it alone, which a PvP arena would not allow. Its tests include a focused fight of five against five, to find out early whether support has time to act. If this is not fun, nothing after it matters.
+1. **Arena.** *Decided.* A PvE proving ground: up to sixteen players on one small map complete orders against NPC soldiers and misprints for XP and money. Friendly fire is on, so players can fight each other, but no PvP mode is built. Saves are simple files that can be wiped. It proves true aim, the netcode, the feel of power armor and the order loop, and its developer can play it alone, which a PvP arena would not allow. Its tests include a focused fight of five against five, to find out early whether support has time to act. If this is not fun, nothing after it matters.
 2. **Loop.** *Decided.* A thin slice of the whole game rather than a thick slice of one system. It adds accounts and real persistence, the three security bands on a first piece of Tessel, the death and loot rules, salvage sites in the wilderness, and a single recipe that turns salvage into equipment. Trade is hand to hand. It passes when a tester can do all of this in one session without accepting an order:
    1. leave the protected settlement;
    2. hunt, and recover materials;
@@ -230,7 +246,7 @@ The team is two to three people. The scope first drafted for this document was n
 
 | Risk | Why it matters | Mitigation |
 |---|---|---|
-| Custom engine plus MMO plus a team of two or three | The largest single threat to shipping. Years can go into technology before anyone knows whether the game is fun. | The build order in section 7: prove the combat loop in an arena first, and keep every step playable. The first-release cut. Each Dawn adds content instead of the launch carrying all of it. |
+| Custom engine plus MMO plus one developer | The largest single threat to shipping. Years can go into technology before anyone knows whether the game is fun. | The build order in section 7: prove the combat loop in an arena first, and keep every step playable. The first-release cut. Each Dawn adds content instead of the launch carrying all of it. |
 | Key-person dependency | With two or three people, one departure can end the project | Decisions are written down here and as ADRs; no subsystem is understood by one person only |
 | Fairness between players is proven late | The first build is PvE, so the riskiest test in the project waits | NPCs and players share one hit test, friendly fire is on from day one, and every milestone includes a session in which two parties contest the same orders |
 | Empty-world spiral | The failure mode of the whole genre | Pillar zero |
