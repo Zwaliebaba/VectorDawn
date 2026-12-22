@@ -420,11 +420,10 @@ def print_hall():
 
     # The emblem, in a frame that narrows with the wall.
     outer, inner = [(-2.8, 3.9), (2.8, 3.9), (2.4, 9.9), (-2.4, 9.9)], [(-2.65, 4.05), (2.65, 4.05), (2.27, 9.75), (-2.27, 9.75)]
-    cut(body, face, outer, RECESS)
-    for n in range(4):
-        m = (n + 1) % 4
-        cut(body, face, [outer[n], outer[m], inner[m], inner[n]], RECESS + 0.03, "Glow", "Glow")
-    cut(body, face, lozenge(0.4, 4.65), RECESS + 0.05, "Glow", "Glow")
+    # The panel is a solid of its own: cutting the frame out in four pieces with shared sides left a triangle inside out.
+    cut(body, face, outer, RECESS + 0.03, "Glow")
+    panel = prism("Emblem panel", inner, -RECESS - 0.1, -RECESS, face, "Glow", "SlabDeep", "SlabDeep")
+    cut(panel, face, lozenge(0.4, 4.65), RECESS + 0.05, "Glow", "Glow")
 
     for side, half in ((FRONT, 7.5), (BACK, 7.5), (LEFT, 9.5), (RIGHT, 9.5)):
         place = wall(side, half, 4.0, lean)
