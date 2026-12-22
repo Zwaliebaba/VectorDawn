@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <span>
 #include <vector>
 
 namespace Game
@@ -94,6 +95,12 @@ public:
 
   /// The other soldiers as they are to be drawn part of the way from the last step to the next. Replaces `_outSoldiers`.
   void Others(float _stepFraction, std::vector<SoldierView>& _outSoldiers) const;
+
+  /// The other soldiers as the newest snapshot has them, ahead of where they are drawn: how hurt each is by now.
+  [[nodiscard]] std::span<const SoldierView> NewestOthers() const noexcept
+  {
+    return m_snapshots.empty() ? std::span<const SoldierView>{} : std::span<const SoldierView>(m_snapshots.back().others);
+  }
 
   /// What the server reported since the step before the last one. Each event is here for one step.
   [[nodiscard]] const std::vector<CombatEvent>& Events() const noexcept

@@ -9,6 +9,8 @@ namespace Neuron
 
 /// The layer a corner names when its triangle shows no icon and is its own color all over.
 inline constexpr float NO_OVERLAY_LAYER = -1.0f;
+/// The layer a corner names when its triangle shows the pipeline's one picture and not an icon (ADR-051).
+inline constexpr float OVERLAY_PICTURE_LAYER = -2.0f;
 
 /// One corner of a triangle drawn flat over the picture (ADR-022). An overlay is a list of these,
 /// three to a triangle, either way round.
@@ -22,7 +24,7 @@ struct OverlayVertex
   std::uint32_t colorSrgb = 0;        // from PackColor, with how opaque it is in the highest byte
   float iconAcross = 0.0f;            // where in the icon this corner is, from 0 at its left edge to 1
   float iconDown = 0.0f;              // and from 0 at its top edge to 1
-  float iconLayer = NO_OVERLAY_LAYER; // which icon; a layer below zero is none
+  float iconLayer = NO_OVERLAY_LAYER; // which icon, or one of the two values above
 };
 
 // The pipeline's input layout names these offsets, so the layout of this struct is load-bearing.

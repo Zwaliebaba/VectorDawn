@@ -4,6 +4,7 @@
 
 #include "Arena.h"
 #include "Hud.h"
+#include "HudPaint.h"
 #include "Order.h"
 #include "OverlayVertex.h"
 
@@ -15,13 +16,10 @@
 namespace Game
 {
 
-// What is said about orders is drawn in the terminal's own lime, which can be told from every color of
-// the fight's HUD. A failed order is said in the red of a death.
+// The colors of the terminal's panel.
 inline constexpr std::uint32_t ORDER_COLOR = Neuron::PackColor(176, 255, 64, 245);
 inline constexpr std::uint32_t ORDER_TEXT_COLOR = Neuron::PackColor(236, 240, 226, 245);
 inline constexpr std::uint32_t ORDER_DIM_COLOR = Neuron::PackColor(128, 138, 120, 230);
-inline constexpr std::uint32_t ORDER_FAILED_COLOR = Neuron::PackColor(255, 84, 70, 245);
-inline constexpr std::uint32_t ORDER_BACK_COLOR = Neuron::PackColor(10, 14, 10, 190);
 
 /// How long the guide says how the last order ended: four seconds.
 inline constexpr std::uint16_t ORDER_ENDING_TICKS = 120;
@@ -55,15 +53,26 @@ struct ScreenMark
 [[nodiscard]] ScreenMark XM_CALLCONV PlaceScreenMark(DirectX::FXMMATRIX _viewProjection, DirectX::FXMVECTOR _world,
                                                      std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _marginPixels) noexcept;
 
-/// A rectangle of an overlay.
-void AddOverlayRect(std::vector<Neuron::OverlayVertex>& _vertices, const HudRect& _rect, std::uint32_t _color);
+/// Where the mark of a place floats: over the highest block that stands within `_radiusMeters` of a point, so
+/// that what the mark is for is not behind it. Over the ground where nothing stands.
+[[nodiscard]] DirectX::XMFLOAT3 MarkPlaceOver(const Arena& _arena, float _xMeters, float _zMeters, float _radiusMeters) noexcept;
 
-/// What the player is told about the order outside the terminal (ADR-037): a line at the top of the
-/// picture that says what is asked, a mark over where to go with the distance to it, how the last
-/// order ended and what it paid, the money at the top left (ADR-042), and at the terminal the key that opens it. Like the HUD it makes triangles and draws nothing.
+/// The most of a garrison shown as marks. A larger one is one mark and a number.
+inline constexpr std::uint32_t MAX_STANDING_MARKS = 10;
+
+/// What the player is told about orders outside the terminal (ADR-037, ADR-051; Design/05-hud.md): a line at the top of
+/// the picture with what is asked and who still stands, the minimap, a mark over where to go with the distance to it, the
+/// money (ADR-042), a banner when an order ends, and at the terminal the key that opens it. Like the HUD it makes
+/// triangles and draws nothing.
 class OrderGuide
 {
 public:
+  /// `_hasIcons` is false when the overlay was made without the icons, which are then left out.
+  explicit OrderGuide(bool _hasIcons = true) noexcept
+    : m_hasIcons(_hasIcons)
+  {
+  }
+
   /// Take in the board once for each step of the client.
   void Step(const OrderBoard& _board) noexcept;
 
@@ -78,12 +87,11 @@ public:
 
   struct ViewDesc
   {
-    DirectX::XMFLOAT4X4 viewProjection{};  // of the frame
-    DirectX::XMFLOAT3 ownFeet{};           // the player's own soldier, as drawn
-    std::uint32_t standing = 0;            // how many of the garrison still stand
-    bool showsPrompt = false;              // the player is at the terminal and it is not open
-    float energyPoints = 0.0f;             // the player's energy, which the jump jet spends
-    std::uint16_t overchargeTicksLeft = 0; // until the overcharge is ready again
+    DirectX::XMFLOAT4X4 viewProjection{}; // of the frame
+    DirectX::XMFLOAT3 ownFeet{};          // the player's own soldier, as drawn
+    float yawRadians = 0.0f;              // where the player looks
+    std::uint32_t standing = 0;           // how many of the garrison still stand
+    bool showsPrompt = false;             // the player is at the terminal and it is not open
   };
 
   /// Add the guide to an overlay for a picture of this size.
@@ -91,6 +99,13 @@ public:
              std::vector<Neuron::OverlayVertex>& _vertices) const;
 
 private:
+  void AddOrder(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena,
+                std::uint32_t _standing) const;
+  void AddMark(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena, const ViewDesc& _view,
+               std::uint32_t _widthPixels, std::uint32_t _heightPixels) const;
+  void AddBanner(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board) const;
+
+  bool m_hasIcons = true;
   std::uint16_t m_completed = 0;
   std::uint16_t m_failed = 0;
   std::uint16_t m_ticksLeft = 0;

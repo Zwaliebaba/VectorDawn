@@ -2,10 +2,11 @@
 
 #include "OrderGuide.h"
 
-#include "BlockText.h"
+#include "Minimap.h"
 #include "SiteKit.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string_view>
 
@@ -18,56 +19,39 @@ namespace
 {
 
 // Sizes in pixels of a picture 1080 high, as the HUD's are.
-constexpr float LINE_TOP_PIXELS = 84.0f;
+constexpr float LARGE_CELL_PIXELS = 5.0f;
 constexpr float LINE_CELL_PIXELS = 3.0f;
 constexpr float SMALL_CELL_PIXELS = 2.0f;
-constexpr float LINE_GAP_PIXELS = 10.0f;
-constexpr float PLATE_BORDER_PIXELS = 8.0f;
+constexpr float CUT_PIXELS = 10.0f;
+
+constexpr float ORDER_TOP_PIXELS = 16.0f;
+constexpr float ORDER_HEIGHT_PIXELS = 38.0f;
+constexpr float STANDING_PITCH_PIXELS = 18.0f;
+constexpr float STANDING_REACH_PIXELS = 7.0f;
+
+constexpr float MONEY_LEFT_PIXELS = 32.0f;
+constexpr float MONEY_TOP_PIXELS = 146.0f;
+constexpr float MONEY_HEIGHT_PIXELS = 40.0f;
+
+constexpr float BANNER_TOP_PIXELS = 236.0f;
+constexpr float BANNER_HEIGHT_PIXELS = 68.0f;
+constexpr float PAID_BANNER_HEIGHT_PIXELS = 100.0f;
+constexpr float BANNER_SLANT_PIXELS = 18.0f;
+
 constexpr float PROMPT_BELOW_CENTER_PIXELS = 96.0f;
-constexpr float MONEY_LEFT_PIXELS = 48.0f;
-constexpr float MONEY_TOP_PIXELS = 48.0f;
-constexpr float MODULE_GAP_PIXELS = 12.0f;
-constexpr float MARK_REACH_PIXELS = 9.0f;   // from the middle of the mark to a corner
-constexpr float MARK_MARGIN_PIXELS = 64.0f; // a mark for a place out of view stays this far inside the edge
-constexpr float MARK_TEXT_GAP_PIXELS = 6.0f;
-// The mark floats this far over the ground of the place, about the height of a head, so that it is not in the dirt.
-constexpr float MARK_ABOVE_GROUND_METERS = 2.0f;
+constexpr float PROMPT_HEIGHT_PIXELS = 46.0f;
+
+constexpr float MARK_REACH_PIXELS = 20.0f;
+constexpr float MARK_RAISED_PIXELS = 46.0f; // the distance under the mark ends here
+constexpr float MARK_MARGIN_PIXELS = 64.0f; // a mark for a place nearer to the edge of the picture than this is not shown
+// The mark floats this far over the highest thing that stands there.
+constexpr float MARK_ABOVE_METERS = 3.0f;
+// Where an order sends somebody is a point this far over the ground there, about the height of a head.
+constexpr float DESTINATION_ABOVE_GROUND_METERS = 2.0f;
 
 constexpr std::string_view KIT_NAMES[] = {"RELAY", "DEPOT", "OUTPOST"};
 
-void AddPlate(std::vector<Neuron::OverlayVertex>& _vertices, const HudRect& _text, float _scale)
-{
-  const float border = PLATE_BORDER_PIXELS * _scale;
-  AddOverlayRect(_vertices, {_text.left - border, _text.top - border, _text.right + border, _text.bottom + border}, ORDER_BACK_COLOR);
-}
-
-// A line of text on a dark plate, its middle at `_centerPixels`. Returns where the next line starts.
-float AddLine(std::vector<Neuron::OverlayVertex>& _vertices, std::string_view _text, float _centerPixels, float _topPixels,
-              float _cellPixels, float _scale, std::uint32_t _color)
-{
-  const float width = TextWidthPixels(_text, _cellPixels);
-  const float left = std::floor(_centerPixels - width * 0.5f);
-  const float bottom = _topPixels + TextHeightPixels(_cellPixels);
-  AddPlate(_vertices, {left, _topPixels, left + width, bottom}, _scale);
-  AddText(_vertices, _text, left, _topPixels, _cellPixels, _color);
-  return bottom + LINE_GAP_PIXELS * _scale + PLATE_BORDER_PIXELS * _scale;
-}
-
 } // namespace
-
-void AddOverlayRect(std::vector<Neuron::OverlayVertex>& _vertices, const HudRect& _rect, std::uint32_t _color)
-{
-  if (!(_rect.right > _rect.left) || !(_rect.bottom > _rect.top))
-  {
-    return;
-  }
-  _vertices.push_back({_rect.left, _rect.top, _color});
-  _vertices.push_back({_rect.right, _rect.top, _color});
-  _vertices.push_back({_rect.right, _rect.bottom, _color});
-  _vertices.push_back({_rect.left, _rect.top, _color});
-  _vertices.push_back({_rect.right, _rect.bottom, _color});
-  _vertices.push_back({_rect.left, _rect.bottom, _color});
-}
 
 std::string SiteNameOf(const Arena& _arena, std::uint8_t _site)
 {
@@ -100,14 +84,30 @@ std::optional<XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _bo
   if (_board.stage == OrderStage::Out && _board.active.site < _arena.Sites().size())
   {
     const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];
-    return XMFLOAT3{site.xMeters, site.padMeters + MARK_ABOVE_GROUND_METERS, site.zMeters};
+    return XMFLOAT3{site.xMeters, site.padMeters + DESTINATION_ABOVE_GROUND_METERS, site.zMeters};
   }
   if (_board.stage == OrderStage::Homeward && _arena.Hub().has_value())
   {
     const Arena::HubDesc& hub = *_arena.Hub();
-    return XMFLOAT3{hub.xMeters, _arena.Ground().HeightMeters(hub.xMeters, hub.zMeters) + MARK_ABOVE_GROUND_METERS, hub.zMeters};
+    return XMFLOAT3{hub.xMeters, _arena.Ground().HeightMeters(hub.xMeters, hub.zMeters) + DESTINATION_ABOVE_GROUND_METERS, hub.zMeters};
   }
   return std::nullopt;
+}
+
+XMFLOAT3 MarkPlaceOver(const Arena& _arena, float _xMeters, float _zMeters, float _radiusMeters) noexcept
+{
+  XMFLOAT3 place{_xMeters, _arena.Ground().HeightMeters(_xMeters, _zMeters), _zMeters};
+  for (const Box& block : _arena.Cover())
+  {
+    const float x = (block.min.x + block.max.x) * 0.5f;
+    const float z = (block.min.z + block.max.z) * 0.5f;
+    if (block.max.y > place.y && std::hypot(x - _xMeters, z - _zMeters) <= _radiusMeters)
+    {
+      place = {x, block.max.y, z};
+    }
+  }
+  place.y += MARK_ABOVE_METERS;
+  return place;
 }
 
 ScreenMark XM_CALLCONV PlaceScreenMark(FXMMATRIX _viewProjection, FXMVECTOR _world, std::uint32_t _widthPixels, std::uint32_t _heightPixels,
@@ -178,6 +178,111 @@ std::uint32_t OrderGuide::ShownMoney(const OrderBoard& _board) const noexcept
   return _board.money - pay * m_payTicksLeft / PAY_COUNT_TICKS;
 }
 
+void OrderGuide::AddOrder(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena,
+                          std::uint32_t _standing) const
+{
+  if (_board.stage == OrderStage::None)
+  {
+    return;
+  }
+  const float scale = _layout.scale;
+  const bool isOut = _board.stage == OrderStage::Out;
+  const std::string title = isOut ? TitleOf(_arena, _board.active) : "RETURN TO THE HUB";
+  // A mark for each of the garrison that still stands, and no word for it: they are the red ones.
+  const std::uint32_t standing = isOut ? _standing : 0;
+  const std::string number = standing > MAX_STANDING_MARKS ? std::to_string(standing) : std::string();
+  const std::uint32_t marks = number.empty() ? standing : 1;
+  const float titleWidth = _painter.TextWidth(title, LINE_CELL_PIXELS);
+  float width = 34.0f * scale + titleWidth;
+  if (marks > 0)
+  {
+    width += (14.0f + static_cast<float>(marks) * STANDING_PITCH_PIXELS) * scale;
+  }
+  if (!number.empty())
+  {
+    width += 4.0f * scale + _painter.TextWidth(number, LINE_CELL_PIXELS);
+  }
+
+  const float left = std::floor(_layout.centerX - width * 0.5f);
+  const float top = std::round(ORDER_TOP_PIXELS * scale);
+  const float textTop = top + 9.0f * scale;
+  const float middle = top + 20.0f * scale;
+  _painter.Plate(HudRect{left - 12.0f * scale, top, left + width + 12.0f * scale, top + ORDER_HEIGHT_PIXELS * scale}, CUT_PIXELS * scale,
+                 HudCut::BottomCorners, {});
+  _painter.Icon(isOut ? HudIcon::OrderClear : HudIcon::Hub, {left + 11.0f * scale, middle}, 24.0f * scale, HUD_LIME_COLOR);
+  _painter.Text(title, left + 34.0f * scale, textTop, LINE_CELL_PIXELS, HUD_PALE_COLOR);
+  float x = left + 34.0f * scale + titleWidth + 23.0f * scale;
+  for (std::uint32_t mark = 0; mark < marks; ++mark)
+  {
+    _painter.Diamond({x, middle}, STANDING_REACH_PIXELS * scale, HUD_RED_COLOR);
+    x += STANDING_PITCH_PIXELS * scale;
+  }
+  if (!number.empty())
+  {
+    _painter.Text(number, x - 5.0f * scale, textTop, LINE_CELL_PIXELS, HUD_PALE_COLOR);
+  }
+}
+
+void OrderGuide::AddMark(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena,
+                         const ViewDesc& _view, std::uint32_t _widthPixels, std::uint32_t _heightPixels) const
+{
+  const std::optional<XMFLOAT3> destination = DestinationOf(_arena, _board);
+  if (!destination.has_value())
+  {
+    return;
+  }
+  const bool isHub = _board.stage == OrderStage::Homeward;
+  const float scale = _layout.scale;
+  const XMFLOAT3 place = MarkPlaceOver(_arena, destination->x, destination->z, isHub ? HUB_RADIUS_METERS : SITE_PAD_RADIUS_METERS);
+  const ScreenMark mark =
+    PlaceScreenMark(XMLoadFloat4x4(&_view.viewProjection), XMLoadFloat3(&place), _widthPixels, _heightPixels, MARK_MARGIN_PIXELS * scale);
+  // Which way to turn for a place out of view is what the minimap says.
+  if (!mark.isInView)
+  {
+    return;
+  }
+  // Raised by as much as hangs under it, so that the distance is not over what stands there.
+  const float raised = std::max(mark.yPixels - MARK_RAISED_PIXELS * scale, MARK_MARGIN_PIXELS * scale);
+  const HudPoint middle{std::floor(mark.xPixels), std::floor(raised)};
+  _painter.Diamond(middle, MARK_REACH_PIXELS * scale, WithAlpha(HUD_INK_COLOR, 0.6f));
+  _painter.Icon(isHub ? HudIcon::Hub : HudIcon::OrderClear, middle, (isHub ? 26.0f : 32.0f) * scale, HUD_LIME_COLOR);
+  const float meters = std::hypot(destination->x - _view.ownFeet.x, destination->z - _view.ownFeet.z);
+  const std::string distance = std::to_string(std::lround(meters)) + " M";
+  const float half = _painter.TextWidth(distance, SMALL_CELL_PIXELS) * 0.5f + 8.0f * scale;
+  _painter.Plate(HudRect{middle.x - half, middle.y + 24.0f * scale, middle.x + half, middle.y + 46.0f * scale}, 6.0f * scale,
+                 HudCut::BottomCorners, {.edgePixels = 0.0f});
+  _painter.CenteredText(distance, middle.x, middle.y + 29.0f * scale, SMALL_CELL_PIXELS, HUD_PALE_COLOR);
+}
+
+void OrderGuide::AddBanner(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board) const
+{
+  if (Saying() == OrderEnding::None)
+  {
+    return;
+  }
+  const float scale = _layout.scale;
+  const bool isPaid = Saying() == OrderEnding::Completed;
+  const std::string_view title = isPaid ? "ORDER COMPLETE" : "ORDER FAILED";
+  const float width = _painter.TextWidth(title, LARGE_CELL_PIXELS) + 154.0f * scale;
+  const float left = std::floor(_layout.centerX - width * 0.5f);
+  const float top = std::round(BANNER_TOP_PIXELS * scale);
+  const float bottom = top + (isPaid ? PAID_BANNER_HEIGHT_PIXELS : BANNER_HEIGHT_PIXELS) * scale;
+  const float slant = BANNER_SLANT_PIXELS * scale;
+  const std::array<HudPoint, 4> corners{{{left + slant, top}, {left + width - slant, top}, {left + width, bottom}, {left, bottom}}};
+  // A failed order is not the enemy's doing to the eye: its edge is pale and not red.
+  _painter.Plate(corners, {.opacity = 0.88f, .edgeColor = isPaid ? HUD_LIME_COLOR : HUD_PALE_COLOR, .edgePixels = 4.0f});
+  _painter.Icon(HudIcon::OrderClear, {left + 58.0f * scale, top + (isPaid ? 38.0f : 35.0f) * scale}, 42.0f * scale,
+                isPaid ? HUD_LIME_COLOR : HUD_PALE_COLOR);
+  _painter.Text(title, left + 94.0f * scale, top + 18.0f * scale, LARGE_CELL_PIXELS, HUD_PALE_COLOR);
+  if (isPaid)
+  {
+    const std::string pay = "+" + std::to_string(_board.lastPay);
+    const float payWidth = _painter.TextWidth(pay, LINE_CELL_PIXELS);
+    _painter.Icon(HudIcon::Credits, {_layout.centerX - payWidth * 0.5f - 6.0f * scale, top + 76.0f * scale}, 24.0f * scale, HUD_PALE_COLOR);
+    _painter.Text(pay, _layout.centerX - payWidth * 0.5f + 16.0f * scale, top + 66.0f * scale, LINE_CELL_PIXELS, HUD_PALE_COLOR);
+  }
+}
+
 void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, const OrderBoard& _board, const Arena& _arena,
                        const ViewDesc& _view, std::vector<Neuron::OverlayVertex>& _vertices) const
 {
@@ -187,108 +292,40 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     return;
   }
   const HudLayout layout = LayOutHud(_widthPixels, _heightPixels);
-  const float cell = TextCellPixels(LINE_CELL_PIXELS, layout.scale);
-  const float smallCell = TextCellPixels(SMALL_CELL_PIXELS, layout.scale);
-  float top = std::floor(LINE_TOP_PIXELS * layout.scale);
+  const float scale = layout.scale;
+  HudPainter painter(_vertices, scale, m_hasIcons);
 
-  // The money, at the top left where nothing of the fight is. It is lime while an order is being paid.
+  // In the world, and so under the parts that have a place of their own.
+  AddMark(painter, layout, _board, _arena, _view, _widthPixels, _heightPixels);
+  AddMinimap(painter, layout, _arena, _board, _view.ownFeet, _view.yawRadians);
+  AddOrder(painter, layout, _board, _arena, _view.standing);
+
+  // The money, below the soldier. It is lime while an order is being paid.
   {
-    const std::string money = "CREDITS " + std::to_string(ShownMoney(_board));
-    const float left = std::floor(MONEY_LEFT_PIXELS * layout.scale);
-    const float moneyTop = std::floor(MONEY_TOP_PIXELS * layout.scale);
-    AddPlate(_vertices, {left, moneyTop, left + TextWidthPixels(money, cell), moneyTop + TextHeightPixels(cell)}, layout.scale);
-    AddText(_vertices, money, left, moneyTop, cell, Saying() == OrderEnding::Completed ? ORDER_COLOR : ORDER_TEXT_COLOR);
-
-    // Below it, the modules the player owns, each with its key: lime when it would fire, dim when
-    // it would not, and the overcharge with the seconds until it is ready.
-    float moduleTop = moneyTop + TextHeightPixels(cell) + std::floor(MODULE_GAP_PIXELS * layout.scale);
-    const auto addModule = [&](const std::string& _line, bool _isReady)
-    {
-      AddPlate(_vertices, {left, moduleTop, left + TextWidthPixels(_line, smallCell), moduleTop + TextHeightPixels(smallCell)},
-               layout.scale);
-      AddText(_vertices, _line, left, moduleTop, smallCell, _isReady ? ORDER_COLOR : ORDER_DIM_COLOR);
-      moduleTop += TextHeightPixels(smallCell) + std::floor(MODULE_GAP_PIXELS * layout.scale);
-    };
-    if (Owns(_board.modules, ModuleKind::Overcharge))
-    {
-      const std::uint32_t seconds = (_view.overchargeTicksLeft + TICKS_PER_SECOND - 1U) / TICKS_PER_SECOND;
-      addModule(seconds > 0 ? "R OVERCHARGE " + std::to_string(seconds) : std::string("R OVERCHARGE"), seconds == 0);
-    }
-    if (Owns(_board.modules, ModuleKind::JumpJet))
-    {
-      addModule("F JUMP JET", _view.energyPoints >= JUMP_JET_ENERGY_POINTS);
-    }
+    const std::string money = std::to_string(ShownMoney(_board));
+    const std::uint32_t color = Saying() == OrderEnding::Completed ? HUD_LIME_COLOR : HUD_PALE_COLOR;
+    const float left = std::round(layout.left + MONEY_LEFT_PIXELS * scale);
+    const float top = std::round(MONEY_TOP_PIXELS * scale);
+    painter.Plate(HudRect{left, top, left + 56.0f * scale + painter.TextWidth(money, LINE_CELL_PIXELS), top + MONEY_HEIGHT_PIXELS * scale},
+                  CUT_PIXELS * scale, HudCut::BottomLeftAndTopRight, {});
+    painter.Icon(HudIcon::Credits, {left + 23.0f * scale, top + 20.0f * scale}, 26.0f * scale, color);
+    painter.Text(money, left + 44.0f * scale, top + 10.0f * scale, LINE_CELL_PIXELS, color);
   }
 
-  // How the last order ended goes first, for as long as it is said.
-  if (Saying() == OrderEnding::Completed)
-  {
-    top = AddLine(_vertices, "ORDER COMPLETE", layout.centerX, top, cell, layout.scale, ORDER_COLOR);
-    top = AddLine(_vertices, "PAID " + std::to_string(_board.lastPay), layout.centerX, top, cell, layout.scale, ORDER_TEXT_COLOR);
-  }
-  else if (Saying() == OrderEnding::Failed)
-  {
-    top = AddLine(_vertices, "ORDER FAILED", layout.centerX, top, cell, layout.scale, ORDER_FAILED_COLOR);
-  }
-
-  if (_board.stage == OrderStage::Out)
-  {
-    top = AddLine(_vertices, TitleOf(_arena, _board.active), layout.centerX, top, cell, layout.scale, ORDER_COLOR);
-    (void)AddLine(_vertices, std::to_string(_view.standing) + " STANDING", layout.centerX, top, smallCell, layout.scale, ORDER_TEXT_COLOR);
-  }
-  else if (_board.stage == OrderStage::Homeward)
-  {
-    top = AddLine(_vertices, SiteNameOf(_arena, _board.active.site) + " CLEARED", layout.centerX, top, cell, layout.scale, ORDER_COLOR);
-    (void)AddLine(_vertices, "RETURN TO THE HUB", layout.centerX, top, smallCell, layout.scale, ORDER_TEXT_COLOR);
-  }
-  else if (Saying() == OrderEnding::None)
-  {
-    (void)AddLine(_vertices, "NO ORDER", layout.centerX, top, smallCell, layout.scale, ORDER_DIM_COLOR);
-  }
-
-  // The mark over where to go, and under it how far that is.
-  if (const std::optional<XMFLOAT3> destination = DestinationOf(_arena, _board))
-  {
-    const XMVECTOR place = XMLoadFloat3(&*destination);
-    const ScreenMark mark =
-      PlaceScreenMark(XMLoadFloat4x4(&_view.viewProjection), place, _widthPixels, _heightPixels, MARK_MARGIN_PIXELS * layout.scale);
-    const float x = std::floor(mark.xPixels);
-    const float y = std::floor(mark.yPixels);
-    const float reach = MARK_REACH_PIXELS * layout.scale;
-    const float outline = reach + 2.0f * layout.scale;
-    // A square on its corner: dark and larger, then lime. Out of view it is hollow, so that it reads as "that way".
-    const auto addDiamond = [&_vertices, x, y](float _reach, std::uint32_t _color)
-    {
-      _vertices.push_back({x, y - _reach, _color});
-      _vertices.push_back({x + _reach, y, _color});
-      _vertices.push_back({x, y + _reach, _color});
-      _vertices.push_back({x, y - _reach, _color});
-      _vertices.push_back({x, y + _reach, _color});
-      _vertices.push_back({x - _reach, y, _color});
-    };
-    addDiamond(outline, ORDER_BACK_COLOR);
-    addDiamond(reach, ORDER_COLOR);
-    if (!mark.isInView)
-    {
-      addDiamond(reach * 0.5f, ORDER_BACK_COLOR);
-    }
-    const float meters = std::hypot(destination->x - _view.ownFeet.x, destination->z - _view.ownFeet.z);
-    const std::string distance = std::to_string(std::lround(meters)) + " M";
-    const float width = TextWidthPixels(distance, smallCell);
-    const float left = std::floor(x - width * 0.5f);
-    const float textTop = y + outline + MARK_TEXT_GAP_PIXELS * layout.scale;
-    AddOverlayRect(_vertices,
-                   {left - 3.0f * layout.scale, textTop - 3.0f * layout.scale, left + width + 3.0f * layout.scale,
-                    textTop + TextHeightPixels(smallCell) + 3.0f * layout.scale},
-                   ORDER_BACK_COLOR);
-    AddText(_vertices, distance, left, textTop, smallCell, ORDER_TEXT_COLOR);
-  }
+  AddBanner(painter, layout, _board);
 
   if (_view.showsPrompt)
   {
-    const std::string_view prompt = _board.stage == OrderStage::None ? "E - ORDERS" : "E - TERMINAL";
-    (void)AddLine(_vertices, prompt, layout.centerX, std::floor(layout.centerY + PROMPT_BELOW_CENTER_PIXELS * layout.scale), cell,
-                  layout.scale, ORDER_COLOR);
+    const std::string_view prompt = _board.stage == OrderStage::None ? "ORDERS" : "TERMINAL";
+    const float width = 44.0f * scale + painter.TextWidth(prompt, LINE_CELL_PIXELS);
+    const float left = std::floor(layout.centerX - width * 0.5f);
+    const float top = std::round(layout.centerY + PROMPT_BELOW_CENTER_PIXELS * scale);
+    painter.Plate(HudRect{left - 10.0f * scale, top, left + width + 14.0f * scale, top + PROMPT_HEIGHT_PIXELS * scale}, CUT_PIXELS * scale,
+                  HudCut::TopLeftAndBottomRight, {});
+    // The key, as a pale cap with a dark letter.
+    painter.Rect({left, top + 9.0f * scale, left + 30.0f * scale, top + 37.0f * scale}, HUD_PALE_COLOR);
+    painter.CenteredText("E", left + 15.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_DEEP_COLOR);
+    painter.Text(prompt, left + 44.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_PALE_COLOR);
   }
 }
 

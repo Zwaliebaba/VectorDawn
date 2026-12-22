@@ -6,6 +6,7 @@
 #include "Camera.h"
 #include "GroundFile.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -57,6 +58,18 @@ std::size_t CountOf(const std::vector<Neuron::OverlayVertex>& _vertices, std::ui
     count += vertex.colorSrgb == _color ? 1U : 0U;
   }
   return count;
+}
+
+// The same, whatever the alpha.
+std::size_t CountOfHue(const std::vector<Neuron::OverlayVertex>& _vertices, std::uint32_t _color)
+{
+  return static_cast<std::size_t>(std::ranges::count_if(_vertices, [_color](const Neuron::OverlayVertex& _vertex)
+                                                        { return ((_vertex.colorSrgb ^ _color) & 0x00FFFFFFU) == 0; }));
+}
+
+std::size_t IconCount(const std::vector<Neuron::OverlayVertex>& _vertices, Game::HudIcon _icon)
+{
+  return static_cast<std::size_t>(std::ranges::count(_vertices, Game::LayerOf(_icon), &Neuron::OverlayVertex::iconLayer)) / 6;
 }
 
 // How many vertices a line of text is.
@@ -175,73 +188,93 @@ public:
     Assert::IsTrue(vertices.empty());
   }
 
+  TEST_METHOD(TheMarkFloatsOverTheHighestThingAtAPlace)
+  {
+    const Game::Arena arena = OrderLand();
+    const Game::Arena::SiteDesc& site = arena.Sites()[0];
+    float highest = 0.0f;
+    for (const Game::Box& block : arena.Cover())
+    {
+      if (std::fabs(block.min.x - site.xMeters) < 25.0f && std::fabs(block.min.z - site.zMeters) < 25.0f)
+      {
+        highest = std::max(highest, block.max.y);
+      }
+    }
+    Assert::IsTrue(highest > 5.0f);
+    const XMFLOAT3 over = Game::MarkPlaceOver(arena, site.xMeters, site.zMeters, Game::SITE_PAD_RADIUS_METERS);
+    Assert::IsTrue(over.y > highest && over.y < highest + 5.0f);
+    // Where nothing stands it floats over the ground.
+    const XMFLOAT3 bare = Game::MarkPlaceOver(arena, 120.0f, 380.0f, 10.0f);
+    Assert::IsTrue(bare.x == 120.0f && bare.y > 0.0f && bare.y < 5.0f);
+  }
+
   TEST_METHOD(TheGuideSaysWhatIsAskedAndHowFarItIs)
   {
     const Game::Arena arena = OrderLand();
     Game::OrderGuide guide;
     Game::OrderBoard board;
-    Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, XM_PIDIV2), 60.0f, 60.0f);
+    // Seen from halfway, so that the hub's own buildings are behind.
+    Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(120.0f, 60.0f, XM_PIDIV2), 120.0f, 60.0f);
 
-    // Without an order: one dim line and no mark.
+    // Without an order nothing is asked: the map and the money, and no order's mark.
     std::vector<Neuron::OverlayVertex> none;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, none);
-    Assert::IsTrue(CountOf(none, Game::ORDER_DIM_COLOR) == VerticesOf("NO ORDER"));
-    Assert::IsTrue(CountOf(none, Game::ORDER_COLOR) == 0);
+    Assert::IsTrue(IconCount(none, Game::HudIcon::OrderClear) == 0);
+    Assert::IsTrue(CountOf(none, Game::HUD_RED_COLOR) == 0);
 
-    // With one: its title in the terminal's color with the mark, and under it how many stand and how far it is.
+    // With one: its mark before its name, on the map and over the site, a red mark for each who stands, and how far it is.
     board.stage = Game::OrderStage::Out;
     board.active = {.site = 0, .strength = 3};
     view.standing = 6;
     std::vector<Neuron::OverlayVertex> out;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, out);
-    Assert::IsTrue(CountOf(out, Game::ORDER_COLOR) == VerticesOf("CLEAR RELAY 1") + 6);
-    // The site is 240 meters east of the hub.
-    Assert::IsTrue(CountOf(out, Game::ORDER_TEXT_COLOR) == VerticesOf("6 STANDING") + VerticesOf("240 M") + VerticesOf("CREDITS 0"));
+    Assert::IsTrue(IconCount(out, Game::HudIcon::OrderClear) == 3);
+    Assert::IsTrue(CountOf(out, Game::HUD_RED_COLOR) == 36);
+    // The site is 180 meters to the east.
+    Assert::IsTrue(CountOf(out, Game::HUD_PALE_COLOR) ==
+                   CountOf(none, Game::HUD_PALE_COLOR) + VerticesOf("CLEAR RELAY 1") + VerticesOf("180 M"));
     Assert::IsTrue(out.size() % 3 == 0 && out.size() < Neuron::MAX_OVERLAY_VERTICES / 4);
 
-    // Cleared: it says so, and the distance is the one home.
+    // More than there is room for are one mark and a number.
+    view.standing = Game::MAX_STANDING_MARKS + 4;
+    std::vector<Neuron::OverlayVertex> many;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, many);
+    Assert::IsTrue(CountOf(many, Game::HUD_RED_COLOR) == 6);
+    Assert::IsTrue(CountOf(many, Game::HUD_PALE_COLOR) == CountOf(out, Game::HUD_PALE_COLOR) + VerticesOf("14"));
+
+    // Cleared: the way home, and nobody is counted. The hub is behind, so only the line and the map show its emblem.
     board.stage = Game::OrderStage::Homeward;
-    view.ownFeet = {300.0f, 0.0f, 60.0f};
     std::vector<Neuron::OverlayVertex> home;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, home);
-    Assert::IsTrue(CountOf(home, Game::ORDER_COLOR) == VerticesOf("RELAY 1 CLEARED") + 6);
-    Assert::IsTrue(CountOf(home, Game::ORDER_TEXT_COLOR) ==
-                   VerticesOf("RETURN TO THE HUB") + VerticesOf("240 M") + VerticesOf("CREDITS 0"));
-  }
-
-  TEST_METHOD(AMarkOutOfViewIsHollow)
-  {
-    const Game::Arena arena = OrderLand();
-    Game::OrderGuide guide;
-    Game::OrderBoard board;
-    board.stage = Game::OrderStage::Out;
-    board.active = {.site = 0, .strength = 1};
-    // The site is east of the hub. Looking east it is in view, and looking west it is behind.
-    std::vector<Neuron::OverlayVertex> ahead;
-    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, ViewOf(ViewFrom(60.0f, 60.0f, XM_PIDIV2), 60.0f, 60.0f), ahead);
-    std::vector<Neuron::OverlayVertex> behind;
-    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, ViewOf(ViewFrom(60.0f, 60.0f, -XM_PIDIV2), 60.0f, 60.0f), behind);
-    Assert::IsTrue(behind.size() == ahead.size() + 6);
-    Assert::IsTrue(CountOf(behind, Game::ORDER_BACK_COLOR) == CountOf(ahead, Game::ORDER_BACK_COLOR) + 6);
+    Assert::IsTrue(IconCount(home, Game::HudIcon::OrderClear) == 0);
+    Assert::IsTrue(IconCount(home, Game::HudIcon::Hub) == 2);
+    Assert::IsTrue(CountOf(home, Game::HUD_RED_COLOR) == 0);
+    Assert::IsTrue(CountOf(home, Game::HUD_PALE_COLOR) == CountOf(none, Game::HUD_PALE_COLOR) + VerticesOf("RETURN TO THE HUB"));
   }
 
   TEST_METHOD(ItSaysHowTheLastOrderEndedForAWhile)
   {
     const Game::Arena arena = OrderLand();
     const Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, 0.0f), 60.0f, 60.0f);
-    Game::OrderGuide guide;
+    Game::OrderGuide guide(false);
     Game::OrderBoard board;
     guide.Step(board);
     Assert::IsTrue(guide.Saying() == Game::OrderEnding::None);
+    std::vector<Neuron::OverlayVertex> before;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, before);
 
     board.completed = 1;
     board.lastEnding = Game::OrderEnding::Completed;
+    board.lastPay = 300;
+    board.money = 300;
     guide.Step(board);
     Assert::IsTrue(guide.Saying() == Game::OrderEnding::Completed);
     std::vector<Neuron::OverlayVertex> vertices;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
-    Assert::IsTrue(CountOf(vertices, Game::ORDER_COLOR) == VerticesOf("ORDER COMPLETE") + VerticesOf("CREDITS 0"));
-    Assert::IsTrue(CountOf(vertices, Game::ORDER_DIM_COLOR) == 0);
+    // The money goes from pale to lime, and the banner is there, with a lime edge.
+    Assert::IsTrue(CountOf(vertices, Game::HUD_PALE_COLOR) ==
+                   CountOf(before, Game::HUD_PALE_COLOR) - VerticesOf("0") + VerticesOf("ORDER COMPLETE") + VerticesOf("+300"));
+    Assert::IsTrue(CountOfHue(vertices, Game::HUD_LIME_COLOR) == CountOfHue(before, Game::HUD_LIME_COLOR) + VerticesOf("0") + 6);
     for (int tick = 0; tick < Game::ORDER_ENDING_TICKS - 1; ++tick)
     {
       guide.Step(board);
@@ -256,7 +289,10 @@ public:
     Assert::IsTrue(guide.Saying() == Game::OrderEnding::Failed);
     vertices.clear();
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
-    Assert::IsTrue(CountOf(vertices, Game::ORDER_FAILED_COLOR) == VerticesOf("ORDER FAILED"));
+    Assert::IsTrue(CountOf(vertices, Game::HUD_PALE_COLOR) ==
+                   CountOf(before, Game::HUD_PALE_COLOR) - VerticesOf("0") + VerticesOf("300") + VerticesOf("ORDER FAILED"));
+    // Red is the enemy's, and nobody of it is here.
+    Assert::IsTrue(CountOfHue(vertices, Game::HUD_RED_COLOR) == 0);
   }
 
   TEST_METHOD(AtTheTerminalItSaysWhichKeyOpensIt)
@@ -269,22 +305,19 @@ public:
     view.showsPrompt = true;
     std::vector<Neuron::OverlayVertex> with;
     guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, {}, arena, view, with);
-    Assert::IsTrue(CountOf(with, Game::ORDER_COLOR) == CountOf(without, Game::ORDER_COLOR) + VerticesOf("E - ORDERS"));
+    // What it does, and the cap of the key, which has its letter in dark.
+    Assert::IsTrue(CountOf(with, Game::HUD_PALE_COLOR) == CountOf(without, Game::HUD_PALE_COLOR) + VerticesOf("ORDERS") + 6);
+    Assert::IsTrue(CountOf(with, Game::HUD_DEEP_COLOR) == CountOf(without, Game::HUD_DEEP_COLOR) + VerticesOf("E"));
   }
 
-  TEST_METHOD(TheMoneyIsAlwaysShownAndCountsUpWhenAnOrderPays)
+  TEST_METHOD(TheMoneyCountsUpWhenAnOrderPays)
   {
-    const Game::Arena arena = OrderLand();
     Game::OrderGuide guide;
-    const Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, 0.0f), 60.0f, 60.0f);
     Game::OrderBoard board;
     board.money = 400;
     // Money that was kept from an earlier run is simply there: nothing counts up.
     guide.Step(board);
     Assert::IsTrue(guide.ShownMoney(board) == 400);
-    std::vector<Neuron::OverlayVertex> vertices;
-    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
-    Assert::IsTrue(CountOf(vertices, Game::ORDER_TEXT_COLOR) == VerticesOf("CREDITS 400"));
 
     // An order comes home and pays 300: the money starts where it was and arrives in a second and a half.
     board.completed = 1;
@@ -301,11 +334,6 @@ public:
       last = guide.ShownMoney(board);
     }
     Assert::IsTrue(last == 700);
-    // While that is said the money is lime with the news, and what was paid is said under it.
-    vertices.clear();
-    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
-    Assert::IsTrue(CountOf(vertices, Game::ORDER_COLOR) == VerticesOf("ORDER COMPLETE") + VerticesOf("CREDITS 700"));
-    Assert::IsTrue(CountOf(vertices, Game::ORDER_TEXT_COLOR) == VerticesOf("PAID 300"));
   }
 
   TEST_METHOD(AFailedOrderCountsNoMoneyUp)
@@ -320,37 +348,6 @@ public:
     board.lastPay = 0;
     guide.Step(board);
     Assert::IsTrue(guide.ShownMoney(board) == 400);
-  }
-
-  TEST_METHOD(TheModulesThatAreOwnedAreListedWithWhetherTheyWouldFire)
-  {
-    const Game::Arena arena = OrderLand();
-    Game::OrderGuide guide;
-    Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, 0.0f), 60.0f, 60.0f);
-    view.energyPoints = Game::LIGHT_ENERGY_POINTS;
-    Game::OrderBoard board;
-    guide.Step(board);
-    const auto build = [&]
-    {
-      std::vector<Neuron::OverlayVertex> vertices;
-      guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
-      return vertices;
-    };
-    const std::vector<Neuron::OverlayVertex> none = build();
-
-    board.modules = Game::EVERY_MODULE;
-    const std::vector<Neuron::OverlayVertex> ready = build();
-    Assert::IsTrue(CountOf(ready, Game::ORDER_COLOR) ==
-                   CountOf(none, Game::ORDER_COLOR) + VerticesOf("R OVERCHARGE") + VerticesOf("F JUMP JET"));
-    Assert::IsTrue(CountOf(ready, Game::ORDER_DIM_COLOR) == CountOf(none, Game::ORDER_DIM_COLOR));
-
-    // Spent: the overcharge counts its seconds down, rounded up, and the jet waits for energy.
-    view.overchargeTicksLeft = 13 * Game::TICKS_PER_SECOND + 1;
-    view.energyPoints = Game::JUMP_JET_ENERGY_POINTS - 1.0f;
-    const std::vector<Neuron::OverlayVertex> spent = build();
-    Assert::IsTrue(CountOf(spent, Game::ORDER_COLOR) == CountOf(none, Game::ORDER_COLOR));
-    Assert::IsTrue(CountOf(spent, Game::ORDER_DIM_COLOR) ==
-                   CountOf(none, Game::ORDER_DIM_COLOR) + VerticesOf("R OVERCHARGE 14") + VerticesOf("F JUMP JET"));
   }
 };
 

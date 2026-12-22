@@ -25,7 +25,7 @@ struct PictureConstants
 };
 
 constexpr UINT PICTURE_PARAMETER = 0;
-constexpr UINT ICONS_PARAMETER = 1;
+constexpr UINT TEXTURES_PARAMETER = 1;
 constexpr UINT PICTURE_VALUES = 2;
 static_assert(sizeof(PictureConstants) == PICTURE_VALUES * sizeof(float));
 
@@ -51,21 +51,22 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 
 [[nodiscard]] ComPtr<ID3D12RootSignature> CreateRootSignature(ID3D12Device* _device)
 {
-  const D3D12_DESCRIPTOR_RANGE icons{.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
-                                     .NumDescriptors = 1,
-                                     .BaseShaderRegister = 0,
-                                     .RegisterSpace = 0,
-                                     .OffsetInDescriptorsFromTableStart = 0};
+  // The icons and the picture.
+  const D3D12_DESCRIPTOR_RANGE textures{.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
+                                        .NumDescriptors = 2,
+                                        .BaseShaderRegister = 0,
+                                        .RegisterSpace = 0,
+                                        .OffsetInDescriptorsFromTableStart = 0};
 
   D3D12_ROOT_PARAMETER parameters[2] = {};
   parameters[PICTURE_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
   parameters[PICTURE_PARAMETER].Constants.ShaderRegister = 0;
   parameters[PICTURE_PARAMETER].Constants.Num32BitValues = PICTURE_VALUES;
   parameters[PICTURE_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-  parameters[ICONS_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  parameters[ICONS_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
-  parameters[ICONS_PARAMETER].DescriptorTable.pDescriptorRanges = &icons;
-  parameters[ICONS_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[TEXTURES_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[TEXTURES_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[TEXTURES_PARAMETER].DescriptorTable.pDescriptorRanges = &textures;
+  parameters[TEXTURES_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
   // Smooth between texels and between mips, because an icon is drawn at whatever size the picture's height gives it.
   const D3D12_STATIC_SAMPLER_DESC smooth{.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
@@ -155,10 +156,10 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 
 } // namespace
 
-OverlayPipeline::OverlayPipeline(GraphicsDevice& _graphics, std::span<const DdsImage> _icons)
+OverlayPipeline::OverlayPipeline(GraphicsDevice& _graphics, std::span<const DdsImage> _icons, std::span<const DdsImage> _picture)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
     m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get())),
-    m_icons(_graphics, _icons)
+    m_textures(_graphics, {_icons, _picture})
 {
   // The vertices change every frame, so they live where the CPU can write them.
   const D3D12_HEAP_PROPERTIES heap{.Type = D3D12_HEAP_TYPE_UPLOAD,
@@ -207,7 +208,7 @@ void OverlayPipeline::Draw(ID3D12GraphicsCommandList* _commandList, std::uint32_
   _commandList->SetPipelineState(m_pipelineState.Get());
   _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   _commandList->SetGraphicsRoot32BitConstants(PICTURE_PARAMETER, PICTURE_VALUES, &picture, 0);
-  m_icons.Bind(_commandList, ICONS_PARAMETER);
+  m_textures.Bind(_commandList, TEXTURES_PARAMETER);
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   _commandList->IASetVertexBuffers(0, 1, &view);
   _commandList->DrawInstanced(static_cast<UINT>(vertexCount), 1, 0, 0);

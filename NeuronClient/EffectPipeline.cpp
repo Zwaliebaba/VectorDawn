@@ -160,7 +160,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 EffectPipeline::EffectPipeline(GraphicsDevice& _graphics, std::span<const DdsImage> _layers)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
     m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get())),
-    m_layers(_graphics, _layers)
+    m_layers(_graphics, {_layers})
 {
   // The vertices change every frame, so they live where the CPU can write them.
   const D3D12_HEAP_PROPERTIES heap{.Type = D3D12_HEAP_TYPE_UPLOAD,

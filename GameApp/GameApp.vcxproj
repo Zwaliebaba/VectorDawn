@@ -109,6 +109,9 @@
     <ClInclude Include="EffectShape.h" />
     <ClInclude Include="EffectTexture.h" />
     <ClInclude Include="HudIcon.h" />
+    <ClInclude Include="GroundRelief.h" />
+    <ClInclude Include="Minimap.h" />
+    <ClInclude Include="HudPaint.h" />
     <ClInclude Include="TextureFiles.h" />
     <ClInclude Include="SoldierLook.h" />
   </ItemGroup>
@@ -144,6 +147,9 @@
     <ClCompile Include="EffectShape.cpp" />
     <ClCompile Include="EffectTexture.cpp" />
     <ClCompile Include="HudIcon.cpp" />
+    <ClCompile Include="GroundRelief.cpp" />
+    <ClCompile Include="Minimap.cpp" />
+    <ClCompile Include="HudPaint.cpp" />
     <ClCompile Include="TextureFiles.cpp" />
     <ClCompile Include="SoldierLook.cpp" />
   </ItemGroup>

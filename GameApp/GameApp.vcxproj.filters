@@ -189,6 +189,15 @@
     <ClInclude Include="EffectTexture.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="HudPaint.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="Minimap.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="GroundRelief.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
     <ClInclude Include="HudIcon.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -197,6 +206,15 @@
     </ClInclude>
     <ClCompile Include="EffectTexture.cpp">
       <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="HudPaint.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="Minimap.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="GroundRelief.cpp">
+      <Filter>Hud</Filter>
     </ClCompile>
     <ClCompile Include="HudIcon.cpp">
       <Filter>Rendering</Filter>
