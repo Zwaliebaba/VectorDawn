@@ -87,6 +87,7 @@
     <ClInclude Include="StepRecord.h" />
     <ClInclude Include="SoldierAi.h" />
     <ClInclude Include="WaveDirector.h" />
+    <ClInclude Include="WayField.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -100,6 +101,7 @@
     <ClCompile Include="StepRecord.cpp" />
     <ClCompile Include="SoldierAi.cpp" />
     <ClCompile Include="WaveDirector.cpp" />
+    <ClCompile Include="WayField.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameCommon\GameCommon.vcxproj">

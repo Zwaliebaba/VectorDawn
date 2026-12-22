@@ -68,6 +68,26 @@ float Heightfield::HeightMeters(float _xMeters, float _zMeters) const noexcept
   return nearLeft + alongX * (farRight - farLeft) + alongZ * (farLeft - nearLeft);
 }
 
+XMFLOAT2 Heightfield::SlopeAt(float _xMeters, float _zMeters) const noexcept
+{
+  const float gridX = std::clamp((_xMeters - m_desc.originXMeters) / m_desc.spacingMeters, 0.0f, static_cast<float>(m_desc.cellsX));
+  const float gridZ = std::clamp((_zMeters - m_desc.originZMeters) / m_desc.spacingMeters, 0.0f, static_cast<float>(m_desc.cellsZ));
+  const std::uint32_t cellX = std::min(static_cast<std::uint32_t>(gridX), m_desc.cellsX - 1);
+  const std::uint32_t cellZ = std::min(static_cast<std::uint32_t>(gridZ), m_desc.cellsZ - 1);
+
+  const float nearLeft = SampleMeters(cellX, cellZ);
+  const float nearRight = SampleMeters(cellX + 1, cellZ);
+  const float farLeft = SampleMeters(cellX, cellZ + 1);
+  const float farRight = SampleMeters(cellX + 1, cellZ + 1);
+
+  // The same two triangles as `HeightMeters`.
+  if (gridX - static_cast<float>(cellX) >= gridZ - static_cast<float>(cellZ))
+  {
+    return {(nearRight - nearLeft) / m_desc.spacingMeters, (farRight - nearRight) / m_desc.spacingMeters};
+  }
+  return {(farRight - farLeft) / m_desc.spacingMeters, (farLeft - nearLeft) / m_desc.spacingMeters};
+}
+
 std::optional<float> XM_CALLCONV Heightfield::RayMeters(FXMVECTOR _origin, FXMVECTOR _direction, float _maxMeters) const noexcept
 {
   const auto heightAbove = [&](float _meters)

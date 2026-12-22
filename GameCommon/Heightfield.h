@@ -50,6 +50,10 @@ public:
   /// The height of the surface under a point. A point outside the field takes the height of the nearest edge.
   [[nodiscard]] float HeightMeters(float _xMeters, float _zMeters) const noexcept;
 
+  /// How the surface under a point rises: meters up for each meter toward +X, and for each meter toward +Z.
+  /// It is the slope of the one triangle the point is over, so it jumps where two triangles meet.
+  [[nodiscard]] DirectX::XMFLOAT2 SlopeAt(float _xMeters, float _zMeters) const noexcept;
+
   /// The distance along a ray at which it goes under the surface, if it does so within `_maxMeters`.
   /// `_direction` has length one.
   [[nodiscard]] std::optional<float> XM_CALLCONV RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,

@@ -4,7 +4,11 @@
 #include "Motion.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <initializer_list>
+#include <utility>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -26,6 +30,23 @@ Game::MotionState StandingAt(float _xMeters, float _zMeters)
   state.grounded = true;
   return state;
 }
+
+// Level ground to x 100, then a slope up toward +X for ten meters, then level again.
+Game::Arena RampArena(float _risePerMeter)
+{
+  const Game::Heightfield::Desc desc{.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f};
+  std::vector<float> heightsMeters;
+  for (std::uint32_t sampleZ = 0; sampleZ <= desc.cellsZ; ++sampleZ)
+  {
+    for (std::uint32_t sampleX = 0; sampleX <= desc.cellsX; ++sampleX)
+    {
+      heightsMeters.push_back(std::clamp(static_cast<float>(sampleX) * desc.spacingMeters - 100.0f, 0.0f, 10.0f) * _risePerMeter);
+    }
+  }
+  return {Game::Heightfield(desc, std::move(heightsMeters)), {}};
+}
+
+constexpr float EAST_RADIANS = 1.5707963f;
 
 } // namespace
 
@@ -154,6 +175,95 @@ public:
       Assert::IsTrue(runner.grounded);
       Assert::AreEqual(arena.FloorMeters(DirectX::XMLoadFloat3(&runner.feet)), runner.feet.y, 1.0e-4f);
     }
+  }
+
+  TEST_METHOD(AGentleSlopeIsWalkedUp)
+  {
+    const Game::Arena arena = RampArena(0.7f);
+    Game::MotionState state = StandingAt(96.0f, 100.0f);
+    const Game::MoveInput input{.forward = 1.0f, .yawRadians = EAST_RADIANS};
+    for (int tick = 0; tick < 120; ++tick)
+    {
+      Game::StepMotion(state, input, arena);
+    }
+    Assert::IsTrue(state.feet.x > 112.0f);
+    Assert::AreEqual(7.0f, state.feet.y, 1.0e-3f);
+  }
+
+  TEST_METHOD(ASteepSlopeStopsWalkingSprintingAndDashing)
+  {
+    const Game::Arena arena = RampArena(1.0f);
+    for (const std::uint8_t buttons : {std::uint8_t{0}, Game::Button::SPRINT, Game::Button::DASH})
+    {
+      Game::MotionState state = StandingAt(96.0f, 100.0f);
+      for (int tick = 0; tick < 240; ++tick)
+      {
+        // The button is pressed anew every fourth tick.
+        const Game::MoveInput input{.forward = 1.0f, .yawRadians = EAST_RADIANS, .buttons = tick % 4 == 0 ? buttons : std::uint8_t{0}};
+        Game::StepMotion(state, input, arena);
+        Assert::IsTrue(state.feet.x <= 100.0f + 1.0e-3f);
+      }
+      Assert::IsTrue(state.feet.x > 99.0f);
+    }
+  }
+
+  TEST_METHOD(AJumpGetsOneHopUpASteepSlopeAndNoFurther)
+  {
+    const Game::Arena arena = RampArena(1.0f);
+    // Every speed toward the slope, slow hops included: a slow hop is the one that gains the most height.
+    for (const float forward : {0.2f, 0.4f, 0.7f, 1.0f})
+    {
+      Game::MotionState state = StandingAt(96.0f, 100.0f);
+      for (int tick = 0; tick < 900; ++tick)
+      {
+        const Game::MoveInput input{
+          .forward = forward, .yawRadians = EAST_RADIANS, .buttons = tick % 2 == 0 ? Game::Button::JUMP : std::uint8_t{0}};
+        Game::StepMotion(state, input, arena);
+        Assert::IsTrue(arena.Ground().HeightMeters(state.feet.x, state.feet.z) <= 1.1f);
+      }
+    }
+  }
+
+  TEST_METHOD(ASteepSlopeIsNotClimbedInTurns)
+  {
+    const Game::Arena arena = RampArena(1.0f);
+    Game::MotionState state = StandingAt(99.0f, 100.0f);
+    for (int tick = 0; tick < 600; ++tick)
+    {
+      // Up and to the left for a second, then up and to the right.
+      const float yawRadians = EAST_RADIANS + ((tick / 30) % 2 == 0 ? -1.2f : 1.2f);
+      Game::StepMotion(state, {.forward = 1.0f, .yawRadians = yawRadians}, arena);
+      Assert::IsTrue(state.feet.y <= 1.0e-3f);
+    }
+  }
+
+  TEST_METHOD(TheFootOfASteepSlopeIsWalkedAlong)
+  {
+    const Game::Arena arena = RampArena(1.0f);
+    Game::MotionState state = StandingAt(99.9f, 100.0f);
+    for (int tick = 0; tick < 60; ++tick)
+    {
+      Game::StepMotion(state, {.forward = 1.0f, .yawRadians = EAST_RADIANS * 0.5f}, arena);
+    }
+    Assert::IsTrue(state.feet.z > 105.0f);
+    Assert::IsTrue(state.feet.x <= 100.0f + 1.0e-3f);
+  }
+
+  TEST_METHOD(ASteepSlopeIsWalkedDownAndAcross)
+  {
+    const Game::Arena arena = RampArena(1.0f);
+    Game::MotionState down = StandingAt(105.0f, 100.0f);
+    down.feet.y = 5.0f;
+    Game::MotionState across = down;
+    for (int tick = 0; tick < 60; ++tick)
+    {
+      Game::StepMotion(down, {.forward = 1.0f, .yawRadians = -EAST_RADIANS}, arena);
+      Game::StepMotion(across, {.forward = 1.0f}, arena);
+    }
+    Assert::IsTrue(down.feet.x < 98.0f);
+    Assert::AreEqual(0.0f, down.feet.y, 1.0e-3f);
+    Assert::IsTrue(across.feet.z > 108.0f);
+    Assert::AreEqual(5.0f, across.feet.y, 0.05f);
   }
 };
 

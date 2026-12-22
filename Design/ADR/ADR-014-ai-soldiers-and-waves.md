@@ -82,6 +82,7 @@ A player behind a wall 1.3 meters high felled 45 soldiers without a death: "the 
 
 - **A soldier sees its target when it has a line to any of three parts of it**: the middle of the body, the shoulders, the head, at 1.0, 1.4 and 1.67 meters. It aims at the first of those it has a line to.
 - **With no line, or a line only to what shows over cover, it goes around**: its heading is turned 0.9 radians from the line to the target, so it closes on a curve. Unseen it closes to six meters and then circles; with a line to the head it shoots on the way and circles at its fighting distance. `WaveDirector` gives every other soldier the other side.
+- **Since [ADR-034](ADR-034-steep-ground-and-ways.md) a soldier with no line at all walks the way to its target** when the director knows one, and goes around on the curve only when it does not. With a line to what shows over cover it still circles as above.
 - **Cover still protects.** At 25 meters the default soldier landed one shot in eight on a player in the open and one in twenty-five on one behind a low wall it could not get around. Against the scripted player of the last amendment, standing behind the arena's low wall for six waves, the old soldiers stalled in 82 fights of 100; these end 100 of 100, with 0.12 deaths a run against 0.2 in the open.
 
 This is still not path finding. A soldier turns one way and keeps turning; cover that is closed on that side holds it until the sidestep frees it.

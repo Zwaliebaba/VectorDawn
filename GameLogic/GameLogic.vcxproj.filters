@@ -69,7 +69,13 @@
     <ClInclude Include="WaveDirector.h">
       <Filter>Ai</Filter>
     </ClInclude>
+    <ClInclude Include="WayField.h">
+      <Filter>Ai</Filter>
+    </ClInclude>
     <ClCompile Include="WaveDirector.cpp">
+      <Filter>Ai</Filter>
+    </ClCompile>
+    <ClCompile Include="WayField.cpp">
       <Filter>Ai</Filter>
     </ClCompile>
   </ItemGroup>
