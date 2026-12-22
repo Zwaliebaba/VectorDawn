@@ -154,6 +154,8 @@ if __name__ == "__main__":
            [("STRAFE LEFT", pose("StrafeLeft", 20, -8)), ("STRAFE RIGHT", pose("StrafeRight", 20, -8)),
             ("HIT REACTION", pose("HitReaction", 3, -34)),
             ("REAR", pose("Idle", 0, -158))],
+           [("RUN BACKWARD", pose("RunBackward", 8, 74)), ("JUMP   /   PUSH", pose("Jump", 6, 61)),
+            ("JUMP   /   TOP", pose("Jump", 28, 61)), ("JUMP   /   LANDING", pose("Jump", 54, 61))],
            [("BACK", model.pose("Death", 90, -64, 24, 420, 270, 182, (0, .35, -.72))),
             ("FORWARD", model.pose("DeathForward", 84, -64, 24, 420, 270, 182, (0, .35, .72))),
             ("LEFT", model.pose("DeathLeft", 78, 12, 24, 420, 270, 182, (.72, .35, 0))),

@@ -558,7 +558,8 @@ GAITS = {"Walk":          (1.6,    1.00,     .500,    .890,  -.070,   .120),
          "Run":           (5.5,    .50,     .125,    .809,   .060,   .330),
          "Sprint":        (7.5,    52/120,  .100,    .782,   .070,   .415),
          "StrafeLeft":    (5.5,    56/120,  .100,    .797,   .048,   .205),
-         "StrafeRight":   (5.5,    56/120,  .100,    .797,   .048,   .205)}
+         "StrafeRight":   (5.5,    56/120,  .100,    .797,   .048,   .205),
+         "RunBackward":   (5.5,    56/120,  .100,    .822,   .040,   .150)}
 
 def stride_foot(t, gait):
     speed, period, contact, _, _, lift = GAITS[gait]
@@ -642,6 +643,32 @@ def pose_strafe_right(t, T=GAITS["StrafeRight"][1]):
     return pose_stride(t, "StrafeRight")
 
 
+def pose_run_backward(t, T=GAITS["RunBackward"][1]):
+    # The boots travel the other way. The left one lands at 0 s, as in every other gait, so the stride
+    # can be handed over. Upright and with low, quick steps: nobody sees where they are going.
+    _, period, contact, low, bounce, _ = GAITS["RunBackward"]
+    phase = 2*math.pi*(t-.5*contact)/period
+    sway = math.cos(phase)
+    height = low + bounce*math.sin(phase)**2
+    hips = Ry(D(-5*sway)) @ Rx(D(-3))
+    frames = {}
+    for leg, sign in (("L", 1), ("R", -1)):
+        travel, lift, pitch = stride_foot((t + (0 if sign == 1 else .5*period)) % period, "RunBackward")
+        # The boots land a little behind the hips, which keeps the weight over the heels.
+        ankle = [sign*.115, .10+lift, -travel-.03]
+        hip = np.array([.012*sway, height, 0]) + hips @ np.array([sign*.11, -.03, 0])
+        thigh, shin, foot = stride_leg(ankle-hip, D(5*sign), .55*pitch)
+        frames[leg] = hips.T @ thigh, shin, foot
+    p = pose_idle(0)
+    p.update(hips=hips, hips_off=(.012*sway, height-.95, 0), leg_frames=frames,
+             spine=hips.T @ Ry(D(3*sway)) @ Rx(D(-1)), chest=Ry(D(3*sway)) @ Rx(D(3)), neck=Rx(D(-1)),
+             head=Ry(D(-6*sway)) @ Rx(D(-1)),
+             rifle_pos=(-.15+.008*sway, 1.15+.008*math.cos(2*phase), .20),
+             rifle_rot=Ry(D(54+3*sway)) @ Rx(D(4+2*sway)) @ Rz(D(-10)),
+             pole_r=(-.7, -.5, -.5), pole_l=(.7, -.7, -.1))
+    return p
+
+
 def curve(t, points):
     """Shape-preserving cubic timing for nonuniformly spaced pose beats."""
     times = np.array([row[0] for row in points])
@@ -656,6 +683,29 @@ def curve(t, points):
     s = u*u*(3-2*u)
     return ((1-s)*values[i] + s*values[i+1]
             + dt*u*(1-u)*((1-u)*tangents[i] - u*tangents[i+1]))
+
+def pose_jump(t, T=.9):
+    # In place: the game lifts the soldier, 4.5 m/s against 9.81 m/s2, and is at the top after 0.46 s.
+    # Heights are those of the lowest point of each sole above the origin, which is never below it.
+    hip, lean, right, right_z, right_pitch, left, left_z, left_pitch, arms = curve(t, [
+        (0,   .845, 13, 0,   .11,   0, 0,   -.12, 14, 0),
+        (.10, .950,  4, 0,   .02,  38, 0,   -.17, 50, .7),
+        (.26, .955,  5, .25, .20,  22, .19, -.23, 54, 1),
+        (.46, .945, 14, .39, .25,  10, .33, -.15, 40, .55),
+        (.66, .935, 11, .25, .23,   2, .21, -.05, 22, .30),
+        (.82, .915,  7, .05, .17,  -5, .04, -.04,  6, .10),
+        (T,   .900,  8, 0,   .15,  -3, 0,   -.05,  3, 0)])
+    frames = {}
+    for leg, sign, clear, z, pitch in (("L", 1, left, left_z, left_pitch), ("R", -1, right, right_z, right_pitch)):
+        turn = Ry(D(4*sign)) @ Rx(D(pitch))
+        rest = -((SOLE[leg] - BIND_POS[B[leg + "_Foot"]]) @ turn.T)[:, 1].min()
+        ankle = np.array([sign*.115, rest + clear, z])
+        frames[leg] = stride_leg(ankle - np.array([sign*.11, hip-.03, 0]), D(4*sign), D(pitch))
+    p = pose_idle(0)
+    p.update(hips_off=(0, hip-.95, 0), leg_frames=frames,
+             spine=Rx(D(lean)), chest=Rx(D(1+.5*lean)), neck=Rx(D(-1-.4*lean)), head=p["head"] @ Rx(D(-.7*lean)),
+             rifle_pos=(-.15, 1.125+.055*arms, .19+.02*arms), rifle_rot=p["rifle_rot"] @ Rx(D(-16*arms)))
+    return p
 
 def pose_hit(t, T=.1):
     # Shoulders recoil first, then the helmet catches up. The legs stay planted.
@@ -840,7 +890,7 @@ def magazine_animation(clips):
     return bones, [(name, start, end, keys)]
 
 FALLS = {"Death", "DeathLeft", "DeathRight", "DeathForward"}
-ONE_SHOTS = FALLS | {"HitReaction", "Shoot", "Reload"}
+ONE_SHOTS = FALLS | {"HitReaction", "Shoot", "Reload", "Jump"}
 
 CLIPS = [  # name, pose fn, duration (s), sample rate (Hz)
     ("Idle", pose_idle, 3.0, 15),
@@ -857,6 +907,8 @@ CLIPS = [  # name, pose fn, duration (s), sample rate (Hz)
     ("DeathLeft", pose_fall_left, 1.3, 60),
     ("DeathRight", pose_fall_right, 1.3, 60),
     ("DeathForward", pose_fall_forward, 1.4, 60),
+    ("RunBackward", pose_run_backward, GAITS["RunBackward"][1], 120),
+    ("Jump", pose_jump, .9, 60),
 ]
 
 def sample_clip(name):
