@@ -488,6 +488,8 @@ class NamesAndPlaces(CheckerTest):
     tree = self.tree()
     tree.write("Engine/Assets/Models/soldier.cmo", "not really a model\n")
     tree.write("Engine/Assets/Sites/LowWall.cmo", "not really a building\n")
+    tree.write("Engine/Assets/Landscape/Landscape.ground", "not really a ground\n")
+    tree.write("Engine/Assets/Landscape/Landscape.places", "not really a table\n")
     tree.write("Engine/Assets/Effects/glow.dds", "not really a texture\n")
     self.assert_clean(tree)
 

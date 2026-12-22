@@ -102,7 +102,12 @@ PACKAGE_ASSET_SUBDIRECTORY = "Assets"
 PACKAGE_ASSET_EXTENSIONS = {".png", ".jpg"}
 # What the game loads when it runs travels in the package beside the logos, one folder for each kind
 # and nothing but that kind in it: the application's project lists each file as deployed content.
-PACKAGE_CONTENT_SUBDIRECTORIES = {"Models": {".cmo"}, "Sites": {".cmo"}, "Effects": {".dds"}}
+PACKAGE_CONTENT_SUBDIRECTORIES = {
+  "Models": {".cmo"},
+  "Sites": {".cmo"},
+  "Effects": {".dds"},
+  "Landscape": {".ground", ".places"},
+}
 
 _PASCAL_CASE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _SHADER_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*(VS|PS)\.hlsl$")
