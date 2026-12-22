@@ -24,7 +24,7 @@ The three other full runs of that afternoon took 533, 656 and 683 s. Runners dif
 ## Decision
 
 1. The folder of `vstest.console.exe` is named.
-2. The build passes `UseMultiToolTask`, which compiles the files of a project side by side, and `EnforceProcessCountAcrossBuilds`, which holds all projects together to one compiler per core. They are on CI's command line only; no project file changes.
+2. The build passes `UseMultiToolTask`, which compiles the files of a project side by side, and `EnforceProcessCountAcrossBuilds`, which holds all projects together to one compiler per core. They are on CI's command line only; no project file changes. (Since [ADR-044](ADR-044-shader-model-6-7.md) it is `/MP` instead, from the `CL` environment variable of that step.)
 3. clang-tidy runs beside the build, on two machines with half of the translation units each (`RunClangTidy.py --shard 1/2`). It makes the shader headers itself, with the `FxCompile` target through the solution.
 4. `CheckProjectFiles.py` runs in the Linux job, before anything is downloaded. That job takes clang-format from pip and not from apt, which once took nine minutes over one package and ran the job into its limit. The two builds of 18.1.3 gave the same output for all 262 source files in three styles.
 5. The Linux job is a workflow of its own, `checks.yml`, that always runs. `build.yml` does not start when only `Design/` and Markdown changed.
@@ -52,6 +52,6 @@ The first full run, 51110468335, was done 189 s after it started, on the same 15
 ## What it leaves open
 
 - **Three Windows machines instead of one.** Each can wait in GitHub's queue. That wait is normally 3 s, but 59 of 208 Windows jobs waited more than 30 s and some more than ten minutes.
-- **`UseMultiToolTask` is experimental** by [Microsoft's own description](https://devblogs.microsoft.com/cppblog/improved-parallelism-in-msbuild/). If it misbehaves, `/MP` in the project files is the other way.
+- **`UseMultiToolTask` is experimental** by [Microsoft's own description](https://devblogs.microsoft.com/cppblog/improved-parallelism-in-msbuild/). If it misbehaves, `/MP` is the other way. (It did: it runs `fxc` for shaders that need `dxc`, see ADR-044.)
 - **main is built again after a merge**, often on the tree the pull request was just built on: 39 of 84 times. It costs no one's waiting time, and on two of those 39 a test that measures time failed on the second machine.
 - **Pull requests of more than 3,000 files.** GitHub's path filter reads the first 3,000.

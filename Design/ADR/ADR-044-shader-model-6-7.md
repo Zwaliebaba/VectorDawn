@@ -19,6 +19,8 @@ ADR-012 compiled the shaders to shader model 5.1. That is the last model `fxc` k
 - **A floor under Windows and the driver.** Both have to know shader model 6.7. Windows 10 does not have it without the Agility SDK, so the game no longer runs there.
 - **The advanced texture operations of 6.7 are still optional.** A device can have the model without them. A shader that uses one needs a check of its own.
 
+- **MSBuild's `UseMultiToolTask` is out.** With it, `FXCompile` starts `fxc` whatever the shader model says, and the build fails with `Unsupported shader model specified "vs_6_7"`. CI used it to compile the files of a project side by side ([ADR-042](ADR-042-ci-runs-side-by-side.md)) and now does that with `/MP`.
+
 ## What it leaves open
 
 - **The Agility SDK**, if a release has to reach Windows versions that lack the model. That is a package, and a decision of its own.
