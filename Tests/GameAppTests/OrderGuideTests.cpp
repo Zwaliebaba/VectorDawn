@@ -87,7 +87,7 @@ public:
   TEST_METHOD(TheTerminalIsInReachFromTwoMetersAndNotFromTheMiddleOfTheHub)
   {
     const Game::Arena arena = OrderLand();
-    const Game::Arena::HubDesc& hub = *arena.Hub();
+    const Game::Arena::HubDesc hub = arena.Hub().value_or(Game::Arena::HubDesc{});
     Assert::IsTrue(Game::IsAtTerminal(arena, XMVectorSet(hub.terminalXMeters + 2.0f, 0.0f, hub.terminalZMeters, 0.0f)));
     Assert::IsTrue(Game::IsAtTerminal(arena, XMVectorSet(hub.terminalXMeters, 5.0f, hub.terminalZMeters - 2.9f, 0.0f)));
     Assert::IsFalse(Game::IsAtTerminal(arena, XMVectorSet(hub.terminalXMeters + 3.1f, 0.0f, hub.terminalZMeters, 0.0f)));
@@ -103,16 +103,16 @@ public:
     Assert::IsFalse(Game::DestinationOf(arena, board).has_value());
     board.stage = Game::OrderStage::Out;
     board.active = {.site = 2, .strength = 1};
-    std::optional<XMFLOAT3> destination = Game::DestinationOf(arena, board);
-    Assert::IsTrue(destination.has_value());
-    Assert::AreEqual(300.0f, destination->x, 1.0e-4f);
-    Assert::AreEqual(300.0f, destination->z, 1.0e-4f);
-    Assert::IsTrue(destination->y > 0.0f);
+    Assert::IsTrue(Game::DestinationOf(arena, board).has_value());
+    XMFLOAT3 destination = Game::DestinationOf(arena, board).value_or(XMFLOAT3{});
+    Assert::AreEqual(300.0f, destination.x, 1.0e-4f);
+    Assert::AreEqual(300.0f, destination.z, 1.0e-4f);
+    Assert::IsTrue(destination.y > 0.0f);
     board.stage = Game::OrderStage::Homeward;
-    destination = Game::DestinationOf(arena, board);
-    Assert::IsTrue(destination.has_value());
-    Assert::AreEqual(60.0f, destination->x, 1.0e-4f);
-    Assert::AreEqual(60.0f, destination->z, 1.0e-4f);
+    Assert::IsTrue(Game::DestinationOf(arena, board).has_value());
+    destination = Game::DestinationOf(arena, board).value_or(XMFLOAT3{});
+    Assert::AreEqual(60.0f, destination.x, 1.0e-4f);
+    Assert::AreEqual(60.0f, destination.z, 1.0e-4f);
     // A site the land does not have is nowhere to send anybody.
     board.stage = Game::OrderStage::Out;
     board.active.site = 40;

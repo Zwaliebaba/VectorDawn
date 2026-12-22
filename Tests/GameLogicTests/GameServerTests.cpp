@@ -472,7 +472,7 @@ public:
   {
     Table table(Table::OrderLand());
     table.SayHello();
-    const Game::Arena::HubDesc hub = *table.server.Fight().World().Hub();
+    const Game::Arena::HubDesc hub = table.server.Fight().World().Hub().value_or(Game::Arena::HubDesc{});
 
     // Walk at the terminal until within reach of it, as a client would: by input alone.
     std::uint32_t clientTick = 0;

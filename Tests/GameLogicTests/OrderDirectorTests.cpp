@@ -48,7 +48,7 @@ struct Outing
 
   void StandAtTerminal()
   {
-    const Game::Arena::HubDesc& hub = *simulation.World().Hub();
+    const Game::Arena::HubDesc hub = simulation.World().Hub().value_or(Game::Arena::HubDesc{});
     // Two meters in front of it, toward the middle of the hub.
     const float towardX = hub.xMeters - hub.terminalXMeters;
     const float towardZ = hub.zMeters - hub.terminalZMeters;
@@ -81,7 +81,7 @@ struct Outing
   [[nodiscard]] float MetersFromHub() const
   {
     const Game::Soldier* body = simulation.Find(player);
-    const Game::Arena::HubDesc& hub = *simulation.World().Hub();
+    const Game::Arena::HubDesc hub = simulation.World().Hub().value_or(Game::Arena::HubDesc{});
     return std::hypot(body->motion.feet.x - hub.xMeters, body->motion.feet.z - hub.zMeters);
   }
 
@@ -189,6 +189,7 @@ public:
     const Game::OrderOffer offer = outing.TakeAtTerminal();
     const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
     std::vector<XMFLOAT3> posts;
+    posts.reserve(garrison.size());
     for (const Game::SoldierId id : garrison)
     {
       posts.push_back(outing.simulation.Find(id)->motion.feet);
@@ -311,7 +312,7 @@ public:
     Assert::IsTrue(outing.director.Board().completed == 0);
 
     // Walking into the hub completes it, and the board is open again.
-    const Game::Arena::HubDesc& hub = *outing.simulation.World().Hub();
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub().value_or(Game::Arena::HubDesc{});
     outing.simulation.Place(outing.player, hub.xMeters + Game::HUB_RADIUS_METERS - 2.0f, hub.zMeters);
     outing.Run(1);
     const Game::OrderBoard& board = outing.director.Board();

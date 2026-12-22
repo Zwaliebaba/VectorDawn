@@ -198,21 +198,22 @@ public:
 
     // The hub is where its marker is, and its terminal is where the terminal's piece stands.
     Assert::IsTrue(arena.Hub().has_value());
-    Assert::AreEqual(40.0f, arena.Hub()->xMeters, 1.0e-6f);
-    Assert::AreEqual(40.0f, arena.Hub()->zMeters, 1.0e-6f);
+    const Game::Arena::HubDesc hub = arena.Hub().value_or(Game::Arena::HubDesc{});
+    Assert::AreEqual(40.0f, hub.xMeters, 1.0e-6f);
+    Assert::AreEqual(40.0f, hub.zMeters, 1.0e-6f);
     bool found = false;
     for (const Game::SitePlacement& piece : arena.Pieces())
     {
       if (piece.kind == Game::SitePieceKind::Terminal)
       {
         found = true;
-        Assert::AreEqual(piece.xMeters, arena.Hub()->terminalXMeters, 1.0e-6f);
-        Assert::AreEqual(piece.zMeters, arena.Hub()->terminalZMeters, 1.0e-6f);
+        Assert::AreEqual(piece.xMeters, hub.terminalXMeters, 1.0e-6f);
+        Assert::AreEqual(piece.zMeters, hub.terminalZMeters, 1.0e-6f);
       }
     }
     Assert::IsTrue(found);
     // The terminal can be walked up to from the middle of the hub: it is inside the hub and off its middle.
-    const float fromMiddle = std::hypot(arena.Hub()->terminalXMeters - 40.0f, arena.Hub()->terminalZMeters - 40.0f);
+    const float fromMiddle = std::hypot(hub.terminalXMeters - 40.0f, hub.terminalZMeters - 40.0f);
     Assert::IsTrue(fromMiddle > Game::TERMINAL_REACH_METERS && fromMiddle < Game::HUB_RADIUS_METERS);
 
     // Ground without a hub has no orders to take, and the MVP's arena is such ground.
