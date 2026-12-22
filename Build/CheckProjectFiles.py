@@ -11,6 +11,7 @@ The rules are AGENTS.md's; this script is where the ones no compiler and no lint
            Release on everything that is not about optimisation, x64 and ARM64 on everything but
            the instruction set -- the static check that stands in for the builds CI does not run
   R14      every package a project imports is in its packages.config and has an ADR
+  ADR-052  the game's copy of a model is the model in Design/Art
 
 It also compares .clang-tidy's HeaderFilterRegex against the solution, because a project missing
 from that expression is a project whose headers are linted by nothing, silently.
@@ -110,6 +111,11 @@ PACKAGE_CONTENT_SUBDIRECTORIES = {
   "Sounds": {".wav", ".json"},
   "Landscape": {".ground", ".places"},
 }
+
+# ADR-052: a model is made in Design/Art, and the game's copy of it is the same file. The build of
+# the application copies it (the target SyncModels) and this check fails a copy left behind.
+ART_DIRECTORY = "Design/Art/"
+MODEL_EXTENSION = ".cmo"
 
 _PASCAL_CASE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _SHADER_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*(VS|PS)\.hlsl$")
@@ -924,6 +930,37 @@ def check_packages(root: Path, project: Project, packages: set[str] | None, file
   return findings
 
 
+# ── ADR-052: models ───────────────────────────────────────────────────────────────────────────
+
+
+def check_model_copies(root: Path, files: list[str], project_directories: set[str]) -> list[Finding]:
+  """The game's copy of a model against the model of the same name in Design/Art, byte for byte."""
+  originals: dict[str, list[str]] = {}
+  for name in files:
+    if name.startswith(ART_DIRECTORY) and name.endswith(MODEL_EXTENSION):
+      originals.setdefault(Path(name).name, []).append(name)
+
+  findings: list[Finding] = []
+  copies: dict[str, str] = {}
+  for name in files:
+    project, rest = _place(name, project_directories)
+    if project is None or rest[0] != PACKAGE_ASSET_SUBDIRECTORY or not name.endswith(MODEL_EXTENSION):
+      continue
+    model = Path(name).name
+    if model in copies:
+      findings.append((name, 0, "ADR-052", f"has the name of {copies[model]}; the build would update only one of them"))
+      continue
+    copies[model] = name
+    sources = originals.get(model, [])
+    if len(sources) > 1:
+      findings.append((name, 0, "ADR-052", f"has more than one original: {', '.join(sources)}"))
+    elif sources and (root / name).read_bytes() != (root / sources[0]).read_bytes():
+      findings.append(
+        (name, 0, "ADR-052", f"differs from {sources[0]}; change the model there and copy it here, or build {project}")
+      )
+  return findings
+
+
 # ── The whole tree ────────────────────────────────────────────────────────────────────────────
 
 
@@ -981,6 +1018,7 @@ def check_tree(root: Path) -> tuple[list[Finding], str]:
 
   findings.extend(check_places_and_names(files, project_directories))
   findings.extend(check_header_filter(root, files, project_names))
+  findings.extend(check_model_copies(root, files, project_directories))
 
   sources = 0
   for project in projects:

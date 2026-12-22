@@ -31,7 +31,7 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 16 | Marksman rifle | Weapon | Each marksman | 4 |
 | 17 | Runner | Creature, rigged | Up to 5 | 5 |
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
-| 19 | FarLand | Scenery | 1 | *Made*, not drawn yet |
+| 19 | FarLand | Scenery | 1 | *Made* |
 | 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
 | 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
@@ -123,7 +123,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 - **Correct it in Landscape.blend, and only up and down.** In Sculpt Mode X and Y are locked. No dynamic topology, no remesh, no added or deleted vertices, no overhangs and no caves. The object is called `Ground`. The script keeps the corrections when it builds the land again.
 - **Heights stay between -10 and +120 m.**
 - **Shade flat.** Slightly uneven heights make the facets read. A perfectly smooth slope looks poured.
-- **Do not paint it.** The game colors it: warm rock `#A9826C` on and near the contested hills, cool rock `#8F8C88` elsewhere, and paving `#56606C` on the pads and paths. Today it still has the MVP's colors, by height.
+- **Do not paint it.** The game colors it by slope ([ADR-046](../ADR/ADR-046-rock-and-who-holds-a-site.md)): cool rock `#8F8C88` where it is level and warm rock `#A18A7C` on the slopes of the hills.
 
 | Part | Where and how big | Why |
 |---|---|---|
@@ -336,15 +336,15 @@ These are separate from the outing and were already agreed to follow the MVP's p
 | **Jump clip** | *Made,* in [soldier.cmo](Model/soldier.cmo). 0.9 s, does not loop: push off in the first 0.1 s, legs drawn up at the highest point near 0.46 s, legs reaching down at the end. In place, holding the last frame |
 | **RunBackward clip** | *Made,* in [soldier.cmo](Model/soldier.cmo). 0.4667 s, loops, made for 5.5 m/s backward, which is 2.567 m for each cycle. Shorter steps than Run, upright, weight over the heels |
 
-The clips are in the existing file with its bones unchanged, because the game finds them by name. The game's own copy, in `VectorDawn/Assets/Models`, gets them with the code that plays them.
+The clips are in the existing file with its bones unchanged, because the game finds them by name. The game does not play them yet.
 
 ## 11. Export
 
 **Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it. The export also puts it where the game loads it from, under `VectorDawn/Assets`.
 
-**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The land is built from [Layout.blend](Landscape/Layout.blend), as in section 4. Skeletons and clips are not in the add-on yet, so the runner, the citizens, the soldier and the autorifle are written by the scripts in [Model/tools](Model/tools).
+**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The land is built from [Layout.blend](Landscape/Layout.blend), as in section 4. Skeletons and clips are not in the add-on yet, so the runner and the citizens are written by the scripts in [Model/tools](Model/tools). The soldier and the rifles have no generator: their `.cmo` files are the originals.
 
-**What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
+**A limit to know:** the game draws at most 128 skinned models a frame, and a soldier with a rifle is two. Buildings do not count, because they are drawn by another path ([ADR-030](../ADR/ADR-030-buildings.md)).
 
 ## 12. Not needed
 

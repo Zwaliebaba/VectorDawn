@@ -27,6 +27,11 @@
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!--
+      Visual Studio does not start a build when only a model under Design/Art changed: that file is
+      in no project. With its own check off, every build of this project reaches SyncModels.
+    -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <ItemGroup Label="ProjectConfigurations">
@@ -152,12 +157,6 @@
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</DeploymentContent>
     </None>
     <None Include="Assets\Landscape\Landscape.places">
-      <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">true</DeploymentContent>
-      <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">true</DeploymentContent>
-      <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</DeploymentContent>
-      <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</DeploymentContent>
-    </None>
-    <None Include="Assets\Models\rifle.cmo">
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">true</DeploymentContent>
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">true</DeploymentContent>
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</DeploymentContent>
@@ -516,6 +515,27 @@
       </MsQuicPackageOutput>
     </ItemGroup>
     <Error Condition="!Exists('%(MsQuicPackageOutput.Identity)')" Text="MsQuic deployment DLL not found: %(MsQuicPackageOutput.Identity)" />
+  </Target>
+  <!--
+    The game's copy of a model follows the one in Design/Art (ADR-052). A model is copied when
+    Assets/Models or Assets/Sites already has a file of that name and the one in Design/Art is newer.
+    It runs before the build and not after it, so that the package of this same build has the new
+    model. A post-build event would not run at all when no code changed.
+    Build/CheckProjectFiles.py fails when a copy differs from its original.
+  -->
+  <Target Name="FindModels">
+    <ItemGroup>
+      <ArtModel Include="$(ProjectDir)..\Design\Art\**\*.cmo" />
+      <ArtModel>
+        <GameCopy Condition="Exists('$(ProjectDir)Assets\Models\%(Filename).cmo')">$(ProjectDir)Assets\Models\%(Filename).cmo</GameCopy>
+        <GameCopy Condition="Exists('$(ProjectDir)Assets\Sites\%(Filename).cmo')">$(ProjectDir)Assets\Sites\%(Filename).cmo</GameCopy>
+      </ArtModel>
+      <SyncedModel Include="@(ArtModel)" Condition="'%(ArtModel.GameCopy)' != ''" />
+    </ItemGroup>
+  </Target>
+  <Target Name="SyncModels" BeforeTargets="PrepareForBuild" DependsOnTargets="FindModels" Inputs="@(SyncedModel)" Outputs="@(SyncedModel->'%(GameCopy)')">
+    <Message Importance="high" Text="Model from Design/Art: %(SyncedModel.Filename)%(SyncedModel.Extension)" />
+    <Copy SourceFiles="@(SyncedModel)" DestinationFiles="@(SyncedModel->'%(GameCopy)')" />
   </Target>
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>

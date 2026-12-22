@@ -43,22 +43,6 @@ def edge_fade(r: np.ndarray, start: float = 0.8) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
-def value_noise(x: np.ndarray, y: np.ndarray, cells: int, rng: np.random.Generator) -> np.ndarray:
-    """Smooth noise from 0 to 1 over the square, `cells` lumps across."""
-    lattice = rng.random((cells + 2, cells + 2))
-    u = (x * 0.5 + 0.5) * cells
-    v = (y * 0.5 + 0.5) * cells
-    iu = np.clip(np.floor(u).astype(int), 0, cells)
-    iv = np.clip(np.floor(v).astype(int), 0, cells)
-    fu = u - iu
-    fv = v - iv
-    fu = fu * fu * (3 - 2 * fu)
-    fv = fv * fv * (3 - 2 * fv)
-    top = lattice[iv, iu] * (1 - fu) + lattice[iv, iu + 1] * fu
-    bottom = lattice[iv + 1, iu] * (1 - fu) + lattice[iv + 1, iu + 1] * fu
-    return top * (1 - fv) + bottom * fv
-
-
 def make_glow() -> np.ndarray:
     """A soft round light: a bolt's halo, the bloom of a dash, anything that only has to glow."""
     x, y = grid()

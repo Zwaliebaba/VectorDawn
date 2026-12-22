@@ -136,9 +136,6 @@
     <None Include="Assets\Landscape\Landscape.places">
       <Filter>Assets\Landscape</Filter>
     </None>
-    <None Include="Assets\Models\rifle.cmo">
-      <Filter>Assets\Models</Filter>
-    </None>
     <None Include="Assets\Models\rifle_animated.cmo">
       <Filter>Assets\Models</Filter>
     </None>

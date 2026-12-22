@@ -24,7 +24,6 @@ ART = Path(__file__).resolve().parent.parent
 CHAMFER = 0.08
 RECESS = 0.3
 LINE = 0.1  # how high a line of Glow is
-TOWER_STRIP = 0.7  # reads from 350 m, which is as far as a pad is from the hub
 LOZENGE = (2, 2, 4, 4, 8, 8, 6, 6, 4, 2, 2)  # the emblem's rows from the top, in squares
 BROKEN = ("..XX....", "..XX....", ".XXXX...", ".XXX..X.", "XXX..XXX", "XX..XXXX", "...XXXXX", "..XXXX..", "...XXX..", "....XX..", "....XX..")
 # What a terminal is for, in squares of 8 cm: a list, a pair of scales, and a print head halfway along a layer.

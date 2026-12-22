@@ -30,6 +30,17 @@ namespace
   return std::move(model.meshes.front());
 }
 
+// The game's rifle as one rigid piece, without its skeleton.
+[[nodiscard]] Neuron::CmoMesh RigidRifle()
+{
+  Neuron::CmoMesh rifle = LoadRaw(L"rifle_animated.cmo");
+  rifle.skinning.clear();
+  rifle.bones.clear();
+  rifle.boneOrder.clear();
+  rifle.clips.clear();
+  return rifle;
+}
+
 [[nodiscard]] XMFLOAT3 BonePosition(const Neuron::CmoMesh& _mesh, const wchar_t* _bone)
 {
   Neuron::BonePose pose;
@@ -49,10 +60,11 @@ TEST_CLASS(SoldierRigTests)
 public:
   TEST_METHOD(TheModelsAreWhatTheDesignSaysTheyAre)
   {
-    // Design/Art/Model/README.md: 20 bones and 14 clips, six materials; a rifle of two bones and four materials.
+    // Design/Art/Model/README.md: 20 bones and 16 clips, six materials; a rifle of two bones and four materials.
+    // The game plays 14 of the clips, and not yet RunBackward and Jump.
     const Game::SoldierRig& rig = TestRig();
     Assert::IsTrue(rig.Soldier().bones.size() == 20);
-    Assert::IsTrue(rig.Soldier().clips.size() == Game::SOLDIER_CLIP_COUNT);
+    Assert::IsTrue(rig.Soldier().clips.size() == 16);
     Assert::IsTrue(rig.Soldier().materials.size() == 6);
     Assert::IsTrue(rig.Soldier().vertexBuffers.size() == 1 && rig.Soldier().vertexBuffers[0].size() == 8944);
     Assert::IsTrue(rig.Rifle().bones.size() == 2);
@@ -169,16 +181,16 @@ public:
     Assert::IsFalse(Game::SoldierRig::Create(std::move(noSprint), LoadRaw(L"rifle_animated.cmo"), rig));
 
     // The rifle for the soldier, which has no skeleton to animate.
-    Assert::IsFalse(Game::SoldierRig::Create(LoadRaw(L"rifle.cmo"), LoadRaw(L"rifle_animated.cmo"), rig));
+    Assert::IsFalse(Game::SoldierRig::Create(RigidRifle(), LoadRaw(L"rifle_animated.cmo"), rig));
 
     Assert::IsFalse(Game::SoldierRig::Load("no-such-directory", rig));
   }
 
   TEST_METHOD(TheRifleWithoutBonesServesToo)
   {
-    // rifle.cmo is the same rifle as one rigid piece. It hangs from the hand as a palette of one.
+    // It hangs from the hand as a palette of one.
     Game::SoldierRig rig;
-    Assert::IsTrue(Game::SoldierRig::Create(LoadRaw(L"soldier.cmo"), LoadRaw(L"rifle.cmo"), rig));
+    Assert::IsTrue(Game::SoldierRig::Create(LoadRaw(L"soldier.cmo"), RigidRifle(), rig));
     Assert::IsTrue(rig.Rifle().bones.empty());
     Assert::IsNull(rig.RifleReload());
   }
