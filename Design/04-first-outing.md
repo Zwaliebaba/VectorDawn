@@ -118,7 +118,7 @@ Missions are the orders of combat and the arena, section 10: generated from temp
 
 **The landform is sculpted by hand in an editor.** *Decided.* Ground composed by a recipe in code was the recommendation and was not chosen, and neither was random noise. Someone decides by eye where a pass, a ridge and a view are.
 
-This replaces the MVP's computed ground. [ADR-008](ADR/ADR-008-computed-terrain.md) foresaw it: ground that is authored needs a file format and a baker, and an ADR in its place. *Proposed:*
+This replaces the MVP's computed ground. [ADR-008](ADR/ADR-008-computed-terrain.md) foresaw it: ground that is authored needs a file format and a baker, and an ADR in its place. The editor is *Decided*; the rest of this list is *Proposed*.
 
 - **The editor is Blender,** with an export script. The mesh being sculpted is the game's own grid, one vertex for each height, so what is sculpted is what is walked on. The script refuses a vertex that was pushed sideways, because a heightfield cannot hold an overhang.
 - **The file is a grid of heights,** 257 by 257, as 16-bit steps of 2 millimeters, which covers 131 meters from lowest to highest. That is 132 KB for a piece of land. It names its size and spacing, and nothing in it depends on Blender, so another editor can take over later.
@@ -231,7 +231,6 @@ One person's judgment is weak evidence, and the developer is the worst judge of 
 
 ## 11. Open questions
 
-1. **Which editor.** The recommendation is Blender with an export script. The other two are an edit mode inside the game and a terrain generator.
-2. **Who models the runner,** and when. It is not needed until step 1 passes.
+One is left: **who models the runner,** and when. It is not needed until step 1 passes.
 
 These are engineering decisions, recorded as ADRs when they are built: how a kind of enemy is described, the path search, text, and the terrain file, which replaces ADR-008.
