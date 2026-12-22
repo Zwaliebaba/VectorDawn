@@ -217,7 +217,7 @@ The arena is the first build. *Decided.* It is a district of Tessel rather than 
 
 **The rules** are those of the finished game, with one difference: fights here cost nothing. A character that dies reappears at the hub with everything it carried. *Decided.*
 
-**Up to sixteen players** share one server. *Proposed.* They can play alone, in parties, or against each other.
+**Up to eight players** share one server. *Decided.* They can play alone, in parties, or against each other.
 
 ### What the first build contains
 
@@ -242,10 +242,10 @@ The arena is the go or no-go test for the project. *Proposed.* It passes when th
 1. **The gunfight is fun.** Testers come back to it without being asked.
 2. **Fights finish.** Times to kill land in the decided band, and a losing player cannot escape every time.
 3. **Shots land where they are aimed.** Disputes about hits are rare at the latencies of one region.
-4. **The server keeps its pace.** Thirty steps a second with sixteen players and about sixty NPCs, with enough headroom on one processor core to project to 200 players.
+4. **The server keeps its pace.** Thirty steps a second with eight players and about sixty NPCs, with enough headroom on one processor core to project to 200 players.
 5. **The order loop holds an evening.** A tester plays several orders in a row by choice.
 6. **Player against player is fair.** Because there is no PvP mode, each milestone includes a scheduled session in which two parties contest the same orders.
-7. **A focused group fight leaves time to act.** That this is tested is *Decided*. Each milestone includes a scheduled fight of five against five. It passes when a player focused by the whole enemy party usually lives long enough for a ward or a barrier to be used, and when bringing a support player is a real choice: parties win with one and without one. The starting measure is that a ward thrown in reaction lands before the target dies in more than half of the cases. On paper the margin is thin: at half accuracy an unsupported light frame lasts about 1.1 seconds under the fire of five, and a heavy frame about 1.5. The fight takes ten players, so it runs in the public playtests; between them the team rehearses it against a squad of five NPC soldiers, which use the same weapons and damage rules. If the test fails, the decided time to kill is reopened with the measurements in hand, and not before.
+7. **A focused group fight leaves time to act.** That this is tested is *Decided*. Each milestone includes a scheduled fight of three against three players, and one of five against five in which AI soldiers take the seats no player fills. It passes when a player focused by the whole enemy party usually lives long enough for a ward or a barrier to be used, and when bringing a support player is a real choice: parties win with one and without one. The starting measure is that a ward thrown in reaction lands before the target dies in more than half of the cases. On paper the margin is thin: at half accuracy an unsupported light frame lasts about 1.1 seconds under the fire of five, and a heavy frame about 1.5. The fight of three takes six players, so it runs in the public playtests. The fight of five can be run by one player at any time, because AI soldiers use the same weapons and damage rules; it only counts if they focus one target as a party of players would. If the test fails, the decided time to kill is reopened with the measurements in hand, and not before.
 
 ### What it becomes
 
@@ -257,7 +257,7 @@ In the finished game the arena is the proving ground in secured land. *Decided.*
 |---|---|---|
 | Fairness between players is proven late | A PvE-first build postpones the riskiest test in the project | NPCs and players share one hit test; friendly fire is on from day one; a contested-order session at every milestone |
 | Fights that never finish | A long time to kill plus burst mobility lets a losing player escape | Plating does not regenerate, kinetic finishing fire is instant, and Drain removes the escape |
-| Focus fire outruns support | Five attackers kill a heavy frame in under a second on paper, before a supporter can act | The ward works in the moment; a fight of five against five at every milestone; the time to kill is reopened on measurements, not on paper |
+| Focus fire outruns support | Five attackers kill a heavy frame in under a second on paper, before a supporter can act | The ward works in the moment; a fight of three against three and one of five against five with AI soldiers at every milestone; the time to kill is reopened on measurements, not on paper |
 | NPC behavior costs more than expected | Soldiers that shoot back and use cover are the expensive kind of AI | Soldiers reuse player parts and need five behaviors; misprints are cheap |
 | A long time to kill feels spongy | Shooting without visible effect is dull | Strong feedback at every stage: a flash when a shield breaks, sparks on plating |
 | Third-person peeking | The camera sees what the character cannot | Line of sight belongs to the character |

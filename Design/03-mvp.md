@@ -119,7 +119,7 @@ The fourth test is one person's judgment and nothing more. It is enough to decid
 
 Both questions that stood here are settled.
 
-1. **The team.** *Decided.* The project is built by one person, and the foundation says so. What that does to the first-release cut and to the arena's group fight is proposed in section 7 of the [foundation](00-foundation.md).
+1. **The team.** *Decided.* The project is built by one person, and the foundation says so. What that does to the first-release cut and to the arena's group fight is decided in section 7 of the [foundation](00-foundation.md).
 2. **A time box.** *Decided.* There is none. The MVP ends when the pass criteria of section 8 are met, and not on a date.
 
 These are engineering decisions, recorded as ADRs when they are built and not before: the shape of the renderer, the wire protocol, the development certificate, and the terrain's file format.

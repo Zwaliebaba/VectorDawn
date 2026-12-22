@@ -132,7 +132,7 @@ Friendly fire is always on (*Decided*, in [combat and the arena](02-combat-and-a
 
 **The island remembers who held it.** *Decided.* Each territory keeps a permanent record of its holders, Dawn by Dawn. Ownership resets and the record does not. It gives nothing but the name on it.
 
-**Few contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. The first release has five or six, growing to about ten (section 7). Each has one capture objective, one resource specialty and one production bonus; the last two are reshuffled every Dawn. *Proposed.*
+**Few contestable territories.** With guilds of 5–20 members there must be fewer territories worth holding than guilds that want them. The first release has three, growing to six and later to about ten (section 7). Each has one capture objective, one resource specialty and one production bonus; the last two are reshuffled every Dawn. *Proposed.*
 
 **Guild alignment carries a real trade.** A guild holds territory under a Canon charter, as an Apocrypha cell, or independently. Chartered and cell guilds receive an NPC garrison and pay a tithe. Independents get nothing and owe nothing. *Proposed.*
 
@@ -195,11 +195,11 @@ Players have no vehicles at launch. *Decided.* The aircraft in the concept are w
 
 ## 7. First-release scope and build order
 
-The scope first drafted for this document was cut to roughly half for a team of two to three people, with several systems shipping in a simpler first form. The project is now built by one person (*Decided*), and the table below is still that earlier cut. What it becomes for one person is proposed under the table. The second column is where later Dawns take it. The cut is *Decided*. Both columns are ceilings, not targets, and the mechanics they count stay as proposed in section 5.
+The scope first drafted for this document was cut to roughly half for a team of two to three people, with several systems shipping in a simpler first form. The project is now built by one person, and the world was cut again to match; what changed is listed under the table. The second column is where later Dawns take it. The cut is *Decided*. Both columns are ceilings, not targets, and the mechanics they count stay as proposed in section 5.
 
 | Area | First public release | Grown over later Dawns |
 |---|---|---|
-| World | Tessel at about 9 km² (3 km square), sized for the low end of the population target; the capital and one unlicensed haven; five or six contestable territories | 15–20 km²; a separate Apocrypha haven and black market; about ten territories |
+| World | Tessel at about 4 km² (2 km square); the capital and one unlicensed haven; three contestable territories | About 9 km² and six territories first, then toward 15–20 km² and about ten; a separate Apocrypha haven and black market |
 | Weapons | Four families in three tiers | Six families |
 | Armor | Two frames (light, heavy) in three tiers | Three frames |
 | Modules | About ten | About twenty |
@@ -211,26 +211,25 @@ The scope first drafted for this document was cut to roughly half for a team of 
 | Blueprints | Fixed blueprints; chassis-and-parts assembly | Originals, copies and research |
 | Player vehicles | None | None |
 
-**The cut for one developer.** *Proposed, for the owner to review.* That the first release and the arena's group fight are cut down to match a team of one is *Decided*; the numbers are not. These are the ones that follow most directly from who builds the world and who is there to test it. Until they are accepted, the table above and the documents that quote it stand as written.
+**The cut for one developer.** *Decided.* Sizing the cut for one person changed the rows that follow from who builds the world and who is there to test it. The table above carries the new world; the arena's numbers are in the build order below and in [combat and the arena](02-combat-and-arena.md).
 
-| What | Sized for two to three | Proposed for one |
+| What | Sized for two to three | For one |
 |---|---|---|
 | World at first release | About 9 km² (3 km square) | About 4 km² (2 km square), growing to about 9 km² |
 | Contestable territories at first release | Five or six | Three, growing to six |
-| Population a world must already be fun at | 50–200 concurrent players | 30–100 concurrent players |
 | Arena | Up to sixteen players | Up to eight players |
 | The arena's focused group fight | Five against five, all players | Three against three players, and five against five with AI soldiers in the seats no player fills |
 
-Three things in it need the owner's eye more than the rest.
+**The population target does not move.** *Decided.* A world must still be fun at 50–200 concurrent players. Pillar zero, the market sizes and the guild sizes hang on it, and a thinner target would thin the thing section 4 says a sandbox dies of. What shrinks is what one person has to build, not how many people it is built for. A world of 4 km² is denser at the same population, which suits a full-loot game; whether 200 players crowd three territories is watched from the first Dawn.
 
-- **The population is the costly one.** Pillar zero, the market sizes, the guild sizes and the number of territories all hang on 50–200. Halving it makes every one of those tighter, and section 4 says a thin sandbox has no content. The alternative is to keep 50–200 and cut only what one person has to build.
-- **Three against three is a weaker test than five against five.** The question is whether a player focused by a whole party lives long enough for support to act. Three attackers take about 1.25 seconds to kill a heavy frame on paper, where five take 0.75. So the test of five keeps its place, with AI soldiers making up the numbers, and that only holds if AI soldiers focus fire as players do.
-- **The content rows are not touched.** Weapons, frames, modules, skills, materials, NPC types and goods stay at the earlier cut. Whether they shrink as well is *Open*.
+Three against three is a weaker test than five against five: three attackers take about 1.25 seconds to kill a heavy frame on paper, where five take 0.75. That is why the fight of five keeps its place with AI soldiers making up the numbers, and it only holds if AI soldiers focus fire as players do.
+
+The content rows are not touched: weapons, frames, modules, skills, materials, NPC types and goods stay at the earlier cut. Whether they shrink as well is *Open*.
 
 **Build order.** *Proposed.* Each step is playable on its own, and public playtests start at the first one, because population and feedback are the scarcest resources.
 
 0. **MVP.** *Decided.* One player in a gunfight against AI soldiers on one small chunk of terrain, with the client and the server in one executable talking over MsQuic on localhost. It answers whether a truly aimed gunfight feels good over the real network path, and nothing else. The arena was too large to be a first build. The full specification is [the MVP](03-mvp.md).
-1. **Arena.** *Decided.* A PvE proving ground: up to sixteen players on one small map complete orders against NPC soldiers and misprints for XP and money. Friendly fire is on, so players can fight each other, but no PvP mode is built. Saves are simple files that can be wiped. It proves true aim, the netcode, the feel of power armor and the order loop, and its developer can play it alone, which a PvP arena would not allow. Its tests include a focused fight of five against five, to find out early whether support has time to act. If this is not fun, nothing after it matters.
+1. **Arena.** *Decided.* A PvE proving ground: up to eight players on one small map complete orders against NPC soldiers and misprints for XP and money. Friendly fire is on, so players can fight each other, but no PvP mode is built. Saves are simple files that can be wiped. It proves true aim, the netcode, the feel of power armor and the order loop, and its developer can play it alone, which a PvP arena would not allow. Its tests include a focused fight of three against three players, and one of five against five with AI soldiers in the seats no player fills, to find out early whether support has time to act. If this is not fun, nothing after it matters.
 2. **Loop.** *Decided.* A thin slice of the whole game rather than a thick slice of one system. It adds accounts and real persistence, the three security bands on a first piece of Tessel, the death and loot rules, salvage sites in the wilderness, and a single recipe that turns salvage into equipment. Trade is hand to hand. It passes when a tester can do all of this in one session without accepting an order:
    1. leave the protected settlement;
    2. hunt, and recover materials;
