@@ -14,7 +14,7 @@
 namespace Game
 {
 
-/// Draws a pack of runners (ADR-032). It owns the runner's mesh on the GPU and the colors it is drawn
+/// Draws a pack of runners (ADR-036). It owns the runner's mesh on the GPU and the colors it is drawn
 /// in; how a body moves and how brightly its lights burn is the pack's.
 class RunnerRenderer
 {
