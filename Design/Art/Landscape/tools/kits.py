@@ -1,10 +1,6 @@
-"""The pieces a site is built from, the three kits and the hub, as the art brief (Design/Art/ArtBrief.md) gives them.
+"""Checks the layouts of the sites and the hub in pieces.py, and draws them: plans.png and sizes.png.
 
-    python3 kits.py [output directory]     checks the layouts, draws plans.png and sizes.png
-
-A piece is its solid size: width along X, depth along Z, height, in meters. A placement is the piece, where its
-middle stands from the middle of the pad, and how many quarter turns to the right it is turned. +X is right and +Z is up
-the plan, and a piece that is not turned has its front toward +Z.
+    python3 kits.py [output directory]
 """
 
 import sys
@@ -12,21 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-PIECES = {
-    "LowWall": (6.0, 1.2, 1.3), "HighBlock": (4.0, 4.0, 2.6), "GuardHut": (6.0, 4.0, 3.5), "LightTower": (4.0, 4.0, 22.0),
-    "RelayHouse": (8.0, 8.0, 6.0), "DepotHall": (14.0, 6.0, 4.5), "Fabricator": (8.0, 6.0, 5.0),
-    "PrintHall": (26.0, 16.0, 24.0), "Workshop": (20.0, 8.0, 5.0), "Pylon": (3.0, 3.0, 9.0), "Terminal": (1.2, 0.8, 2.1),
-}
-KITS = {
-    "Relay": ([("RelayHouse", 0, 8, 2), ("LightTower", -11, 10, 0), ("GuardHut", 12, 5, 3), ("LowWall", -8, -1, 0),
-               ("LowWall", 4, -4, 0), ("LowWall", -3, -12, 1), ("HighBlock", -13, -7, 0), ("LowWall", 11, -8, 1)], (0, 1.5)),
-    "Depot": ([("DepotHall", -2, 11, 2), ("LightTower", 11, 9, 0), ("HighBlock", -13, 2, 0), ("HighBlock", -5, -8, 0),
-               ("LowWall", 4, 1, 0), ("LowWall", 11, -5, 1), ("LowWall", -5, 0, 1), ("LowWall", 3, -13, 0)], (0, 5.5)),
-    "Outpost": ([("LightTower", 0, 0, 0), ("GuardHut", -10, 10, 2), ("GuardHut", 10, -10, 0), ("LowWall", 8, 9, 0),
-                 ("LowWall", -8, -9, 0), ("LowWall", 0, 14, 0), ("LowWall", -15, 0, 1), ("LowWall", 15, 1, 1),
-                 ("HighBlock", 0, -14, 0)], (-5, 3)),
-}
-HUB = [("PrintHall", 0, -21, 0), ("Workshop", 26, 2, 3), ("Pylon", -9, 27, 0), ("Pylon", 9, 27, 0), ("Terminal", -10, -5, 1)]
+from pieces import HUB, KITS, PIECES
+
 PAD_RADIUS = 20.0  # every solid of a kit stays inside this
 HUB_RADIUS = 34.0
 WAY_METERS = 2.5  # two people pass each other, and a soldier finds a way

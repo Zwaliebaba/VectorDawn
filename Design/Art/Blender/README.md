@@ -1,0 +1,35 @@
+# Blender add-on
+
+[vectordawn.py](vectordawn.py) sets up, checks and exports the pieces of the [art brief](../ArtBrief.md) and the landscape. It needs Blender 4.1 or newer and was tested with 5.3.1, without a window.
+
+## Install
+
+In Blender, choose Edit > Preferences > Add-ons, open the menu at the top right, choose Install from Disk and pick `vectordawn.py`. The panel is in the 3D view: press N and choose the tab Vector:Dawn. After an update of the file, install it again. The sizes are read from the repository each time and need no reinstall.
+
+## A piece
+
+1. Save a new file in its folder, such as `Design/Art/Site/LowWall.blend`. The add-on finds the repository from there.
+2. Choose the piece and press **Set up piece**. You get the materials, a wire block for the solid size, an arrow that shows the front, and a soldier for scale. These sit in the collection `Guide`, which is never exported. Pressing it again renews the guides and leaves your model alone.
+3. Model inside the wire. Use as many objects and modifiers as you like. Hide an object to leave it out.
+4. Press **Check and export piece**. It writes `LowWall.cmo` beside the file and lists in the panel what differs from the brief. The list does not stop the export, so a rough shape can be tried early.
+
+The checks are the solid size, the height, the half meter below ground, the number of triangles, and the names of the materials. The export stops for a face without a material, or more than 65,535 vertices.
+
+**To change a size,** edit it in [pieces.py](../Landscape/tools/pieces.py) and press Set up piece again. The site plans and the size sheet use the same numbers: run `kits.py` in that folder to draw them again, which also checks that a site still fits its pad.
+
+## The landscape
+
+Open [Landscape.blend](../Landscape/Landscape.blend). It holds the sketched ground, the markers and rings for the flat areas. Sculpting is locked to up and down.
+
+- **Check and export ground** writes `Landscape.ground` and `Landscape.places` beside it. It says which pad is not flat, cannot be reached on foot, or stands too close to another. It takes about a second.
+- **Straighten ground** puts vertices that moved sideways back. The export refuses a ground that needs it.
+- If the file does not open because your Blender is older, delete it and make it again: `blender -b --factory-startup --python make_landscape.py`. The script never replaces a file that is there.
+
+`Landscape.ground` is little-endian: the letters `VDGR`, the version (1), the number of samples along X and Z as 32-bit integers, then as floats the spacing, the first X, the first Z, the height of step 0 and the height of one step, all in meters. The heights follow as 16-bit steps, in rows along X from south to north. A line of `Landscape.places` is a name, X, Z, and the quarter turns of its front: 0 looks north and 1 east. **The game does not read either file yet,** so the format can still change.
+
+## Without a window
+
+```
+blender -b LowWall.blend --python vectordawn.py -- export
+blender -b Landscape.blend --python vectordawn.py -- ground
+```
