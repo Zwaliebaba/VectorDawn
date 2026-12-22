@@ -151,16 +151,19 @@ jobs:
 
       # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
       #
-      # UseMultiToolTask compiles the files of one project side by side. /m alone only runs projects
-      # side by side, and the last two of this tree wait in line, the tests of the game for the game.
-      # EnforceProcessCountAcrossBuilds holds all projects together to one compiler per core.
+      # /MP compiles the files of one project side by side. /m alone only runs projects side by side,
+      # and the last two of this tree wait in line, the tests of the game for the game. It comes in
+      # through CL, which cl.exe reads before its own command line. MSBuild's own way to do this,
+      # UseMultiToolTask, starts fxc for shaders that need dxc (ADR-044).
       - name: Build
         if: steps.solution.outputs.path != ''
         shell: pwsh
+        env:
+          CL: /MP
         run: |
           msbuild "${{ steps.solution.outputs.path }}" `
             /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
-            /m /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true `
+            /m `
             /nologo /v:minimal /warnaserror `
             /flp:LogFile=build.log`;Verbosity=normal
 

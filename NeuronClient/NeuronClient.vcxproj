@@ -57,11 +57,13 @@
       <AdditionalIncludeDirectories>$(SolutionDir)NeuronCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <FXCompile>
-      <ShaderModel>5.1</ShaderModel>
+      <ShaderModel>6.7</ShaderModel>
       <EntryPointName>main</EntryPointName>
       <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
       <VariableName>g_%(Filename)</VariableName>
       <ObjectFileOutput />
+      <EnableDebuggingInformation>true</EnableDebuggingInformation>
+      <AdditionalOptions>/Fd "$(ProjectDir)CompiledShader\%(Filename).pdb" %(AdditionalOptions)</AdditionalOptions>
     </FXCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
