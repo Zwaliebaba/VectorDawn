@@ -25,3 +25,5 @@ ADR-012 compiled the shaders to shader model 5.1. That is the last model `fxc` k
 ## How it was checked
 
 All eight shaders compile without warnings to the 6.7 profiles under `dxc` 1.8.2505 on Linux, and under the Windows SDK's `dxc` in CI. CI has no graphics card, so it shows that they compile and not that they draw.
+
+The owner's PC was asked on 2026-12-22 through the same Direct3D call, without the Agility SDK: its Adreno X1-85 (driver 31.0.137.0, Windows build 26300) has feature level 12.0 and reports 6.7 as its highest model, also when asked for 6.8 and 6.9. So **6.7 is the ceiling on that PC as well as the floor of the game**.
