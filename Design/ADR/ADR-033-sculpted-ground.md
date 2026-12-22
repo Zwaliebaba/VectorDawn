@@ -18,6 +18,7 @@ Buildings are placed as [ADR-030](ADR-030-buildings.md) has them.
 - **`Game::MakeLandscapeArena` stands things on the markers.** `Hub` gets the hub of `pieces.py` (paving, print hall, workshop, two pylons, the terminal). Each `Pad` gets a kit, turned as the marker is: relay, depot and outpost take turns in the order of the file, which is what the export shows in Blender as "Mixed". Each `Fabricator` gets a fabricator. A piece stands at the height the ground has at its marker; the export has checked that the ground is level there.
 - **The player starts in the middle of the hub.** `Game::Arena::Start` says where, and the server spawns the player there. An arena that says nothing starts in the middle of its field, as before.
 - **The executable looks for `Assets/Landscape` beside itself** and loads it when the ground is there, and makes the MVP's arena when it is not or is refused. The server and the client are each handed a copy of the one arena that was loaded.
+- **F9 reads the ground again and starts the session over**, for sculpting: export from Blender, press, walk. **F8 starts over on the other ground**, the sculpted land or the MVP's computed arena, which a test that compares two fights is run on. A session is everything from the window to the run report, so the key ends one and begins the next: the window closes and opens, the server starts anew, and the report of the session that ended is written first.
 - **The fog is thinner on the sculpted land**: about 45% at 500 meters, where the MVP's setting gives 71%, so that the towers show from the hub as the outing asks.
 - **The hub's pieces join `Game::SitePieceKind`**, with the blocks of `pieces.py`, and their models are deployed in `Assets/Sites`.
 
@@ -29,7 +30,6 @@ Buildings are placed as [ADR-030](ADR-030-buildings.md) has them.
 ## What it leaves open
 
 - **The checksum on joining.** The outing's design has the server send the ground's checksum and refuse a client with other ground. While both are in one process and are handed the same arena, they cannot differ. It comes with the first server that is its own executable, and the protocol is not changed for it now.
-- **The reload key.** The design wants one key to load the ground again and restart the session, for sculpting. Until then a new export is seen at the next start.
 - **Slopes.** A character still runs up any slope (the design asks for a limit near 40 degrees), so the ridges of this land stop nobody.
 - **Finding a way.** Soldiers go around what hides their target and know nothing of ridges or of the way between two sites.
 - **Which sites stand.** The design picks five of the eight pads from a seed. Every pad has a site here, and nothing guards any of them: the fight is still the MVP's waves, arriving around the player wherever that is.
