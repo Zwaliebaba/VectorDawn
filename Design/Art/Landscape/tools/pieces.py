@@ -7,25 +7,29 @@ It needs nothing but Python, because Blender loads it too. Lengths are meters: w
 """
 
 PIECES = {
-    "LowWall": (6.0, 1.2, 1.3), "HighBlock": (4.0, 4.0, 2.6), "GuardHut": (6.0, 4.0, 3.5), "LightTower": (4.0, 4.0, 22.0),
+    "LowWall": (6.0, 1.2, 1.2), "HighBlock": (4.0, 4.0, 2.6), "GuardHut": (6.0, 4.0, 4.0), "LightTower": (4.0, 4.0, 22.0),
     "RelayHouse": (8.0, 8.0, 6.0), "DepotHall": (14.0, 6.0, 4.5), "Fabricator": (8.0, 6.0, 5.0),
     "PrintHall": (26.0, 16.0, 24.0), "Workshop": (20.0, 8.0, 5.0), "Pylon": (3.0, 3.0, 9.0), "Terminal": (1.2, 0.8, 2.1),
 }
 
 # What stops people and shots, where that is not one block of the piece's size: width, depth, from, to, middle X, middle Y.
-# A part that starts above the ground may lean, and its size is the one halfway up.
+# A part that starts above the ground may lean, and its size is the one halfway up. The style guide keeps the bottom 2.5 m upright.
 SOLIDS = {
-    "LightTower": [(4.0, 4.0, 0.0, 3.0, 0, 0), (2.4, 2.4, 3.0, 17.0, 0, 0), (4.6, 4.6, 17.0, 20.4, 0, 0)],
-    "RelayHouse": [(8.0, 8.0, 0.0, 3.0, 0, 0), (7.4, 7.4, 3.0, 6.0, 0, 0)],
-    "Fabricator": [(8.0, 6.0, 0.0, 4.4, 0, 0), (2.0, 6.0, 4.4, 5.0, 3.0, 0)],
+    "GuardHut": [(6.0, 4.0, 0.0, 2.5, 0, 0), (5.7, 3.7, 2.5, 4.0, 0, 0)],
+    "LightTower": [(4.0, 4.0, 0.0, 2.5, 0, 0), (2.4, 2.4, 2.5, 17.0, 0, 0), (4.6, 4.6, 17.0, 20.4, 0, 0)],
+    "RelayHouse": [(8.0, 8.0, 0.0, 2.5, 0, 0), (7.4, 7.4, 2.5, 6.0, 0, 0)],
+    "DepotHall": [(14.0, 6.0, 0.0, 2.5, 0, 0), (13.6, 5.6, 2.5, 4.5, 0, 0)],
+    "Fabricator": [(8.0, 6.0, 0.0, 2.5, 0, 0), (7.6, 5.6, 2.5, 4.4, 0, 0), (2.0, 5.1, 4.4, 5.0, 2.5, 0)],
     "PrintHall": [(26.0, 16.0, 0.0, 4.0, 0, 0), (16.0, 12.0, 4.0, 17.0, 0, 0), (8.0, 8.0, 17.0, 21.0, 0, 0)],
-    "Pylon": [(3.0, 3.0, 0.0, 3.0, 0, 0), (2.4, 2.4, 3.0, 9.0, 0, 0)],
+    "Workshop": [(20.0, 8.0, 0.0, 2.5, 0, 0), (19.5, 7.5, 2.5, 5.0, 0, 0)],
+    "Pylon": [(3.0, 3.0, 0.0, 2.5, 0, 0), (2.05, 2.05, 2.5, 9.0, 0, 0)],
 }
 
 # Pieces that stop nothing: the space they have to stay inside, as lowest and highest corner in Blender's axes.
 SPACES = {
     "Case": ((-0.3, -0.125, 0.0), (0.3, 0.125, 0.45)),
-    "Lamp": ((-0.35, -0.175, -0.5), (0.35, 0.175, 0.3)),
+    "Lamp": ((-0.35, -0.175, -0.5), (0.35, 0.175, 0.5)),
+    "Emblem": ((-0.4, -0.05, 0.0), (0.4, 0.0, 1.1)),
     "Plaza": ((-34.0, -34.0, -0.1), (34.0, 34.0, 0.03)),
     "MarksmanRifle": ((-0.12, -0.9, -0.25), (0.12, 0.35, 0.3)),
     "Backdrop": ((-1500.0, -1500.0, -60.0), (1500.0, 1500.0, 220.0)),
@@ -35,17 +39,22 @@ SPACES = {
 HIGHEST = {"RelayHouse": 13.0, "Fabricator": 7.4, "Workshop": 9.0, "LightTower": 22.0, "PrintHall": 24.0}
 
 TRIANGLES = {
-    "LowWall": 300, "HighBlock": 400, "GuardHut": 900, "LightTower": 1500, "RelayHouse": 2500, "DepotHall": 1800, "Fabricator": 2500,
-    "PrintHall": 5000, "Workshop": 2500, "Pylon": 500, "Terminal": 1500, "Case": 400, "Lamp": 100, "Plaza": 1500, "MarksmanRifle": 3000,
-    "Backdrop": 3000,
+    "LowWall": 300, "HighBlock": 400, "GuardHut": 2000, "LightTower": 1500, "RelayHouse": 4000, "DepotHall": 4000, "Fabricator": 4000,
+    "PrintHall": 10000, "Workshop": 4000, "Pylon": 500, "Terminal": 400, "Case": 400, "Lamp": 100, "Plaza": 1500, "MarksmanRifle": 3000,
+    "Emblem": 200, "Backdrop": 3000,
 }
 
-# Base color, emission or None, specular, and how tight the highlight is. Colors are sRGB.
+# How many materials a piece may use, from the style guide: each one is a draw of its own.
+MOST_MATERIALS = {
+    "LowWall": 3, "HighBlock": 3, "GuardHut": 4, "LightTower": 3, "RelayHouse": 4, "DepotHall": 4, "Fabricator": 4, "PrintHall": 5,
+    "Workshop": 4, "Pylon": 3, "Terminal": 3, "Case": 3, "Lamp": 3, "Plaza": 3, "MarksmanRifle": 4, "Emblem": 1, "Backdrop": 1,
+}
+
+# Base color, emission or None, specular, and how tight the highlight is. Colors are sRGB and are the style guide's palette.
 MATERIALS = {
-    "Slab": ("#2E3A4B", None, 0.16, 24.0), "SlabLight": ("#56677D", None, 0.22, 30.0), "SlabDeep": ("#161C26", None, 0.05, 10.0),
-    "Metal": ("#161C27", None, 0.45, 56.0), "Pavement": ("#3A4656", None, 0.30, 40.0), "Glow": ("#6ED914", "#8CFF1F", 0.0, 1.0),
-    "Lamp": ("#FFC864", "#FFC864", 0.0, 1.0), "Warm": ("#FFD878", "#FFD878", 0.0, 1.0), "Screen": ("#0B1410", "#1E3A12", 0.3, 60.0),
-    "Rock": ("#6E7C8E", None, 0.05, 10.0), "Gunmetal": ("#161C27", None, 0.5, 56.0), "Polymer": ("#05070A", None, 0.1, 20.0),
+    "Slab": ("#4A5560", None, 0.16, 24.0), "SlabLight": ("#758187", None, 0.22, 30.0), "SlabDeep": ("#2B343E", None, 0.05, 10.0),
+    "Pavement": ("#56606C", None, 0.30, 40.0), "Glow": ("#6ED914", "#8CFF1F", 0.0, 1.0), "Lamp": ("#F0B040", "#F0B040", 0.0, 1.0),
+    "Screen": ("#2B343E", "#483513", 0.3, 60.0), "Rock": ("#8F8C88", None, 0.05, 10.0), "Gunmetal": ("#161C27", None, 0.5, 56.0), "Polymer": ("#05070A", None, 0.1, 20.0),
     "Lens": ("#AD4706", "#2B0D01", 0.9, 96.0),
 }
 
