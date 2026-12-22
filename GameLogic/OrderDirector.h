@@ -1,0 +1,142 @@
+#pragma once
+
+#include "Arena.h"
+#include "Order.h"
+#include "OrderDesk.h"
+#include "Random.h"
+#include "RunnerAi.h"
+#include "Simulation.h"
+#include "SoldierAi.h"
+#include "Tuning.h"
+#include "WayField.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace Game
+{
+
+/// How orders are run. Every number is a starting value, to be tuned in play.
+struct OrderTuning
+{
+  // A group of the garrison stands still until the player is this close to one of it, or one of it is hit.
+  float wakeMeters = 30.0f;
+  // The groups stand this far from the middle of the pad, spread around it, and their members this far apart.
+  float ringMeters = 14.0f;
+  float spacingMeters = 2.5f;
+  // How long the player stays down before reappearing at the hub.
+  std::uint32_t playerRespawnTicks = 3 * TICKS_PER_SECOND;
+  // An order that is not brought home in fifteen minutes has failed. It ends an order that was walked
+  // away from, and is not meant to press anyone (Design/04-first-outing.md, section 4).
+  std::uint32_t limitTicks = 15 * 60 * TICKS_PER_SECOND;
+  SoldierAiTuning soldier;
+  RunnerAiTuning runner;
+  std::uint64_t seed = 0x4F5244455253ULL;
+};
+
+/// Who stands at the site of an order.
+struct GarrisonDesc
+{
+  std::uint32_t riflemen = 0;
+  std::uint32_t runners = 0;
+};
+
+/// The garrison an order's strength buys: a runner costs 1 and a rifleman 2, from budgets of 4, 6, 9,
+/// 12 and 16 (Design/04-first-outing.md, section 4). There is no marksman yet, so the strengths that
+/// would have one spend its share on a rifleman and a runner.
+[[nodiscard]] GarrisonDesc GarrisonOf(std::uint8_t _strength) noexcept;
+
+/// Runs the orders around the simulation, where `WaveDirector` runs the waves (ADR-037): keeps the
+/// board, stands a garrison at the site of the order that is taken, wakes it when the player comes,
+/// thinks for those of it that are awake, and decides when the order is done, brought home or failed.
+/// Like the waves it reaches the simulation only through `Spawn`, `Place`, `Restore` and `Command`.
+///
+/// The garrison is the least that gives an order something to do. It does not guard, return to its
+/// site or use cover: once awake it fights as a wave does.
+class OrderDirector
+{
+public:
+  /// `_arena` must have a hub and at least one site.
+  OrderDirector(SoldierId _player, const Arena& _arena, const OrderTuning& _tuning = {});
+
+  /// Decide for one tick. Call it before each `Simulation::Step`.
+  void Step(Simulation& _simulation);
+
+  /// The player asks for the offer at `_offer`, which it saw as `_seen`. It is given when no order is
+  /// out, the player is alive and within reach of the terminal, and that offer still stands.
+  [[nodiscard]] bool Take(std::size_t _offer, const OrderOffer& _seen, Simulation& _simulation);
+
+  void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept;
+  void SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept;
+
+  /// What a client is told.
+  [[nodiscard]] const OrderBoard& Board() const noexcept
+  {
+    return m_board;
+  }
+  /// Counts up whenever `Board` changes, so that it is sent when it has and not otherwise.
+  [[nodiscard]] std::uint32_t Revision() const noexcept
+  {
+    return m_revision;
+  }
+  /// How many of the garrison still stand.
+  [[nodiscard]] std::uint32_t Standing() const noexcept
+  {
+    return m_standing;
+  }
+  [[nodiscard]] std::uint32_t PlayerDeaths() const noexcept
+  {
+    return m_playerDeaths;
+  }
+  /// The garrison of the order that is out: its riflemen, then its runners.
+  [[nodiscard]] std::vector<SoldierId> Garrison() const;
+  /// Whether a body of the garrison has been woken.
+  [[nodiscard]] bool IsAwake(SoldierId _id) const noexcept;
+
+private:
+  struct Guard
+  {
+    SoldierId id = 0;
+    std::size_t group = 0;
+    float postXMeters = 0.0f; // where it stands until it is woken
+    float postZMeters = 0.0f;
+    float pointsLastTick = 0.0f; // its shield and plating together, to tell that it was hit
+  };
+
+  void StepPlayer(Simulation& _simulation);
+  void StandGarrison(Simulation& _simulation);
+  void WakeGroups(const Simulation& _simulation, const Soldier* _player);
+  void LeadWays(const Simulation& _simulation, const Soldier& _player);
+  void End(OrderEnding _ending, Simulation& _simulation);
+  void ShowOffers() noexcept;
+
+  OrderTuning m_tuning;
+  Random m_random;
+  OrderDesk m_desk;
+  SoldierId m_player;
+  std::vector<Arena::SiteDesc> m_sites;
+  Arena::HubDesc m_hub;
+  Arena::StartDesc m_start;
+  OrderBoard m_board;
+  std::uint32_t m_revision = 1;
+
+  // Every body ever stood up, kept to be stood up again. The first `m_riflemenOut` and `m_runnersOut`
+  // are the garrison of the order that is out.
+  std::vector<Guard> m_riflemen;
+  std::vector<SoldierAi> m_minds; // one for each of `m_riflemen`
+  std::vector<Guard> m_runners;
+  std::vector<RunnerAi> m_runnerMinds; // one for each of `m_runners`
+  std::size_t m_riflemenOut = 0;
+  std::size_t m_runnersOut = 0;
+  std::vector<bool> m_groupAwake;
+  std::optional<WayField> m_ways; // the ways on foot to the player, made when the first rifleman wakes
+  std::uint32_t m_ticksUntilWays = 0;
+  std::uint32_t m_standing = 0;
+  std::uint32_t m_orderTicks = 0;
+  std::uint32_t m_playerDownTicks = 0;
+  std::uint32_t m_playerDeaths = 0;
+};
+
+} // namespace Game

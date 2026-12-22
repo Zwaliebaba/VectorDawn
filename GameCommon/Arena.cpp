@@ -228,7 +228,9 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   constexpr SiteKitKind KITS[] = {SiteKitKind::Relay, SiteKitKind::Depot, SiteKitKind::Outpost};
 
   std::vector<SitePlacement> pieces;
+  std::vector<Arena::SiteDesc> sites;
   std::optional<Arena::StartDesc> start;
+  std::optional<Arena::HubDesc> hub;
   std::size_t pads = 0;
   for (const GroundPlace& place : _places)
   {
@@ -239,10 +241,19 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
     {
       placed = PlaceHub(place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
       start = Arena::StartDesc{.xMeters = place.xMeters, .zMeters = place.zMeters};
+      // Orders are taken at the hub's terminal. A hub without one has no orders.
+      const auto terminal = std::ranges::find(placed, SitePieceKind::Terminal, &SitePlacement::kind);
+      if (terminal != placed.end())
+      {
+        hub = Arena::HubDesc{
+          .xMeters = place.xMeters, .zMeters = place.zMeters, .terminalXMeters = terminal->xMeters, .terminalZMeters = terminal->zMeters};
+      }
     }
     else if (place.kind == "Pad")
     {
-      placed = PlaceKit(KITS[pads++ % std::size(KITS)], place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      const SiteKitKind kit = KITS[pads++ % std::size(KITS)];
+      placed = PlaceKit(kit, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      sites.push_back({.kit = kit, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters});
     }
     else if (place.kind == "Fabricator")
     {
@@ -260,6 +271,11 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   {
     arena.SetStart(*start);
   }
+  if (hub.has_value())
+  {
+    arena.SetHub(*hub);
+  }
+  arena.SetSites(std::move(sites));
   return arena;
 }
 

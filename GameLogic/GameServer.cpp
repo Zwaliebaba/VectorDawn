@@ -23,19 +23,25 @@ void GameServer::Step()
     return;
   }
   TakeMessages();
-  if (!m_waves.has_value())
+  if (m_player == 0)
   {
     return;
   }
 
-  WaveDirector& waves = *m_waves;
-
   m_simulation.Command(m_player, NextCommand());
-  waves.Step(m_simulation);
+  if (m_orders.has_value())
+  {
+    m_orders->Step(m_simulation);
+  }
+  else if (m_waves.has_value())
+  {
+    m_waves->Step(m_simulation);
+  }
   m_simulation.Step();
 
   SendSnapshot();
   SendEvents();
+  SendBoard();
 }
 
 void GameServer::TakeMessages()
@@ -65,18 +71,40 @@ void GameServer::TakeMessages()
         TakeInput(input);
       }
     }
+    else if (kind == MessageKind::TakeOrder)
+    {
+      TakeOrderMessage order;
+      // Whether the order is given shows on the board that is sent back, or does not.
+      if (Decode(message.bytes, order) && m_orders.has_value())
+      {
+        (void)m_orders->Take(order.offer, order.seen, m_simulation);
+      }
+    }
   }
 }
 
 void GameServer::TakeHello(const HelloMessage& _hello)
 {
-  if (m_waves.has_value() || _hello.version != PROTOCOL_VERSION)
+  if (m_player != 0 || _hello.version != PROTOCOL_VERSION)
   {
     return;
   }
-  const Arena::StartDesc& start = m_simulation.World().Start();
+  const Arena& world = m_simulation.World();
+  const Arena::StartDesc& start = world.Start();
   m_player = m_simulation.Spawn(start.xMeters, start.zMeters, 0.0f);
-  m_waves.emplace(m_player, m_waveTuning);
+  // Where there is a hub to take orders at and sites to send the player to, the fight is about orders,
+  // and nobody comes for a player who has taken none. Anywhere else the waves come.
+  if (world.Hub().has_value() && !world.Sites().empty())
+  {
+    OrderTuning orders;
+    orders.soldier = m_waveTuning.soldier;
+    orders.runner = m_waveTuning.runner;
+    m_orders.emplace(m_player, world, orders);
+  }
+  else
+  {
+    m_waves.emplace(m_player, m_waveTuning);
+  }
 
   Encode(WelcomeMessage{.soldier = m_player, .serverTick = m_simulation.Tick()}, m_bytes);
   m_client->Send(Neuron::Delivery::Reliable, m_bytes);
@@ -84,7 +112,7 @@ void GameServer::TakeHello(const HelloMessage& _hello)
 
 void GameServer::TakeInput(const InputMessage& _input)
 {
-  if (!m_waves.has_value())
+  if (m_player == 0)
   {
     return;
   }
@@ -150,6 +178,12 @@ void GameServer::SendSnapshot()
     snapshot.standing = static_cast<std::uint8_t>(std::min(waves.Standing(), 0xFFU));
     snapshot.playerDeaths = static_cast<std::uint16_t>(std::min(waves.PlayerDeaths(), 0xFFFFU));
   }
+  else if (m_orders.has_value())
+  {
+    // There are no waves to count. Those still standing are the garrison of the order that is out.
+    snapshot.standing = static_cast<std::uint8_t>(std::min(m_orders->Standing(), 0xFFU));
+    snapshot.playerDeaths = static_cast<std::uint16_t>(std::min(m_orders->PlayerDeaths(), 0xFFFFU));
+  }
   for (const Soldier& soldier : m_simulation.Soldiers())
   {
     if (soldier.id == m_player)
@@ -187,6 +221,18 @@ void GameServer::SendEvents()
     Encode(message, m_bytes);
     m_client->Send(Neuron::Delivery::Reliable, m_bytes);
   }
+}
+
+void GameServer::SendBoard()
+{
+  // The board goes out when it has changed, and once to a client that has just come.
+  if (!m_orders.has_value() || m_orders->Revision() == m_boardRevisionSent)
+  {
+    return;
+  }
+  m_boardRevisionSent = m_orders->Revision();
+  Encode(BoardMessage{.board = m_orders->Board()}, m_bytes);
+  m_client->Send(Neuron::Delivery::Reliable, m_bytes);
 }
 
 } // namespace Game

@@ -100,7 +100,7 @@ void ServerHost::Run(const std::stop_token& _stop)
     m_server.Step();
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
     // Only a fight is worth timing: before the client is in, a step does nothing.
-    if (m_server.Waves() != nullptr)
+    if (m_server.Player() != 0)
     {
       const std::scoped_lock lock(m_paceMutex);
       m_pace.stepTime.Add(now - started);
