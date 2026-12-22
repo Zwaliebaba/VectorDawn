@@ -1,0 +1,229 @@
+#include "pch.h"
+
+#include "Arena.h"
+#include "GroundFile.h"
+#include "SiteKit.h"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <system_error>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameCommonTests
+{
+
+namespace
+{
+
+template <typename T> void Put(std::vector<std::byte>& _bytes, T _value)
+{
+  const std::size_t at = _bytes.size();
+  _bytes.resize(at + sizeof(T));
+  std::memcpy(_bytes.data() + at, &_value, sizeof(T));
+}
+
+// A ground file of three samples by two, two meters apart, whose steps count up from zero.
+[[nodiscard]] std::vector<std::byte> SmallGround()
+{
+  std::vector<std::byte> bytes;
+  for (const char letter : {'V', 'D', 'G', 'R'})
+  {
+    Put(bytes, letter);
+  }
+  Put(bytes, std::uint32_t{1});
+  Put(bytes, std::uint32_t{3});
+  Put(bytes, std::uint32_t{2});
+  Put(bytes, 2.0f);   // spacing
+  Put(bytes, -10.0f); // first X
+  Put(bytes, 40.0f);  // first Z
+  Put(bytes, -5.0f);  // the height of step 0
+  Put(bytes, 0.5f);   // the height of one step
+  for (std::uint16_t steps = 0; steps < 6; ++steps)
+  {
+    Put(bytes, steps);
+  }
+  return bytes;
+}
+
+// The deployed landscape, found from the working directory as the game finds it from its own.
+[[nodiscard]] std::filesystem::path LandscapeDirectory()
+{
+  std::error_code ignored;
+  std::filesystem::path at = std::filesystem::absolute(std::filesystem::current_path(), ignored);
+  while (!at.empty())
+  {
+    const std::filesystem::path found = Game::FindLandscapeDirectory(at / "VectorDawn");
+    if (!found.empty())
+    {
+      return found;
+    }
+    const std::filesystem::path above = at.parent_path();
+    if (above == at)
+    {
+      break;
+    }
+    at = above;
+  }
+  return {};
+}
+
+} // namespace
+
+TEST_CLASS(GroundFileTests)
+{
+public:
+  TEST_METHOD(AGroundIsReadAsItWasWritten)
+  {
+    std::optional<Game::Heightfield> ground;
+    Assert::IsTrue(Game::ParseGround(SmallGround(), ground) == Game::GroundFault::None);
+    if (!ground.has_value())
+    {
+      Assert::Fail(L"No ground came back.");
+      return;
+    }
+    Assert::IsTrue(ground->Description().cellsX == 2 && ground->Description().cellsZ == 1);
+    Assert::AreEqual(-10.0f, ground->MinXMeters(), 1.0e-6f);
+    Assert::AreEqual(-6.0f, ground->MaxXMeters(), 1.0e-6f);
+    Assert::AreEqual(42.0f, ground->MaxZMeters(), 1.0e-6f);
+    // Rows run along +X, and the second row is the one further north.
+    Assert::AreEqual(-5.0f, ground->SampleMeters(0, 0), 1.0e-6f);
+    Assert::AreEqual(-4.0f, ground->SampleMeters(2, 0), 1.0e-6f);
+    Assert::AreEqual(-3.5f, ground->SampleMeters(0, 1), 1.0e-6f);
+    Assert::AreEqual(-2.5f, ground->SampleMeters(2, 1), 1.0e-6f);
+  }
+
+  TEST_METHOD(AGroundThatIsNotWhatItSaysIsRefused)
+  {
+    std::optional<Game::Heightfield> ground;
+    const std::vector<std::byte> good = SmallGround();
+
+    std::vector<std::byte> bytes = good;
+    bytes[0] = std::byte{'X'};
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::NotAGround);
+
+    bytes = good;
+    bytes[4] = std::byte{2}; // a version from the future
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::NotAGround);
+
+    Assert::IsTrue(Game::ParseGround(std::span(good).first(20), ground) == Game::GroundFault::NotAGround);
+
+    bytes = good;
+    bytes.pop_back();
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::WrongLength);
+    bytes = good;
+    bytes.push_back(std::byte{0});
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::WrongLength);
+
+    bytes = good;
+    bytes[8] = std::byte{1}; // one sample along X is no cell
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::BadSize);
+    bytes = good;
+    bytes[11] = std::byte{0x7F}; // two thousand million samples
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::BadSize);
+
+    bytes = good;
+    const float nothing = 0.0f;
+    std::memcpy(bytes.data() + 16, &nothing, sizeof(nothing)); // no spacing
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::BadSize);
+
+    bytes = good;
+    const float notANumber = std::nanf("");
+    std::memcpy(bytes.data() + 32, &notANumber, sizeof(notANumber));
+    Assert::IsTrue(Game::ParseGround(bytes, ground) == Game::GroundFault::BadHeights);
+    Assert::IsFalse(ground.has_value());
+  }
+
+  TEST_METHOD(PlacesAreReadLineByLine)
+  {
+    // As the export writes them, with the line ends of either system, and with lines that are not places.
+    const std::vector<Game::GroundPlace> places = Game::ParsePlaces(
+      "Hub 0.00 -185.00 0\r\nPad.003 -60.00 -45.00 1\n\nFabricator.001 -120.00 -27.00 6\nnot a place\nPad.004 85 x 0\nPad.9 1 2 3");
+    Assert::IsTrue(places.size() == 4);
+    Assert::IsTrue(places[0].kind == "Hub");
+    Assert::AreEqual(-185.0f, places[0].zMeters, 1.0e-6f);
+    Assert::IsTrue(places[1].kind == "Pad" && places[1].quarterTurns == 1);
+    Assert::AreEqual(-60.0f, places[1].xMeters, 1.0e-6f);
+    Assert::IsTrue(places[2].kind == "Fabricator" && places[2].quarterTurns == 2);
+    Assert::IsTrue(places[3].kind == "Pad" && places[3].quarterTurns == 3);
+  }
+
+  TEST_METHOD(ALandscapeHasItsHubASiteOnEveryPadAndItsFabricators)
+  {
+    const Game::Heightfield level = Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 3.0f);
+    const std::vector<Game::GroundPlace> places =
+      Game::ParsePlaces("Hub 40 40 0\nPad.001 150 40 0\nPad.002 40 150 1\nFabricator.001 150 150 2\n");
+    const Game::Arena arena = Game::MakeLandscapeArena(level, places);
+
+    std::size_t printHalls = 0;
+    std::size_t towers = 0;
+    std::size_t fabricators = 0;
+    for (const Game::SitePlacement& piece : arena.Pieces())
+    {
+      printHalls += piece.kind == Game::SitePieceKind::PrintHall ? 1 : 0;
+      towers += piece.kind == Game::SitePieceKind::LightTower ? 1 : 0;
+      fabricators += piece.kind == Game::SitePieceKind::Fabricator ? 1 : 0;
+      Assert::IsTrue(piece.baseMeters >= 3.0f);
+    }
+    Assert::IsTrue(printHalls == 1 && towers == 2 && fabricators == 1);
+    Assert::IsTrue(arena.LooseCover().empty());
+    // The player starts in the middle of the hub, where nothing stands.
+    Assert::AreEqual(40.0f, arena.Start().xMeters, 1.0e-6f);
+    Assert::AreEqual(40.0f, arena.Start().zMeters, 1.0e-6f);
+    const DirectX::XMVECTOR start = DirectX::XMVectorSet(40.0f, 3.0f, 40.0f, 0.0f);
+    Assert::IsTrue(DirectX::XMVector3Equal(start, arena.KeepClear(start)));
+  }
+
+  TEST_METHOD(AKitTurnsAboutTheMiddleOfItsPad)
+  {
+    // The relay house stands eight meters north of the middle. A quarter turn to the right puts it east.
+    const std::vector<Game::SitePlacement> turned = Game::PlaceKit(Game::SiteKitKind::Relay, 100.0f, 0.0f, 100.0f, 1);
+    Assert::IsTrue(turned.front().kind == Game::SitePieceKind::RelayHouse);
+    Assert::AreEqual(108.0f, turned.front().xMeters, 1.0e-5f);
+    Assert::AreEqual(100.0f, turned.front().zMeters, 1.0e-5f);
+    Assert::IsTrue(turned.front().quarterTurns == 3);
+  }
+
+  TEST_METHOD(TheDeployedLandscapeLoadsAndEverySiteStandsOnLevelGround)
+  {
+    const std::filesystem::path directory = LandscapeDirectory();
+    Assert::IsFalse(directory.empty(), L"Assets/Landscape was not found above the working directory.");
+    const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(directory);
+    if (!arena.has_value())
+    {
+      Assert::Fail(L"The deployed landscape was refused.");
+      return;
+    }
+    Assert::AreEqual(512.0f, arena->Ground().MaxXMeters() - arena->Ground().MinXMeters(), 1.0e-3f);
+    Assert::IsFalse(arena->Pieces().empty());
+
+    // Under every corner of every block that stands on the ground, the ground is within the half meter
+    // that a piece reaches into it and does not bury a doorstep.
+    for (const Game::SitePlacement& piece : arena->Pieces())
+    {
+      std::vector<Game::Box> blocks;
+      Game::AppendSolids(piece, blocks);
+      if (blocks.empty())
+      {
+        continue;
+      }
+      const Game::Box& foot = blocks.front();
+      for (const float xMeters : {foot.min.x, foot.max.x})
+      {
+        for (const float zMeters : {foot.min.z, foot.max.z})
+        {
+          Assert::AreEqual(piece.baseMeters, arena->Ground().HeightMeters(xMeters, zMeters), 0.45f);
+        }
+      }
+    }
+  }
+};
+
+} // namespace GameCommonTests

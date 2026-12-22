@@ -80,6 +80,7 @@
     <ClInclude Include="pch.h" />
     <ClInclude Include="Arena.h" />
     <ClInclude Include="Box.h" />
+    <ClInclude Include="GroundFile.h" />
     <ClInclude Include="Heightfield.h" />
     <ClInclude Include="SiteKit.h" />
     <ClInclude Include="SitePiece.h" />
@@ -96,6 +97,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Arena.cpp" />
+    <ClCompile Include="GroundFile.cpp" />
     <ClCompile Include="Heightfield.cpp" />
     <ClCompile Include="SiteKit.cpp" />
     <ClCompile Include="SitePiece.cpp" />

@@ -17,7 +17,8 @@ constexpr float SUNK_METERS = 0.5f;
 
 // In the order of `SitePieceKind`.
 constexpr std::array<std::wstring_view, SITE_PIECE_KIND_COUNT> NAMES = {
-  L"LowWall", L"HighBlock", L"GuardHut", L"LightTower", L"RelayHouse", L"DepotHall", L"Fabricator", L"Case", L"Emblem", L"EmblemBroken"};
+  L"LowWall", L"HighBlock",    L"GuardHut",  L"LightTower", L"RelayHouse", L"DepotHall", L"Fabricator", L"Case",
+  L"Emblem",  L"EmblemBroken", L"PrintHall", L"Workshop",   L"Pylon",      L"Terminal",  L"Plaza"};
 
 // The sizes are those of Design/Art/Landscape/tools/pieces.py, which the models are checked against when
 // they are exported. That table is in Blender's axes and this one in the world's: a middle that is off
@@ -29,6 +30,10 @@ constexpr SiteSolid LIGHT_TOWER[] = {{4.0f, 4.0f, 0.0f, 2.5f}, {2.4f, 2.4f, 2.5f
 constexpr SiteSolid RELAY_HOUSE[] = {{8.0f, 8.0f, 0.0f, 2.5f}, {7.4f, 7.4f, 2.5f, 6.0f}};
 constexpr SiteSolid DEPOT_HALL[] = {{14.0f, 6.0f, 0.0f, 2.5f}, {13.6f, 5.6f, 2.5f, 4.5f}};
 constexpr SiteSolid FABRICATOR[] = {{8.0f, 6.0f, 0.0f, 2.5f}, {7.6f, 5.6f, 2.5f, 4.4f}, {2.0f, 5.1f, 4.4f, 5.0f, -2.5f, 0.0f}};
+constexpr SiteSolid PRINT_HALL[] = {{26.0f, 16.0f, 0.0f, 4.0f}, {16.0f, 12.0f, 4.0f, 17.0f}, {8.0f, 8.0f, 17.0f, 21.0f}};
+constexpr SiteSolid WORKSHOP[] = {{20.0f, 8.0f, 0.0f, 2.5f}, {19.5f, 7.5f, 2.5f, 5.0f}};
+constexpr SiteSolid PYLON[] = {{3.0f, 3.0f, 0.0f, 2.5f}, {2.05f, 2.05f, 2.5f, 9.0f}};
+constexpr SiteSolid TERMINAL[] = {{1.2f, 0.8f, 0.0f, 2.1f}};
 
 // A quarter turn has a cosine and a sine of exactly zero or one, so a turned piece lands on the axes to the last bit.
 constexpr std::array<float, 4> TURN_COSINE = {1.0f, 0.0f, -1.0f, 0.0f};
@@ -60,9 +65,18 @@ std::span<const SiteSolid> SolidsOf(SitePieceKind _kind) noexcept
     return DEPOT_HALL;
   case SitePieceKind::Fabricator:
     return FABRICATOR;
+  case SitePieceKind::PrintHall:
+    return PRINT_HALL;
+  case SitePieceKind::Workshop:
+    return WORKSHOP;
+  case SitePieceKind::Pylon:
+    return PYLON;
+  case SitePieceKind::Terminal:
+    return TERMINAL;
   case SitePieceKind::Case:
   case SitePieceKind::Emblem:
   case SitePieceKind::EmblemBroken:
+  case SitePieceKind::Plaza:
     break;
   }
   return {};

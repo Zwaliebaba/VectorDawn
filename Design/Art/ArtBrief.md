@@ -32,10 +32,11 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 17 | Runner | Creature, rigged | Up to 5 | 5 |
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
 | 19 | Backdrop | Scenery | 1 | Last |
-| 20 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
-| 21 | SignOrders, SignMarket, SignWorks | On a Terminal | 1 on each | SignOrders 3, the others not in this outing |
+| 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
+| 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
+| 22 | SignOrders, SignMarket, SignWorks | On a Terminal | 1 on each | SignOrders 3, the others not in this outing |
 
-The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16 and 18 to 21 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it.
+The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18, 19, 21 and 22 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it. The citizens (20) are described in section 13 and made by [citizens.py](Model/tools/citizens.py).
 
 ![The pieces of the sites](Site/preview.png)
 
@@ -96,7 +97,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 - **Doors are closed.** No building has an inside. A doorway is a recess that ends in an amber or a closed panel.
 - **A quarter turn and a mirror image have to look right,** because sites are turned and mirrored. So no letters or numbers, and nothing that is wrong when flipped. All four sides are seen, and so is the roof.
 
-**Mesh.** As many objects as is handy, and with modifiers: the export applies and joins them. Normals face out. Shade flat. Only the runner is shaded smooth, with sharp edges at 32 degrees as on the soldier. No loose or hidden faces, and no underside.
+**Mesh.** As many objects as is handy, and with modifiers: the export applies and joins them. Normals face out. Shade flat. Only the runner and the citizens are shaded smooth, with sharp edges at 32 degrees as on the soldier. No loose or hidden faces, and no underside.
 
 **Budgets.** In triangles, as a ceiling, from the style guide. They are guesses until a full scene has been timed. The hard limit is 65,535 vertices to a file, and with flat shading every triangle has three of its own.
 
@@ -259,7 +260,7 @@ The amber ground lamps of the concept: a SlabDeep box with two Lamp panes to the
 
 **A soldier's print gone wrong, running low on all fours.** That it looks like a failed print is Decided. The rest is a proposal.
 
-**What the player should see:** first something low and fast, then their own armor in it.
+**What the player should see:** first something low and fast, then the shape of their own armor in it.
 
 - **Waist high.** 0.8 m at the back and 0.9 m at the top of the head while running.
 - **Asymmetrical.** The left arm is a third longer than the right. The right shoulder plate is there three times, each shifted by 6 cm. The pack is fused into the back and points the wrong way.
@@ -267,7 +268,7 @@ The amber ground lamps of the concept: a SlabDeep box with two Lamp panes to the
 - **Weapons are its arms.** The long forearm ends in stacked, sharp plates.
 - **No flesh, no blood, no insect.** Every fault is a printing fault: repeated, stretched, mirrored, left out or fused.
 
-**Materials.** Slab, SlabLight and SlabDeep instead of the soldier's greens, because it belongs to neither side. ArmorGreen may appear on one single plate. Glow for the slivers on the helmet and one on the back, which the game makes a weak, flickering white.
+**Materials.** Slab, SlabLight and SlabDeep instead of the soldier's greens, because it belongs to neither side. **No green anywhere,** *Decided:* on a green soldier's side it would look like a friend, so the soldier shows in the shape of the armor and not in its color. The three shoulder plates are Slab, SlabLight and SlabDeep, so that each can be told from the next. Glow for the slivers on the helmet and one on the back. In this file it is the misprint's white, `#E8ECF0`, and the game makes it weak and flickering.
 
 **Solid size.** One upright block 1.2 x 1.2 x 0.9 m that does not turn with it. Torso and head stay inside it in every clip except the falls. Hands and feet may reach 30 cm outside. That makes the body short: about 1.2 m from head to hip, with the legs folded under it.
 
@@ -312,10 +313,39 @@ The clips are in the existing file with its bones unchanged, because the game fi
 
 **Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it. The export also puts it where the game loads it from, under `VectorDawn/Assets`.
 
-**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner, the soldier and the autorifle are written by the scripts in [Model/tools](Model/tools).
+**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner, the citizens, the soldier and the autorifle are written by the scripts in [Model/tools](Model/tools).
 
 **What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
 
 ## 12. Not needed
 
 Interiors, a quartermaster, textures, signs, trees or plants, water, vehicles and aircraft, the light beam and hologram of the concept (an effect in code, if it comes), jump-jet flames and other effects, simpler versions for distance, a separate marksman body, and the heavy, the brute, the scatter caster and the heavy frame, which belong to the rest of the arena.
+
+## 13. Citizens
+
+**Men and women who walk around the city, so that it looks lived in.** The player cannot talk to them or use them. *Decided.* The rest of this section is Proposed. They are made: [the files and how to use them](Citizen/README.md), [preview](Citizen/preview.png).
+
+- **They are prints, like everyone alive.** That is the foundation's rule, and it needs no mark on them. It also excuses that some of them look alike.
+- **Nobody takes them for a soldier.** No helmet, no visor, no pack, no weapon and no plates. Shoulders are about 0.5 m wide where the soldier's are 0.77 m, and hems, hair and bare hands change the outline.
+- **They have a face.** The visor belongs to armor. Theirs is a faceted block with a nose, brows and eyes, and nothing finer.
+- **No Glow, no Lamp and no signal color.** Clothes are stone, sand, clay, chalk and dark blue-gray. They show no faction, because a citizen has none to fight for.
+- **Variety comes from few models.** Two bodies, four outfits each, and colors for clothes, skin and hair that the game picks. A new outfit costs about ten lines in the script.
+
+**Size.** Men 1.8 m, women 1.7 m, arms within 0.70 m from side to side. Up to 3,000 triangles and 6 materials. The soldier's first 18 bones, by the same names.
+
+| Clip | Length | Loops | What happens |
+|---|---|---|---|
+| Idle | 8.0 s | Yes | Stands, shifts its weight from one leg to the other and looks around. Without it nobody could ever stop |
+| Walk | 1.0 s | Yes | Made for 1.3 m/s, heel first, arms swinging |
+| Run | 0.65 s | Yes | Made for 3.6 m/s. For someone in a hurry, or for a crowd that flees |
+
+**A citizen stops a shot and is not hurt by it.** *Decided.* So no clip for being hit or for dying is needed. The server has to know where every citizen is, and a crowd is cover.
+
+**Solid size.** *Proposed.* Two upright blocks that do not turn, as the soldier has: a body 0.60 x 0.60 m, and a head 0.32 x 0.32 m on top of it.
+
+| | Body, from the ground to | Head, up to |
+|---|---|---|
+| Men | 1.50 m | 1.80 m |
+| Women | 1.42 m | 1.70 m |
+
+Trunk and head stay inside them, except that a running head leans up to 5 cm forward out of its block. Arms, legs and hems may swing outside.
