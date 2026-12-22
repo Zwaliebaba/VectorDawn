@@ -95,6 +95,9 @@
     <ClCompile Include="SoldierAnimatorTests.cpp" />
     <ClCompile Include="SoldierCastTests.cpp" />
     <ClCompile Include="SoldierRigTests.cpp" />
+    <ClCompile Include="CombatEffectsTests.cpp" />
+    <ClCompile Include="EffectShapeTests.cpp" />
+    <ClCompile Include="SoldierLookTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\GameApp\GameApp.vcxproj">

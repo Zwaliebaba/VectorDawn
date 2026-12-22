@@ -135,5 +135,20 @@
     <FXCompile Include="Shader\SkinnedVS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
+    <ClInclude Include="EffectPipeline.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="EffectPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="EffectVertex.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <FXCompile Include="Shader\EffectPS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\EffectVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
   </ItemGroup>
 </Project>

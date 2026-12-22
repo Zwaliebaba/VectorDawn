@@ -4,6 +4,8 @@
 
 #include "SkinnedMeshData.h"
 
+#include <span>
+
 namespace Game
 {
 
@@ -23,26 +25,39 @@ namespace
 SoldierRenderer::SoldierRenderer(Neuron::GraphicsDevice& _graphics, const SoldierRig& _rig)
   : m_pipeline(_graphics),
     m_soldier(_graphics, LayOut(_rig.Soldier())),
-    m_rifle(_graphics, LayOut(_rig.Rifle()))
+    m_rifle(_graphics, LayOut(_rig.Rifle())),
+    m_ownSoldier(TintedMaterials(_rig.Soldier(), m_soldier.Parts(), TintsOf(SoldierSide::Own))),
+    m_ownRifle(TintedMaterials(_rig.Rifle(), m_rifle.Parts(), TintsOf(SoldierSide::Own))),
+    m_hostileSoldier(TintedMaterials(_rig.Soldier(), m_soldier.Parts(), TintsOf(SoldierSide::Hostile))),
+    m_hostileRifle(TintedMaterials(_rig.Rifle(), m_rifle.Parts(), TintsOf(SoldierSide::Hostile)))
 {
 }
 
 std::uint32_t SoldierRenderer::Draw(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex,
-                                    const Neuron::FlatPipeline::FrameDesc& _frame, const SoldierCast& _cast)
+                                    const Neuron::FlatPipeline::FrameDesc& _frame, const SoldierCast& _cast, std::optional<SoldierId> _own)
 {
   m_pipeline.Begin(_commandList, _frameIndex, _frame);
   std::uint32_t leftOut = 0;
   for (const SoldierCast::Member& member : _cast.Members())
   {
     const DirectX::XMMATRIX modelToWorld = DirectX::XMLoadFloat4x4(&member.modelToWorld);
+    // No materials at all draws a mesh with its own.
+    std::span<const Neuron::SkinnedMaterial> soldierMaterials;
+    std::span<const Neuron::SkinnedMaterial> rifleMaterials;
+    if (_own.has_value())
+    {
+      const bool own = member.id == *_own;
+      soldierMaterials = own ? m_ownSoldier : m_hostileSoldier;
+      rifleMaterials = own ? m_ownRifle : m_hostileRifle;
+    }
     member.animator.SoldierPalette(modelToWorld, m_palette);
-    if (!m_pipeline.Draw(_commandList, m_soldier, m_palette))
+    if (!m_pipeline.Draw(_commandList, m_soldier, m_palette, soldierMaterials))
     {
       ++leftOut;
       continue;
     }
     member.animator.RiflePalette(modelToWorld, m_palette);
-    (void)m_pipeline.Draw(_commandList, m_rifle, m_palette);
+    (void)m_pipeline.Draw(_commandList, m_rifle, m_palette, rifleMaterials);
   }
   return leftOut;
 }
