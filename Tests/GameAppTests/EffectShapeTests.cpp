@@ -6,6 +6,7 @@
 #include <cmath>
 #include <vector>
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace GameAppTests
@@ -14,13 +15,13 @@ namespace GameAppTests
 namespace
 {
 
-constexpr DirectX::XMVECTORF32 DARK = {{{0.0f, 0.0f, 0.0f, 0.0f}}};
-constexpr DirectX::XMVECTORF32 BRIGHT = {{{1.0f, 0.5f, 0.25f, 2.0f}}};
+constexpr XMVECTORF32 DARK = {{{0.0f, 0.0f, 0.0f, 0.0f}}};
+constexpr XMVECTORF32 BRIGHT = {{{1.0f, 0.5f, 0.25f, 2.0f}}};
 
 // How far a vertex is from the line through two points.
-[[nodiscard]] float XM_CALLCONV MetersFromLine(const Neuron::EffectVertex& _vertex, DirectX::FXMVECTOR _from, DirectX::FXMVECTOR _to)
+[[nodiscard]] float XM_CALLCONV MetersFromLine(const Neuron::EffectVertex& _vertex, FXMVECTOR _from, FXMVECTOR _to)
 {
-  return DirectX::XMVectorGetX(DirectX::XMVector3LinePointDistance(_from, _to, DirectX::XMLoadFloat3(&_vertex.position)));
+  return XMVectorGetX(XMVector3LinePointDistance(_from, _to, XMLoadFloat3(&_vertex.position)));
 }
 
 [[nodiscard]] bool IsFinite(const std::vector<Neuron::EffectVertex>& _vertices)
@@ -37,8 +38,8 @@ TEST_CLASS(EffectShapeTests)
 public:
   TEST_METHOD(ASpindleIsEightTrianglesNoWiderThanItsRadius)
   {
-    const DirectX::XMVECTOR tail = DirectX::XMVectorSet(1.0f, 2.0f, 3.0f, 0.0f);
-    const DirectX::XMVECTOR head = DirectX::XMVectorSet(4.0f, 2.5f, -1.0f, 0.0f);
+    const XMVECTOR tail = XMVectorSet(1.0f, 2.0f, 3.0f, 0.0f);
+    const XMVECTOR head = XMVectorSet(4.0f, 2.5f, -1.0f, 0.0f);
     std::vector<Neuron::EffectVertex> vertices;
     Game::AppendSpindle(vertices, tail, head, DARK.v, BRIGHT.v, 0.2f, 0.75f);
 
@@ -55,8 +56,8 @@ public:
   TEST_METHOD(ASpindleIsAsWideSeenFromItsHeadAsFromItsSide)
   {
     // A bolt coming straight at the eye has to show. Its corners stand off its axis in two directions square to each other.
-    const DirectX::XMVECTOR tail = DirectX::XMVectorZero();
-    const DirectX::XMVECTOR head = DirectX::XMVectorSet(0.0f, 0.0f, 2.0f, 0.0f);
+    const XMVECTOR tail = XMVectorZero();
+    const XMVECTOR head = XMVectorSet(0.0f, 0.0f, 2.0f, 0.0f);
     std::vector<Neuron::EffectVertex> vertices;
     Game::AppendSpindle(vertices, tail, head, DARK.v, BRIGHT.v, 0.1f, 0.5f);
 
@@ -73,8 +74,8 @@ public:
 
   TEST_METHOD(ASpindleCarriesTheTailLightOnlyAtTheTail)
   {
-    const DirectX::XMVECTOR tail = DirectX::XMVectorZero();
-    const DirectX::XMVECTOR head = DirectX::XMVectorSet(3.0f, 0.0f, 0.0f, 0.0f);
+    const XMVECTOR tail = XMVectorZero();
+    const XMVECTOR head = XMVectorSet(3.0f, 0.0f, 0.0f, 0.0f);
     std::vector<Neuron::EffectVertex> vertices;
     Game::AppendSpindle(vertices, tail, head, DARK.v, BRIGHT.v, 0.1f, 0.8f);
 
@@ -87,19 +88,19 @@ public:
 
   TEST_METHOD(AShapeWithNoLengthAddsNothing)
   {
-    const DirectX::XMVECTOR point = DirectX::XMVectorSet(5.0f, 1.0f, 5.0f, 0.0f);
+    const XMVECTOR point = XMVectorSet(5.0f, 1.0f, 5.0f, 0.0f);
     std::vector<Neuron::EffectVertex> vertices;
     Game::AppendSpindle(vertices, point, point, DARK.v, BRIGHT.v, 0.1f, 0.5f);
     Game::AppendBeam(vertices, point, point, DARK.v, BRIGHT.v, 0.1f);
-    Game::AppendRing(vertices, point, DirectX::XMVectorZero(), DARK.v, BRIGHT.v, 0.1f, 0.2f);
-    Game::AppendRing(vertices, point, DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), DARK.v, BRIGHT.v, 0.3f, 0.2f);
+    Game::AppendRing(vertices, point, XMVectorZero(), DARK.v, BRIGHT.v, 0.1f, 0.2f);
+    Game::AppendRing(vertices, point, XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), DARK.v, BRIGHT.v, 0.3f, 0.2f);
     Assert::IsTrue(vertices.empty());
   }
 
   TEST_METHOD(ABeamIsTwoSheetsOfOneWidthFromEndToEnd)
   {
-    const DirectX::XMVECTOR from = DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
-    const DirectX::XMVECTOR to = DirectX::XMVectorSet(0.0f, 1.0f, 10.0f, 0.0f);
+    const XMVECTOR from = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+    const XMVECTOR to = XMVectorSet(0.0f, 1.0f, 10.0f, 0.0f);
     std::vector<Neuron::EffectVertex> vertices;
     Game::AppendBeam(vertices, from, to, BRIGHT.v, BRIGHT.v, 0.25f);
 
@@ -113,8 +114,8 @@ public:
 
   TEST_METHOD(ARingLiesInItsPlaneBetweenItsTwoEdges)
   {
-    const DirectX::XMVECTOR center = DirectX::XMVectorSet(2.0f, 1.0f, -3.0f, 0.0f);
-    const DirectX::XMVECTOR normal = DirectX::XMVectorSet(0.0f, 0.0f, 4.0f, 0.0f); // not of length one, on purpose
+    const XMVECTOR center = XMVectorSet(2.0f, 1.0f, -3.0f, 0.0f);
+    const XMVECTOR normal = XMVectorSet(0.0f, 0.0f, 4.0f, 0.0f); // not of length one, on purpose
     std::vector<Neuron::EffectVertex> vertices;
     Game::AppendRing(vertices, center, normal, DARK.v, BRIGHT.v, 0.5f, 0.8f);
 
@@ -122,8 +123,7 @@ public:
     for (const Neuron::EffectVertex& vertex : vertices)
     {
       Assert::AreEqual(-3.0f, vertex.position.z, 1.0e-4f);
-      const float fromCenterMeters =
-        DirectX::XMVectorGetX(DirectX::XMVector3Length(DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&vertex.position), center)));
+      const float fromCenterMeters = XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&vertex.position), center)));
       const bool inner = vertex.light.w == 0.0f;
       Assert::AreEqual(inner ? 0.5f : 0.8f, fromCenterMeters, 1.0e-4f);
     }
@@ -132,7 +132,7 @@ public:
   TEST_METHOD(ShapesAreAddedAfterWhatTheListHolds)
   {
     std::vector<Neuron::EffectVertex> vertices(3);
-    Game::AppendBeam(vertices, DirectX::XMVectorZero(), DirectX::XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f), BRIGHT.v, BRIGHT.v, 0.1f);
+    Game::AppendBeam(vertices, XMVectorZero(), XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f), BRIGHT.v, BRIGHT.v, 0.1f);
     Assert::IsTrue(vertices.size() == 3 + Game::BEAM_VERTICES);
     Assert::AreEqual(0.0f, vertices[0].light.w, 0.0f);
   }

@@ -10,6 +10,8 @@
 #include <cmath>
 #include <optional>
 
+using namespace DirectX;
+
 namespace Game
 {
 
@@ -19,12 +21,12 @@ namespace
 // The colors of the fight's lights, in linear light. The player's own are cold and everyone else's are
 // hot, so a bolt says at a glance whether it is one to get out of the way of. A shield answers in its
 // own color whoever's it is, and plating throws sparks of hot metal.
-constexpr DirectX::XMVECTORF32 OWN_LIGHT = {{{0.20f, 0.75f, 1.0f, 1.0f}}};
-constexpr DirectX::XMVECTORF32 HOSTILE_LIGHT = {{{1.0f, 0.22f, 0.08f, 1.0f}}};
-constexpr DirectX::XMVECTORF32 CORE_LIGHT = {{{1.0f, 0.95f, 0.9f, 1.0f}}};
-constexpr DirectX::XMVECTORF32 SLUG_LIGHT = {{{1.0f, 0.8f, 0.45f, 1.0f}}};
-constexpr DirectX::XMVECTORF32 SHIELD_LIGHT = {{{0.35f, 0.6f, 1.0f, 1.0f}}};
-constexpr DirectX::XMVECTORF32 PLATING_LIGHT = {{{1.0f, 0.55f, 0.15f, 1.0f}}};
+constexpr XMVECTORF32 OWN_LIGHT = {{{0.20f, 0.75f, 1.0f, 1.0f}}};
+constexpr XMVECTORF32 HOSTILE_LIGHT = {{{1.0f, 0.22f, 0.08f, 1.0f}}};
+constexpr XMVECTORF32 CORE_LIGHT = {{{1.0f, 0.95f, 0.9f, 1.0f}}};
+constexpr XMVECTORF32 SLUG_LIGHT = {{{1.0f, 0.8f, 0.45f, 1.0f}}};
+constexpr XMVECTORF32 SHIELD_LIGHT = {{{0.35f, 0.6f, 1.0f, 1.0f}}};
+constexpr XMVECTORF32 PLATING_LIGHT = {{{1.0f, 0.55f, 0.15f, 1.0f}}};
 
 // How bright each light is, and how much of what is behind it it covers. A bolt covers nearly all, so
 // that it is its own color against a bright sky and not the sky's with a tint; a streak covers little.
@@ -58,23 +60,22 @@ constexpr float SHIELD_REFILL_POINTS = 0.5f;
 constexpr float SHORTEST_METERS = 1.0e-3f;
 
 // A color as a light: that bright, covering that much of what is behind it.
-[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Lit(DirectX::FXMVECTOR _color, float _brightness, float _cover) noexcept
+[[nodiscard]] XMVECTOR XM_CALLCONV Lit(FXMVECTOR _color, float _brightness, float _cover) noexcept
 {
-  return DirectX::XMVectorSetW(DirectX::XMVectorScale(_color, _brightness), _cover);
+  return XMVectorSetW(XMVectorScale(_color, _brightness), _cover);
 }
 
-[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV SideLight(bool _hostile) noexcept
+[[nodiscard]] XMVECTOR XM_CALLCONV SideLight(bool _hostile) noexcept
 {
   return _hostile ? HOSTILE_LIGHT.v : OWN_LIGHT.v;
 }
 
 // A point on a bolt's flight. The first stretch leans toward the muzzle the bolt was drawn leaving.
-[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV PointAlong(const CombatEffects::Bolt& _bolt, float _meters) noexcept
+[[nodiscard]] XMVECTOR XM_CALLCONV PointAlong(const CombatEffects::Bolt& _bolt, float _meters) noexcept
 {
-  const DirectX::XMVECTOR onLine =
-    DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&_bolt.origin), DirectX::XMVectorScale(DirectX::XMLoadFloat3(&_bolt.direction), _meters));
+  const XMVECTOR onLine = XMVectorAdd(XMLoadFloat3(&_bolt.origin), XMVectorScale(XMLoadFloat3(&_bolt.direction), _meters));
   const float lean = std::max(0.0f, 1.0f - _meters / BOLT_JOIN_METERS);
-  return DirectX::XMVectorAdd(onLine, DirectX::XMVectorScale(DirectX::XMLoadFloat3(&_bolt.muzzleOffset), lean));
+  return XMVectorAdd(onLine, XMVectorScale(XMLoadFloat3(&_bolt.muzzleOffset), lean));
 }
 
 // Add to a list that holds no more than `_most`: the oldest goes to make room.
@@ -115,82 +116,75 @@ template <typename T> void Age(std::vector<T>& _list, float _deltaSeconds, float
 
 // Sparks thrown from a point, spread around the way `_away`, each flying out and burning down as `_spent`
 // goes from 0 to 1. `_spread` is how far they lean from `_away`, in radians; a quarter turn throws them flat.
-void XM_CALLCONV AppendSparks(std::vector<Neuron::EffectVertex>& _out, DirectX::FXMVECTOR _position, DirectX::FXMVECTOR _away,
-                              DirectX::FXMVECTOR _light, std::uint32_t _count, float _lengthMeters, float _spreadRadians,
-                              float _turnRadians, float _spent)
+void XM_CALLCONV AppendSparks(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR _position, FXMVECTOR _away, FXMVECTOR _light,
+                              std::uint32_t _count, float _lengthMeters, float _spreadRadians, float _turnRadians, float _spent)
 {
-  const DirectX::XMVECTOR side = DirectX::XMVector3Normalize(DirectX::XMVector3Orthogonal(_away));
-  const DirectX::XMVECTOR up = DirectX::XMVector3Cross(_away, side);
-  const DirectX::XMVECTOR dark = DirectX::XMVectorZero();
+  const XMVECTOR side = XMVector3Normalize(XMVector3Orthogonal(_away));
+  const XMVECTOR up = XMVector3Cross(_away, side);
+  const XMVECTOR dark = XMVectorZero();
   for (std::uint32_t spark = 0; spark < _count; ++spark)
   {
     float aroundSine = 0.0f;
     float aroundCosine = 1.0f;
-    DirectX::XMScalarSinCos(&aroundSine, &aroundCosine,
-                            _turnRadians + DirectX::XM_2PI * static_cast<float>(spark) / static_cast<float>(_count));
+    XMScalarSinCos(&aroundSine, &aroundCosine, _turnRadians + XM_2PI * static_cast<float>(spark) / static_cast<float>(_count));
     // Every other spark leans half as far, so that they do not all lie on one cone.
     float leanSine = 0.0f;
     float leanCosine = 1.0f;
-    DirectX::XMScalarSinCos(&leanSine, &leanCosine, spark % 2 == 0 ? _spreadRadians : _spreadRadians * 0.5f);
-    const DirectX::XMVECTOR around =
-      DirectX::XMVectorAdd(DirectX::XMVectorScale(side, aroundCosine), DirectX::XMVectorScale(up, aroundSine));
-    const DirectX::XMVECTOR flight =
-      DirectX::XMVectorAdd(DirectX::XMVectorScale(_away, leanCosine), DirectX::XMVectorScale(around, leanSine));
-    const DirectX::XMVECTOR tail = DirectX::XMVectorAdd(_position, DirectX::XMVectorScale(flight, _lengthMeters * _spent * 0.6f));
-    const DirectX::XMVECTOR head =
-      DirectX::XMVectorAdd(_position, DirectX::XMVectorScale(flight, _lengthMeters * (0.15f + 0.85f * _spent)));
+    XMScalarSinCos(&leanSine, &leanCosine, spark % 2 == 0 ? _spreadRadians : _spreadRadians * 0.5f);
+    const XMVECTOR around = XMVectorAdd(XMVectorScale(side, aroundCosine), XMVectorScale(up, aroundSine));
+    const XMVECTOR flight = XMVectorAdd(XMVectorScale(_away, leanCosine), XMVectorScale(around, leanSine));
+    const XMVECTOR tail = XMVectorAdd(_position, XMVectorScale(flight, _lengthMeters * _spent * 0.6f));
+    const XMVECTOR head = XMVectorAdd(_position, XMVectorScale(flight, _lengthMeters * (0.15f + 0.85f * _spent)));
     AppendSpindle(_out, tail, head, dark, _light, SPARK_RADIUS_METERS, 0.7f);
   }
 }
 
 void AppendBolt(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::Bolt& _bolt)
 {
-  const DirectX::XMVECTOR head = PointAlong(_bolt, _bolt.drawnMeters);
-  const DirectX::XMVECTOR tail = PointAlong(_bolt, std::max(0.0f, _bolt.drawnMeters - BOLT_LENGTH_METERS));
+  const XMVECTOR head = PointAlong(_bolt, _bolt.drawnMeters);
+  const XMVECTOR tail = PointAlong(_bolt, std::max(0.0f, _bolt.drawnMeters - BOLT_LENGTH_METERS));
   // The tail fades to nothing, and the head carries a core hot enough to read against a bright sky.
-  AppendSpindle(_out, tail, head, DirectX::XMVectorZero(), Lit(SideLight(_bolt.hostile), BOLT_BRIGHTNESS, BOLT_COVER), BOLT_RADIUS_METERS,
+  AppendSpindle(_out, tail, head, XMVectorZero(), Lit(SideLight(_bolt.hostile), BOLT_BRIGHTNESS, BOLT_COVER), BOLT_RADIUS_METERS,
                 BOLT_WAIST);
-  const DirectX::XMVECTOR coreTail = PointAlong(_bolt, std::max(0.0f, _bolt.drawnMeters - BOLT_CORE_LENGTH_METERS));
-  const DirectX::XMVECTOR coreLight = DirectX::XMVectorLerp(SideLight(_bolt.hostile), CORE_LIGHT.v, 0.25f);
-  AppendSpindle(_out, coreTail, head, DirectX::XMVectorZero(), Lit(coreLight, BOLT_CORE_BRIGHTNESS, 1.0f), BOLT_CORE_RADIUS_METERS,
-                BOLT_CORE_WAIST);
+  const XMVECTOR coreTail = PointAlong(_bolt, std::max(0.0f, _bolt.drawnMeters - BOLT_CORE_LENGTH_METERS));
+  const XMVECTOR coreLight = XMVectorLerp(SideLight(_bolt.hostile), CORE_LIGHT.v, 0.25f);
+  AppendSpindle(_out, coreTail, head, XMVectorZero(), Lit(coreLight, BOLT_CORE_BRIGHTNESS, 1.0f), BOLT_CORE_RADIUS_METERS, BOLT_CORE_WAIST);
 }
 
 void AppendFlash(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::Flash& _flash)
 {
   const float left = 1.0f - _flash.ageSeconds / FLASH_SECONDS;
   const float size = 0.5f + 0.5f * left;
-  const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&_flash.position);
-  const DirectX::XMVECTOR forward = DirectX::XMLoadFloat3(&_flash.direction);
-  const DirectX::XMVECTOR side = DirectX::XMVector3Normalize(DirectX::XMVector3Orthogonal(forward));
-  const DirectX::XMVECTOR up = DirectX::XMVector3Cross(forward, side);
-  const DirectX::XMVECTOR color =
-    _flash.weapon == WeaponKind::PulseRifle ? DirectX::XMVectorLerp(SideLight(_flash.hostile), CORE_LIGHT.v, 0.4f) : SLUG_LIGHT.v;
-  const DirectX::XMVECTOR light = Lit(color, FLASH_BRIGHTNESS * left, FLASH_COVER * left);
-  const DirectX::XMVECTOR dark = DirectX::XMVectorZero();
+  const XMVECTOR position = XMLoadFloat3(&_flash.position);
+  const XMVECTOR forward = XMLoadFloat3(&_flash.direction);
+  const XMVECTOR side = XMVector3Normalize(XMVector3Orthogonal(forward));
+  const XMVECTOR up = XMVector3Cross(forward, side);
+  const XMVECTOR color =
+    _flash.weapon == WeaponKind::PulseRifle ? XMVectorLerp(SideLight(_flash.hostile), CORE_LIGHT.v, 0.4f) : SLUG_LIGHT.v;
+  const XMVECTOR light = Lit(color, FLASH_BRIGHTNESS * left, FLASH_COVER * left);
+  const XMVECTOR dark = XMVectorZero();
 
   // A tongue out of the barrel and four short ones square to it.
-  AppendSpindle(_out, position, DirectX::XMVectorAdd(position, DirectX::XMVectorScale(forward, FLASH_LENGTH_METERS * size)), light, dark,
+  AppendSpindle(_out, position, XMVectorAdd(position, XMVectorScale(forward, FLASH_LENGTH_METERS * size)), light, dark,
                 FLASH_RADIUS_METERS * size, 0.25f);
   const float sideMeters = FLASH_SIDE_METERS * size;
-  AppendSpindle(_out, position, DirectX::XMVectorAdd(position, DirectX::XMVectorScale(side, sideMeters)), light, dark,
-                FLASH_RADIUS_METERS * size * 0.5f, 0.2f);
-  AppendSpindle(_out, position, DirectX::XMVectorSubtract(position, DirectX::XMVectorScale(side, sideMeters)), light, dark,
-                FLASH_RADIUS_METERS * size * 0.5f, 0.2f);
-  AppendSpindle(_out, position, DirectX::XMVectorAdd(position, DirectX::XMVectorScale(up, sideMeters)), light, dark,
-                FLASH_RADIUS_METERS * size * 0.5f, 0.2f);
-  AppendSpindle(_out, position, DirectX::XMVectorSubtract(position, DirectX::XMVectorScale(up, sideMeters)), light, dark,
-                FLASH_RADIUS_METERS * size * 0.5f, 0.2f);
+  AppendSpindle(_out, position, XMVectorAdd(position, XMVectorScale(side, sideMeters)), light, dark, FLASH_RADIUS_METERS * size * 0.5f,
+                0.2f);
+  AppendSpindle(_out, position, XMVectorSubtract(position, XMVectorScale(side, sideMeters)), light, dark, FLASH_RADIUS_METERS * size * 0.5f,
+                0.2f);
+  AppendSpindle(_out, position, XMVectorAdd(position, XMVectorScale(up, sideMeters)), light, dark, FLASH_RADIUS_METERS * size * 0.5f, 0.2f);
+  AppendSpindle(_out, position, XMVectorSubtract(position, XMVectorScale(up, sideMeters)), light, dark, FLASH_RADIUS_METERS * size * 0.5f,
+                0.2f);
 }
 
 void AppendImpact(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::Impact& _impact)
 {
   const float spent = std::clamp(_impact.ageSeconds / SecondsOf(_impact.kind), 0.0f, 1.0f);
   const float left = 1.0f - spent;
-  const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&_impact.position);
-  const DirectX::XMVECTOR shot = DirectX::XMLoadFloat3(&_impact.direction);
-  const DirectX::XMVECTOR back = DirectX::XMVectorNegate(shot);
-  const DirectX::XMVECTOR dark = DirectX::XMVectorZero();
+  const XMVECTOR position = XMLoadFloat3(&_impact.position);
+  const XMVECTOR shot = XMLoadFloat3(&_impact.direction);
+  const XMVECTOR back = XMVectorNegate(shot);
+  const XMVECTOR dark = XMVectorZero();
   switch (_impact.kind)
   {
   case ImpactKind::Shield:
@@ -208,11 +202,9 @@ void AppendImpact(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::
   case ImpactKind::ShieldBreak:
   {
     const float radiusMeters = SHIELD_BREAK_RADIUS_METERS * (0.2f + 0.8f * spent);
-    const DirectX::XMVECTOR light =
-      Lit(DirectX::XMVectorLerp(SHIELD_LIGHT.v, CORE_LIGHT.v, 0.4f), IMPACT_BRIGHTNESS * left, IMPACT_COVER * left);
+    const XMVECTOR light = Lit(XMVectorLerp(SHIELD_LIGHT.v, CORE_LIGHT.v, 0.4f), IMPACT_BRIGHTNESS * left, IMPACT_COVER * left);
     AppendRing(_out, position, back, dark, light, radiusMeters * 0.8f, radiusMeters);
-    AppendSparks(_out, position, back, light, SHIELD_BREAK_SHARDS, SHIELD_BREAK_RADIUS_METERS, DirectX::XM_PIDIV2, _impact.turnRadians,
-                 spent);
+    AppendSparks(_out, position, back, light, SHIELD_BREAK_SHARDS, SHIELD_BREAK_RADIUS_METERS, XM_PIDIV2, _impact.turnRadians, spent);
     break;
   }
   case ImpactKind::Surface:
@@ -224,25 +216,25 @@ void AppendImpact(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::
 
 void AppendDashStreak(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::DashStreak& _streak)
 {
-  const DirectX::XMVECTOR from = DirectX::XMLoadFloat3(&_streak.from);
-  const DirectX::XMVECTOR to = DirectX::XMLoadFloat3(&_streak.to);
+  const XMVECTOR from = XMLoadFloat3(&_streak.from);
+  const XMVECTOR to = XMLoadFloat3(&_streak.to);
   if (_streak.flare)
   {
     const float spent = std::clamp(_streak.ageSeconds / DASH_FLARE_SECONDS, 0.0f, 1.0f);
     const float radiusMeters = DASH_FLARE_RADIUS_METERS * (0.3f + 0.7f * spent);
-    AppendRing(_out, from, DirectX::XMVectorSubtract(to, from), DirectX::XMVectorZero(),
+    AppendRing(_out, from, XMVectorSubtract(to, from), XMVectorZero(),
                Lit(SideLight(_streak.hostile), IMPACT_BRIGHTNESS * (1.0f - spent), IMPACT_COVER * (1.0f - spent)), radiusMeters * 0.7f,
                radiusMeters);
     return;
   }
   const float left = 1.0f - std::clamp(_streak.ageSeconds / DASH_STREAK_SECONDS, 0.0f, 1.0f);
-  const DirectX::XMVECTOR light = Lit(SideLight(_streak.hostile), DASH_BRIGHTNESS * left, DASH_COVER * left);
+  const XMVECTOR light = Lit(SideLight(_streak.hostile), DASH_BRIGHTNESS * left, DASH_COVER * left);
   AppendBeam(_out, from, to, light, light, DASH_STREAK_HALF_WIDTH_METERS * (0.4f + 0.6f * left));
 }
 
 } // namespace
 
-DirectX::XMVECTOR XM_CALLCONV CombatEffects::BoltHead(const Bolt& _bolt) noexcept
+XMVECTOR XM_CALLCONV CombatEffects::BoltHead(const Bolt& _bolt) noexcept
 {
   return PointAlong(_bolt, _bolt.drawnMeters);
 }
@@ -282,9 +274,8 @@ void CombatEffects::Play(std::span<const CombatEvent> _events, const Scene& _sce
   {
     if (tracer.fresh && tracer.endsOnSurface)
     {
-      DirectX::XMFLOAT3 direction{};
-      DirectX::XMStoreFloat3(&direction, DirectX::XMVector3Normalize(DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&tracer.to),
-                                                                                               DirectX::XMLoadFloat3(&tracer.shotFrom))));
+      XMFLOAT3 direction{};
+      XMStoreFloat3(&direction, XMVector3Normalize(XMVectorSubtract(XMLoadFloat3(&tracer.to), XMLoadFloat3(&tracer.shotFrom))));
       AddImpact({.position = tracer.to, .direction = direction, .kind = ImpactKind::Surface, .hostile = tracer.hostile});
     }
   }
@@ -292,23 +283,22 @@ void CombatEffects::Play(std::span<const CombatEvent> _events, const Scene& _sce
 
 void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
 {
-  const DirectX::XMVECTOR origin = DirectX::XMLoadFloat3(&_event.position);
-  const DirectX::XMVECTOR aim = DirectX::XMLoadFloat3(&_event.direction);
-  if (DirectX::XMVectorGetX(DirectX::XMVector3Length(aim)) < SHORTEST_METERS)
+  const XMVECTOR origin = XMLoadFloat3(&_event.position);
+  const XMVECTOR aim = XMLoadFloat3(&_event.direction);
+  if (XMVectorGetX(XMVector3Length(aim)) < SHORTEST_METERS)
   {
     return;
   }
-  const DirectX::XMVECTOR direction = DirectX::XMVector3Normalize(aim);
+  const XMVECTOR direction = XMVector3Normalize(aim);
 
   // The lights leave from the muzzle as it is drawn. The shot itself leaves from the chest (SoldierShape.h).
-  DirectX::XMVECTOR muzzle = origin;
+  XMVECTOR muzzle = origin;
   if (_scene.cast != nullptr)
   {
     if (const SoldierCast::Member* const shooter = _scene.cast->Find(_event.source); shooter != nullptr)
     {
-      const DirectX::XMVECTOR drawn =
-        DirectX::XMVector3Transform(shooter->animator.MuzzleInModel(), DirectX::XMLoadFloat4x4(&shooter->modelToWorld));
-      if (DirectX::XMVectorGetX(DirectX::XMVector3Length(DirectX::XMVectorSubtract(drawn, origin))) < MUZZLE_REACH_METERS)
+      const XMVECTOR drawn = XMVector3Transform(shooter->animator.MuzzleInModel(), XMLoadFloat4x4(&shooter->modelToWorld));
+      if (XMVectorGetX(XMVector3Length(XMVectorSubtract(drawn, origin))) < MUZZLE_REACH_METERS)
       {
         muzzle = drawn;
       }
@@ -317,8 +307,8 @@ void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
 
   const bool hostile = _event.source != _scene.own;
   Flash flash{.weapon = _event.weapon, .hostile = hostile};
-  DirectX::XMStoreFloat3(&flash.position, muzzle);
-  DirectX::XMStoreFloat3(&flash.direction, direction);
+  XMStoreFloat3(&flash.position, muzzle);
+  XMStoreFloat3(&flash.direction, direction);
   Keep(m_flashes, MAX_FLASHES, flash);
 
   const WeaponSpec& spec = SpecOf(_event.weapon);
@@ -332,17 +322,17 @@ void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
               .hostile = hostile,
               .endsOnSurface = surfaceMeters.has_value()};
     bolt.meetsSoldiers = bolt.leadSecondsLeft > 0.0f;
-    DirectX::XMStoreFloat3(&bolt.origin, origin);
-    DirectX::XMStoreFloat3(&bolt.direction, direction);
-    DirectX::XMStoreFloat3(&bolt.muzzleOffset, DirectX::XMVectorSubtract(muzzle, origin));
+    XMStoreFloat3(&bolt.origin, origin);
+    XMStoreFloat3(&bolt.direction, direction);
+    XMStoreFloat3(&bolt.muzzleOffset, XMVectorSubtract(muzzle, origin));
     Keep(m_bolts, MAX_BOLTS, bolt);
     return;
   }
 
   Tracer tracer{.source = _event.source, .hostile = hostile, .endsOnSurface = surfaceMeters.has_value()};
-  DirectX::XMStoreFloat3(&tracer.from, muzzle);
-  DirectX::XMStoreFloat3(&tracer.shotFrom, origin);
-  DirectX::XMStoreFloat3(&tracer.to, DirectX::XMVectorAdd(origin, DirectX::XMVectorScale(direction, endMeters)));
+  XMStoreFloat3(&tracer.from, muzzle);
+  XMStoreFloat3(&tracer.shotFrom, origin);
+  XMStoreFloat3(&tracer.to, XMVectorAdd(origin, XMVectorScale(direction, endMeters)));
   Keep(m_tracers, MAX_TRACERS, tracer);
 }
 
@@ -375,7 +365,7 @@ void CombatEffects::EndBoltAt(const CombatEvent& _event) noexcept
 {
   // The server does not say which bolt hit. It is the one of this shooter that, by the clock the events
   // arrive on, has flown about as far as the hit is from where it started.
-  const DirectX::XMVECTOR hit = DirectX::XMLoadFloat3(&_event.position);
+  const XMVECTOR hit = XMLoadFloat3(&_event.position);
   auto nearest = m_bolts.end();
   float nearestMeters = BOLT_MATCH_METERS;
   for (auto bolt = m_bolts.begin(); bolt != m_bolts.end(); ++bolt)
@@ -384,8 +374,7 @@ void CombatEffects::EndBoltAt(const CombatEvent& _event) noexcept
     {
       continue;
     }
-    const float hitMeters = DirectX::XMVectorGetX(
-      DirectX::XMVector3Dot(DirectX::XMVectorSubtract(hit, DirectX::XMLoadFloat3(&bolt->origin)), DirectX::XMLoadFloat3(&bolt->direction)));
+    const float hitMeters = XMVectorGetX(XMVector3Dot(XMVectorSubtract(hit, XMLoadFloat3(&bolt->origin)), XMLoadFloat3(&bolt->direction)));
     const float apartMeters = std::abs(bolt->wireMeters - hitMeters);
     if (apartMeters <= nearestMeters)
     {
@@ -402,7 +391,7 @@ void CombatEffects::EndBoltAt(const CombatEvent& _event) noexcept
 void CombatEffects::AddImpact(const Impact& _impact)
 {
   Impact impact = _impact;
-  impact.turnRadians = std::fmod(static_cast<float>(m_impactCount % 1024U) * IMPACT_TURN_RADIANS, DirectX::XM_2PI);
+  impact.turnRadians = std::fmod(static_cast<float>(m_impactCount % 1024U) * IMPACT_TURN_RADIANS, XM_2PI);
   ++m_impactCount;
   Keep(m_impacts, MAX_IMPACTS, impact);
 }
@@ -446,16 +435,15 @@ void CombatEffects::AdvanceBolts(float _deltaSeconds, std::span<const SoldierVie
     {
       // A bolt drawn ahead of the server's word on it cannot wait for that word: it ends on whoever is
       // in its way as drawn, as the server's bolt ends on whoever is in its way (Simulation::StepBolts).
-      const DirectX::XMVECTOR direction = DirectX::XMLoadFloat3(&bolt.direction);
-      const DirectX::XMVECTOR from =
-        DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&bolt.origin), DirectX::XMVectorScale(direction, bolt.drawnMeters));
+      const XMVECTOR direction = XMLoadFloat3(&bolt.direction);
+      const XMVECTOR from = XMVectorAdd(XMLoadFloat3(&bolt.origin), XMVectorScale(direction, bolt.drawnMeters));
       for (const SoldierView& soldier : _soldiers)
       {
         if (soldier.id == bolt.source || !(soldier.platingPoints > 0.0f))
         {
           continue;
         }
-        const DirectX::XMVECTOR feet = DirectX::XMLoadFloat3(&soldier.feet);
+        const XMVECTOR feet = XMLoadFloat3(&soldier.feet);
         for (const Box& box : {BodyAt(feet), HeadAt(feet)})
         {
           if (const std::optional<float> meters = RayBoxMeters(from, direction, stepMeters, box); meters.has_value())
@@ -478,7 +466,7 @@ void CombatEffects::AdvanceBolts(float _deltaSeconds, std::span<const SoldierVie
       if (bolt.endsOnSurface)
       {
         Impact impact{.direction = bolt.direction, .kind = ImpactKind::Surface, .hostile = bolt.hostile};
-        DirectX::XMStoreFloat3(&impact.position, PointAlong(bolt, bolt.endMeters));
+        XMStoreFloat3(&impact.position, PointAlong(bolt, bolt.endMeters));
         AddImpact(impact);
       }
     }
@@ -521,15 +509,15 @@ void CombatEffects::FollowSoldiers(std::span<const SoldierView> _soldiers, Soldi
     const bool dashing = soldier.dashing && soldier.platingPoints > 0.0f;
     if (dashing)
     {
-      const DirectX::XMVECTOR lift = DirectX::XMVectorSet(0.0f, DASH_STREAK_HEIGHT_METERS, 0.0f, 0.0f);
-      const DirectX::XMVECTOR from = DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&seen->feet), lift);
-      const DirectX::XMVECTOR to = DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&soldier.feet), lift);
-      const float movedMeters = DirectX::XMVectorGetX(DirectX::XMVector3Length(DirectX::XMVectorSubtract(to, from)));
+      const XMVECTOR lift = XMVectorSet(0.0f, DASH_STREAK_HEIGHT_METERS, 0.0f, 0.0f);
+      const XMVECTOR from = XMVectorAdd(XMLoadFloat3(&seen->feet), lift);
+      const XMVECTOR to = XMVectorAdd(XMLoadFloat3(&soldier.feet), lift);
+      const float movedMeters = XMVectorGetX(XMVector3Length(XMVectorSubtract(to, from)));
       if (movedMeters > SHORTEST_METERS && movedMeters < DASH_TELEPORT_METERS)
       {
         DashStreak streak{.hostile = soldier.id != _own};
-        DirectX::XMStoreFloat3(&streak.from, from);
-        DirectX::XMStoreFloat3(&streak.to, to);
+        XMStoreFloat3(&streak.from, from);
+        XMStoreFloat3(&streak.to, to);
         if (!seen->flared)
         {
           // The first ground a dash covers says which way it goes: the flare faces along it.
@@ -577,9 +565,9 @@ void CombatEffects::Build(std::vector<Neuron::EffectVertex>& _outVertices) const
   for (const Tracer& tracer : m_tracers)
   {
     const float left = 1.0f - std::clamp(tracer.ageSeconds / TRACER_SECONDS, 0.0f, 1.0f);
-    const DirectX::XMVECTOR color = DirectX::XMVectorLerp(SLUG_LIGHT.v, SideLight(tracer.hostile), 0.35f);
+    const XMVECTOR color = XMVectorLerp(SLUG_LIGHT.v, SideLight(tracer.hostile), 0.35f);
     // Fainter at the muzzle than where it lands, so that it reads as going somewhere.
-    AppendBeam(_outVertices, DirectX::XMLoadFloat3(&tracer.from), DirectX::XMLoadFloat3(&tracer.to),
+    AppendBeam(_outVertices, XMLoadFloat3(&tracer.from), XMLoadFloat3(&tracer.to),
                Lit(color, TRACER_BRIGHTNESS * left * 0.3f, TRACER_COVER * left * 0.3f),
                Lit(color, TRACER_BRIGHTNESS * left, TRACER_COVER * left), TRACER_HALF_WIDTH_METERS);
   }

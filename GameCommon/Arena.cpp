@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <utility>
 
+using namespace DirectX;
+
 namespace Game
 {
 
@@ -32,10 +34,10 @@ Arena::Arena(Heightfield _ground, std::vector<Box> _cover)
 {
 }
 
-float XM_CALLCONV Arena::FloorMeters(DirectX::FXMVECTOR _feet) const noexcept
+float XM_CALLCONV Arena::FloorMeters(FXMVECTOR _feet) const noexcept
 {
-  DirectX::XMFLOAT3 feet;
-  DirectX::XMStoreFloat3(&feet, _feet);
+  XMFLOAT3 feet;
+  XMStoreFloat3(&feet, _feet);
   float floorMeters = m_ground.HeightMeters(feet.x, feet.z);
   for (const Box& box : m_cover)
   {
@@ -48,12 +50,12 @@ float XM_CALLCONV Arena::FloorMeters(DirectX::FXMVECTOR _feet) const noexcept
   return floorMeters;
 }
 
-DirectX::XMVECTOR XM_CALLCONV Arena::KeepClear(DirectX::FXMVECTOR _feet) const noexcept
+XMVECTOR XM_CALLCONV Arena::KeepClear(FXMVECTOR _feet) const noexcept
 {
-  DirectX::XMVECTOR feet = _feet;
+  XMVECTOR feet = _feet;
   for (const Box& box : m_cover)
   {
-    const float feetMeters = DirectX::XMVectorGetY(feet);
+    const float feetMeters = XMVectorGetY(feet);
     const bool besideIt = feetMeters < box.max.y && feetMeters + CHARACTER_HEIGHT_METERS > box.min.y;
     if (!besideIt || CanStandOn(box, feetMeters))
     {
@@ -61,11 +63,10 @@ DirectX::XMVECTOR XM_CALLCONV Arena::KeepClear(DirectX::FXMVECTOR _feet) const n
     }
 
     // The level line from the nearest point of the box to the character's center.
-    const DirectX::XMVECTOR boxMin = DirectX::XMLoadFloat3(&box.min);
-    const DirectX::XMVECTOR boxMax = DirectX::XMLoadFloat3(&box.max);
-    const DirectX::XMVECTOR away =
-      DirectX::XMVectorSetY(DirectX::XMVectorSubtract(feet, DirectX::XMVectorClamp(feet, boxMin, boxMax)), 0.0f);
-    const float distanceSquared = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(away));
+    const XMVECTOR boxMin = XMLoadFloat3(&box.min);
+    const XMVECTOR boxMax = XMLoadFloat3(&box.max);
+    const XMVECTOR away = XMVectorSetY(XMVectorSubtract(feet, XMVectorClamp(feet, boxMin, boxMax)), 0.0f);
+    const float distanceSquared = XMVectorGetX(XMVector3LengthSq(away));
     if (distanceSquared >= CHARACTER_RADIUS_METERS * CHARACTER_RADIUS_METERS)
     {
       continue;
@@ -75,45 +76,44 @@ DirectX::XMVECTOR XM_CALLCONV Arena::KeepClear(DirectX::FXMVECTOR _feet) const n
     {
       // The center is outside the box and the body overlaps a face or a corner: back off along the shortest line.
       const float distance = std::sqrt(distanceSquared);
-      feet = DirectX::XMVectorAdd(feet, DirectX::XMVectorScale(away, (CHARACTER_RADIUS_METERS - distance) / distance));
+      feet = XMVectorAdd(feet, XMVectorScale(away, (CHARACTER_RADIUS_METERS - distance) / distance));
       continue;
     }
 
     // The center is inside the box: leave by the nearest face.
-    const float toMinX = DirectX::XMVectorGetX(feet) - box.min.x;
-    const float toMaxX = box.max.x - DirectX::XMVectorGetX(feet);
-    const float toMinZ = DirectX::XMVectorGetZ(feet) - box.min.z;
-    const float toMaxZ = box.max.z - DirectX::XMVectorGetZ(feet);
+    const float toMinX = XMVectorGetX(feet) - box.min.x;
+    const float toMaxX = box.max.x - XMVectorGetX(feet);
+    const float toMinZ = XMVectorGetZ(feet) - box.min.z;
+    const float toMaxZ = box.max.z - XMVectorGetZ(feet);
     const float nearest = std::min({toMinX, toMaxX, toMinZ, toMaxZ});
     if (nearest == toMinX)
     {
-      feet = DirectX::XMVectorSetX(feet, box.min.x - CHARACTER_RADIUS_METERS);
+      feet = XMVectorSetX(feet, box.min.x - CHARACTER_RADIUS_METERS);
     }
     else if (nearest == toMaxX)
     {
-      feet = DirectX::XMVectorSetX(feet, box.max.x + CHARACTER_RADIUS_METERS);
+      feet = XMVectorSetX(feet, box.max.x + CHARACTER_RADIUS_METERS);
     }
     else if (nearest == toMinZ)
     {
-      feet = DirectX::XMVectorSetZ(feet, box.min.z - CHARACTER_RADIUS_METERS);
+      feet = XMVectorSetZ(feet, box.min.z - CHARACTER_RADIUS_METERS);
     }
     else
     {
-      feet = DirectX::XMVectorSetZ(feet, box.max.z + CHARACTER_RADIUS_METERS);
+      feet = XMVectorSetZ(feet, box.max.z + CHARACTER_RADIUS_METERS);
     }
   }
 
   // Inside the field, at whatever height.
-  const float feetMeters = DirectX::XMVectorGetY(feet);
-  const DirectX::XMVECTOR fieldMin =
-    DirectX::XMVectorSet(m_ground.MinXMeters() + EDGE_MARGIN_METERS, feetMeters, m_ground.MinZMeters() + EDGE_MARGIN_METERS, 0.0f);
-  const DirectX::XMVECTOR fieldMax =
-    DirectX::XMVectorSet(m_ground.MaxXMeters() - EDGE_MARGIN_METERS, feetMeters, m_ground.MaxZMeters() - EDGE_MARGIN_METERS, 0.0f);
-  return DirectX::XMVectorClamp(DirectX::XMVectorSetW(feet, 0.0f), fieldMin, fieldMax);
+  const float feetMeters = XMVectorGetY(feet);
+  const XMVECTOR fieldMin =
+    XMVectorSet(m_ground.MinXMeters() + EDGE_MARGIN_METERS, feetMeters, m_ground.MinZMeters() + EDGE_MARGIN_METERS, 0.0f);
+  const XMVECTOR fieldMax =
+    XMVectorSet(m_ground.MaxXMeters() - EDGE_MARGIN_METERS, feetMeters, m_ground.MaxZMeters() - EDGE_MARGIN_METERS, 0.0f);
+  return XMVectorClamp(XMVectorSetW(feet, 0.0f), fieldMin, fieldMax);
 }
 
-std::optional<float> XM_CALLCONV Arena::RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
-                                                  float _maxMeters) const noexcept
+std::optional<float> XM_CALLCONV Arena::RayMeters(FXMVECTOR _origin, FXMVECTOR _direction, float _maxMeters) const noexcept
 {
   std::optional<float> nearest = m_ground.RayMeters(_origin, _direction, _maxMeters);
   for (const Box& box : m_cover)

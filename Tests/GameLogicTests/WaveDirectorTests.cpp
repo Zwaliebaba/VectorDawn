@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace GameLogicTests
@@ -50,9 +51,8 @@ struct Fight
     const Game::Soldier* mark = _playerShoots ? Nearest() : nullptr;
     if (mark != nullptr)
     {
-      DirectX::XMFLOAT3 line;
-      DirectX::XMStoreFloat3(
-        &line, DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&mark->motion.feet), DirectX::XMLoadFloat3(&Player().motion.feet)));
+      XMFLOAT3 line;
+      XMStoreFloat3(&line, XMVectorSubtract(XMLoadFloat3(&mark->motion.feet), XMLoadFloat3(&Player().motion.feet)));
       command.weapon = mark->vitals.shieldPoints > 0.0f ? Game::WeaponKind::PulseRifle : Game::WeaponKind::Autorifle;
       command.move.yawRadians = std::atan2(line.x, line.z);
       command.move.pitchRadians = std::atan2(line.y - 0.4f, std::hypot(line.x, line.z));
@@ -169,7 +169,7 @@ public:
       fight.Step(true);
     }
     Assert::AreEqual(0, fight.Alive());
-    const DirectX::XMFLOAT3 fellAt = fight.simulation.Find(first)->motion.feet;
+    const XMFLOAT3 fellAt = fight.simulation.Find(first)->motion.feet;
 
     // Three seconds of quiet, counted from the first tick the director sees nobody standing.
     for (int tick = 0; tick < 90; ++tick)
@@ -220,7 +220,7 @@ public:
       fight.Step(false);
     }
     Assert::IsFalse(Game::IsAlive(fight.Player().vitals));
-    const DirectX::XMFLOAT3 fellAt = fight.Player().motion.feet;
+    const XMFLOAT3 fellAt = fight.Player().motion.feet;
 
     for (int tick = 0; tick < 90; ++tick)
     {

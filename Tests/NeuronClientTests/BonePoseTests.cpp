@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <vector>
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace NeuronClientTests
@@ -26,8 +27,8 @@ namespace
 {
   Neuron::BonePose pose;
   Neuron::SampleClip(_mesh, _mesh.clips[0], _seconds, _loop, pose);
-  const DirectX::XMVECTOR pointing = DirectX::XMVector3Rotate(DirectX::g_XMIdentityR0, DirectX::XMLoadFloat4(&pose[1].rotation));
-  return std::atan2(DirectX::XMVectorGetY(pointing), DirectX::XMVectorGetX(pointing));
+  const XMVECTOR pointing = XMVector3Rotate(g_XMIdentityR0, XMLoadFloat4(&pose[1].rotation));
+  return std::atan2(XMVectorGetY(pointing), XMVectorGetX(pointing));
 }
 
 constexpr float QUARTER_TURN_RADIANS = 1.57079633f;
@@ -41,17 +42,16 @@ public:
   {
     const Neuron::CmoMesh mesh = TestMesh();
     Neuron::BonePose pose;
-    std::vector<DirectX::XMFLOAT4X4> boneToModel;
-    std::vector<DirectX::XMFLOAT4X4> palette;
+    std::vector<XMFLOAT4X4> boneToModel;
+    std::vector<XMFLOAT4X4> palette;
     Neuron::BindPose(mesh, pose);
     Neuron::ComputeBoneMatrices(mesh, pose, boneToModel);
-    Neuron::ComputeSkinPalette(mesh, boneToModel, DirectX::XMMatrixIdentity(), palette);
+    Neuron::ComputeSkinPalette(mesh, boneToModel, XMMatrixIdentity(), palette);
     Assert::IsTrue(palette.size() == 2);
-    for (const DirectX::XMFLOAT4X4& matrix : palette)
+    for (const XMFLOAT4X4& matrix : palette)
     {
-      DirectX::XMFLOAT3 moved;
-      DirectX::XMStoreFloat3(&moved,
-                             DirectX::XMVector3Transform(DirectX::XMVectorSet(2.0f, 1.0f, 0.5f, 0.0f), DirectX::XMLoadFloat4x4(&matrix)));
+      XMFLOAT3 moved;
+      XMStoreFloat3(&moved, XMVector3Transform(XMVectorSet(2.0f, 1.0f, 0.5f, 0.0f), XMLoadFloat4x4(&matrix)));
       Assert::AreEqual(2.0f, moved.x, 1.0e-6f);
       Assert::AreEqual(1.0f, moved.y, 1.0e-6f);
       Assert::AreEqual(0.5f, moved.z, 1.0e-6f);
@@ -62,14 +62,13 @@ public:
   {
     const Neuron::CmoMesh mesh = TestMesh();
     Neuron::BonePose pose;
-    std::vector<DirectX::XMFLOAT4X4> boneToModel;
-    std::vector<DirectX::XMFLOAT4X4> palette;
+    std::vector<XMFLOAT4X4> boneToModel;
+    std::vector<XMFLOAT4X4> palette;
     Neuron::BindPose(mesh, pose);
     Neuron::ComputeBoneMatrices(mesh, pose, boneToModel);
     Neuron::ComputeSkinPalette(mesh, boneToModel, Translation(10.0f, 0.0f, -5.0f), palette);
-    DirectX::XMFLOAT3 moved;
-    DirectX::XMStoreFloat3(&moved,
-                           DirectX::XMVector3Transform(DirectX::XMVectorSet(2.0f, 1.0f, 0.0f, 0.0f), DirectX::XMLoadFloat4x4(&palette[1])));
+    XMFLOAT3 moved;
+    XMStoreFloat3(&moved, XMVector3Transform(XMVectorSet(2.0f, 1.0f, 0.0f, 0.0f), XMLoadFloat4x4(&palette[1])));
     Assert::AreEqual(12.0f, moved.x, 1.0e-6f);
     Assert::AreEqual(-5.0f, moved.z, 1.0e-6f);
   }
@@ -114,7 +113,7 @@ public:
     Neuron::BindPose(mesh, pose);
     pose[0].translation = {3.0f, 0.0f, 0.0f};
     pose[0].rotation = QUARTER_TURN_ABOUT_Z; // +Y, where the tip sits, swings round to -X
-    std::vector<DirectX::XMFLOAT4X4> boneToModel;
+    std::vector<XMFLOAT4X4> boneToModel;
     Neuron::ComputeBoneMatrices(mesh, pose, boneToModel);
     // Where a bone is in the model is the fourth row of its matrix.
     Assert::AreEqual(2.0f, boneToModel[1]._41, 1.0e-5f);
@@ -133,8 +132,8 @@ public:
     Neuron::BlendPoses(start, end, 0.5f, between);
     Assert::IsTrue(between.size() == 2);
     Assert::AreEqual(2.0f, between[0].translation.z, 1.0e-6f);
-    const DirectX::XMVECTOR pointing = DirectX::XMVector3Rotate(DirectX::g_XMIdentityR0, DirectX::XMLoadFloat4(&between[1].rotation));
-    Assert::AreEqual(QUARTER_TURN_RADIANS * 0.5f, std::atan2(DirectX::XMVectorGetY(pointing), DirectX::XMVectorGetX(pointing)), 1.0e-5f);
+    const XMVECTOR pointing = XMVector3Rotate(g_XMIdentityR0, XMLoadFloat4(&between[1].rotation));
+    Assert::AreEqual(QUARTER_TURN_RADIANS * 0.5f, std::atan2(XMVectorGetY(pointing), XMVectorGetX(pointing)), 1.0e-5f);
   }
 };
 

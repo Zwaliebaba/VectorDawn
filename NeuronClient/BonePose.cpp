@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstddef>
 
+using namespace DirectX;
+
 namespace Neuron
 {
 
@@ -72,7 +74,7 @@ void BlendPoses(const BonePose& _from, const BonePose& _to, float _amount, BoneP
   }
 }
 
-void ComputeBoneMatrices(const CmoMesh& _mesh, const BonePose& _pose, std::vector<DirectX::XMFLOAT4X4>& _outBoneToModel)
+void ComputeBoneMatrices(const CmoMesh& _mesh, const BonePose& _pose, std::vector<XMFLOAT4X4>& _outBoneToModel)
 {
   _outBoneToModel.assign(_mesh.bones.size(), IDENTITY_MATRIX);
   for (const std::uint32_t bone : _mesh.boneOrder)
@@ -81,25 +83,22 @@ void ComputeBoneMatrices(const CmoMesh& _mesh, const BonePose& _pose, std::vecto
     {
       continue;
     }
-    const DirectX::XMMATRIX toParent = ToMatrix(_pose[bone]);
+    const XMMATRIX toParent = ToMatrix(_pose[bone]);
     const std::int32_t parent = _mesh.bones[bone].parent;
-    DirectX::XMStoreFloat4x4(
-      &_outBoneToModel[bone],
-      parent < 0 ? toParent
-                 : DirectX::XMMatrixMultiply(toParent, DirectX::XMLoadFloat4x4(&_outBoneToModel[static_cast<std::size_t>(parent)])));
+    XMStoreFloat4x4(&_outBoneToModel[bone],
+                    parent < 0 ? toParent : XMMatrixMultiply(toParent, XMLoadFloat4x4(&_outBoneToModel[static_cast<std::size_t>(parent)])));
   }
 }
 
-void XM_CALLCONV ComputeSkinPalette(const CmoMesh& _mesh, const std::vector<DirectX::XMFLOAT4X4>& _boneToModel,
-                                    DirectX::FXMMATRIX _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette)
+void XM_CALLCONV ComputeSkinPalette(const CmoMesh& _mesh, const std::vector<XMFLOAT4X4>& _boneToModel, FXMMATRIX _modelToWorld,
+                                    std::vector<XMFLOAT4X4>& _outPalette)
 {
   const std::size_t boneCount = std::min(_mesh.bones.size(), _boneToModel.size());
   _outPalette.resize(boneCount);
   for (std::size_t bone = 0; bone < boneCount; ++bone)
   {
-    const DirectX::XMMATRIX bindToModel =
-      DirectX::XMMatrixMultiply(DirectX::XMLoadFloat4x4(&_mesh.bones[bone].inverseBind), DirectX::XMLoadFloat4x4(&_boneToModel[bone]));
-    DirectX::XMStoreFloat4x4(&_outPalette[bone], DirectX::XMMatrixMultiply(bindToModel, _modelToWorld));
+    const XMMATRIX bindToModel = XMMatrixMultiply(XMLoadFloat4x4(&_mesh.bones[bone].inverseBind), XMLoadFloat4x4(&_boneToModel[bone]));
+    XMStoreFloat4x4(&_outPalette[bone], XMMatrixMultiply(bindToModel, _modelToWorld));
   }
 }
 
