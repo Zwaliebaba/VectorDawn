@@ -16,7 +16,7 @@ Accepted on 2026-12-22, with the code that implements it. The owner asked for it
 - **Constants are the library's**: `XMVECTORF32` for a constant vector, `g_XMIdentityR0`..`R3`, `g_XMOne`, `g_XMZero`, `XM_PI`, `XM_2PI`, `XM_PIDIV2`.
 - **A single angle stays on `<cmath>`.** `std::sin`, `std::cos` and `std::atan2` of one `float` are not vector math, and `XMScalarSin` is an approximation that would change every heading for nothing. Vectors, quaternions and matrices are DirectXMath's.
 - **Logic that branches on one component reads that component**, with `XMVectorGetX` or after an `XMStoreFloat3`. A comparison is not forced into a mask where a plain `if` says it.
-- **R10 holds**: `DirectX::` is written out everywhere, in headers, sources and tests.
+- **A source or test file that uses the library more than a few times says `using namespace DirectX;` once** and writes the names bare, which the owner asked for on the day this was accepted because a page of `DirectX::` reads badly. R10 is widened for it. A header still writes `DirectX::` out: a directive there would reach every file that includes it.
 
 The conventions that the old helpers carried are now these, and the tests hold them:
 

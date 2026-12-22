@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace DirectX;
+
 namespace Game
 {
 
@@ -17,11 +19,11 @@ namespace
 constexpr float BESIDE_METERS = 0.5f;
 
 // A sound out in the world: quieter with distance, and to the side it comes from.
-[[nodiscard]] Neuron::SoundPlay PlayAt(const SoundListener& _listener, const DirectX::XMFLOAT3& _position, float _volume) noexcept
+[[nodiscard]] Neuron::SoundPlay PlayAt(const SoundListener& _listener, const XMFLOAT3& _position, float _volume) noexcept
 {
-  const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&_position);
-  const DirectX::XMVECTOR apart = DirectX::XMVectorSubtract(position, DirectX::XMLoadFloat3(&_listener.positionMeters));
-  return {.volume = _volume * VolumeAt(DirectX::XMVectorGetX(DirectX::XMVector3Length(apart))), .pan = PanOf(_listener, position)};
+  const XMVECTOR position = XMLoadFloat3(&_position);
+  const XMVECTOR apart = XMVectorSubtract(position, XMLoadFloat3(&_listener.positionMeters));
+  return {.volume = _volume * VolumeAt(XMVectorGetX(XMVector3Length(apart))), .pan = PanOf(_listener, position)};
 }
 
 // What one event sounds like to this listener.
@@ -81,19 +83,18 @@ float VolumeAt(float _meters) noexcept
   return HALF_VOLUME_METERS / (HALF_VOLUME_METERS + std::max(_meters, 0.0f));
 }
 
-float XM_CALLCONV PanOf(const SoundListener& _listener, DirectX::FXMVECTOR _position) noexcept
+float XM_CALLCONV PanOf(const SoundListener& _listener, FXMVECTOR _position) noexcept
 {
   // The level line from the listener to the sound.
-  const DirectX::XMVECTOR toSound =
-    DirectX::XMVectorSetY(DirectX::XMVectorSubtract(_position, DirectX::XMLoadFloat3(&_listener.positionMeters)), 0.0f);
-  const float meters = DirectX::XMVectorGetX(DirectX::XMVector3Length(toSound));
+  const XMVECTOR toSound = XMVectorSetY(XMVectorSubtract(_position, XMLoadFloat3(&_listener.positionMeters)), 0.0f);
+  const float meters = XMVectorGetX(XMVector3Length(toSound));
   if (meters < BESIDE_METERS)
   {
     return 0.0f;
   }
   // The listener's right, level with the ground (ADR-007).
-  const DirectX::XMVECTOR right = AcrossOf(FacingOf(_listener.yawRadians));
-  return WIDEST_PAN * DirectX::XMVectorGetX(DirectX::XMVector3Dot(toSound, right)) / meters;
+  const XMVECTOR right = AcrossOf(FacingOf(_listener.yawRadians));
+  return WIDEST_PAN * XMVectorGetX(XMVector3Dot(toSound, right)) / meters;
 }
 
 void CuesOf(std::span<const CombatEvent> _events, const SoundListener& _listener, std::vector<SoundCue>& _outCues)

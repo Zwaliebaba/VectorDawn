@@ -8,6 +8,8 @@
 #include <fstream>
 #include <utility>
 
+using namespace DirectX;
+
 namespace Neuron
 {
 
@@ -86,7 +88,7 @@ public:
   {
     return Read<float>();
   }
-  [[nodiscard]] DirectX::XMFLOAT3 ReadFloat3() noexcept
+  [[nodiscard]] XMFLOAT3 ReadFloat3() noexcept
   {
     const float x = ReadFloat();
     const float y = ReadFloat();
@@ -102,9 +104,9 @@ public:
     }
     return color;
   }
-  [[nodiscard]] DirectX::XMFLOAT4X4 ReadMatrix() noexcept
+  [[nodiscard]] XMFLOAT4X4 ReadMatrix() noexcept
   {
-    DirectX::XMFLOAT4X4 matrix = IDENTITY_MATRIX;
+    XMFLOAT4X4 matrix = IDENTITY_MATRIX;
     for (auto& row : matrix.m)
     {
       for (float& value : row)
@@ -157,10 +159,10 @@ private:
   bool m_failed = false;
 };
 
-[[nodiscard]] bool IsFinite(const DirectX::XMFLOAT3& _value) noexcept
+[[nodiscard]] bool IsFinite(const XMFLOAT3& _value) noexcept
 {
-  const DirectX::XMVECTOR value = DirectX::XMLoadFloat3(&_value);
-  return !DirectX::XMVector3IsNaN(value) && !DirectX::XMVector3IsInfinite(value);
+  const XMVECTOR value = XMLoadFloat3(&_value);
+  return !XMVector3IsNaN(value) && !XMVector3IsInfinite(value);
 }
 
 [[nodiscard]] CmoFault ReadMaterials(Cursor& _cursor, CmoMesh& _mesh)
@@ -359,7 +361,7 @@ private:
     bone.parent = _cursor.ReadI32();
     bone.inverseBind = _cursor.ReadMatrix();
     _cursor.Skip(MATRIX_BYTES); // the bone in the model: the inverse of the matrix before it
-    const DirectX::XMFLOAT4X4 local = _cursor.ReadMatrix();
+    const XMFLOAT4X4 local = _cursor.ReadMatrix();
     if (!_cursor.Ok())
     {
       return CmoFault::Truncated;
@@ -369,7 +371,7 @@ private:
       return CmoFault::BadHierarchy;
     }
     BoneTransform unused;
-    if (!FromMatrix(DirectX::XMLoadFloat4x4(&local), bone.local) || !FromMatrix(DirectX::XMLoadFloat4x4(&bone.inverseBind), unused))
+    if (!FromMatrix(XMLoadFloat4x4(&local), bone.local) || !FromMatrix(XMLoadFloat4x4(&bone.inverseBind), unused))
     {
       return CmoFault::BadTransform;
     }
@@ -402,7 +404,7 @@ private:
       const std::uint32_t bone = _cursor.ReadU32();
       CmoKey kept;
       kept.seconds = _cursor.ReadFloat();
-      const DirectX::XMFLOAT4X4 matrix = _cursor.ReadMatrix();
+      const XMFLOAT4X4 matrix = _cursor.ReadMatrix();
       if (bone >= boneCount)
       {
         return CmoFault::BoneIndexOutOfRange;
@@ -411,7 +413,7 @@ private:
       {
         return CmoFault::BadClip;
       }
-      if (!FromMatrix(DirectX::XMLoadFloat4x4(&matrix), kept.transform))
+      if (!FromMatrix(XMLoadFloat4x4(&matrix), kept.transform))
       {
         return CmoFault::BadTransform;
       }

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <vector>
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace GameLogicTests
@@ -364,14 +365,12 @@ public:
         {
           const Game::SnapshotMessage& older = history[history.size() - 1 - BEHIND];
           const Game::SnapshotMessage& newer = history[history.size() - BEHIND];
-          const DirectX::XMVECTOR seen =
-            DirectX::XMVectorLerp(DirectX::XMLoadFloat3(&older.others[0].feet), DirectX::XMLoadFloat3(&newer.others[0].feet), 0.5f);
-          const DirectX::XMVECTOR from =
-            DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&history.back().ownMotion.feet), DirectX::XMVectorSet(0.0f, 1.4f, 0.0f, 0.0f));
-          const DirectX::XMVECTOR aimAt = DirectX::XMVectorAdd(seen, DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
-          const DirectX::XMVECTOR toward = DirectX::XMVector3Normalize(DirectX::XMVectorSubtract(aimAt, from));
-          frame.move = Game::Quantized({.yawRadians = std::atan2(DirectX::XMVectorGetX(toward), DirectX::XMVectorGetZ(toward)),
-                                        .pitchRadians = std::asin(DirectX::XMVectorGetY(toward)),
+          const XMVECTOR seen = XMVectorLerp(XMLoadFloat3(&older.others[0].feet), XMLoadFloat3(&newer.others[0].feet), 0.5f);
+          const XMVECTOR from = XMVectorAdd(XMLoadFloat3(&history.back().ownMotion.feet), XMVectorSet(0.0f, 1.4f, 0.0f, 0.0f));
+          const XMVECTOR aimAt = XMVectorAdd(seen, XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+          const XMVECTOR toward = XMVector3Normalize(XMVectorSubtract(aimAt, from));
+          frame.move = Game::Quantized({.yawRadians = std::atan2(XMVectorGetX(toward), XMVectorGetZ(toward)),
+                                        .pitchRadians = std::asin(XMVectorGetY(toward)),
                                         .buttons = Game::Button::FIRE});
           frame.weapon = Game::WeaponKind::Autorifle;
           frame.viewTick = honest ? older.serverTick : history.back().serverTick + 1;

@@ -9,6 +9,8 @@
 
 #include <cstring>
 
+using namespace DirectX;
+
 using Microsoft::WRL::ComPtr;
 
 namespace Neuron
@@ -20,18 +22,18 @@ namespace
 // What the shaders declare as `cbuffer Frame`, field for field. A float3 and the float after it share a register.
 struct FrameConstants
 {
-  DirectX::XMFLOAT4X4 viewProjection;
-  DirectX::XMFLOAT3 cameraPosition;
+  XMFLOAT4X4 viewProjection;
+  XMFLOAT3 cameraPosition;
   float fogPerMeter;
-  DirectX::XMFLOAT3 towardSun;
+  XMFLOAT3 towardSun;
   float unused0;
-  DirectX::XMFLOAT3 sunColor;
+  XMFLOAT3 sunColor;
   float unused1;
-  DirectX::XMFLOAT3 skyColor;
+  XMFLOAT3 skyColor;
   float unused2;
-  DirectX::XMFLOAT3 groundColor;
+  XMFLOAT3 groundColor;
   float unused3;
-  DirectX::XMFLOAT3 fogColor;
+  XMFLOAT3 fogColor;
   float unused4;
 };
 
@@ -43,7 +45,7 @@ static_assert(sizeof(FrameConstants) <= FRAME_CONSTANTS_BYTES);
 constexpr UINT FRAME_PARAMETER = 0;
 constexpr UINT WORLD_PARAMETER = 1;
 constexpr UINT WORLD_MATRIX_VALUES = 16;
-static_assert(sizeof(DirectX::XMFLOAT4X4) == WORLD_MATRIX_VALUES * sizeof(float));
+static_assert(sizeof(XMFLOAT4X4) == WORLD_MATRIX_VALUES * sizeof(float));
 
 constexpr D3D12_RENDER_TARGET_BLEND_DESC OPAQUE_TARGET{.BlendEnable = FALSE,
                                                        .LogicOpEnable = FALSE,
@@ -200,7 +202,7 @@ void FlatPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t 
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
-void FlatPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _mesh, const DirectX::XMFLOAT4X4& _world) const
+void FlatPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _mesh, const XMFLOAT4X4& _world) const
 {
   _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, WORLD_MATRIX_VALUES, &_world, 0);
   _mesh.Draw(_commandList);
