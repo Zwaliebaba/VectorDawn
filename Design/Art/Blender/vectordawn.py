@@ -26,7 +26,7 @@ bl_info = {
 }
 
 PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "DepotHall", "Fabricator", "Case", "Terminal", "PrintHall",
-               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "Backdrop")
+               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "Backdrop")
 LEFT_OUT = ("Guide", "Reference")  # collections that are never exported
 SUNK_METERS = 0.5
 FLOATS_TOLERANCE = 0.05
@@ -194,7 +194,7 @@ def set_up_piece(name):
         front, side = low[1], high[0]
     size = min(max(-front * 0.25, 0.1), 2.0)
     guide_mesh("Guide front", [(-size / 2, front - size * 0.5, 0), (size / 2, front - size * 0.5, 0), (0, front - size * 1.5, 0)], [(0, 1, 2)], guide)
-    if name not in ("Backdrop", "MarksmanRifle", "Emblem"):
+    if name not in ("Backdrop", "MarksmanRifle", "Emblem", "EmblemBroken"):
         soldier_guide(guide, side + 1.0)
     scene["vectordawn_piece"] = name
 

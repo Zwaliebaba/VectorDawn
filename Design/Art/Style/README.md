@@ -102,8 +102,9 @@ In simulated deuteranopia the difference between green and amber falls from 81 t
 | 50 m | 0.10 m |
 | 125 m | 0.25 m |
 | 250 m | 0.50 m |
+| 350 m | 0.70 m |
 
-**Color does not say friend or foe.** Two players of one faction can be enemies, and friendly fire is always on. That needs a marker of its own (section 13).
+**Color does not say friend or foe.** Two players of one faction can be enemies, and friendly fire is always on. Allies carry a small mark, and an unmarked soldier is a threat (section 13).
 
 **Never bake the faction into a model.** Everything that shows ownership is one material named `Glow`, which the game recolors. Amber and cyan parts get materials of their own. Look at every asset in green, red and violet. Color-blind players get another set of faction colors as a setting (*Decided*), which only works if this rule is kept.
 
@@ -151,7 +152,7 @@ There are no surface textures. The model materials are in the game; reuse one be
 | Windows | Bands of 2–6 equal panes | Pane 0.6–1.2 m |
 | Bridge | Flat slab, one lit rail | 4 m wide |
 | Mast | One or two per building | Up to a third of the height |
-| Watchtower | Narrow waist, wide head, light on four sides | 22 m, as in [the first outing](../../04-first-outing.md); strip 0.5 m |
+| Watchtower | Narrow waist, wide head, light on four sides | 22 m, as in [the first outing](../../04-first-outing.md); strip 0.7 m (*Decided*), so that it reads from the hub at 350 m |
 
 - **Sites are turned by quarter turns and mirrored,** so no lettering and nothing that is wrong when flipped.
 - **What a player can touch matches a collision box** within about 10 cm. A step of up to 0.3 m can be walked up; anything higher has to look like a wall.
@@ -161,7 +162,9 @@ There are no surface textures. The model materials are in the game; reuse one be
 
 **The Canon and the Apocrypha build from one kit.** *Decided.* The Canon's buildings are complete and symmetrical. The Apocrypha's use the same parts, asymmetrical and patched from mismatched ones: a buttress on one side only, a crown that stops early, slabs that do not line up. The parts themselves are unchanged, so no second set is modeled.
 
-**The Canon's emblem** is the stepped lozenge on the headquarters wall, on a grid of 8 by 11 squares: [`Emblem.svg`](Emblem.svg). The soldier wears the same lozenge on the chest, where it replaced a plain cross (*Decided*). A cross in the `Glow` material is red on a red soldier, and a red cross is a protected emblem. Never reduce the lozenge to one. The Apocrypha's could be the same lozenge with squares missing or shifted.
+**The Canon's emblem** is the stepped lozenge on the headquarters wall, on a grid of 8 by 11 squares: [`Emblem.svg`](Emblem.svg). The soldier wears the same lozenge on the chest, where it replaced a plain cross (*Decided*). A cross in the `Glow` material is red on a red soldier, and a red cross is a protected emblem. Never reduce the lozenge to one.
+
+**The Apocrypha's emblem** is the same lozenge, broken (*Decided*): a crack runs through it from side to side, squares are gone along the crack, and the halves have slipped. The drawing is the model [`EmblemBroken`](../Site/EmblemBroken.blend), in the same squares.
 
 ## 8. Characters and weapons
 
@@ -240,7 +243,7 @@ The soldier and rifle are counted; the other budgets are guesses in proportion t
 | Rifle, in the game | 2,356 | 4 |
 | Runner | Up to 5,000 | Up to 6 |
 | Landmark building | 6,000–10,000 | Up to 5 |
-| Ordinary building | 2,000–4,000 | Up to 4 |
+| Ordinary building | 2,000–4,000 | Up to 5, *Decided* |
 | Watchtower | 800–1,500 | 3 |
 | Kit part | 50–600 | Up to 3 |
 | Prop | 50–400 | Up to 3 |
@@ -263,10 +266,12 @@ The soldier and rifle are counted; the other budgets are guesses in proportion t
 
 ## 13. Open questions
 
-**How does a player tell friend from foe?** *Open.* Faction color does not say it. The game colors the player green and everyone else red, which works while the player is the Canon's and every enemy is the Apocrypha's, and stops working when players meet. *Proposed:* a small interface mark over allies, and nothing over enemies. It is needed before the first build with more than one player.
+None at the moment.
 
-The owner answered the others on 2026-12-22, and each is marked *Decided* where it applies: one color for each faction (section 4), Canon green and Apocrypha red (section 4), a color setting for color-blind players (section 5), cast shadows first (section 6), one building kit for both factions and the stepped emblem on the soldier's chest (section 7).
+**How a player tells friend from foe** is *Decided*: a small interface mark over allies, and nothing over enemies. Faction color does not say it. The game still colors the player green and everyone else red, which works while the player is the Canon's and every enemy is the Apocrypha's, and stops working when players meet. The mark is needed before the first build with more than one player.
+
+The owner answered this and the others on 2026-12-22, and each is marked *Decided* where it applies: one color for each faction (section 4), Canon green and Apocrypha red (section 4), a color setting for color-blind players (section 5), cast shadows first (section 6), one building kit for both factions, the stepped emblem on the soldier's chest, the broken one for the Apocrypha and a tower strip of 0.7 m (section 7), and five materials on an ordinary building (section 12).
 
 ## What was and was not checked
 
-The game's values were read from the code and the model generator. The share of light and the color-blind figures were computed from the concept's pixels and the hex values above. No building, prop or terrain asset has been made to this guide yet, and nothing here was looked at in the running game.
+The game's values were read from the code and the model generator. The share of light and the color-blind figures were computed from the concept's pixels and the hex values above. The buildings and props of the first outing were made to this guide and looked at in Blender. Nothing here was looked at in the running game.
