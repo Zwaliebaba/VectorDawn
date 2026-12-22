@@ -150,6 +150,12 @@
     <ClCompile Include="EffectPipeline.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClInclude Include="DdsImage.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="DdsImage.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClInclude Include="EffectVertex.h">
       <Filter>Rendering</Filter>
     </ClInclude>

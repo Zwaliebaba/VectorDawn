@@ -74,6 +74,21 @@ void Run(Game::CombatEffects& _effects, float _seconds, const std::vector<Game::
     std::ranges::count_if(_effects.Impacts(), [_kind](const Game::CombatEffects::Impact& _impact) { return _impact.kind == _kind; }));
 }
 
+[[nodiscard]] std::size_t VerticesOf(const std::vector<Neuron::EffectVertex>& _vertices, Game::EffectTexture _texture)
+{
+  return static_cast<std::size_t>(std::ranges::count_if(_vertices, [_texture](const Neuron::EffectVertex& _vertex)
+                                                        { return _vertex.texture.z == Game::LayerOf(_texture); }));
+}
+
+[[nodiscard]] std::size_t PlainVerticesOf(const std::vector<Neuron::EffectVertex>& _vertices)
+{
+  return static_cast<std::size_t>(
+    std::ranges::count_if(_vertices, [](const Neuron::EffectVertex& _vertex) { return _vertex.texture.z < 0.0f; }));
+}
+
+// Somewhere behind and above the middle of the field, as the chase camera is.
+constexpr XMVECTORF32 EYE = {{{100.0f, 3.0f, 94.0f, 0.0f}}};
+
 } // namespace
 
 TEST_CLASS(CombatEffectsTests)
@@ -492,6 +507,142 @@ public:
     Assert::AreEqual(CHEST.x, XMVectorGetX(later), 1.0e-4f);
     Assert::AreEqual(CHEST.y, XMVectorGetY(later), 1.0e-4f);
     Assert::AreEqual(CHEST.z + 12.0f, XMVectorGetZ(later), 1.0e-2f);
+  }
+
+  TEST_METHOD(WithoutAnEyeNothingNamesATexture)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 130.0f})};
+    effects.Advance(FRAME_SECONDS, soldiers, PLAYER);
+    effects.Play(
+      std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle), Fired(PLAYER, Game::WeaponKind::Autorifle),
+                  Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, {100.0f, 1.2f, 130.0f}),
+                  Landed(Game::CombatEventKind::ShieldBroke, PLAYER, ENEMY, Game::WeaponKind::Autorifle, {100.0f, 1.2f, 130.0f})},
+      {.own = PLAYER});
+    effects.Advance(FRAME_SECONDS, soldiers, PLAYER);
+
+    std::vector<Neuron::EffectVertex> vertices;
+    effects.Build(vertices);
+    Assert::IsFalse(vertices.empty());
+    Assert::IsTrue(PlainVerticesOf(vertices) == vertices.size());
+  }
+
+  TEST_METHOD(AFlashIsItsFrontTwoSidesAndAGlow)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::Autorifle)}, {.own = PLAYER});
+
+    std::vector<Neuron::EffectVertex> vertices;
+    effects.Build(vertices, EYE);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::FlashFront) == Game::SHEET_VERTICES);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::FlashSide) == 2 * Game::SHEET_VERTICES);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::Glow) == Game::SHEET_VERTICES);
+    // The tracer of the slug is the only thing left without a texture.
+    Assert::IsTrue(PlainVerticesOf(vertices) == Game::BEAM_VERTICES);
+
+    // The muzzle is where the side flash's texture starts, and the flame goes the way the shot went.
+    for (const Neuron::EffectVertex& vertex : vertices)
+    {
+      if (vertex.texture.z == Game::LayerOf(Game::EffectTexture::FlashSide))
+      {
+        Assert::AreEqual(CHEST.z + vertex.texture.x * Game::FLASH_SIDE_LENGTH_METERS, vertex.position.z, 1.0e-4f);
+      }
+    }
+  }
+
+  TEST_METHOD(TwoFlashesDoNotShowTheSameWayRound)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::Autorifle), Fired(ENEMY, Game::WeaponKind::Autorifle)}, {.own = PLAYER});
+    Assert::IsTrue(effects.Flashes().size() == 2);
+    Assert::IsTrue(std::abs(effects.Flashes()[0].turnRadians - effects.Flashes()[1].turnRadians) > 0.5f);
+  }
+
+  TEST_METHOD(ABoltKeepsItsBodyAndGainsAGlowThatFacesTheEye)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    Run(effects, 0.2f); // long enough for the flash to be gone
+
+    std::vector<Neuron::EffectVertex> plain;
+    effects.Build(plain);
+    std::vector<Neuron::EffectVertex> vertices;
+    effects.Build(vertices, EYE);
+    Assert::IsTrue(plain.size() == 2 * Game::SPINDLE_VERTICES);
+    Assert::IsTrue(vertices.size() == plain.size() + Game::SHEET_VERTICES);
+    Assert::IsTrue(PlainVerticesOf(vertices) == plain.size());
+
+    const XMVECTOR head = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
+    const XMVECTOR toEye = XMVector3Normalize(XMVectorSubtract(EYE, head));
+    for (std::size_t index = plain.size(); index < vertices.size(); ++index)
+    {
+      Assert::AreEqual(Game::LayerOf(Game::EffectTexture::Glow), vertices[index].texture.z, 0.0f);
+      Assert::AreEqual(0.0f, XMVectorGetX(XMVector3Dot(XMVectorSubtract(XMLoadFloat3(&vertices[index].position), head), toEye)), 1.0e-4f);
+    }
+  }
+
+  TEST_METHOD(AShieldAnswersWithItsCellsAndPlatingWithSparks)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const XMFLOAT3 at{100.0f, 1.2f, 130.0f};
+    std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 130.0f})};
+    effects.Advance(FRAME_SECONDS, soldiers, PLAYER);
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)}, {.own = PLAYER});
+
+    std::vector<Neuron::EffectVertex> vertices;
+    effects.Build(vertices, EYE);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::ShieldRipple) == Game::SHEET_VERTICES);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::Sparks) == 0);
+    Assert::IsTrue(PlainVerticesOf(vertices) == 0);
+    // The ripple is on the shooter's side of the point, not inside what was hit.
+    for (const Neuron::EffectVertex& vertex : vertices)
+    {
+      if (vertex.texture.z == Game::LayerOf(Game::EffectTexture::ShieldRipple))
+      {
+        Assert::IsTrue(vertex.position.z < at.z);
+      }
+    }
+
+    Run(effects, Game::SHIELD_IMPACT_SECONDS + FRAME_SECONDS, soldiers);
+    soldiers[0].shieldPoints = 0.0f;
+    effects.Advance(FRAME_SECONDS, soldiers, PLAYER);
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)}, {.own = PLAYER});
+    effects.Build(vertices, EYE);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::ShieldRipple) == 0);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::Sparks) == 3 * Game::SHEET_VERTICES);
+  }
+
+  TEST_METHOD(BoltsAreBuiltFirstWithTexturesToo)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::Autorifle), Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    effects.Advance(FRAME_SECONDS, {}, PLAYER);
+
+    std::vector<Neuron::EffectVertex> vertices{Neuron::EffectVertex{}};
+    effects.Build(vertices, EYE);
+    // What the list held is replaced, and the bolt's two spindles and its glow lead.
+    Assert::IsTrue(vertices.size() > 2 * Game::SPINDLE_VERTICES + Game::SHEET_VERTICES);
+    Assert::IsTrue(PlainVerticesOf({vertices.begin(), vertices.begin() + 2 * Game::SPINDLE_VERTICES}) == 2 * Game::SPINDLE_VERTICES);
+    Assert::AreEqual(Game::LayerOf(Game::EffectTexture::Glow), vertices[2 * Game::SPINDLE_VERTICES].texture.z, 0.0f);
+  }
+
+  TEST_METHOD(ADashStartsWithABloomBehindItsRing)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Advance(FRAME_SECONDS, std::vector{Soldier(ENEMY, {100.0f, 0.0f, 100.0f})}, PLAYER);
+    effects.Advance(FRAME_SECONDS, std::vector{Soldier(ENEMY, {100.0f, 0.0f, 100.4f}, 90.0f, 110.0f, true)}, PLAYER);
+
+    std::vector<Neuron::EffectVertex> vertices;
+    effects.Build(vertices, EYE);
+    Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::Glow) == Game::SHEET_VERTICES);
+    Assert::IsTrue(PlainVerticesOf(vertices) == Game::RING_VERTICES + Game::BEAM_VERTICES);
   }
 };
 

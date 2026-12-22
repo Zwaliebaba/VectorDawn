@@ -105,6 +105,12 @@
     <ClCompile Include="EffectShape.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClInclude Include="EffectTexture.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="EffectTexture.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClInclude Include="SoldierLook.h">
       <Filter>Rendering</Filter>
     </ClInclude>

@@ -97,6 +97,7 @@
     <ClCompile Include="SoldierRigTests.cpp" />
     <ClCompile Include="CombatEffectsTests.cpp" />
     <ClCompile Include="EffectShapeTests.cpp" />
+    <ClCompile Include="EffectTextureTests.cpp" />
     <ClCompile Include="SoldierLookTests.cpp" />
   </ItemGroup>
   <ItemGroup>

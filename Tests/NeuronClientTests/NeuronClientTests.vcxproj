@@ -94,6 +94,7 @@
     <ClCompile Include="BonePoseTests.cpp" />
     <ClCompile Include="BoneTransformTests.cpp" />
     <ClCompile Include="CmoModelTests.cpp" />
+    <ClCompile Include="DdsImageTests.cpp" />
     <ClCompile Include="SkinnedMeshDataTests.cpp" />
     <ClCompile Include="EffectVertexTests.cpp" />
   </ItemGroup>

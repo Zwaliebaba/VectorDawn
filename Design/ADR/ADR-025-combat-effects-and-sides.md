@@ -1,6 +1,6 @@
 # ADR-025 — The fight's lights are flown on the client, and a soldier is colored by its side
 
-Accepted on 2026-12-22, with the code that implements it.
+Accepted on 2026-12-22, with the code that implements it. [ADR-027](ADR-027-effect-textures.md) adds textures to the pipeline: a vertex is 40 bytes since, and the flash and the impacts described here are what is drawn when the textures are not found.
 
 ## Context
 
@@ -50,7 +50,7 @@ The rule the fight turns on is that bolts break shields and slugs break plating,
 
 ## What it forecloses
 
-- Textured effects: smoke, a soft-edged glow, a sprite. Everything is hard-edged triangles, as everything else is.
+- Textured effects: smoke, a soft-edged glow, a sprite. Everything is hard-edged triangles, as everything else is. *Lifted by [ADR-027](ADR-027-effect-textures.md): a flash, sparks, a hit on a shield and a glow may show a texture.*
 - Effects that hide each other correctly. With cover and no sorting, a light behind another light may be drawn over it.
 - More than one effect draw a frame. A second user of the pipeline adds its triangles to the same list.
 - A third side. `SoldierSide` is the player's and everyone else's; teams are a decision of their own.
