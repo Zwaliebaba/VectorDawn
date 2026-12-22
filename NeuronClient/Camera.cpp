@@ -43,4 +43,16 @@ XMMATRIX XM_CALLCONV ViewProjection(const Camera& _camera, float _aspect) noexce
   return XMMatrixMultiply(view, projection);
 }
 
+ViewRays ViewRaysOf(const Camera& _camera, float _aspect) noexcept
+{
+  const float halfHeight = std::tan(_camera.verticalFovRadians * 0.5f);
+  const XMVECTOR forward = Forward(_camera);
+  const XMVECTOR right = Right(_camera);
+  ViewRays rays;
+  XMStoreFloat3(&rays.forward, forward);
+  XMStoreFloat3(&rays.right, XMVectorScale(right, halfHeight * _aspect));
+  XMStoreFloat3(&rays.up, XMVectorScale(XMVector3Cross(forward, right), halfHeight));
+  return rays;
+}
+
 } // namespace Neuron
