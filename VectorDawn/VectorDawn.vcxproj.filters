@@ -25,6 +25,21 @@
     <Image Include="Assets\Square44x44Logo.targetsize-48_altform-lightunplated.png">
       <Filter>Assets</Filter>
     </Image>
+    <Image Include="Assets\Effects\flash_front.dds">
+      <Filter>Assets\Effects</Filter>
+    </Image>
+    <Image Include="Assets\Effects\flash_side.dds">
+      <Filter>Assets\Effects</Filter>
+    </Image>
+    <Image Include="Assets\Effects\glow.dds">
+      <Filter>Assets\Effects</Filter>
+    </Image>
+    <Image Include="Assets\Effects\shield_ripple.dds">
+      <Filter>Assets\Effects</Filter>
+    </Image>
+    <Image Include="Assets\Effects\sparks.dds">
+      <Filter>Assets\Effects</Filter>
+    </Image>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Assets">
@@ -32,6 +47,15 @@
     </Filter>
     <Filter Include="Project Files">
       <UniqueIdentifier>{d8f1a673-4ae9-41cf-8100-afa0a18b3acd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Effects">
+      <UniqueIdentifier>{4b0c1a27-3fff-4901-9b13-e895329f8ee8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Landscape">
+      <UniqueIdentifier>{ccca80df-4354-41c6-8c3a-21646344e13e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Models">
+      <UniqueIdentifier>{97befb11-ffbc-4354-a486-4fe2d956a4ad}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -45,6 +69,15 @@
   <ItemGroup>
     <None Include="packages.config">
       <Filter>Project Files</Filter>
+    </None>
+    <None Include="Assets\Models\rifle.cmo">
+      <Filter>Assets\Models</Filter>
+    </None>
+    <None Include="Assets\Models\rifle_animated.cmo">
+      <Filter>Assets\Models</Filter>
+    </None>
+    <None Include="Assets\Models\soldier.cmo">
+      <Filter>Assets\Models</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
