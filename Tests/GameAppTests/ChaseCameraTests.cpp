@@ -57,11 +57,14 @@ float ApartMeters(const XMFLOAT3& _a, const XMFLOAT3& _b)
   return XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&_a), XMLoadFloat3(&_b))));
 }
 
-// The point on the ground under the one `_meters` along the crosshair's line.
-XMVECTOR XM_CALLCONV GroundAlong(const Game::ChaseView& _view, float _meters)
+// Where a soldier's feet are when its chest is on the crosshair's line, `_meters` along it. The line
+// runs above a head's height, so such a soldier stands a little off the ground, which no box minds.
+constexpr float CHEST_METERS = 1.0f;
+XMVECTOR XM_CALLCONV ChestOnTheLine(const Game::ChaseView& _view, float _meters)
 {
   const XMVECTOR look = Game::AimOf(_view.yawRadians, _view.pitchRadians);
-  return XMVectorSetY(XMVectorAdd(XMLoadFloat3(&_view.pivotMeters), XMVectorScale(look, _meters)), 0.0f);
+  return XMVectorSubtract(XMVectorAdd(XMLoadFloat3(&_view.pivotMeters), XMVectorScale(look, _meters)),
+                          XMVectorSet(0.0f, CHEST_METERS, 0.0f, 0.0f));
 }
 
 } // namespace
@@ -109,12 +112,12 @@ public:
   TEST_METHOD(AShotGoesToWhatIsUnderTheCrosshair)
   {
     const Game::Arena arena = LevelArena();
-    // At every range a soldier stands exactly under the crosshair, which is half a meter aside of where the player's own soldier faces.
+    // At every range a soldier stands exactly under the crosshair, which is well aside of where the player's own soldier faces.
     for (const float rangeMeters : {4.0f, 10.0f, 25.0f, 60.0f, 110.0f})
     {
       const Game::ChaseView view = Game::PlaceChaseCamera(arena, FEET, 0.3f, 0.0f);
       const XMVECTOR look = Game::AimOf(view.yawRadians, view.pitchRadians);
-      const XMVECTOR targetFeet = GroundAlong(view, rangeMeters);
+      const XMVECTOR targetFeet = ChestOnTheLine(view, rangeMeters);
       const std::vector<Game::SoldierView> others{SoldierAt(targetFeet)};
 
       const Game::CrosshairAim aim = Game::AimThroughCrosshair(arena, view, FEET, others);
@@ -157,11 +160,85 @@ public:
     const Game::Arena arena = LevelArena();
     const Game::ChaseView view = Game::PlaceChaseCamera(arena, FEET, 0.0f, 0.0f);
 
-    Game::SoldierView fallen = SoldierAt(GroundAlong(view, 20.0f));
+    Game::SoldierView fallen = SoldierAt(ChestOnTheLine(view, 20.0f));
     fallen.platingPoints = 0.0f;
     // Between the camera and the player's own soldier, on the line through the crosshair.
-    const std::vector<Game::SoldierView> others{fallen, SoldierAt(GroundAlong(view, -1.5f))};
+    const std::vector<Game::SoldierView> others{fallen, SoldierAt(ChestOnTheLine(view, -1.5f))};
     Assert::IsFalse(Game::AimThroughCrosshair(arena, view, FEET, others).onSoldier);
+    // The same soldier standing in front is aimed at, so it was being fallen that kept the first one out.
+    Assert::IsTrue(
+      Game::AimThroughCrosshair(arena, view, FEET, std::vector<Game::SoldierView>{SoldierAt(ChestOnTheLine(view, 20.0f))}).onSoldier);
+  }
+
+  TEST_METHOD(TheSoldierIsNotInFrontOfWhatIsAimedAt)
+  {
+    // The line through the crosshair passes over the player's own head and beside its body, with room to spare.
+    const Game::Arena arena = LevelArena();
+    for (const float pitchRadians : {-0.6f, -0.2f, 0.0f, 0.2f})
+    {
+      const Game::ChaseView view = Game::PlaceChaseCamera(arena, FEET, 0.4f, pitchRadians);
+      const XMVECTOR eye = XMLoadFloat3(&view.eyeMeters);
+      const XMVECTOR look = Game::AimOf(view.yawRadians, view.pitchRadians);
+      Game::Box body = Game::BodyAt(FEET);
+      Game::Box head = Game::HeadAt(FEET);
+      // Grown by a hand's width for the arms and the rifle the boxes do not have.
+      for (Game::Box* box : {&body, &head})
+      {
+        box->min = {box->min.x - 0.15f, box->min.y, box->min.z - 0.15f};
+        box->max = {box->max.x + 0.15f, box->max.y + 0.1f, box->max.z + 0.15f};
+      }
+      Assert::IsFalse(Game::RayBoxMeters(eye, look, 20.0f, body).has_value());
+      Assert::IsFalse(Game::RayBoxMeters(eye, look, 20.0f, head).has_value());
+    }
+  }
+
+  TEST_METHOD(CoverBesideTheSoldierKeepsTheCameraOutOfIt)
+  {
+    // A tall wall half a meter to the soldier's right, where the pivot would otherwise be.
+    const Game::Arena walled = LevelArena({{.min = {100.5f, 0.0f, 90.0f}, .max = {103.0f, 4.0f, 110.0f}}});
+    const Game::ChaseView view = Game::PlaceChaseCamera(walled, FEET, 0.0f, 0.0f);
+    Assert::AreEqual(100.5f - Game::CHASE_CLEARANCE_METERS, view.pivotMeters.x, 1.0e-3f);
+    Assert::IsTrue(view.eyeMeters.x < 100.5f);
+    // Over the other shoulder nothing is in the way.
+    const Game::ChaseView left = Game::PlaceChaseCamera(walled, FEET, 0.0f, 0.0f, {.shoulderMeters = -0.7f});
+    Assert::AreEqual(FEET_X_METERS - 0.7f, left.pivotMeters.x, 1.0e-3f);
+  }
+
+  TEST_METHOD(AShotThatCoverWillStopIsSaidToBeBlocked)
+  {
+    // A tall box straight ahead of the soldier that ends just short of the camera's line: the camera
+    // sees past its edge to a soldier behind, and the weapon, which is at the chest, does not.
+    const Game::Arena arena = LevelArena({{.min = {99.0f, 0.0f, 103.0f}, .max = {100.4f, 4.0f, 104.0f}}});
+    const Game::ChaseView view = Game::PlaceChaseCamera(arena, FEET, 0.0f, 0.0f);
+    const std::vector<Game::SoldierView> others{SoldierAt(ChestOnTheLine(view, 30.0f))};
+    const Game::CrosshairAim aim = Game::AimThroughCrosshair(arena, view, FEET, others);
+    Assert::IsTrue(aim.onSoldier);
+    Assert::IsTrue(aim.shotBlocked);
+    // In the open nothing is.
+    Assert::IsFalse(Game::AimThroughCrosshair(LevelArena(), view, FEET, others).shotBlocked);
+    // And a shot at the cover itself is not blocked by the cover it is aimed at.
+    const Game::Arena wall = LevelArena({{.min = {95.0f, 0.0f, 130.0f}, .max = {105.0f, 3.0f, 132.0f}}});
+    Assert::IsFalse(Game::AimThroughCrosshair(wall, view, FEET, {}).shotBlocked);
+  }
+
+  TEST_METHOD(TheRigIsMovedByHandAndKeptWithinReason)
+  {
+    const Game::ChaseRig rig;
+    const Game::ChaseRig moved = Game::Adjusted(rig, 1.0f, -1.0f, 1.0f, 0.25f);
+    Assert::AreEqual(rig.pivotHeightMeters + 0.25f, moved.pivotHeightMeters, 1.0e-5f);
+    Assert::AreEqual(rig.shoulderMeters - 0.25f, moved.shoulderMeters, 1.0e-5f);
+    Assert::AreEqual(rig.distanceMeters + 0.25f, moved.distanceMeters, 1.0e-5f);
+
+    const Game::ChaseRig far = Game::Adjusted(rig, 1.0f, -1.0f, 1.0f, 60.0f);
+    Assert::AreEqual(Game::CHASE_HIGHEST_PIVOT_METERS, far.pivotHeightMeters, 0.0f);
+    Assert::AreEqual(-Game::CHASE_WIDEST_SHOULDER_METERS, far.shoulderMeters, 0.0f);
+    Assert::AreEqual(Game::CHASE_LONGEST_DISTANCE_METERS, far.distanceMeters, 0.0f);
+
+    // The camera goes where the rig says.
+    const Game::ChaseView view = Game::PlaceChaseCamera(LevelArena(), FEET, 0.0f, 0.0f, moved);
+    Assert::AreEqual(FEET_X_METERS + moved.shoulderMeters, view.eyeMeters.x, 1.0e-4f);
+    Assert::AreEqual(moved.pivotHeightMeters, view.eyeMeters.y, 1.0e-4f);
+    Assert::AreEqual(FEET_Z_METERS - moved.distanceMeters, view.eyeMeters.z, 1.0e-4f);
   }
 };
 
