@@ -314,7 +314,7 @@ enum class RunEnd : std::uint8_t
     cast.emplace(rig);
     soldiers.emplace(graphics, rig);
   }
-  // The runner's model lies beside the soldier's and is drawn with the soldiers' pipeline (ADR-032).
+  // The runner's model lies beside the soldier's and is drawn with the soldiers' pipeline (ADR-036).
   // Without either, a runner is drawn as its box.
   Game::RunnerRig runnerRig;
   std::optional<Game::RunnerPack> pack;

@@ -1,4 +1,4 @@
-# ADR-032 — The runner is drawn as its model, with whole-body clips and lights the game colors
+# ADR-036 — The runner is drawn as its model, with whole-body clips and lights the game colors
 
 Accepted on 2026-12-22, with the code that implements it.
 
