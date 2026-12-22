@@ -225,14 +225,16 @@ void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
-bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette)
+bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette,
+                           std::span<const SkinnedMaterial> _materials)
 {
+  const std::span<const SkinnedPart> parts = _mesh.Parts();
   if (m_drawsThisFrame >= MAX_DRAWS_PER_FRAME || _palette.empty() || _palette.size() > MAX_SKIN_BONES ||
-      _palette.size() < _mesh.BoneCount())
+      _palette.size() < _mesh.BoneCount() || (!_materials.empty() && _materials.size() != parts.size()))
   {
     return false;
   }
-  if (_mesh.Parts().empty())
+  if (parts.empty())
   {
     return true;
   }
@@ -244,10 +246,11 @@ bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const Skinne
 
   _commandList->SetGraphicsRootConstantBufferView(BONES_PARAMETER, m_palettes->GetGPUVirtualAddress() + slotBytes);
   _mesh.Bind(_commandList);
-  for (const SkinnedPart& part : _mesh.Parts())
+  for (std::size_t part = 0; part < parts.size(); ++part)
   {
-    _commandList->SetGraphicsRoot32BitConstants(MATERIAL_PARAMETER, MATERIAL_VALUES, &part.material, 0);
-    _commandList->DrawIndexedInstanced(part.indexCount, 1, part.firstIndex, 0, 0);
+    const SkinnedMaterial& material = _materials.empty() ? parts[part].material : _materials[part];
+    _commandList->SetGraphicsRoot32BitConstants(MATERIAL_PARAMETER, MATERIAL_VALUES, &material, 0);
+    _commandList->DrawIndexedInstanced(parts[part].indexCount, 1, parts[part].firstIndex, 0, 0);
   }
   return true;
 }

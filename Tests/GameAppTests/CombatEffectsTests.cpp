@@ -1,0 +1,498 @@
+#include "pch.h"
+
+#include "CombatEffects.h"
+#include "EffectShape.h"
+#include "SoldierShape.h"
+#include "TestRig.h"
+#include "Tuning.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <utility>
+#include <vector>
+
+using namespace DirectX;
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameAppTests
+{
+
+namespace
+{
+
+constexpr Game::SoldierId PLAYER = 1;
+constexpr Game::SoldierId ENEMY = 7;
+constexpr Game::SoldierId OTHER_ENEMY = 8;
+constexpr float FRAME_SECONDS = 1.0f / 60.0f;
+constexpr XMFLOAT3 CHEST{100.0f, Game::SHOT_ORIGIN_HEIGHT_METERS, 100.0f};
+constexpr XMFLOAT3 AHEAD{0.0f, 0.0f, 1.0f};
+constexpr float BOLT_METERS_PER_SECOND = 120.0f;
+
+// Level ground two hundred meters square, with the middle at (100, 0, 100).
+[[nodiscard]] Game::Arena LevelArena(std::vector<Game::Box> _cover = {})
+{
+  return {Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), std::move(_cover)};
+}
+
+[[nodiscard]] Game::CombatEvent Fired(Game::SoldierId _source, Game::WeaponKind _weapon, const XMFLOAT3& _from = CHEST,
+                                      const XMFLOAT3& _direction = AHEAD)
+{
+  return {.kind = Game::CombatEventKind::Fired,
+          .source = _source,
+          .target = _source,
+          .weapon = _weapon,
+          .position = _from,
+          .direction = _direction};
+}
+
+[[nodiscard]] Game::CombatEvent Landed(Game::CombatEventKind _kind, Game::SoldierId _source, Game::SoldierId _target,
+                                       Game::WeaponKind _weapon, const XMFLOAT3& _at)
+{
+  return {.kind = _kind, .source = _source, .target = _target, .weapon = _weapon, .position = _at, .direction = AHEAD};
+}
+
+[[nodiscard]] Game::SoldierView Soldier(Game::SoldierId _id, const XMFLOAT3& _feet, float _shieldPoints = 90.0f,
+                                        float _platingPoints = 110.0f, bool _dashing = false)
+{
+  return {.id = _id, .feet = _feet, .shieldPoints = _shieldPoints, .platingPoints = _platingPoints, .dashing = _dashing};
+}
+
+// Advance by whole frames until `_seconds` have passed.
+void Run(Game::CombatEffects& _effects, float _seconds, const std::vector<Game::SoldierView>& _soldiers = {})
+{
+  const int frames = static_cast<int>(std::lround(_seconds / FRAME_SECONDS));
+  for (int frame = 0; frame < frames; ++frame)
+  {
+    _effects.Advance(FRAME_SECONDS, _soldiers, PLAYER);
+  }
+}
+
+[[nodiscard]] std::size_t CountOf(const Game::CombatEffects& _effects, Game::ImpactKind _kind)
+{
+  return static_cast<std::size_t>(
+    std::ranges::count_if(_effects.Impacts(), [_kind](const Game::CombatEffects::Impact& _impact) { return _impact.kind == _kind; }));
+}
+
+} // namespace
+
+TEST_CLASS(CombatEffectsTests)
+{
+public:
+  TEST_METHOD(APulseShotStartsABoltAndAFlash)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+
+    Assert::IsTrue(effects.Bolts().size() == 1);
+    Assert::IsTrue(effects.Flashes().size() == 1);
+    Assert::IsTrue(effects.Tracers().empty());
+    Assert::IsFalse(effects.Bolts()[0].hostile);
+    Assert::AreEqual(Game::PULSE_RIFLE.reachMeters, effects.Bolts()[0].endMeters, 0.0f);
+  }
+
+  TEST_METHOD(ASlugShotStartsATracerAndAFlashAndNoBolt)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::Autorifle)}, {.own = PLAYER});
+
+    Assert::IsTrue(effects.Bolts().empty());
+    Assert::IsTrue(effects.Tracers().size() == 1);
+    Assert::IsTrue(effects.Tracers()[0].hostile);
+    // Level ground and a level shot: the slug runs out of ground or of reach, whichever is first, straight ahead.
+    Assert::AreEqual(CHEST.x, effects.Tracers()[0].to.x, 1.0e-3f);
+    Assert::IsTrue(effects.Tracers()[0].to.z > CHEST.z + 50.0f);
+    Run(effects, Game::TRACER_SECONDS + FRAME_SECONDS);
+    Assert::IsTrue(effects.Tracers().empty());
+  }
+
+  TEST_METHOD(ABoltFliesAtTheSpeedTheServerFliesIt)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    Run(effects, 0.25f);
+
+    Assert::IsTrue(effects.Bolts().size() == 1);
+    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.25f, effects.Bolts()[0].drawnMeters, 0.01f);
+    const XMVECTOR head = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
+    Assert::AreEqual(CHEST.z + 30.0f, XMVectorGetZ(head), 0.01f);
+    Assert::AreEqual(CHEST.y, XMVectorGetY(head), 1.0e-3f);
+  }
+
+  TEST_METHOD(ABoltDiesAtItsReachWithoutAMark)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    Run(effects, 0.45f);
+    Assert::IsTrue(effects.Bolts().size() == 1);
+    Run(effects, 0.3f);
+    Assert::IsTrue(effects.Bolts().empty());
+    Assert::IsTrue(effects.Impacts().empty());
+  }
+
+  TEST_METHOD(ABoltEndsOnCoverAndMarksIt)
+  {
+    // A wall twenty meters ahead.
+    const Game::Arena arena = LevelArena({{.min = {90.0f, 0.0f, 120.0f}, .max = {110.0f, 4.0f, 122.0f}}});
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    Assert::AreEqual(20.0f, effects.Bolts()[0].endMeters, 1.0e-3f);
+
+    Run(effects, 0.2f);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Surface) == 1);
+    Assert::AreEqual(120.0f, effects.Impacts()[0].position.z, 1.0e-2f);
+    Assert::IsTrue(effects.Impacts()[0].hostile);
+
+    // Nothing of it is drawn past the wall.
+    std::vector<Neuron::EffectVertex> vertices;
+    effects.Build(vertices);
+    for (const Neuron::EffectVertex& vertex : vertices)
+    {
+      Assert::IsTrue(vertex.position.z < 120.5f);
+    }
+  }
+
+  TEST_METHOD(AHitEndsTheBoltThatFlewThatFar)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const Game::CombatEffects::Scene scene{.own = PLAYER};
+    // Two bolts from the player a sixth of a second apart, as the pulse rifle fires them, and one from someone else.
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle), Fired(ENEMY, Game::WeaponKind::PulseRifle)}, scene);
+    Run(effects, 5.0f * Game::TICK_SECONDS);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, scene);
+    Run(effects, 2.0f * Game::TICK_SECONDS);
+    Assert::IsTrue(effects.Bolts().size() == 3);
+
+    // The first has flown 28 meters. The server says it hit at 26.
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::PulseRifle, {100.0f, 1.4f, 126.0f})},
+                 scene);
+
+    Assert::IsTrue(effects.Bolts().size() == 2);
+    Assert::IsTrue(effects.Bolts()[0].source == ENEMY);
+    Assert::IsTrue(effects.Bolts()[1].source == PLAYER);
+    Assert::AreEqual(8.0f, effects.Bolts()[1].drawnMeters, 0.01f);
+    Assert::IsTrue(effects.Impacts().size() == 1);
+  }
+
+  TEST_METHOD(AHitFarFromEveryBoltEndsNone)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    Run(effects, Game::TICK_SECONDS);
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::PulseRifle, {100.0f, 1.4f, 140.0f})},
+                 {.own = PLAYER});
+    Assert::IsTrue(effects.Bolts().size() == 1);
+  }
+
+  TEST_METHOD(ABoltSomeoneElseFiredIsDrawnAheadByTheLead)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const Game::CombatEffects::Scene scene{.own = PLAYER, .leadSeconds = 0.1f};
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle), Fired(PLAYER, Game::WeaponKind::PulseRifle)}, scene);
+
+    // It does not jump: it starts at the muzzle and makes the lead up in flight.
+    Assert::AreEqual(0.0f, effects.Bolts()[0].drawnMeters, 0.0f);
+    Run(effects, 0.2f);
+    const Game::CombatEffects::Bolt& theirs = effects.Bolts()[0];
+    const Game::CombatEffects::Bolt& own = effects.Bolts()[1];
+    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.3f, theirs.drawnMeters, 0.05f);
+    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.2f, theirs.wireMeters, 0.05f);
+    // The player's own bolt is where the event's arrival puts it: its hits are the server's to call.
+    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.2f, own.drawnMeters, 0.05f);
+  }
+
+  TEST_METHOD(ALeadIsBelievedOnlySoFar)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = 5.0f});
+    Assert::AreEqual(Game::MAX_LEAD_SECONDS, effects.Bolts()[0].leadSecondsLeft, 0.0f);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = -1.0f});
+    Assert::AreEqual(0.0f, effects.Bolts()[1].leadSecondsLeft, 0.0f);
+  }
+
+  TEST_METHOD(ABoltDrawnAheadEndsOnTheSoldierInItsWay)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    // The enemy fires at the player, who stands thirty meters down the line.
+    const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 100.0f}), Soldier(PLAYER, {100.0f, 0.0f, 130.0f})};
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = 0.1f});
+    Run(effects, 0.2f, soldiers);
+
+    // It stopped at the player's front and is no longer drawn, though the server has not spoken yet.
+    Assert::IsTrue(effects.Bolts().size() == 1);
+    Assert::IsTrue(effects.Bolts()[0].spent);
+    Assert::AreEqual(30.0f - Game::CHARACTER_RADIUS_METERS, effects.Bolts()[0].drawnMeters, 1.0e-2f);
+    std::vector<Neuron::EffectVertex> vertices;
+    effects.Build(vertices);
+    Assert::IsTrue(vertices.empty()); // the muzzle flash went out long ago
+  }
+
+  TEST_METHOD(TheServersHitFindsABoltThatAlreadyStopped)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const Game::CombatEffects::Scene scene{.own = PLAYER, .leadSeconds = 0.1f};
+    const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 100.0f}), Soldier(PLAYER, {100.0f, 0.0f, 130.0f})};
+    // Two bolts a sixth of a second apart. The first stops on the player; the second is still on its way.
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, scene);
+    Run(effects, 5.0f * Game::TICK_SECONDS, soldiers);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, scene);
+    Run(effects, 3.0f * Game::TICK_SECONDS, soldiers);
+    Assert::IsTrue(effects.Bolts().size() == 2);
+    Assert::IsTrue(effects.Bolts()[0].spent);
+    Assert::IsFalse(effects.Bolts()[1].spent);
+
+    // The server's word arrives when the first would have reached the player by the events' clock: 32 meters flown.
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, ENEMY, PLAYER, Game::WeaponKind::PulseRifle, {100.0f, 1.4f, 129.65f})},
+                 scene);
+    Assert::IsTrue(effects.Bolts().size() == 1);
+    Assert::IsFalse(effects.Bolts()[0].spent); // the one still flying was left alone
+  }
+
+  TEST_METHOD(ABoltDrawnAheadPassesItsShooterAndTheDead)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 100.0f}),
+                                                  Soldier(OTHER_ENEMY, {100.0f, 0.0f, 110.0f}, 0.0f, 0.0f)};
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = 0.1f});
+    Run(effects, 0.2f, soldiers);
+    Assert::IsFalse(effects.Bolts()[0].spent);
+    Assert::IsTrue(effects.Bolts()[0].drawnMeters > 30.0f);
+  }
+
+  TEST_METHOD(ABoltOnTheEventsClockWaitsForTheServersWord)
+  {
+    // The player's own bolt meets an enemy as drawn, which is where the enemy was a moment ago. Whether it hit is the server's to say.
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const std::vector<Game::SoldierView> soldiers{Soldier(PLAYER, {100.0f, 0.0f, 100.0f}), Soldier(ENEMY, {100.0f, 0.0f, 120.0f})};
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = 0.1f});
+    Run(effects, 0.25f, soldiers);
+    Assert::IsFalse(effects.Bolts()[0].spent);
+    Assert::AreEqual(30.0f, effects.Bolts()[0].drawnMeters, 0.05f);
+  }
+
+  TEST_METHOD(AHitLandsOnTheShieldUntilItBreaksAndOnPlatingAfter)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const Game::CombatEffects::Scene scene{.own = PLAYER};
+    const XMFLOAT3 at{100.0f, 1.2f, 120.0f};
+    Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f, 0.0f, 120.0f}, 12.0f)});
+
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)}, scene);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Shield) == 1);
+
+    // The hit that breaks the shield still landed on it, and the break shows as its own light.
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at),
+                             Landed(Game::CombatEventKind::ShieldBroke, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)},
+                 scene);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Shield) == 2);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::ShieldBreak) == 1);
+
+    // The soldier is drawn a little in the past and still shows a few points. The next hit is on plating all the same.
+    Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f, 0.0f, 120.0f}, 5.0f)});
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)}, scene);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Plating) == 1);
+
+    // Once the shield is seen to refill, hits land on it again.
+    Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f, 0.0f, 120.0f}, 0.0f)});
+    Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f, 0.0f, 120.0f}, 3.0f)});
+    const std::size_t before = CountOf(effects, Game::ImpactKind::Shield);
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)}, scene);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Shield) == before + 1);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Plating) == 1);
+  }
+
+  TEST_METHOD(ASoldierFirstSeenWithNoShieldIsHitOnPlating)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f, 0.0f, 120.0f}, 0.0f)});
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::PulseRifle, {100.0f, 1.2f, 120.0f}),
+                             Landed(Game::CombatEventKind::Hit, PLAYER, OTHER_ENEMY, Game::WeaponKind::PulseRifle, {90.0f, 1.2f, 120.0f})},
+                 {.own = PLAYER});
+    // And so is one never seen at all.
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Plating) == 2);
+  }
+
+  TEST_METHOD(ASlugThatHitsStopsItsTracerThere)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const XMFLOAT3 at{100.0f, 1.4f, 112.0f};
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::Autorifle), Fired(ENEMY, Game::WeaponKind::Autorifle, {50.0f, 1.4f, 50.0f}),
+                             Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)},
+                 {.own = PLAYER});
+
+    Assert::AreEqual(112.0f, effects.Tracers()[0].to.z, 0.0f);
+    Assert::IsTrue(effects.Tracers()[1].to.z > 150.0f); // the other shooter's slug flew on
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Surface) == 0);
+  }
+
+  TEST_METHOD(ASlugThatMissesMarksTheCoverItEndsOn)
+  {
+    const Game::Arena arena = LevelArena({{.min = {90.0f, 0.0f, 120.0f}, .max = {110.0f, 4.0f, 122.0f}}});
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::Autorifle)}, {.own = PLAYER});
+    Assert::AreEqual(120.0f, effects.Tracers()[0].to.z, 1.0e-2f);
+    Assert::IsTrue(CountOf(effects, Game::ImpactKind::Surface) == 1);
+
+    // A hit that comes a step later is some other shot's, and leaves this tracer alone.
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, {100.0f, 1.4f, 105.0f})},
+                 {.own = PLAYER});
+    Assert::AreEqual(120.0f, effects.Tracers()[0].to.z, 1.0e-2f);
+  }
+
+  TEST_METHOD(ADashLeavesAStreakAndOneFlare)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f, 0.0f, 100.0f})});
+    Assert::IsTrue(effects.DashStreaks().empty());
+
+    // Four frames of a dash along +X at the dash's speed.
+    const float stepMeters = Game::DASH_METERS_PER_SECOND * FRAME_SECONDS;
+    for (int frame = 1; frame <= 4; ++frame)
+    {
+      Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f + stepMeters * static_cast<float>(frame), 0.0f, 100.0f}, 90.0f, 110.0f, true)});
+    }
+    const auto isFlare = [](const Game::CombatEffects::DashStreak& _streak) { return _streak.flare; };
+    Assert::IsTrue(effects.DashStreaks().size() == 5);
+    Assert::IsTrue(std::ranges::count_if(effects.DashStreaks(), isFlare) == 1);
+    Assert::IsTrue(effects.DashStreaks()[0].flare);
+    Assert::IsTrue(effects.DashStreaks()[0].hostile);
+    // The streak runs where the soldier ran, at the height of its middle, each piece from where the last ended.
+    Assert::AreEqual(Game::DASH_STREAK_HEIGHT_METERS, effects.DashStreaks()[1].from.y, 0.0f);
+    Assert::AreEqual(effects.DashStreaks()[1].to.x, effects.DashStreaks()[2].from.x, 0.0f);
+
+    Run(effects, 0.5f, {Soldier(ENEMY, {101.5f, 0.0f, 100.0f})});
+    Assert::IsTrue(effects.DashStreaks().empty());
+  }
+
+  TEST_METHOD(ASoldierPutSomewhereElseLeavesNoStreak)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    Run(effects, FRAME_SECONDS, {Soldier(PLAYER, {100.0f, 0.0f, 100.0f}, 90.0f, 110.0f, true)});
+    Run(effects, FRAME_SECONDS, {Soldier(PLAYER, {150.0f, 0.0f, 100.0f}, 90.0f, 110.0f, true)});
+    // Nor does one who is not moving, or who is dead.
+    Run(effects, FRAME_SECONDS, {Soldier(PLAYER, {150.0f, 0.0f, 100.0f}, 90.0f, 110.0f, true)});
+    Run(effects, FRAME_SECONDS, {Soldier(PLAYER, {150.2f, 0.0f, 100.0f}, 0.0f, 0.0f, true)});
+    Assert::IsTrue(effects.DashStreaks().empty());
+  }
+
+  TEST_METHOD(EveryLightGoesOut)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    const XMFLOAT3 at{100.0f, 1.2f, 104.0f};
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle), Fired(ENEMY, Game::WeaponKind::Autorifle),
+                             Landed(Game::CombatEventKind::Hit, ENEMY, PLAYER, Game::WeaponKind::Autorifle, at),
+                             Landed(Game::CombatEventKind::ShieldBroke, ENEMY, PLAYER, Game::WeaponKind::Autorifle, at),
+                             Landed(Game::CombatEventKind::Killed, ENEMY, PLAYER, Game::WeaponKind::Autorifle, at)},
+                 {.own = PLAYER});
+    std::vector<Neuron::EffectVertex> vertices;
+    Run(effects, FRAME_SECONDS);
+    effects.Build(vertices);
+    Assert::IsFalse(vertices.empty());
+    Assert::IsTrue(vertices.size() % 3 == 0);
+    for (const Neuron::EffectVertex& vertex : vertices)
+    {
+      Assert::IsTrue(std::isfinite(vertex.position.x) && std::isfinite(vertex.position.y) && std::isfinite(vertex.position.z));
+      Assert::IsTrue(vertex.light.w >= 0.0f);
+    }
+
+    Run(effects, 1.0f);
+    effects.Build(vertices);
+    Assert::IsTrue(vertices.empty());
+    Assert::IsTrue(effects.Bolts().empty());
+  }
+
+  TEST_METHOD(BoltsAreBuiltFirst)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    Run(effects, FRAME_SECONDS);
+    std::vector<Neuron::EffectVertex> vertices(7); // what was in the list goes
+    effects.Build(vertices);
+
+    // The bolt is two spindles, and its head is the furthest thing down the line.
+    Assert::IsTrue(vertices.size() > Game::SPINDLE_VERTICES * 2);
+    float furthestZ = 0.0f;
+    for (std::size_t vertex = 0; vertex < Game::SPINDLE_VERTICES * 2; ++vertex)
+    {
+      furthestZ = std::max(furthestZ, vertices[vertex].position.z);
+    }
+    Assert::AreEqual(CHEST.z + BOLT_METERS_PER_SECOND * FRAME_SECONDS, furthestZ, 1.0e-3f);
+  }
+
+  TEST_METHOD(NoMoreBoltsAreKeptThanTheMost)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    std::vector<Game::CombatEvent> events;
+    events.reserve(Game::MAX_BOLTS + 10);
+    for (std::size_t shot = 0; shot < Game::MAX_BOLTS + 10; ++shot)
+    {
+      events.push_back(Fired(static_cast<Game::SoldierId>(shot + 2), Game::WeaponKind::PulseRifle));
+    }
+    effects.Play(events, {.own = PLAYER});
+    Assert::IsTrue(effects.Bolts().size() == Game::MAX_BOLTS);
+    Assert::IsTrue(effects.Flashes().size() == Game::MAX_FLASHES);
+    // The oldest went to make room.
+    Assert::IsTrue(effects.Bolts().back().source == static_cast<Game::SoldierId>(Game::MAX_BOLTS + 11));
+  }
+
+  TEST_METHOD(AShotWithNoDirectionStartsNothing)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle, CHEST, {})}, {.own = PLAYER});
+    Assert::IsTrue(effects.Bolts().empty());
+    Assert::IsTrue(effects.Flashes().empty());
+  }
+
+  TEST_METHOD(ABoltLeavesFromTheMuzzleAsDrawnAndJoinsTheServersLine)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::SoldierCast cast(TestRig());
+    // A soldier at the middle of the field, facing +Z, drawn for a few frames so that its rifle is in its hands.
+    const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 100.0f})};
+    for (int frame = 0; frame < 5; ++frame)
+    {
+      cast.Advance(FRAME_SECONDS, soldiers);
+    }
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .cast = &cast});
+
+    // The flash is at the muzzle: in front of the chest, not at it.
+    const Game::CombatEffects::Flash& flash = effects.Flashes()[0];
+    const float fromChestMeters = XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&flash.position), XMLoadFloat3(&CHEST))));
+    Assert::IsTrue(fromChestMeters > 0.2f);
+    Assert::IsTrue(fromChestMeters < 2.0f);
+
+    // The bolt starts there, and past the join it is on the line the server flies it along.
+    const XMVECTOR start = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
+    Assert::AreEqual(flash.position.x, XMVectorGetX(start), 1.0e-4f);
+    Assert::AreEqual(flash.position.y, XMVectorGetY(start), 1.0e-4f);
+    Run(effects, 0.1f);
+    const XMVECTOR later = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
+    Assert::AreEqual(CHEST.x, XMVectorGetX(later), 1.0e-4f);
+    Assert::AreEqual(CHEST.y, XMVectorGetY(later), 1.0e-4f);
+    Assert::AreEqual(CHEST.z + 12.0f, XMVectorGetZ(later), 1.0e-2f);
+  }
+};
+
+} // namespace GameAppTests
