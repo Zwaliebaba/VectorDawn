@@ -14,8 +14,11 @@ n1 = write_cmo(f"{out}/soldier.cmo", soldier, bones, clips)
 n2 = write_cmo(f"{out}/rifle.cmo", rifle)
 rifle_bones, rifle_clips = rig.magazine_animation(clips)
 write_cmo(f"{out}/rifle_animated.cmo", rifle, rifle_bones, rifle_clips)
+autorifle = rig.build_autorifle()
+n3 = write_cmo(f"{out}/autorifle.cmo", autorifle, rifle_bones, rifle_clips)
 print("soldier.cmo", n1, "bytes, verts", len(soldier.pos), "tris", len(soldier.idx)//3, "submeshes", len(soldier.subs))
 print("rifle.cmo  ", n2, "bytes, verts", len(rifle.pos), "tris", len(rifle.idx)//3, "submeshes", len(rifle.subs))
-for f in ("soldier", "rifle", "rifle_animated"):
+print("autorifle.cmo", n3, "bytes, verts", len(autorifle.pos), "tris", len(autorifle.idx)//3, "submeshes", len(autorifle.subs))
+for f in ("soldier", "rifle", "rifle_animated", "autorifle"):
     m = read_cmo(f"{out}/{f}.cmo")[0]
     print(f, "re-read ok:", m["name"], [x["name"] for x in m["materials"]], "bones", len(m["bones"]), "clips", [(c["name"], len(c["keys"])) for c in m["clips"]])

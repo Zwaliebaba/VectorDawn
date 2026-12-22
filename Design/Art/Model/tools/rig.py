@@ -385,10 +385,7 @@ def build_soldier():
 # Rifle space: origin = centre of pistol grip, +Z muzzle, +Y up.
 RIFLE_FOREGRIP = np.array([0.0, 0.0, 0.27])     # support-hand palm centre
 RIFLE_MUZZLE = np.array([0.0, 0.10, 0.56])
-def build_rifle():
-    m = Mesh("Rifle", RIFLE_MATS)
-    metal, grip = "Gunmetal", "Polymer"
-
+def weapon_tools(m):
     # Author transverse sections along the barrel. A temporary Root weight
     # lets static parts use the same loft builder as the armor.
     def rail(mat, y, sections):
@@ -406,6 +403,13 @@ def build_rifle():
             for v in (pos, normal, tangent):
                 v[:] = v @ Rx(D(pitch)).T
             pos += center
+    return rail, plate
+
+def build_rifle():
+    m = Mesh("Rifle", RIFLE_MATS)
+    metal, grip = "Gunmetal", "Polymer"
+
+    rail, plate = weapon_tools(m)
 
     # Stock with an open web, cheek pad and angled lower brace.
     plate(grip, (0, .085, -.302), (.054, .130, .016), .003)
@@ -457,6 +461,65 @@ def build_rifle():
     rail(metal, .10, [(.558, .033, .033, .009), (.5595, .033, .033, .009)])
     rail(grip, .10, [(.5591, .020, .020, .006), (.56, .020, .020, .006)])
 
+    return m.bake()
+
+AUTORIFLE_MATS = RIFLE_MATS[:3]     # no optic, so no Lens
+def build_autorifle():
+    """Kinetic: a box magazine and no vents. The grips, the muzzle, the butt and the magazine's hold are those of the
+    pulse rifle, so the soldier's clips fit both. Read from the side it is a thin barrel, a slab and a box below."""
+    m = Mesh("Autorifle", AUTORIFLE_MATS)
+    metal, grip = "Gunmetal", "Polymer"
+    rail, plate = weapon_tools(m)
+
+    # Straight stock: a tube, a thin plate below it and a deep butt.
+    plate(grip, (0, .078, -.301), (.046, .142, .018), .003)
+    rail(metal, .108, [(-.296, .034, .038, .008), (-.112, .034, .038, .008)])
+    plate(grip, (0, .066, -.215), (.020, .052, .170), .003, pitch=-9)
+    plate(grip, (0, .132, -.226), (.036, .016, .100), .003)
+    # Receiver: a lower slab with the magazine well, and a narrower cover with a ribbed top and a charging handle.
+    rail(metal, .082, [(-.124, .044, .052, .009), (-.108, .058, .068, .011), (.196, .058, .068, .011), (.212, .046, .052, .009)])
+    rail(metal, .128, [(-.112, .036, .032, .008), (-.092, .046, .044, .010), (.170, .046, .044, .010), (.196, .034, .030, .008)])
+    plate(metal, (0, .034, .143), (.078, .060, .118), .006, -10)
+    for z in (-.06, -.02, .02, .06, .10, .14):
+        plate(grip, (0, .1515, z), (.026, .009, .022), .002)
+    plate(grip, (-.032, .128, .020), (.024, .012, .020), .003)
+    plate(grip, (-.0235, .128, .085), (.004, .022, .076), .001)
+    for sx in (1, -1):
+        plate(grip, (sx * .0285, .084, -.040), (.006, .034, .100), .0015)
+        plate("Glow", (sx * .0318, .084, -.075), (.002, .010, .018), .0005)
+    # Pistol grip, trigger and guard where the pulse rifle has them.
+    plate(grip, (0, .002, -.001), (.039, .129, .051), .006, 14)
+    plate(metal, (0, .016, .049), (.014, .010, .068), .0015)
+    plate(metal, (0, .031, .080), (.014, .040, .010), .0015, 12)
+    plate(grip, (0, .039, .043), (.009, .028, .011), .0015, -14)
+    # The box: as wide as the hand that changes it allows, and twice as deep as the pulse rifle's magazine.
+    start = len(m.parts)
+    axis = Rx(D(-10))
+    def box_at(mat, down, size, bevel, x=0, z=0):
+        plate(mat, tuple(np.array([0, .040, .134]) + axis @ np.array([x, -down, z])), size, bevel, -10)
+    box_at(metal, .118, (.066, .236, .098), .007)
+    box_at(grip, .243, (.074, .022, .108), .005)
+    for x in (.034, -.034):
+        for down in (.130, .165, .200):
+            box_at(grip, down, (.005, .014, .084), .0015, x)
+    for part in m.parts[start:]:
+        part[5][:, 0] = 1
+    # A short fore end with the support hand's grip below it, and nothing around the barrel past it.
+    rail(grip, .097, [(.205, .038, .044, .009), (.218, .048, .058, .012), (.306, .048, .058, .012), (.322, .034, .040, .009)])
+    plate(grip, (0, .015, .270), (.034, .108, .042), .006)
+    rail(metal, .10, [(.312, .022, .022, .0064), (.520, .022, .022, .0064)])
+    rail(metal, .130, [(.312, .013, .013, .0038), (.402, .013, .013, .0038)])
+    plate(metal, (0, .116, .398), (.020, .048, .020), .003)
+    # Iron sights in place of an optic.
+    plate(metal, (0, .150, .452), (.007, .062, .012), .0015)
+    plate(metal, (0, .112, .452), (.028, .036, .018), .003)
+    for x in (.013, -.013):
+        plate(metal, (x, .164, -.085), (.006, .026, .016), .0015)
+    # Muzzle brake: two plates across the barrel, with a dark end face.
+    rail(metal, .10, [(.500, .030, .030, .009), (.559, .030, .030, .009)])
+    for z in (.512, .536):
+        plate(metal, (0, .10, z), (.052, .030, .010), .002)
+    rail(grip, .10, [(.5585, .018, .018, .005), (.56, .018, .018, .005)])
     return m.bake()
 
 # ---------------------------------------------------------------- posing

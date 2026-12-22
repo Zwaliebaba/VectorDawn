@@ -5,6 +5,8 @@
 | `soldier.cmo` | 1 skinned mesh, 10320 vertices, 5436 triangles, 6 materials, 20 bones, 16 clips |
 | `rifle.cmo` | 1 static mesh, 4368 vertices, 2356 triangles, 4 materials, no skeleton |
 | `rifle_animated.cmo` | Optional skinned version of the same rifle, 2 bones and a synchronized Reload clip |
+| `autorifle.cmo` | The autorifle, 1 skinned mesh, 4608 vertices, 2480 triangles, 3 materials, 2 bones and the same Reload clip. See [the autorifle](#the-autorifle) |
+| `autorifle_preview.png` | The autorifle alone and in the soldier's hands |
 | `CmoReader.h` | Header-only C++17 reader: parsing, clip sampling, skin palette, handedness conversion |
 | `SoldierPose.h` | CPU reference for locomotion, sighted upper body, hit reactions and directional falls |
 | `runner.cmo` | The runner, a failed print of the soldier: 1 skinned mesh, 5928 vertices, 3124 triangles, 5 materials, 18 bones, 5 clips. See [the runner](#the-runner) |
@@ -89,6 +91,15 @@ cmo::SamplePose(weapon, weaponClip, layers.sinceReload, false, weaponLocal);
 cmo::ComputeGlobals(weapon, weaponLocal, weaponGlobal);
 cmo::ComputeSkinPalette(weapon, weaponGlobal, weaponPalette);
 ```
+
+### The autorifle
+
+`autorifle.cmo` takes the place of `rifle_animated.cmo` and is attached, mirrored and animated in the same way, with the same grips,
+muzzle tip (0, 0.10, 0.56) and butt. Every clip of the soldier fits it. It has no Lens, because it has no optic, and only a
+small Glow mark on each side. There is no second file without a skeleton: its bind pose is the whole weapon.
+
+The box magazine hangs to 0.22 m below the origin, 0.14 m lower than that of the pulse rifle. In the last pose of DeathForward its
+foot lies up to 11 mm below flat ground, because that clip was set down on the pulse rifle.
 
 ## Clips
 
