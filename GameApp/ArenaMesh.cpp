@@ -18,15 +18,23 @@ namespace
 
 using Neuron::MeshVertex;
 
-// Placeholder colors, sRGB. The ground runs from the first in the hollows to the second on the crests.
+// Colors, sRGB.
 struct Rgb
 {
   std::uint8_t red;
   std::uint8_t green;
   std::uint8_t blue;
 };
-constexpr Rgb HOLLOW_COLOR{62, 84, 74};
-constexpr Rgb CREST_COLOR{164, 150, 108};
+// Rock (ADR-046): cool gray where the ground is level, the gray of the far land around it, and a dusty
+// brown on the slopes of the hills. The brown is grayer than it looks here, because the sun warms it.
+constexpr Rgb COOL_ROCK_COLOR{143, 140, 136};
+constexpr Rgb WARM_ROCK_COLOR{161, 138, 124};
+// Ground flatter than the first is all cool, and steeper than the second all warm. Sites, ways and the
+// ground people fight on are flatter than the first.
+constexpr float COOL_BELOW_DEGREES = 7.0f;
+constexpr float WARM_ABOVE_DEGREES = 28.0f;
+// Toward the edge of the field the brown fades, because the far land that begins there is all cool.
+constexpr float EDGE_FADE_METERS = 40.0f;
 constexpr Rgb COVER_COLOR{196, 118, 62};
 
 [[nodiscard]] std::uint8_t Blend(std::uint8_t _from, std::uint8_t _to, float _amount) noexcept
@@ -63,30 +71,28 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
 {
   const Heightfield::Desc& desc = _ground.Description();
 
-  float lowestMeters = _ground.SampleMeters(0, 0);
-  float highestMeters = lowestMeters;
-  for (std::uint32_t sampleZ = 0; sampleZ <= desc.cellsZ; ++sampleZ)
-  {
-    for (std::uint32_t sampleX = 0; sampleX <= desc.cellsX; ++sampleX)
-    {
-      lowestMeters = std::min(lowestMeters, _ground.SampleMeters(sampleX, sampleZ));
-      highestMeters = std::max(highestMeters, _ground.SampleMeters(sampleX, sampleZ));
-    }
-  }
-  const float reliefMeters = std::max(highestMeters - lowestMeters, 1.0e-3f);
-
   const auto corner = [&](std::uint32_t _sampleX, std::uint32_t _sampleZ)
   {
     return XMVectorSet(desc.originXMeters + static_cast<float>(_sampleX) * desc.spacingMeters, _ground.SampleMeters(_sampleX, _sampleZ),
                        desc.originZMeters + static_cast<float>(_sampleZ) * desc.spacingMeters, 0.0f);
   };
-  // A triangle takes one color, by the height of its middle.
+  // How much of something there is, from none at the first value to all at the second, eased at both ends.
+  const auto eased = [](float _none, float _all, float _value)
+  {
+    const float share = std::clamp((_value - _none) / (_all - _none), 0.0f, 1.0f);
+    return share * share * (3.0f - 2.0f * share);
+  };
+  // A triangle takes one color, by how steep it is.
   const auto colorOf = [&](FXMVECTOR _first, FXMVECTOR _second, FXMVECTOR _third)
   {
-    const float middleMeters = XMVectorGetY(XMVectorAdd(XMVectorAdd(_first, _second), _third)) / 3.0f;
-    const float amount = std::clamp((middleMeters - lowestMeters) / reliefMeters, 0.0f, 1.0f);
-    return Neuron::PackColor(Blend(HOLLOW_COLOR.red, CREST_COLOR.red, amount), Blend(HOLLOW_COLOR.green, CREST_COLOR.green, amount),
-                             Blend(HOLLOW_COLOR.blue, CREST_COLOR.blue, amount));
+    const XMVECTOR normal = XMVector3Normalize(XMVector3Cross(XMVectorSubtract(_second, _first), XMVectorSubtract(_third, _first)));
+    const float slopeDegrees = XMConvertToDegrees(std::acos(std::clamp(XMVectorGetY(normal), -1.0f, 1.0f)));
+    const float fromEdgeMeters = std::min({XMVectorGetX(_first) - _ground.MinXMeters(), _ground.MaxXMeters() - XMVectorGetX(_first),
+                                           XMVectorGetZ(_first) - _ground.MinZMeters(), _ground.MaxZMeters() - XMVectorGetZ(_first)});
+    const float warmth = eased(COOL_BELOW_DEGREES, WARM_ABOVE_DEGREES, slopeDegrees) * eased(0.0f, EDGE_FADE_METERS, fromEdgeMeters);
+    return Neuron::PackColor(Blend(COOL_ROCK_COLOR.red, WARM_ROCK_COLOR.red, warmth),
+                             Blend(COOL_ROCK_COLOR.green, WARM_ROCK_COLOR.green, warmth),
+                             Blend(COOL_ROCK_COLOR.blue, WARM_ROCK_COLOR.blue, warmth));
   };
 
   std::vector<MeshVertex> vertices;

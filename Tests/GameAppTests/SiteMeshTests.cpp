@@ -164,6 +164,39 @@ public:
     }
   }
 
+  TEST_METHOD(WhatShowsAHolderTakesTheHoldersColorAndNothingElseDoes)
+  {
+    const auto drawn = [](Game::SiteHolder _holder)
+    {
+      const Game::SitePlacement hut{.kind = Game::SitePieceKind::GuardHut, .holder = _holder};
+      return Game::MakeSiteVertices(TestSiteModels(), std::span(&hut, 1));
+    };
+    const std::vector<Neuron::MeshVertex> canon = drawn(Game::SiteHolder::Canon);
+    const std::vector<Neuron::MeshVertex> apocrypha = drawn(Game::SiteHolder::Apocrypha);
+    const std::vector<Neuron::MeshVertex> nobody = drawn(Game::SiteHolder::Nobody);
+    Assert::IsTrue(canon.size() == apocrypha.size() && canon.size() == nobody.size());
+    constexpr std::uint32_t CANON_LIGHT = Neuron::PackLight(140, 255, 31);
+    std::size_t strips = 0;
+    std::size_t lamps = 0;
+    for (std::size_t index = 0; index < canon.size(); ++index)
+    {
+      if (canon[index].colorSrgb == CANON_LIGHT)
+      {
+        ++strips;
+        // Red, with next to no green or blue, and a gray that is the same in all three to a hair.
+        const std::uint32_t red = apocrypha[index].colorSrgb;
+        Assert::IsTrue((red & 0xFFU) == 0xFFU && ((red >> 8U) & 0xFFU) < 0x30U && ((red >> 16U) & 0xFFU) < 0x30U);
+        Assert::IsTrue((nobody[index].colorSrgb & 0xFFU) > 0x60U && ((nobody[index].colorSrgb >> 16U) & 0xFFU) > 0x60U);
+        Assert::IsTrue((red >> 24U) == 0U && (nobody[index].colorSrgb >> 24U) == 0U);
+        continue;
+      }
+      // The walls, and the lamps too: amber says that people are inside and not whose they are.
+      lamps += (canon[index].colorSrgb >> 24U) == 0U ? 1 : 0;
+      Assert::IsTrue(canon[index].colorSrgb == apocrypha[index].colorSrgb && canon[index].colorSrgb == nobody[index].colorSrgb);
+    }
+    Assert::IsTrue(strips > 0 && lamps > 0);
+  }
+
   TEST_METHOD(APieceWithoutAModelIsDrawnAsItsBlocks)
   {
     const Game::SiteModels none = Game::SiteModels::Load({});
