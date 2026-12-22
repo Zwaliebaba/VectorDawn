@@ -105,6 +105,17 @@ One player under the fire of several soldiers dies quickly at a time to kill of 
 
 The fourth test is one person's judgment and nothing more. It is enough to decide whether to build the arena, and not enough to decide anything about other players.
 
+### How it ended
+
+**The developer closed the MVP on 2026-12-22** ("ok, this phase is done. Let's close it and move on"), after four play tests in one day. *Decided.* What the four tests of this section showed, from his run reports and his words:
+
+1. **Fights finish in the decided band: not demonstrated in play.** The unit tests hold a duel at perfect accuracy between two light frames inside the band. Nobody timed a duel in play, and the soldiers he ended on are no longer light frames: they have 0.6 of the player's shield and plating (ADR-014).
+2. **Shots land where they are aimed: demonstrated for slugs, not for bolts.** With the latency on he landed 39% of his shots in the run he fought with the autorifle, and 64% of his slugs in the last one, from behind a wall. His bolts landed 18% until the server tested them against what he saw and they flew twice as fast (ADR-015); after that change he fired 28 bolts in all, which shows nothing.
+3. **The server keeps its pace: demonstrated.** In his last run, 7306 steps to wave 13 with five soldiers standing at most: mean step 0.94 milliseconds, longest 16.7, none longer than a tick, and steps started 0.6 milliseconds late on average.
+4. **It is worth playing again: not demonstrated.** He said the looks were good and moved on to the next step the same day; he did not say he would play it the next day, and nobody asked.
+
+Also not shown: whether the starting difficulty is fair. His last run, without a death and 45 soldiers felled, was fought from behind a low wall that the soldiers of that build could not see over. They can now (ADR-014), and that soldier has not been played.
+
 ## 9. Risks
 
 | Risk | Why it matters | Mitigation |

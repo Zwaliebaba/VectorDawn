@@ -127,6 +127,8 @@ void WaveDirector::StartWave(Simulation& _simulation)
     m_soldiers.push_back(_simulation.Spawn(XMVectorGetX(place), XMVectorGetZ(place), bearingRadians + XM_PI));
     _simulation.Restore(m_soldiers.back(), m_tuning.soldier.strength);
     m_minds.emplace_back(m_tuning.soldier);
+    // Every other soldier goes around cover the other way.
+    m_minds.back().SetFlank(m_minds.size() % 2 == 0 ? -1.0f : 1.0f);
   }
 }
 
