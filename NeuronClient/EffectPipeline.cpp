@@ -26,6 +26,7 @@ struct ViewConstants
 };
 
 constexpr UINT VIEW_PARAMETER = 0;
+constexpr UINT LAYERS_PARAMETER = 1;
 constexpr UINT VIEW_VALUES = 20;
 static_assert(sizeof(ViewConstants) == VIEW_VALUES * sizeof(float));
 
@@ -50,18 +51,55 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
                                                 .StencilPassOp = D3D12_STENCIL_OP_KEEP,
                                                 .StencilFunc = D3D12_COMPARISON_FUNC_ALWAYS};
 
+// The texture every triangle is its own light all over with: one block of four by four texels that are
+// all one. A BC4 block is its two ends and then sixteen picks between them, and every pick here is the first end.
+[[nodiscard]] DdsImage AllLight()
+{
+  DdsImage image{.widthTexels = BLOCK_SIDE_TEXELS, .heightTexels = BLOCK_SIDE_TEXELS, .mipCount = 1, .format = TextureFormat::Bc4Unorm};
+  image.blocks.assign(BlockBytesOf(image.format), std::byte{0});
+  image.blocks[0] = std::byte{0xFF};
+  image.blocks[1] = std::byte{0xFF};
+  return image;
+}
+
 [[nodiscard]] ComPtr<ID3D12RootSignature> CreateRootSignature(ID3D12Device* _device)
 {
-  D3D12_ROOT_PARAMETER parameters[1] = {};
+  const D3D12_DESCRIPTOR_RANGE layers{.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
+                                      .NumDescriptors = 1,
+                                      .BaseShaderRegister = 0,
+                                      .RegisterSpace = 0,
+                                      .OffsetInDescriptorsFromTableStart = 0};
+
+  D3D12_ROOT_PARAMETER parameters[2] = {};
   parameters[VIEW_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
   parameters[VIEW_PARAMETER].Constants.ShaderRegister = 0;
   parameters[VIEW_PARAMETER].Constants.Num32BitValues = VIEW_VALUES;
   parameters[VIEW_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  parameters[LAYERS_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[LAYERS_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[LAYERS_PARAMETER].DescriptorTable.pDescriptorRanges = &layers;
+  parameters[LAYERS_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
-  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = 1,
+  // Smooth between texels and between mips, and the texel at the edge for anything past it: every
+  // texture is dark at its rim or ends there on purpose.
+  const D3D12_STATIC_SAMPLER_DESC smooth{.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR,
+                                         .AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+                                         .AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+                                         .AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP,
+                                         .MipLODBias = 0.0f,
+                                         .MaxAnisotropy = 1,
+                                         .ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS,
+                                         .BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK,
+                                         .MinLOD = 0.0f,
+                                         .MaxLOD = D3D12_FLOAT32_MAX,
+                                         .ShaderRegister = 0,
+                                         .RegisterSpace = 0,
+                                         .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL};
+
+  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = static_cast<UINT>(std::size(parameters)),
                                                 .pParameters = parameters,
-                                                .NumStaticSamplers = 0,
-                                                .pStaticSamplers = nullptr,
+                                                .NumStaticSamplers = 1,
+                                                .pStaticSamplers = &smooth,
                                                 .Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
   ComPtr<ID3DBlob> serialized;
   ComPtr<ID3DBlob> errors;
@@ -80,6 +118,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   const D3D12_INPUT_ELEMENT_DESC inputElements[] = {
     {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
     {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 12, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+    {"TEXCOORD", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 28, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
   };
 
   // Every state is spelled out, as in the flat pipeline. Depth is tested and not written, so that light is
@@ -129,10 +168,31 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 
 } // namespace
 
-EffectPipeline::EffectPipeline(GraphicsDevice& _graphics)
+EffectPipeline::EffectPipeline(GraphicsDevice& _graphics, std::span<const DdsImage> _layers)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
     m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get()))
 {
+  // The shader always has a texture to read, so that there is one pipeline state and one draw.
+  const DdsImage allLight = AllLight();
+  const std::span<const DdsImage> layers = _layers.empty() ? std::span<const DdsImage>(&allLight, 1) : _layers;
+  m_layers = _graphics.CreateStaticTextureArray(layers);
+
+  const D3D12_DESCRIPTOR_HEAP_DESC heapDesc{
+    .Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, .NumDescriptors = 1, .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, .NodeMask = 0};
+  RequireSuccess(_graphics.Device()->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_layersHeap)),
+                 "The effect pipeline's texture view heap could not be created.");
+  D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc{};
+  viewDesc.Format = GraphicsDevice::FormatOf(layers.front().format);
+  viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+  viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  viewDesc.Texture2DArray.MostDetailedMip = 0;
+  viewDesc.Texture2DArray.MipLevels = layers.front().mipCount;
+  viewDesc.Texture2DArray.FirstArraySlice = 0;
+  viewDesc.Texture2DArray.ArraySize = static_cast<UINT>(layers.size());
+  viewDesc.Texture2DArray.PlaneSlice = 0;
+  viewDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
+  _graphics.Device()->CreateShaderResourceView(m_layers.Get(), &viewDesc, m_layersHeap->GetCPUDescriptorHandleForHeapStart());
+
   // The vertices change every frame, so they live where the CPU can write them.
   const D3D12_HEAP_PROPERTIES heap{.Type = D3D12_HEAP_TYPE_UPLOAD,
                                    .CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
@@ -180,6 +240,9 @@ void EffectPipeline::Draw(ID3D12GraphicsCommandList* _commandList, std::uint32_t
   _commandList->SetPipelineState(m_pipelineState.Get());
   _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   _commandList->SetGraphicsRoot32BitConstants(VIEW_PARAMETER, VIEW_VALUES, &view, 0);
+  ID3D12DescriptorHeap* const heaps[] = {m_layersHeap.Get()};
+  _commandList->SetDescriptorHeaps(1, heaps);
+  _commandList->SetGraphicsRootDescriptorTable(LAYERS_PARAMETER, m_layersHeap->GetGPUDescriptorHandleForHeapStart());
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   _commandList->IASetVertexBuffers(0, 1, &vertices);
   _commandList->DrawInstanced(static_cast<UINT>(vertexCount), 1, 0, 0);

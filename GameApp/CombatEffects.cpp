@@ -44,6 +44,21 @@ constexpr float IMPACT_COVER = 0.6f;
 constexpr float DASH_BRIGHTNESS = 0.45f;
 constexpr float DASH_COVER = 0.15f;
 
+// The textured look (ADR-027). A glow covers almost nothing: it is light around a thing, not the thing.
+constexpr float GLOW_COVER = 0.08f;
+constexpr float BOLT_GLOW_BRIGHTNESS = 0.8f;
+constexpr float BOLT_GLOW_METERS = 0.55f;
+constexpr float FLASH_FRONT_METERS = 0.30f;
+constexpr float FLASH_SIDE_HALF_WIDTH_METERS = 0.24f;
+constexpr float FLASH_GLOW_BRIGHTNESS = 0.6f;
+constexpr float FLASH_GLOW_METERS = 0.7f;
+constexpr float IMPACT_GLOW_BRIGHTNESS = 0.9f;
+constexpr float IMPACT_GLOW_METERS = 0.4f;
+constexpr float DASH_GLOW_BRIGHTNESS = 0.7f;
+constexpr float DASH_GLOW_METERS = 1.2f;
+// A sheet on a surface is drawn this far off it, toward the shooter, so that the surface does not cut it in half.
+constexpr float SHEET_LIFT_METERS = 0.05f;
+
 // How far along a bolt, from its tail, it is widest.
 constexpr float BOLT_WAIST = 0.85f;
 constexpr float BOLT_CORE_WAIST = 0.6f;
@@ -216,6 +231,90 @@ void AppendImpact(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::
   }
 }
 
+// The same lights with textures (ADR-027). `_eye` is where they are seen from.
+
+void XM_CALLCONV AppendTexturedBolt(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::Bolt& _bolt, FXMVECTOR _eye)
+{
+  // The body stays the hard spindle it was. The glow is what is seen of a bolt that comes straight at the eye.
+  AppendBolt(_out, _bolt);
+  AppendFacingSheet(_out, PointAlong(_bolt, _bolt.drawnMeters), _eye, Lit(SideLight(_bolt.hostile), BOLT_GLOW_BRIGHTNESS, GLOW_COVER),
+                    BOLT_GLOW_METERS, 0.0f, EffectTexture::Glow);
+}
+
+void XM_CALLCONV AppendTexturedFlash(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::Flash& _flash, FXMVECTOR _eye)
+{
+  const float left = 1.0f - _flash.ageSeconds / FLASH_SECONDS;
+  const float size = 0.5f + 0.5f * left;
+  const XMVECTOR position = XMLoadFloat3(&_flash.position);
+  const XMVECTOR forward = XMLoadFloat3(&_flash.direction);
+  const XMVECTOR color =
+    _flash.weapon == WeaponKind::PulseRifle ? XMVectorLerp(SideLight(_flash.hostile), CORE_LIGHT.v, 0.4f) : SLUG_LIGHT.v;
+  const XMVECTOR light = Lit(color, FLASH_BRIGHTNESS * left, FLASH_COVER * left);
+
+  AppendFacingSheet(_out, position, _eye, Lit(color, FLASH_GLOW_BRIGHTNESS * left, GLOW_COVER * left), FLASH_GLOW_METERS * size, 0.0f,
+                    EffectTexture::Glow);
+  // Seen down the barrel it is the front; seen from the side it is two sheets crossed along the barrel,
+  // with the muzzle at the middle of the texture's left edge.
+  AppendFlatSheet(_out, position, forward, light, FLASH_FRONT_METERS * size, _flash.turnRadians, EffectTexture::FlashFront);
+  float sine = 0.0f;
+  float cosine = 1.0f;
+  XMScalarSinCos(&sine, &cosine, _flash.turnRadians);
+  const XMVECTOR side = XMVector3Normalize(XMVector3Orthogonal(forward));
+  const XMVECTOR up = XMVector3Cross(forward, side);
+  const XMVECTOR halfLength = XMVectorScale(forward, FLASH_SIDE_LENGTH_METERS * size * 0.5f);
+  const XMVECTOR middle = XMVectorAdd(position, halfLength);
+  const float halfWidthMeters = FLASH_SIDE_HALF_WIDTH_METERS * size;
+  AppendSheet(_out, middle, halfLength, XMVectorScale(XMVectorAdd(XMVectorScale(side, cosine), XMVectorScale(up, sine)), halfWidthMeters),
+              light, EffectTexture::FlashSide);
+  AppendSheet(_out, middle, halfLength,
+              XMVectorScale(XMVectorSubtract(XMVectorScale(up, cosine), XMVectorScale(side, sine)), halfWidthMeters), light,
+              EffectTexture::FlashSide);
+}
+
+void XM_CALLCONV AppendTexturedImpact(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::Impact& _impact, FXMVECTOR _eye)
+{
+  const float spent = std::clamp(_impact.ageSeconds / SecondsOf(_impact.kind), 0.0f, 1.0f);
+  const float left = 1.0f - spent;
+  const XMVECTOR back = XMVectorNegate(XMLoadFloat3(&_impact.direction));
+  const XMVECTOR position = XMVectorAdd(XMLoadFloat3(&_impact.position), XMVectorScale(back, SHEET_LIFT_METERS));
+  // The glow is the first instant of a hit and is gone well before the rest.
+  const float glowLeft = left * left;
+  switch (_impact.kind)
+  {
+  case ImpactKind::Shield:
+  {
+    // The shield takes the shot on its surface: its cells light up in a ring that spreads from the point.
+    const float radiusMeters = SHIELD_IMPACT_RADIUS_METERS * (0.25f + 0.75f * spent);
+    AppendFlatSheet(_out, position, back, Lit(SHIELD_LIGHT.v, IMPACT_BRIGHTNESS * left, IMPACT_COVER * left), radiusMeters,
+                    _impact.turnRadians, EffectTexture::ShieldRipple);
+    AppendFacingSheet(_out, position, _eye, Lit(SHIELD_LIGHT.v, IMPACT_GLOW_BRIGHTNESS * glowLeft, GLOW_COVER * glowLeft),
+                      IMPACT_GLOW_METERS, 0.0f, EffectTexture::Glow);
+    break;
+  }
+  case ImpactKind::Plating:
+    AppendCrossedSheets(_out, position, back, Lit(PLATING_LIGHT.v, IMPACT_BRIGHTNESS * left, IMPACT_COVER * left),
+                        PLATING_SPARK_METERS * (0.35f + 0.65f * spent), _impact.turnRadians, EffectTexture::Sparks);
+    AppendFacingSheet(_out, position, _eye, Lit(PLATING_LIGHT.v, IMPACT_GLOW_BRIGHTNESS * glowLeft, GLOW_COVER * glowLeft),
+                      IMPACT_GLOW_METERS, 0.0f, EffectTexture::Glow);
+    break;
+  case ImpactKind::ShieldBreak:
+  {
+    const float radiusMeters = SHIELD_BREAK_RADIUS_METERS * (0.2f + 0.8f * spent);
+    const XMVECTOR color = XMVectorLerp(SHIELD_LIGHT.v, CORE_LIGHT.v, 0.4f);
+    const XMVECTOR light = Lit(color, IMPACT_BRIGHTNESS * left, IMPACT_COVER * left);
+    AppendFlatSheet(_out, position, back, light, radiusMeters, _impact.turnRadians, EffectTexture::ShieldRipple);
+    AppendCrossedSheets(_out, position, back, light, radiusMeters, _impact.turnRadians, EffectTexture::Sparks);
+    AppendFacingSheet(_out, position, _eye, Lit(color, IMPACT_GLOW_BRIGHTNESS * glowLeft, GLOW_COVER * glowLeft), IMPACT_GLOW_METERS * 2.0f,
+                      0.0f, EffectTexture::Glow);
+    break;
+  }
+  case ImpactKind::Surface:
+    AppendCrossedSheets(_out, position, back, Lit(SideLight(_impact.hostile), IMPACT_BRIGHTNESS * left, IMPACT_COVER * left),
+                        SURFACE_SPARK_METERS * (0.35f + 0.65f * spent), _impact.turnRadians, EffectTexture::Sparks);
+    break;
+  }
+}
+
 void AppendDashStreak(std::vector<Neuron::EffectVertex>& _out, const CombatEffects::DashStreak& _streak)
 {
   const XMVECTOR from = XMLoadFloat3(&_streak.from);
@@ -311,6 +410,8 @@ void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
   Flash flash{.weapon = _event.weapon, .hostile = hostile};
   XMStoreFloat3(&flash.position, muzzle);
   XMStoreFloat3(&flash.direction, direction);
+  flash.turnRadians = std::fmod(static_cast<float>(m_flashCount % 1024U) * IMPACT_TURN_RADIANS, XM_2PI);
+  ++m_flashCount;
   Keep(m_flashes, MAX_FLASHES, flash);
 
   const WeaponSpec& spec = SpecOf(_event.weapon);
@@ -548,21 +649,57 @@ CombatEffects::Seen* CombatEffects::FindSeen(SoldierId _id) noexcept
 
 void CombatEffects::Build(std::vector<Neuron::EffectVertex>& _outVertices) const
 {
+  AppendLights(_outVertices, nullptr);
+}
+
+void XM_CALLCONV CombatEffects::Build(std::vector<Neuron::EffectVertex>& _outVertices, FXMVECTOR _eyeMeters) const
+{
+  XMFLOAT3 eyeMeters{};
+  XMStoreFloat3(&eyeMeters, _eyeMeters);
+  AppendLights(_outVertices, &eyeMeters);
+}
+
+void CombatEffects::AppendLights(std::vector<Neuron::EffectVertex>& _outVertices, const XMFLOAT3* _eyeMeters) const
+{
+  const bool textured = _eyeMeters != nullptr;
+  const XMVECTOR eye = textured ? XMLoadFloat3(_eyeMeters) : XMVectorZero();
   _outVertices.clear();
   for (const Bolt& bolt : m_bolts)
   {
-    if (!bolt.spent && bolt.drawnMeters > 0.0f)
+    if (bolt.spent || !(bolt.drawnMeters > 0.0f))
+    {
+      continue;
+    }
+    if (textured)
+    {
+      AppendTexturedBolt(_outVertices, bolt, eye);
+    }
+    else
     {
       AppendBolt(_outVertices, bolt);
     }
   }
   for (const Impact& impact : m_impacts)
   {
-    AppendImpact(_outVertices, impact);
+    if (textured)
+    {
+      AppendTexturedImpact(_outVertices, impact, eye);
+    }
+    else
+    {
+      AppendImpact(_outVertices, impact);
+    }
   }
   for (const Flash& flash : m_flashes)
   {
-    AppendFlash(_outVertices, flash);
+    if (textured)
+    {
+      AppendTexturedFlash(_outVertices, flash, eye);
+    }
+    else
+    {
+      AppendFlash(_outVertices, flash);
+    }
   }
   for (const Tracer& tracer : m_tracers)
   {
@@ -576,6 +713,14 @@ void CombatEffects::Build(std::vector<Neuron::EffectVertex>& _outVertices) const
   for (const DashStreak& streak : m_dashStreaks)
   {
     AppendDashStreak(_outVertices, streak);
+    if (textured && streak.flare)
+    {
+      // The ring at the start of a dash gets a bloom behind it.
+      const float left = 1.0f - std::clamp(streak.ageSeconds / DASH_FLARE_SECONDS, 0.0f, 1.0f);
+      AppendFacingSheet(_outVertices, XMLoadFloat3(&streak.from), eye,
+                        Lit(SideLight(streak.hostile), DASH_GLOW_BRIGHTNESS * left, GLOW_COVER * left), DASH_GLOW_METERS, 0.0f,
+                        EffectTexture::Glow);
+    }
   }
 }
 

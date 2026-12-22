@@ -9,6 +9,7 @@
 #include "CombatEffects.h"
 #include "DelayedTransport.h"
 #include "EffectPipeline.h"
+#include "EffectTexture.h"
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
@@ -220,7 +221,10 @@ void Run()
   Neuron::OverlayPipeline overlay(graphics);
   Game::Hud hud;
   std::vector<Neuron::OverlayVertex> hudVertices;
-  Neuron::EffectPipeline effectPipeline(graphics);
+  // The textures of the fight's lights, read from where the design keeps them (ADR-027). Without them the
+  // lights are drawn as the plain shapes they were before there were textures.
+  const std::vector<Neuron::DdsImage> effectTextures = Game::LoadEffectTextures(Game::FindEffectTextureDirectory(ExecutableDirectory()));
+  Neuron::EffectPipeline effectPipeline(graphics, effectTextures);
   Game::CombatEffects effects(arena);
   std::vector<Neuron::EffectVertex> effectVertices;
 
@@ -408,7 +412,14 @@ void Run()
     {
       // The lights of the fight go over everything solid and under the HUD.
       effects.Advance(frameSeconds, others, client.Own());
-      effects.Build(effectVertices);
+      if (effectTextures.empty())
+      {
+        effects.Build(effectVertices);
+      }
+      else
+      {
+        effects.Build(effectVertices, XMLoadFloat3(&frame.cameraPositionMeters));
+      }
       effectPipeline.Draw(commandList, graphics.FrameIndex(), frame, effectVertices);
       hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, hudVertices);
       overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);

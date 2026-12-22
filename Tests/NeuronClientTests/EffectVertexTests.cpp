@@ -31,6 +31,13 @@ public:
     const Neuron::EffectVertex vertex;
     Assert::AreEqual(0.0f, vertex.light.x + vertex.light.y + vertex.light.z + vertex.light.w, 0.0f);
   }
+
+  TEST_METHOD(AVertexStartsWithNoTexture)
+  {
+    const Neuron::EffectVertex vertex;
+    Assert::IsTrue(vertex.texture.z < 0.0f);
+    Assert::AreEqual(Neuron::NO_EFFECT_LAYER, vertex.texture.z, 0.0f);
+  }
 };
 
 } // namespace NeuronClientTests

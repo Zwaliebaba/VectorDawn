@@ -1,10 +1,11 @@
 # Effect textures (.dds)
 
-Five textures for the lights of the fight. **Nothing in the game reads them yet**: the effect pipeline of
-[ADR-025](../../ADR/ADR-025-combat-effects-and-sides.md) draws untextured triangles, and
-[ADR-012](../../ADR/ADR-012-renderer-shape.md) has no textures. Drawing with these is a decision of its own.
+Five textures for the lights of the fight. The game reads them from here at start
+([ADR-027](../../ADR/ADR-027-effect-textures.md)): `Game::LoadEffectTextures` loads them as the layers of the effect
+pipeline's one texture, in the order of `Game::EffectTexture`, which is the order of this table. If one is missing or they
+stop being one size and format, the fight is drawn without textures.
 
-| File | What it is | Where it would go |
+| File | What it is | Where it goes |
 |---|---|---|
 | `glow.dds` | A soft round light | A bolt's halo, the bloom at the start of a dash, a glow behind any other effect |
 | `flash_front.dds` | A muzzle flash seen down the barrel: a hot middle and seven uneven tongues | A sheet across the muzzle |
@@ -26,7 +27,7 @@ hologram's cyan for a shield and the ground lamps' amber for sparks.
 
 - 256 by 256, **BC4_UNORM** (`DXGI_FORMAT` 80), one channel, with all nine mips down to one texel. 43,852 bytes a file.
 - The file has the DX10 header: `DDS `, the 124-byte header with the FourCC `DX10`, then the 20-byte extension that names the format by its DXGI number. A reader that only knows the old FourCCs will not open it.
-- **The channel is how much light there is, from 0 to 1, in linear light.** It is not a color and not sRGB. The color comes from the vertex: `light.rgb * texel`, and `cover * texel`, so one texture serves the player's blue and everyone else's orange.
+- **The channel is how much light there is, from 0 to 1, in linear light.** It is not a color and not sRGB. The color comes from the vertex: `light.rgb * texel`, and `cover * texel`, so one texture serves the player's green and everyone else's red.
 - Every texture is dark at its rim, except `flash_side.dds` at its left edge, where the muzzle is. Sample with clamped addressing.
 - Linear filtering with mips. The streaks in `sparks.dds` are a texel or two wide and go soft a few mips down; that is what distance does to sparks anyway.
 
@@ -41,5 +42,6 @@ It needs numpy, and Pillow for the preview. Neither is part of the game (AGENTS.
 
 ## What was and was not checked
 
-The bytes were written by this script and read back by this script's own decoder. They have not been opened by a GPU, by
-`texconv`, or by any other reader, and no shader has sampled them.
+The bytes were written by this script and read back by this script's own decoder, and the game's reader
+(`Neuron::ParseDds`) accepts all five, which a test holds. They have not been opened by a GPU or by `texconv`, and what a
+shader samples from them has not been looked at.

@@ -93,6 +93,7 @@
     <ClInclude Include="BonePose.h" />
     <ClInclude Include="BoneTransform.h" />
     <ClInclude Include="CmoModel.h" />
+    <ClInclude Include="DdsImage.h" />
     <ClInclude Include="SkinnedMesh.h" />
     <ClInclude Include="SkinnedMeshData.h" />
     <ClInclude Include="SkinnedPipeline.h" />
@@ -122,6 +123,7 @@
     <ClCompile Include="BonePose.cpp" />
     <ClCompile Include="BoneTransform.cpp" />
     <ClCompile Include="CmoModel.cpp" />
+    <ClCompile Include="DdsImage.cpp" />
     <ClCompile Include="SkinnedMesh.cpp" />
     <ClCompile Include="SkinnedMeshData.cpp" />
     <ClCompile Include="SkinnedPipeline.cpp" />

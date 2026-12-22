@@ -23,6 +23,16 @@ void XM_CALLCONV AppendCorner(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR
   _out.push_back(vertex);
 }
 
+void XM_CALLCONV AppendTexturedCorner(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR _position, FXMVECTOR _light, float _across,
+                                      float _down, EffectTexture _texture)
+{
+  Neuron::EffectVertex vertex;
+  XMStoreFloat3(&vertex.position, _position);
+  XMStoreFloat4(&vertex.light, _light);
+  vertex.texture = {_across, _down, LayerOf(_texture)};
+  _out.push_back(vertex);
+}
+
 // Two directions of length one that are square to an axis of length one and to each other.
 void XM_CALLCONV SidesOf(FXMVECTOR _axis, XMVECTOR& _outSide, XMVECTOR& _outUp) noexcept
 {
@@ -130,6 +140,83 @@ void XM_CALLCONV AppendRing(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR _
     AppendCorner(_out, outerSecond, _outerLight);
     AppendCorner(_out, innerSecond, _innerLight);
     spoke = nextSpoke;
+  }
+}
+
+void XM_CALLCONV AppendSheet(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR _center, FXMVECTOR _right, FXMVECTOR _up, GXMVECTOR _light,
+                             EffectTexture _texture)
+{
+  if (XMVectorGetX(XMVector3Length(XMVector3Cross(_right, _up))) < SHORTEST_METERS * SHORTEST_METERS)
+  {
+    return;
+  }
+  const XMVECTOR top = XMVectorAdd(_center, _up);
+  const XMVECTOR bottom = XMVectorSubtract(_center, _up);
+  const XMVECTOR topLeft = XMVectorSubtract(top, _right);
+  const XMVECTOR topRight = XMVectorAdd(top, _right);
+  const XMVECTOR bottomLeft = XMVectorSubtract(bottom, _right);
+  const XMVECTOR bottomRight = XMVectorAdd(bottom, _right);
+
+  _out.reserve(_out.size() + SHEET_VERTICES);
+  AppendTexturedCorner(_out, topLeft, _light, 0.0f, 0.0f, _texture);
+  AppendTexturedCorner(_out, topRight, _light, 1.0f, 0.0f, _texture);
+  AppendTexturedCorner(_out, bottomRight, _light, 1.0f, 1.0f, _texture);
+  AppendTexturedCorner(_out, topLeft, _light, 0.0f, 0.0f, _texture);
+  AppendTexturedCorner(_out, bottomRight, _light, 1.0f, 1.0f, _texture);
+  AppendTexturedCorner(_out, bottomLeft, _light, 0.0f, 1.0f, _texture);
+}
+
+// The sheet a flat sheet is, as what `AppendSheet` takes, and the way it faces at the same length.
+// False when there is no such sheet.
+[[nodiscard]] bool XM_CALLCONV SheetOf(FXMVECTOR _normal, float _halfSideMeters, float _turnRadians, XMVECTOR& _outRight, XMVECTOR& _outUp,
+                                       XMVECTOR& _outAlong) noexcept
+{
+  if (XMVectorGetX(XMVector3Length(_normal)) < SHORTEST_METERS || !(_halfSideMeters > 0.0f))
+  {
+    return false;
+  }
+  const XMVECTOR forward = XMVector3Normalize(_normal);
+  XMVECTOR side;
+  XMVECTOR up;
+  SidesOf(forward, side, up);
+  float sine = 0.0f;
+  float cosine = 1.0f;
+  XMScalarSinCos(&sine, &cosine, _turnRadians);
+  _outRight = XMVectorScale(XMVectorAdd(XMVectorScale(side, cosine), XMVectorScale(up, sine)), _halfSideMeters);
+  _outUp = XMVectorScale(XMVectorSubtract(XMVectorScale(up, cosine), XMVectorScale(side, sine)), _halfSideMeters);
+  _outAlong = XMVectorScale(forward, _halfSideMeters);
+  return true;
+}
+
+void XM_CALLCONV AppendFlatSheet(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR _center, FXMVECTOR _normal, FXMVECTOR _light,
+                                 float _halfSideMeters, float _turnRadians, EffectTexture _texture)
+{
+  XMVECTOR right;
+  XMVECTOR up;
+  XMVECTOR along;
+  if (SheetOf(_normal, _halfSideMeters, _turnRadians, right, up, along))
+  {
+    AppendSheet(_out, _center, right, up, _light, _texture);
+  }
+}
+
+void XM_CALLCONV AppendFacingSheet(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR _center, FXMVECTOR _eye, FXMVECTOR _light,
+                                   float _halfSideMeters, float _turnRadians, EffectTexture _texture)
+{
+  AppendFlatSheet(_out, _center, XMVectorSubtract(_eye, _center), _light, _halfSideMeters, _turnRadians, _texture);
+}
+
+void XM_CALLCONV AppendCrossedSheets(std::vector<Neuron::EffectVertex>& _out, FXMVECTOR _center, FXMVECTOR _normal, FXMVECTOR _light,
+                                     float _halfSideMeters, float _turnRadians, EffectTexture _texture)
+{
+  XMVECTOR right;
+  XMVECTOR up;
+  XMVECTOR along;
+  if (SheetOf(_normal, _halfSideMeters, _turnRadians, right, up, along))
+  {
+    AppendSheet(_out, _center, right, up, _light, _texture);
+    AppendSheet(_out, _center, right, along, _light, _texture);
+    AppendSheet(_out, _center, along, up, _light, _texture);
   }
 }
 

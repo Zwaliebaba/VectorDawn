@@ -7,6 +7,7 @@
 #include <d3d12sdklayers.h>
 
 #include <cstring>
+#include <vector>
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -327,6 +328,105 @@ ComPtr<ID3D12Resource> GraphicsDevice::CreateStaticBuffer(std::span<const std::b
   // The staging buffer must outlive the copy, so the copy is waited for before it goes out of scope.
   WaitForGpu();
   return buffer;
+}
+
+ComPtr<ID3D12Resource> GraphicsDevice::CreateStaticTextureArray(std::span<const DdsImage> _layers)
+{
+  if (_layers.empty() || !SameShape(_layers) || _layers.size() > MAX_TEXTURE_LAYERS)
+  {
+    throw GraphicsFault("The layers of a texture do not have one shape.", E_INVALIDARG);
+  }
+  const DdsImage& first = _layers.front();
+  const D3D12_RESOURCE_DESC textureDesc{.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                                        .Alignment = 0,
+                                        .Width = first.widthTexels,
+                                        .Height = first.heightTexels,
+                                        .DepthOrArraySize = static_cast<UINT16>(_layers.size()),
+                                        .MipLevels = static_cast<UINT16>(first.mipCount),
+                                        .Format = FormatOf(first.format),
+                                        .SampleDesc = {.Count = 1, .Quality = 0},
+                                        .Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN,
+                                        .Flags = D3D12_RESOURCE_FLAG_NONE};
+
+  // Where the device wants each mip of each layer in a buffer it can copy from, and how its rows are spaced
+  // there. For a block format a row is a row of blocks.
+  const UINT pieceCount = static_cast<UINT>(_layers.size()) * first.mipCount;
+  std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> footprints(pieceCount);
+  std::vector<UINT> rowCounts(pieceCount);
+  std::vector<UINT64> rowBytes(pieceCount);
+  UINT64 stagingBytes = 0;
+  m_device->GetCopyableFootprints(&textureDesc, 0, pieceCount, 0, footprints.data(), rowCounts.data(), rowBytes.data(), &stagingBytes);
+
+  const D3D12_RESOURCE_DESC stagingDesc = BufferOf(stagingBytes);
+  const D3D12_HEAP_PROPERTIES uploadHeap = HeapOf(D3D12_HEAP_TYPE_UPLOAD);
+  ComPtr<ID3D12Resource> staging;
+  RequireSuccess(m_device->CreateCommittedResource(&uploadHeap, D3D12_HEAP_FLAG_NONE, &stagingDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                   nullptr, IID_PPV_ARGS(&staging)),
+                 "A staging buffer could not be created.");
+  const D3D12_RANGE nothingRead{.Begin = 0, .End = 0};
+  void* mapped = nullptr;
+  RequireSuccess(staging->Map(0, &nothingRead, &mapped), "A staging buffer could not be mapped.");
+  bool fits = true;
+  for (UINT piece = 0; piece < pieceCount; ++piece)
+  {
+    // A piece is numbered mip first, then layer, as Direct3D numbers subresources.
+    const std::span<const std::byte> mip = MipOf(_layers[piece / first.mipCount], piece % first.mipCount);
+    if (mip.size() != rowBytes[piece] * rowCounts[piece])
+    {
+      fits = false;
+      break;
+    }
+    for (UINT row = 0; row < rowCounts[piece]; ++row)
+    {
+      std::memcpy(static_cast<std::byte*>(mapped) + footprints[piece].Offset +
+                    static_cast<UINT64>(row) * footprints[piece].Footprint.RowPitch,
+                  mip.data() + static_cast<std::size_t>(row * rowBytes[piece]), static_cast<std::size_t>(rowBytes[piece]));
+    }
+  }
+  staging->Unmap(0, nullptr);
+  if (!fits)
+  {
+    throw GraphicsFault("A texture's bytes are not the size the device expects.", E_INVALIDARG);
+  }
+
+  // A texture does not decay to the common state as a buffer does, so its states are spelled out: made
+  // to be copied into, and handed to the pixel shader when the copies are done.
+  const D3D12_HEAP_PROPERTIES defaultHeap = HeapOf(D3D12_HEAP_TYPE_DEFAULT);
+  ComPtr<ID3D12Resource> texture;
+  RequireSuccess(m_device->CreateCommittedResource(&defaultHeap, D3D12_HEAP_FLAG_NONE, &textureDesc, D3D12_RESOURCE_STATE_COPY_DEST,
+                                                   nullptr, IID_PPV_ARGS(&texture)),
+                 "A static texture could not be created.");
+
+  ID3D12CommandAllocator* const allocator = m_allocators[m_frameIndex].Get();
+  RequireSuccess(allocator->Reset(), "The command allocator could not be reset.");
+  RequireSuccess(m_commandList->Reset(allocator, nullptr), "The command list could not be reset.");
+  for (UINT piece = 0; piece < pieceCount; ++piece)
+  {
+    D3D12_TEXTURE_COPY_LOCATION from{};
+    from.pResource = staging.Get();
+    from.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    from.PlacedFootprint = footprints[piece];
+    D3D12_TEXTURE_COPY_LOCATION to{};
+    to.pResource = texture.Get();
+    to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    to.SubresourceIndex = piece;
+    m_commandList->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+  }
+  D3D12_RESOURCE_BARRIER readable{};
+  readable.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  readable.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  readable.Transition.pResource = texture.Get();
+  readable.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  readable.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+  readable.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+  m_commandList->ResourceBarrier(1, &readable);
+  RequireSuccess(m_commandList->Close(), "The command list could not be closed.");
+  ID3D12CommandList* const lists[] = {m_commandList.Get()};
+  m_queue->ExecuteCommandLists(1, lists);
+
+  // The staging buffer must outlive the copies, so they are waited for before it goes out of scope.
+  WaitForGpu();
+  return texture;
 }
 
 void GraphicsDevice::WaitForGpu()

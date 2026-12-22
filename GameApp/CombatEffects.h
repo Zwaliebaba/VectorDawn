@@ -38,6 +38,8 @@ inline constexpr float TRACER_SECONDS = 0.07f;
 inline constexpr float TRACER_HALF_WIDTH_METERS = 0.018f;
 inline constexpr float FLASH_SECONDS = 0.06f;
 inline constexpr float FLASH_LENGTH_METERS = 0.55f;
+// With textures (ADR-027) the flame seen from the side is this long.
+inline constexpr float FLASH_SIDE_LENGTH_METERS = 0.8f;
 inline constexpr float SHIELD_IMPACT_SECONDS = 0.20f;
 inline constexpr float SHIELD_IMPACT_RADIUS_METERS = 0.45f;
 inline constexpr float PLATING_IMPACT_SECONDS = 0.24f;
@@ -129,6 +131,7 @@ public:
     DirectX::XMFLOAT3 position{};
     DirectX::XMFLOAT3 direction{};
     float ageSeconds = 0.0f;
+    float turnRadians = 0.0f; // so that two flashes do not show their tongues the same way round
     WeaponKind weapon = WeaponKind::PulseRifle;
     bool hostile = false;
   };
@@ -167,7 +170,13 @@ public:
 
   /// The frame's triangles. Replaces `_outVertices`. Bolts come first, so that they are the last to be
   /// lost when there is more to draw than the pipeline takes.
+  /// These are made without textures (ADR-025), for a pipeline that has none.
   void Build(std::vector<Neuron::EffectVertex>& _outVertices) const;
+
+  /// The frame's triangles for a pipeline that holds the effect textures as its layers (ADR-027), seen
+  /// from `_eyeMeters`: flashes, sparks and shield hits are sheets that show a texture, and a bolt and
+  /// the start of a dash carry a glow turned to the eye. Bolts come first here too.
+  void XM_CALLCONV Build(std::vector<Neuron::EffectVertex>& _outVertices, DirectX::FXMVECTOR _eyeMeters) const;
 
   /// Where a bolt is drawn: on the server's line, or between the muzzle and it during the first stretch.
   [[nodiscard]] static DirectX::XMVECTOR XM_CALLCONV BoltHead(const Bolt& _bolt) noexcept;
@@ -213,6 +222,8 @@ private:
   void AddImpact(const Impact& _impact);
   void AdvanceBolts(float _deltaSeconds, std::span<const SoldierView> _soldiers);
   void FollowSoldiers(std::span<const SoldierView> _soldiers, SoldierId _own);
+  // Null draws without textures.
+  void AppendLights(std::vector<Neuron::EffectVertex>& _out, const DirectX::XMFLOAT3* _eyeMeters) const;
 
   const Arena* m_arena;
   std::vector<Bolt> m_bolts;
@@ -222,6 +233,7 @@ private:
   std::vector<DashStreak> m_dashStreaks;
   std::vector<Seen> m_seen;
   std::uint32_t m_impactCount = 0;
+  std::uint32_t m_flashCount = 0;
 };
 
 } // namespace Game

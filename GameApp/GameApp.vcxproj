@@ -91,6 +91,7 @@
     <ClInclude Include="SoundCue.h" />
     <ClInclude Include="CombatEffects.h" />
     <ClInclude Include="EffectShape.h" />
+    <ClInclude Include="EffectTexture.h" />
     <ClInclude Include="SoldierLook.h" />
   </ItemGroup>
   <ItemGroup>
@@ -110,6 +111,7 @@
     <ClCompile Include="SoldierRig.cpp" />
     <ClCompile Include="CombatEffects.cpp" />
     <ClCompile Include="EffectShape.cpp" />
+    <ClCompile Include="EffectTexture.cpp" />
     <ClCompile Include="SoldierLook.cpp" />
   </ItemGroup>
   <ItemGroup>

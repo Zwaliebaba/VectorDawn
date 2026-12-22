@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DdsImage.h"
 #include "WindowsHeaders.h"
 
 #include <d3d12.h>
@@ -74,6 +75,22 @@ public:
   /// A buffer on the GPU holding a copy of `_bytes`, for data that does not change: a mesh's vertices.
   /// Not to be called between BeginFrame and EndFrame.
   [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> CreateStaticBuffer(std::span<const std::byte> _bytes);
+
+  /// A texture on the GPU with one layer for each of `_layers`, in their order, for a pixel shader to
+  /// sample. The images must have one shape (`SameShape`) and there must be at least one; anything else
+  /// throws. Not to be called between BeginFrame and EndFrame.
+  [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> CreateStaticTextureArray(std::span<const DdsImage> _layers);
+
+  /// The DXGI format that stores texels as `_format` does.
+  [[nodiscard]] static constexpr DXGI_FORMAT FormatOf(TextureFormat _format) noexcept
+  {
+    switch (_format)
+    {
+    case TextureFormat::Bc4Unorm:
+      return DXGI_FORMAT_BC4_UNORM;
+    }
+    return DXGI_FORMAT_UNKNOWN;
+  }
 
   /// Block until the GPU has finished everything submitted so far.
   void WaitForGpu();
