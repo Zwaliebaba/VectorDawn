@@ -57,4 +57,4 @@ A script that changes target at once and aims to 0.04 radians lets no runner arr
 - Whether the leap reads as a leap. The alternatives are a climb with a clip of its own, or cover that stops a runner as it stops a soldier.
 - A blow has no sound of its own and a runner none at all, so one that comes from behind is not heard coming. It is the first thing to add if runners feel unfair.
 - Bodies do not collide, so a pack can stand in one spot.
-- The model. `runner.cmo` exists; drawing it in place of the box is the next change, and needs nothing from the server.
+- The model: [ADR-032](ADR-032-the-runner-model.md) draws `runner.cmo` in place of the box, and keeps the box for when the file is not found.

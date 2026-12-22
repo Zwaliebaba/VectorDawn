@@ -34,6 +34,13 @@ public:
   std::uint32_t Draw(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const Neuron::FlatPipeline::FrameDesc& _frame,
                      const SoldierCast& _cast, std::optional<SoldierId> _own = std::nullopt);
 
+  /// The pipeline the soldiers were drawn with, for whoever draws more skinned bodies in the same frame
+  /// after `Draw`: a frame begins a skinned pipeline once, and counts its draws together.
+  [[nodiscard]] Neuron::SkinnedPipeline& Pipeline() noexcept
+  {
+    return m_pipeline;
+  }
+
 private:
   Neuron::SkinnedPipeline m_pipeline;
   Neuron::SkinnedMesh m_soldier;

@@ -20,6 +20,9 @@
 #include "OverlayPipeline.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
+#include "RunnerPack.h"
+#include "RunnerRenderer.h"
+#include "RunnerRig.h"
 #include "ServerHost.h"
 #include "SoldierCast.h"
 #include "SoldierRenderer.h"
@@ -157,7 +160,7 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
   return Game::MakeCoverVertices(boxes);
 }
 
-// A runner as the one box shots are tested against, until it is drawn as its model. Pale, as no side's
+// A runner as the one box shots are tested against, for when its model is not found. Pale, as no side's
 // color is (Design/04-first-outing.md, section 3), and white while it winds up a blow.
 constexpr std::uint32_t RUNNER_COLOR = Neuron::PackColor(176, 182, 190);
 constexpr std::uint32_t RUNNER_STRIKING_COLOR = Neuron::PackColor(255, 252, 240);
@@ -171,7 +174,7 @@ constexpr float RUNNER_REAR_UP_SCALE = 0.8f;
 }
 
 // The matrix that stands a runner's box at its place, reared up by as much as its blow is wound up.
-[[nodiscard]] XMFLOAT4X4 RunnerWorld(const Game::SoldierView& _runner) noexcept
+[[nodiscard]] XMFLOAT4X4 RunnerBoxWorld(const Game::SoldierView& _runner) noexcept
 {
   XMFLOAT4X4 world;
   XMStoreFloat4x4(&world, XMMatrixMultiply(XMMatrixScaling(1.0f, 1.0f + RUNNER_REAR_UP_SCALE * _runner.windUp, 1.0f),
@@ -270,6 +273,16 @@ void Run()
   {
     cast.emplace(rig);
     soldiers.emplace(graphics, rig);
+  }
+  // The runner's model lies beside the soldier's and is drawn with the soldiers' pipeline (ADR-032).
+  // Without either, a runner is drawn as its box.
+  Game::RunnerRig runnerRig;
+  std::optional<Game::RunnerPack> pack;
+  std::optional<Game::RunnerRenderer> runners;
+  if (soldiers.has_value() && Game::RunnerRig::Load(Game::FindSoldierModelDirectory(ExecutableDirectory()), runnerRig))
+  {
+    pack.emplace(runnerRig);
+    runners.emplace(graphics, runnerRig);
   }
 
   // What tells the player how the fight stands: sounds made in code, and a HUD without text (ADR-021, ADR-022).
@@ -430,6 +443,10 @@ void Run()
         {
           cast->Play(client.Events());
         }
+        if (pack.has_value())
+        {
+          pack->Play(client.Events());
+        }
         // What the server reports is old by the trip there and back, and the player's own soldier is not.
         effects.Play(client.Events(), {.own = client.Own(),
                                        .leadSeconds = static_cast<float>(client.LeadTicks()) * Game::TICK_SECONDS,
@@ -475,7 +492,7 @@ void Run()
                         .platingPoints = client.OwnVitals().platingPoints,
                         .weapon = controls.weapon,
                         .dashing = client.OwnMotion().dashTicksLeft > 0});
-      // A runner is a box for now, and a fallen one is gone. Zero plating is how a snapshot says a body has fallen.
+      // Without its model a runner is a box, and a fallen one is gone. Zero plating is how a snapshot says a body has fallen.
       upright.clear();
       for (const Game::SoldierView& other : others)
       {
@@ -483,9 +500,9 @@ void Run()
         {
           upright.push_back(other);
         }
-        else if (other.platingPoints > 0.0f)
+        else if (!pack.has_value() && other.platingPoints > 0.0f)
         {
-          pipeline.Draw(commandList, other.windUp > 0.0f ? runnerStriking : runner, RunnerWorld(other));
+          pipeline.Draw(commandList, other.windUp > 0.0f ? runnerStriking : runner, RunnerBoxWorld(other));
         }
       }
       if (cast.has_value() && soldiers.has_value())
@@ -493,6 +510,12 @@ void Run()
         // The cast reads the gait from how far the feet moved, so it gets the feet as drawn and the frame's real time.
         cast->Advance(frameSeconds, upright);
         soldiers->Draw(commandList, graphics.FrameIndex(), frame, *cast, client.Own());
+        if (pack.has_value() && runners.has_value())
+        {
+          // The pack takes its runners out of everyone shown. They share the soldiers' pipeline, which this frame has begun.
+          pack->Advance(frameSeconds, others);
+          runners->Draw(commandList, soldiers->Pipeline(), *pack);
+        }
       }
       else
       {

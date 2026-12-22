@@ -96,6 +96,10 @@
     <ClCompile Include="FightTallyTests.cpp" />
     <ClCompile Include="GameClientTests.cpp" />
     <ClCompile Include="SoldierAnimatorTests.cpp" />
+    <ClCompile Include="RunnerAnimatorTests.cpp" />
+    <ClCompile Include="RunnerLookTests.cpp" />
+    <ClCompile Include="RunnerPackTests.cpp" />
+    <ClCompile Include="RunnerRigTests.cpp" />
     <ClCompile Include="SoldierCastTests.cpp" />
     <ClCompile Include="SoldierRigTests.cpp" />
     <ClCompile Include="CombatEffectsTests.cpp" />
