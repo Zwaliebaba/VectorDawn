@@ -44,6 +44,38 @@ By the same arithmetic one soldier now does about a quarter of the damage per se
 
 Mending between waves departs from "plating does not regenerate" in [combat and the arena](../02-combat-and-arena.md). It belongs to the MVP's endless waves, which have no hub to repair at, and not to the game.
 
+## Amended 2026-12-22, after the second play test: five difficulties, and soldiers weaker than the player
+
+The soldier above still landed 43% to 49% of its shots, more than the player did, and took about 37 slugs to fell. Three things changed.
+
+**Difficulty is a setting of five steps**, `SoldierTuningFor(1)` to `(5)`. The game starts at 2, and F5 and F6 step it while playing, through `ServerHost::SetDifficulty`. It is a setting of whoever runs the server and does not travel through the protocol; the server's thread picks it up at its next step. The aim, the delay and the bursts change at once, the strength from the next wave. The run report says where it was left.
+
+| | 1 | 2, the start | 3 | 4, the soldier above | 5, the first soldier |
+|---|---|---|---|---|---|
+| `reactionTicks` | 30 | 24 | 18 | 14 | 9 |
+| `aimErrorRadians` | 0.14 | 0.1 | 0.065 | 0.04 | 0.02 |
+| `burstTicks` / `restTicks` | 15 / 60 | 20 / 45 | 30 / 36 | 30 / 30 | 30 / 0 |
+| `repositionTicks`, arc | 6 s, 0.15 | 4 s, 0.25 | 3 s, 0.4 | 2 s, 0.6 | 2 s, 0.6 |
+| `arriveMeters` | 5 | 5 | 2 | 1 | 1 |
+| Falls back when its shield breaks | no | no | for 3 s | for 5 s | for 5 s |
+| `strength` | 0.5 | 0.6 | 0.8 | 1 | 1 |
+
+An easier soldier also moves less: it changes place less often, by less, and is content further from its place. A soldier standing still is one a bolt can be put on, and that counted for as much as its aim.
+
+**A soldier has `strength` of the light frame's shield and plating**, 0.6 at the start: 54 and 66 points. This departs from "NPC soldiers are built from the same frames as players" in [combat and the arena](../02-combat-and-arena.md), section 8. It is an exception for the MVP, made because the developer found the soldiers too long to fell and himself not ("yes, for enemies, not for me"). The duel band of three to five seconds was set at perfect accuracy; a person lands about four shots in ten, and at that rate a soldier of 0.6 falls to about 15 bolts and 17 slugs fired, a little over four seconds on the trigger.
+
+**Bolts changed for both sides**: they fly at 240 m/s and not 120 (a tunable in `Weapon.h`), and the player's are tested against what the player saw ([ADR-015](ADR-015-game-server-and-rewind.md)). A soldier leads its target by the bolt's flight either way, so the faster bolt does not make it more accurate against a target that stands or runs straight; against one that turns it has less time to be wrong, which the wider aim outweighs.
+
+Measured by playing the real simulation against a scripted player with an aim error of 0.04 radians that never leads, stands still, and picks the right weapon, 200 fights of one wave and 100 of six:
+
+| Difficulty | Soldier's shots landed | Player's bolts landed | Six waves: deaths |
+|---|---|---|---|
+| 2 | 11% to 14% | 40% | 0.35 |
+| 3 | 19% to 22% | 39% | 3.1 |
+| 4, with the old bolts | 52% | 18% | not run |
+
+The last row is the script against the build of the second play test, where the player's run reports said 49% and 18%. The script is not a person: it never takes cover and never stops shooting.
+
 ## What it leaves open
 
 - Cover behavior, path finding and soldiers that work together, which the MVP defers.

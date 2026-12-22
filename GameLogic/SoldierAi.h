@@ -14,35 +14,52 @@
 namespace Game
 {
 
-/// The numbers that make an AI soldier easier or harder to fight. Every one is a starting hypothesis
-/// from Design/03-mvp.md, section 7, and is tuned in play.
+/// How hard the soldiers are to fight, from 1, the easiest, to 5. The game starts at the default and
+/// the player may change it while playing (ADR-014).
+inline constexpr std::uint8_t EASIEST_DIFFICULTY = 1;
+inline constexpr std::uint8_t HARDEST_DIFFICULTY = 5;
+inline constexpr std::uint8_t DEFAULT_DIFFICULTY = 2;
+
+/// The numbers that make an AI soldier easier or harder to fight. The values here are those of the
+/// default difficulty; `SoldierTuningFor` has the others. Every one is a starting hypothesis from
+/// Design/03-mvp.md, section 7, and is tuned in play.
 struct SoldierAiTuning
 {
   // How long the soldier has to see its target before its first shot, and how old the picture is that it
   // aims from. It leads its target from that picture, so a change of direction makes it miss for this long.
-  std::uint8_t reactionTicks = 14;
-  // The widest its aim strays to either side and up or down. 0.04 is a meter at 25 meters, which at that
-  // range puts a little over half of its shots on a soldier standing still.
-  float aimErrorRadians = 0.04f;
+  std::uint8_t reactionTicks = 24;
+  // The widest its aim strays to either side and up or down. 0.1 is two and a half meters at 25 meters,
+  // which at that range puts about one shot in five on a soldier standing still.
+  float aimErrorRadians = 0.1f;
   // The stray is drawn again this often, so that a burst wanders and is not a spray.
   std::uint8_t aimErrorHoldTicks = 10;
   // The distance it fights from while its shield holds, and the one it falls back to when the shield breaks.
   float engageMeters = 25.0f;
-  float fallBackMeters = 40.0f;
-  // It gives up falling back after this long and turns to fight where it stands.
-  std::uint16_t fallBackMaxTicks = 5 * TICKS_PER_SECOND;
+  float fallBackMeters = 30.0f;
+  // It gives up falling back after this long and turns to fight where it stands. Zero never runs.
+  std::uint16_t fallBackMaxTicks = 0;
   // It picks a new place on its ring around the target this often, at most this far round from where it is.
-  std::uint16_t repositionTicks = 2 * TICKS_PER_SECOND;
-  float repositionArcRadians = 0.6f;
-  // Close enough to a position to stop walking.
-  float arriveMeters = 1.0f;
+  std::uint16_t repositionTicks = 4 * TICKS_PER_SECOND;
+  float repositionArcRadians = 0.25f;
+  // Close enough to a position to stop walking. A soldier that is content further from its place stands
+  // still for more of the fight, and a soldier standing still is one a bolt can be put on.
+  float arriveMeters = 5.0f;
   // Changing weapons costs half a second without a shot, as it will cost the player.
   std::uint8_t weaponSwitchTicks = 15;
   // It fires in bursts: this long on the trigger, then off it for between half and one and a half times
   // the rest, drawn anew each time so that several soldiers do not fire as one. A rest of zero never lets go.
-  std::uint8_t burstTicks = 30;
-  std::uint8_t restTicks = 30;
+  std::uint8_t burstTicks = 20;
+  std::uint8_t restTicks = 45;
+  // The part of the light frame's shield and plating it stands up with. The combat document builds NPC
+  // soldiers from the players' frames; the MVP departs from that, because a soldier as tough as the
+  // player took too long to fell (ADR-014). It counts from the wave after it is changed.
+  float strength = 0.6f;
+
+  [[nodiscard]] friend bool operator==(const SoldierAiTuning&, const SoldierAiTuning&) = default;
 };
+
+/// The soldier of a difficulty. One outside the range is taken as the nearest inside it.
+[[nodiscard]] SoldierAiTuning SoldierTuningFor(std::uint8_t _difficulty) noexcept;
 
 enum class SoldierAiMode : std::uint8_t
 {
@@ -61,6 +78,9 @@ public:
 
   /// Forget everything seen. Called when the soldier reappears.
   void Reset() noexcept;
+
+  /// Fight by other numbers from the next tick on, keeping what it has seen.
+  void Retune(const SoldierAiTuning& _tuning) noexcept;
 
   /// The command for the next step. `_target` is null when there is nobody to fight.
   [[nodiscard]] SoldierCommand Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random) noexcept;

@@ -52,6 +52,25 @@ public:
     Assert::IsTrue(tally.playerShots == 4U && tally.enemyHits == 2U);
   }
 
+  TEST_METHOD(ThePlayersBoltsAreCountedApartFromItsSlugs)
+  {
+    std::vector<Game::CombatEvent> events{
+      EventOf(Game::CombatEventKind::Fired, PLAYER, PLAYER), EventOf(Game::CombatEventKind::Fired, PLAYER, PLAYER),
+      EventOf(Game::CombatEventKind::Fired, PLAYER, PLAYER), EventOf(Game::CombatEventKind::Hit, PLAYER, FOE),
+      EventOf(Game::CombatEventKind::Hit, PLAYER, FOE),      EventOf(Game::CombatEventKind::Fired, FOE, FOE),
+      EventOf(Game::CombatEventKind::Hit, FOE, PLAYER)};
+    // Two bolts fired and one landed; the rest are slugs. The soldiers' bolts are not the player's.
+    events[0].weapon = Game::WeaponKind::PulseRifle;
+    events[1].weapon = Game::WeaponKind::PulseRifle;
+    events[2].weapon = Game::WeaponKind::Autorifle;
+    events[3].weapon = Game::WeaponKind::PulseRifle;
+    events[4].weapon = Game::WeaponKind::Autorifle;
+    Game::FightTally tally;
+    tally.Count(events, PLAYER);
+    Assert::IsTrue(tally.playerShots == 3U && tally.playerHits == 2U);
+    Assert::IsTrue(tally.playerBoltShots == 2U && tally.playerBoltHits == 1U);
+  }
+
   TEST_METHOD(ASoldierHitByAnotherSoldierIsNobodysHit)
   {
     // Friendly fire among the soldiers says nothing of how they shoot at the player.

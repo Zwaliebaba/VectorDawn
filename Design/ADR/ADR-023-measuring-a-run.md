@@ -23,6 +23,10 @@ Accepted on 2026-12-22, with the code that implements it.
 
 The first report that came back could not say which soldiers it was fought against, because an easier enemy was merging while the game was being played. The report now opens with the time the run ended and with the soldiers' and the waves' tuning as the build has them, and it counts the shots: what the player fired, landed and felled, and what the soldiers fired and landed on the player (`Game::FightTally`, from the events the server reported). The build's commit is not in it: that needs a build step that asks git, and the tuning says what matters of the build for this purpose.
 
+## Amended 2026-12-22: the difficulty, and bolts apart from slugs
+
+The report names the difficulty as it was left and the soldier of that difficulty, the bolt's speed, and how many of the player's shots were bolts and how many of those landed. A bolt has to be led and a slug does not: two runs with the same aim gave 18% with the pulse rifle and 39% with the autorifle, and one number for both hid which weapon had been in hand.
+
 ## What it leaves open
 
 - A history of runs. Each run overwrites the last; comparing two is copying a file.

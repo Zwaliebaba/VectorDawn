@@ -347,6 +347,7 @@ public:
     Game::WaveTuning waves;
     waves.ticksBetweenWaves = 1;
     waves.mostSoldiers = 1;
+    waves.soldier = Game::SoldierTuningFor(4); // one that keeps walking
     waves.soldier.aimErrorRadians = 0.0f;
     int shots[2] = {0, 0};
     for (const bool honest : {true, false})

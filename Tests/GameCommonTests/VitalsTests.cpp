@@ -86,6 +86,21 @@ public:
       Assert::AreEqual(60.0f, perSecond, 1.0e-3f);
     }
   }
+
+  TEST_METHOD(AWeakerCharacterRefillsToItsOwnShieldAndNoFurther)
+  {
+    Game::Vitals vitals = Game::VitalsOf(0.5f);
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS * 0.5f, vitals.shieldPoints, 1.0e-4f);
+    Assert::AreEqual(Game::LIGHT_PLATING_POINTS * 0.5f, vitals.platingPoints, 1.0e-4f);
+    (void)Game::ApplyDamage(vitals, Game::DamageType::Energy, 20.0f, false);
+    for (std::uint32_t tick = 0; tick < Game::SHIELD_REFILL_DELAY_TICKS + Game::SHIELD_REFILL_TICKS + 30; ++tick)
+    {
+      Game::StepVitals(vitals);
+    }
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS * 0.5f, vitals.shieldPoints, 1.0e-3f);
+    // The frame itself is the strength of one.
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, Game::VitalsOf(1.0f).shieldPoints, 0.0f);
+  }
 };
 
 } // namespace GameCommonTests

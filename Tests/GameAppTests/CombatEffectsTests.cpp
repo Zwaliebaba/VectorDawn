@@ -27,7 +27,7 @@ constexpr Game::SoldierId OTHER_ENEMY = 8;
 constexpr float FRAME_SECONDS = 1.0f / 60.0f;
 constexpr XMFLOAT3 CHEST{100.0f, Game::SHOT_ORIGIN_HEIGHT_METERS, 100.0f};
 constexpr XMFLOAT3 AHEAD{0.0f, 0.0f, 1.0f};
-constexpr float BOLT_METERS_PER_SECOND = 120.0f;
+constexpr float BOLT_METERS_PER_SECOND = Game::PULSE_RIFLE.boltMetersPerSecond;
 
 // Level ground two hundred meters square, with the middle at (100, 0, 100).
 [[nodiscard]] Game::Arena LevelArena(std::vector<Game::Box> _cover = {})
@@ -67,6 +67,21 @@ void Run(Game::CombatEffects& _effects, float _seconds, const std::vector<Game::
     _effects.Advance(FRAME_SECONDS, _soldiers, PLAYER);
   }
 }
+
+// Advance for as long as a bolt takes to fly `_meters`, in frames of two meters each. The tests of
+// the bolts are written in meters, so that they hold whatever speed the bolt is tuned to.
+void Fly(Game::CombatEffects& _effects, float _meters, const std::vector<Game::SoldierView>& _soldiers = {})
+{
+  constexpr float METERS_A_FRAME = 2.0f;
+  const int frames = static_cast<int>(std::lround(_meters / METERS_A_FRAME));
+  for (int frame = 0; frame < frames; ++frame)
+  {
+    _effects.Advance(METERS_A_FRAME / BOLT_METERS_PER_SECOND, _soldiers, PLAYER);
+  }
+}
+
+// The lead that draws a bolt of someone else's twelve meters ahead of where the events' clock has it.
+constexpr float TWELVE_METERS_OF_LEAD_SECONDS = 12.0f / BOLT_METERS_PER_SECOND;
 
 [[nodiscard]] std::size_t CountOf(const Game::CombatEffects& _effects, Game::ImpactKind _kind)
 {
@@ -128,10 +143,10 @@ public:
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
     effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
-    Run(effects, 0.25f);
+    Fly(effects, 30.0f);
 
     Assert::IsTrue(effects.Bolts().size() == 1);
-    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.25f, effects.Bolts()[0].drawnMeters, 0.01f);
+    Assert::AreEqual(30.0f, effects.Bolts()[0].drawnMeters, 0.01f);
     const XMVECTOR head = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
     Assert::AreEqual(CHEST.z + 30.0f, XMVectorGetZ(head), 0.01f);
     Assert::AreEqual(CHEST.y, XMVectorGetY(head), 1.0e-3f);
@@ -142,9 +157,9 @@ public:
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
     effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
-    Run(effects, 0.45f);
+    Fly(effects, 54.0f);
     Assert::IsTrue(effects.Bolts().size() == 1);
-    Run(effects, 0.3f);
+    Fly(effects, 36.0f);
     Assert::IsTrue(effects.Bolts().empty());
     Assert::IsTrue(effects.Impacts().empty());
   }
@@ -176,11 +191,11 @@ public:
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
     const Game::CombatEffects::Scene scene{.own = PLAYER};
-    // Two bolts from the player a sixth of a second apart, as the pulse rifle fires them, and one from someone else.
+    // Two bolts from the player twenty meters apart, and one from someone else.
     effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle), Fired(ENEMY, Game::WeaponKind::PulseRifle)}, scene);
-    Run(effects, 5.0f * Game::TICK_SECONDS);
+    Fly(effects, 20.0f);
     effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, scene);
-    Run(effects, 2.0f * Game::TICK_SECONDS);
+    Fly(effects, 8.0f);
     Assert::IsTrue(effects.Bolts().size() == 3);
 
     // The first has flown 28 meters. The server says it hit at 26.
@@ -209,18 +224,18 @@ public:
   {
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
-    const Game::CombatEffects::Scene scene{.own = PLAYER, .leadSeconds = 0.1f};
+    const Game::CombatEffects::Scene scene{.own = PLAYER, .leadSeconds = TWELVE_METERS_OF_LEAD_SECONDS};
     effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle), Fired(PLAYER, Game::WeaponKind::PulseRifle)}, scene);
 
     // It does not jump: it starts at the muzzle and makes the lead up in flight.
     Assert::AreEqual(0.0f, effects.Bolts()[0].drawnMeters, 0.0f);
-    Run(effects, 0.2f);
+    Fly(effects, 24.0f);
     const Game::CombatEffects::Bolt& theirs = effects.Bolts()[0];
     const Game::CombatEffects::Bolt& own = effects.Bolts()[1];
-    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.3f, theirs.drawnMeters, 0.05f);
-    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.2f, theirs.wireMeters, 0.05f);
+    Assert::AreEqual(36.0f, theirs.drawnMeters, 0.05f);
+    Assert::AreEqual(24.0f, theirs.wireMeters, 0.05f);
     // The player's own bolt is where the event's arrival puts it: its hits are the server's to call.
-    Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.2f, own.drawnMeters, 0.05f);
+    Assert::AreEqual(24.0f, own.drawnMeters, 0.05f);
   }
 
   TEST_METHOD(ALeadIsBelievedOnlySoFar)
@@ -239,8 +254,8 @@ public:
     Game::CombatEffects effects(arena);
     // The enemy fires at the player, who stands thirty meters down the line.
     const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 100.0f}), Soldier(PLAYER, {100.0f, 0.0f, 130.0f})};
-    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = 0.1f});
-    Run(effects, 0.2f, soldiers);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = TWELVE_METERS_OF_LEAD_SECONDS});
+    Fly(effects, 24.0f, soldiers);
 
     // It stopped at the player's front and is no longer drawn, though the server has not spoken yet.
     Assert::IsTrue(effects.Bolts().size() == 1);
@@ -255,13 +270,13 @@ public:
   {
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
-    const Game::CombatEffects::Scene scene{.own = PLAYER, .leadSeconds = 0.1f};
+    const Game::CombatEffects::Scene scene{.own = PLAYER, .leadSeconds = TWELVE_METERS_OF_LEAD_SECONDS};
     const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 100.0f}), Soldier(PLAYER, {100.0f, 0.0f, 130.0f})};
-    // Two bolts a sixth of a second apart. The first stops on the player; the second is still on its way.
+    // Two bolts twenty meters apart. The first stops on the player; the second is still on its way.
     effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, scene);
-    Run(effects, 5.0f * Game::TICK_SECONDS, soldiers);
+    Fly(effects, 20.0f, soldiers);
     effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, scene);
-    Run(effects, 3.0f * Game::TICK_SECONDS, soldiers);
+    Fly(effects, 12.0f, soldiers);
     Assert::IsTrue(effects.Bolts().size() == 2);
     Assert::IsTrue(effects.Bolts()[0].spent);
     Assert::IsFalse(effects.Bolts()[1].spent);
@@ -279,8 +294,8 @@ public:
     Game::CombatEffects effects(arena);
     const std::vector<Game::SoldierView> soldiers{Soldier(ENEMY, {100.0f, 0.0f, 100.0f}),
                                                   Soldier(OTHER_ENEMY, {100.0f, 0.0f, 110.0f}, 0.0f, 0.0f)};
-    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = 0.1f});
-    Run(effects, 0.2f, soldiers);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = TWELVE_METERS_OF_LEAD_SECONDS});
+    Fly(effects, 24.0f, soldiers);
     Assert::IsFalse(effects.Bolts()[0].spent);
     Assert::IsTrue(effects.Bolts()[0].drawnMeters > 30.0f);
   }
@@ -291,8 +306,8 @@ public:
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
     const std::vector<Game::SoldierView> soldiers{Soldier(PLAYER, {100.0f, 0.0f, 100.0f}), Soldier(ENEMY, {100.0f, 0.0f, 120.0f})};
-    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = 0.1f});
-    Run(effects, 0.25f, soldiers);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER, .leadSeconds = TWELVE_METERS_OF_LEAD_SECONDS});
+    Fly(effects, 30.0f, soldiers);
     Assert::IsFalse(effects.Bolts()[0].spent);
     Assert::AreEqual(30.0f, effects.Bolts()[0].drawnMeters, 0.05f);
   }
@@ -502,7 +517,7 @@ public:
     const XMVECTOR start = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
     Assert::AreEqual(flash.position.x, XMVectorGetX(start), 1.0e-4f);
     Assert::AreEqual(flash.position.y, XMVectorGetY(start), 1.0e-4f);
-    Run(effects, 0.1f);
+    Fly(effects, 12.0f);
     const XMVECTOR later = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
     Assert::AreEqual(CHEST.x, XMVectorGetX(later), 1.0e-4f);
     Assert::AreEqual(CHEST.y, XMVectorGetY(later), 1.0e-4f);
