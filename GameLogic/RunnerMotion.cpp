@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using namespace DirectX;
 
@@ -16,6 +17,54 @@ namespace Game
 
 namespace
 {
+
+// Whether a point is over a box, counted from half a runner's width outside its faces.
+[[nodiscard]] bool IsOver(const Box& _box, float _xMeters, float _zMeters) noexcept
+{
+  return _xMeters >= _box.min.x - RUNNER_HALF_WIDTH_METERS && _xMeters <= _box.max.x + RUNNER_HALF_WIDTH_METERS &&
+         _zMeters >= _box.min.z - RUNNER_HALF_WIDTH_METERS && _zMeters <= _box.max.z + RUNNER_HALF_WIDTH_METERS;
+}
+
+// Put a runner outside the cover that is too high for it to get onto, by the nearest of its faces.
+[[nodiscard]] XMVECTOR XM_CALLCONV KeepOutOfHighCover(const Arena& _arena, FXMVECTOR _feet) noexcept
+{
+  XMVECTOR feet = _feet;
+  for (const Box& box : _arena.Cover())
+  {
+    const float xMeters = XMVectorGetX(feet);
+    const float zMeters = XMVectorGetZ(feet);
+    const float feetMeters = XMVectorGetY(feet);
+    const bool isBesideIt = feetMeters < box.max.y && feetMeters + RUNNER_HEIGHT_METERS > box.min.y;
+    if (!isBesideIt || box.max.y - feetMeters <= RUNNER_HIGHEST_CLIMB_METERS || !IsOver(box, xMeters, zMeters))
+    {
+      continue;
+    }
+    const float toWest = xMeters - (box.min.x - RUNNER_HALF_WIDTH_METERS);
+    const float toEast = (box.max.x + RUNNER_HALF_WIDTH_METERS) - xMeters;
+    const float toSouth = zMeters - (box.min.z - RUNNER_HALF_WIDTH_METERS);
+    const float toNorth = (box.max.z + RUNNER_HALF_WIDTH_METERS) - zMeters;
+    const float nearest = std::min({toWest, toEast, toSouth, toNorth});
+    // A hair past the face, so that the runner is beside the box and no longer over it.
+    constexpr float PAST_METERS = 1.0e-3f;
+    if (nearest == toWest)
+    {
+      feet = XMVectorSetX(feet, xMeters - toWest - PAST_METERS);
+    }
+    else if (nearest == toEast)
+    {
+      feet = XMVectorSetX(feet, xMeters + toEast + PAST_METERS);
+    }
+    else if (nearest == toSouth)
+    {
+      feet = XMVectorSetZ(feet, zMeters - toSouth - PAST_METERS);
+    }
+    else
+    {
+      feet = XMVectorSetZ(feet, zMeters + toNorth + PAST_METERS);
+    }
+  }
+  return feet;
+}
 
 constexpr float LOOK_STEP_METERS = 0.25f;
 constexpr int LOOK_STEPS = static_cast<int>(RUNNER_LOOK_AHEAD_METERS / LOOK_STEP_METERS);
@@ -35,7 +84,7 @@ constexpr float SLOWEST_LEAP_METERS_PER_SECOND = 1.0f;
     const XMVECTOR point = XMVectorAdd(_feet, XMVectorScale(_toward, aheadMeters));
     const float xMeters = XMVectorGetX(point);
     const float zMeters = XMVectorGetZ(point);
-    const float floorMeters = RunnerFloorMeters(_arena, xMeters, zMeters);
+    const float floorMeters = RunnerFloorMeters(_arena, xMeters, zMeters, feetMeters);
     // Cover is what stands above the ground it is on. Rising ground is run up, not leapt at.
     const bool isCover = floorMeters - _arena.Ground().HeightMeters(xMeters, zMeters) > STEP_HEIGHT_METERS;
     if (!isCover || floorMeters - feetMeters <= STEP_HEIGHT_METERS)
@@ -61,12 +110,16 @@ constexpr float SLOWEST_LEAP_METERS_PER_SECOND = 1.0f;
 
 float RunnerFloorMeters(const Arena& _arena, float _xMeters, float _zMeters) noexcept
 {
+  return RunnerFloorMeters(_arena, _xMeters, _zMeters, std::numeric_limits<float>::max());
+}
+
+float RunnerFloorMeters(const Arena& _arena, float _xMeters, float _zMeters, float _feetMeters) noexcept
+{
   float floorMeters = _arena.Ground().HeightMeters(_xMeters, _zMeters);
   for (const Box& box : _arena.Cover())
   {
-    const bool over = _xMeters >= box.min.x - RUNNER_HALF_WIDTH_METERS && _xMeters <= box.max.x + RUNNER_HALF_WIDTH_METERS &&
-                      _zMeters >= box.min.z - RUNNER_HALF_WIDTH_METERS && _zMeters <= box.max.z + RUNNER_HALF_WIDTH_METERS;
-    if (over)
+    const bool over = IsOver(box, _xMeters, _zMeters);
+    if (over && box.max.y - _feetMeters <= RUNNER_HIGHEST_CLIMB_METERS)
     {
       floorMeters = std::max(floorMeters, box.max.y);
     }
@@ -115,12 +168,13 @@ void StepRunnerMotion(MotionState& _state, const MoveInput& _input, const Arena&
     velocity = XMVectorSetY(velocity, XMVectorGetY(velocity) - RUNNER_LEAP_GRAVITY_METERS_PER_SECOND_SQUARED * TICK_SECONDS);
   }
 
-  feet = _arena.KeepInside(XMVectorAdd(feet, XMVectorScale(velocity, TICK_SECONDS)));
+  const float fromMeters = XMVectorGetY(feet);
+  feet = KeepOutOfHighCover(_arena, _arena.KeepInside(XMVectorAdd(feet, XMVectorScale(velocity, TICK_SECONDS))));
 
-  // Land on what is under it, or stay on it while it falls away gently. Cover it did not get above in time
-  // it is put on top of: a runner is never stopped, and never inside a box.
-  const float floorMeters = RunnerFloorMeters(_arena, XMVectorGetX(feet), XMVectorGetZ(feet));
+  // Land on what is under it, or stay on it while it falls away gently. Cover it could have leapt onto and
+  // did not get above in time it is put on top of: such cover never stops a runner, and it is never inside a box.
   const float feetMeters = XMVectorGetY(feet);
+  const float floorMeters = RunnerFloorMeters(_arena, XMVectorGetX(feet), XMVectorGetZ(feet), std::min(fromMeters, feetMeters));
   const bool rising = XMVectorGetY(velocity) > 0.0f;
   const bool onIt = feetMeters <= floorMeters;
   const bool followsIt = _state.grounded && !rising && feetMeters - floorMeters <= RUNNER_DROP_METERS;

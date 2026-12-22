@@ -38,6 +38,16 @@ constexpr float BLOCKED_METERS_PER_TICK = LIGHT_RUN_METERS_PER_SECOND * TICK_SEC
 constexpr std::uint8_t BLOCKED_TICKS = 6;
 constexpr std::uint8_t SIDESTEP_TICKS = 20;
 
+// Holding cover (ADR-043). A soldier stands this far off the faces of its cover, steps this far past
+// its side to see around it, and is where it wants to be within the last of these.
+constexpr float COVER_STAND_OFF_METERS = 1.0f;
+constexpr float COVER_STEP_OUT_METERS = 1.2f;
+constexpr float COVER_ARRIVE_METERS = 0.4f;
+// It gives its cover up when a target nearer than this has stayed out of sight for this long while
+// it stood at the side: the target is somewhere the cover is no use against.
+constexpr float COVER_GIVE_UP_METERS = 40.0f;
+constexpr std::uint16_t COVER_GIVE_UP_TICKS = 6 * TICKS_PER_SECOND;
+
 // A vector without its rise or fall.
 [[nodiscard]] XMVECTOR XM_CALLCONV Level(FXMVECTOR _a) noexcept
 {
@@ -125,8 +135,10 @@ void SoldierAi::Reset() noexcept
 {
   const SoldierAiTuning tuning = m_tuning;
   const float flankSign = m_flankSign;
+  const std::optional<Box> cover = m_cover;
   *this = SoldierAi(tuning);
   m_flankSign = flankSign;
+  m_cover = cover;
 }
 
 bool SoldierAi::HoldsTrigger(Random& _random) noexcept
@@ -223,6 +235,23 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   }
   m_mode = fallingBack ? SoldierAiMode::FallBack : (sees ? SoldierAiMode::Engage : SoldierAiMode::Advance);
 
+  if (m_cover.has_value())
+  {
+    if (m_coverHideTicks > 0)
+    {
+      --m_coverHideTicks;
+    }
+    // Standing at the side of its cover with a target that is near and stays out of sight, the cover
+    // is no use: it gives it up and fights as a soldier without a post does.
+    const bool waitsUnseen =
+      !sees && m_coverHideTicks == 0 && !fallingBack && LengthOf(Level(XMVectorSubtract(targetFeet, selfFeet))) <= COVER_GIVE_UP_METERS;
+    m_ticksUnseenAtCover = waitsUnseen ? static_cast<std::uint16_t>(m_ticksUnseenAtCover + 1) : std::uint16_t{0};
+    if (m_ticksUnseenAtCover > COVER_GIVE_UP_TICKS)
+    {
+      LeaveCover();
+    }
+  }
+
   // Bolts for a shield and slugs for plating, as a player would, and slugs for anything bolts do not reach.
   const WeaponKind wanted =
     _target->vitals.shieldPoints > 0.0f && sightMeters < PULSE_RIFLE.reachMeters ? WeaponKind::PulseRifle : WeaponKind::Autorifle;
@@ -253,10 +282,16 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   {
     command.move.buttons = static_cast<std::uint8_t>(command.move.buttons | Button::DASH);
   }
-  const bool ready = m_ticksSeen >= m_tuning.reactionTicks && m_ticksUntilSwitched == 0;
+  const bool ready = m_ticksSeen >= m_tuning.reactionTicks && m_ticksUntilSwitched == 0 && m_coverHideTicks == 0;
   if (m_mode == SoldierAiMode::Engage && ready && sightMeters <= SpecOf(m_weapon).reachMeters && HoldsTrigger(_random))
   {
     command.move.buttons = static_cast<std::uint8_t>(command.move.buttons | Button::FIRE);
+  }
+  // A soldier that holds cover spends the rest between its bursts behind it.
+  if (m_cover.has_value() && m_restTicksLeft > 0)
+  {
+    m_coverHideTicks = m_restTicksLeft;
+    m_restTicksLeft = 0;
   }
   return command;
 }
@@ -288,7 +323,11 @@ XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _sel
   const XMVECTOR way = m_mode == SoldierAiMode::Advance && _ways != nullptr ? _ways->Toward(selfFeet) : XMVectorZero();
 
   XMVECTOR heading = XMVectorZero();
-  if (m_mode == SoldierAiMode::FallBack)
+  if (m_cover.has_value())
+  {
+    heading = CoverHeading(_arena, _self, _target, *m_cover);
+  }
+  else if (m_mode == SoldierAiMode::FallBack)
   {
     heading = XMVectorNegate(toward);
   }
@@ -331,6 +370,48 @@ XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _sel
     heading = XMVectorScale(AcrossOf(heading), m_sidestepSign);
   }
   return heading;
+}
+
+XMVECTOR XM_CALLCONV SoldierAi::CoverHeading(const Arena& _arena, const Soldier& _self, const Soldier& _target,
+                                             const Box& _cover) const noexcept
+{
+  const float halfX = (_cover.max.x - _cover.min.x) * 0.5f;
+  const float halfZ = (_cover.max.z - _cover.min.z) * 0.5f;
+  const XMVECTOR middle = XMVectorSet((_cover.min.x + _cover.max.x) * 0.5f, 0.0f, (_cover.min.z + _cover.max.z) * 0.5f, 0.0f);
+  const XMVECTOR selfFeet = XMLoadFloat3(&_self.motion.feet);
+  const XMVECTOR toTarget = Level(XMVectorSubtract(XMLoadFloat3(&_target.motion.feet), middle));
+  const float targetMeters = LengthOf(toTarget);
+  // A target standing on the cover is on no side of it.
+  const XMVECTOR front = targetMeters > 1.0e-3f ? XMVectorScale(toTarget, 1.0f / targetMeters) : g_XMIdentityR2;
+  const XMVECTOR across = AcrossOf(front);
+  // How far the cover reaches toward the target and to the side, as the target sees it.
+  const float reachFront = std::fabs(XMVectorGetX(front)) * halfX + std::fabs(XMVectorGetZ(front)) * halfZ;
+  const float reachAcross = std::fabs(XMVectorGetX(across)) * halfX + std::fabs(XMVectorGetZ(across)) * halfZ;
+
+  const XMVECTOR fromMiddle = Level(XMVectorSubtract(selfFeet, middle));
+  const float selfAcross = XMVectorGetX(XMVector3Dot(fromMiddle, across));
+  const float selfFront = XMVectorGetX(XMVector3Dot(fromMiddle, front));
+  // It keeps to the side of the cover it is on, and to its own side when it is on neither.
+  const float side = std::fabs(selfAcross) > 0.3f ? (selfAcross < 0.0f ? -1.0f : 1.0f) : m_flankSign;
+  const bool isBehind = selfFront <= -reachFront;
+
+  // Behind the cover, in its shadow, and behind it but past its side, from where the target shows.
+  const XMVECTOR back = XMVectorScale(front, -(reachFront + COVER_STAND_OFF_METERS));
+  const XMVECTOR hidden =
+    XMVectorAdd(XMVectorAdd(middle, back), XMVectorScale(across, side * std::max(reachAcross - COVER_STAND_OFF_METERS, 0.0f)));
+  const XMVECTOR out = XMVectorAdd(XMVectorAdd(middle, back), XMVectorScale(across, side * (reachAcross + COVER_STEP_OUT_METERS)));
+
+  const bool hides = m_mode == SoldierAiMode::FallBack || m_coverHideTicks > 0;
+  // With a line to the target from behind the cover it has what it wants: over a low wall that is
+  // where it stands for the whole fight, and at a building it is as far out as it takes and no further.
+  if (!hides && m_mode == SoldierAiMode::Engage && isBehind)
+  {
+    return XMVectorZero();
+  }
+  // The place is at the height the soldier stands at, which is what tells the arena which boxes are beside it.
+  const XMVECTOR place = XMVectorSetY(hides ? hidden : out, XMVectorGetY(selfFeet));
+  const XMVECTOR toPlace = Level(XMVectorSubtract(_arena.KeepClear(place), selfFeet));
+  return LengthOf(toPlace) > COVER_ARRIVE_METERS ? XMVector3Normalize(toPlace) : XMVectorZero();
 }
 
 void SoldierAi::Aim(const Soldier& _self, WeaponKind _weapon, Random& _random, MoveInput& _outMove) noexcept

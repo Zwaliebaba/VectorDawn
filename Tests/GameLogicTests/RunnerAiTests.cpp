@@ -296,6 +296,27 @@ public:
     }
     Assert::AreEqual(7.7f, std::hypot(chase.Runner().motion.velocity.x, chase.Runner().motion.velocity.z), 1.0e-3f);
   }
+
+  TEST_METHOD(ARunnerOnARoofOverItsTargetRunsOnAndDoesNotStopThere)
+  {
+    Game::RunnerAi mind;
+    Game::Random random(3);
+    Game::Soldier self;
+    self.kind = Game::BodyKind::Runner;
+    self.vitals.platingPoints = 45.0f;
+    self.motion.feet = {100.0f, 3.0f, 100.4f};
+    Game::Soldier target;
+    target.vitals.platingPoints = 100.0f;
+    target.motion.feet = {100.0f, 0.0f, 101.0f};
+    // Level with its target and this close, it stands and strikes. Three meters over it, it keeps running.
+    const Game::SoldierCommand high = mind.Think(self, &target, random);
+    Assert::IsTrue(high.move.forward > 0.9f);
+    Assert::AreEqual(0.0f, high.windUp, 0.0f);
+    self.motion.feet.y = 0.0f;
+    mind.Reset();
+    const Game::SoldierCommand level = mind.Think(self, &target, random);
+    Assert::IsTrue(level.move.forward < 0.5f);
+  }
 };
 
 } // namespace GameLogicTests

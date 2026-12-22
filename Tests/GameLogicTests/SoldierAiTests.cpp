@@ -503,6 +503,77 @@ public:
     }
     Assert::IsTrue(cameRoundAtX[0] * cameRoundAtX[1] < 0.0f);
   }
+
+  TEST_METHOD(ASoldierThatHoldsALowWallGoesBehindItAndFightsFromThere)
+  {
+    // A wall a meter high across the line to the player, five meters in front of the soldier.
+    const Game::Box wall{.min = {97.0f, -0.5f, 119.0f}, .max = {103.0f, 1.0f, 120.2f}};
+    Duel duel(Game::SoldierTuningFor(2), 25.0f, {wall});
+    duel.mind.HoldCover(wall);
+    for (int tick = 0; tick < 600; ++tick)
+    {
+      duel.Step();
+      duel.simulation.Restore(duel.player);
+    }
+    // It is behind the wall as the player sees it, within a step of its back, and has not gone round it.
+    Assert::IsTrue(duel.mind.HoldsCover());
+    Assert::IsTrue(duel.Soldier().motion.feet.z > 120.2f + 0.5f && duel.Soldier().motion.feet.z < 120.2f + 2.0f);
+    Assert::IsTrue(duel.Soldier().motion.feet.x > 96.5f && duel.Soldier().motion.feet.x < 103.5f);
+    // And it fought from there: over a wall that low it sees the player.
+    Assert::IsTrue(duel.shotsFired > 0);
+  }
+
+  TEST_METHOD(ASoldierThatHoldsABuildingStepsOutToShootAndBackToRest)
+  {
+    const Game::Box building{.min = {98.0f, -0.5f, 116.0f}, .max = {102.0f, 3.0f, 120.0f}};
+    Duel duel(Game::SoldierTuningFor(2), 25.0f, {building});
+    duel.mind.HoldCover(building);
+    int ticksResting = 0;
+    int ticksRestingOutOfSight = 0;
+    float furthestMeters = 0.0f;
+    for (int tick = 0; tick < 900; ++tick)
+    {
+      duel.Step();
+      duel.simulation.Restore(duel.player);
+      const float x = duel.Soldier().motion.feet.x;
+      const float z = duel.Soldier().motion.feet.z;
+      // Once it has walked to the building from where it started.
+      furthestMeters = tick < 60 ? 0.0f : std::max(furthestMeters, std::hypot(x - 100.0f, z - 118.0f));
+      if (duel.mind.IsResting())
+      {
+        ++ticksResting;
+        // In the shadow of the building: straight behind it as the player at (100, 100) sees it.
+        ticksRestingOutOfSight += x > 98.3f && x < 101.7f && z > 120.0f ? 1 : 0;
+      }
+    }
+    Assert::IsTrue(duel.mind.HoldsCover());
+    Assert::IsTrue(duel.shotsFired > 0);
+    // It never left the building: its middle is never more than its half diagonal and two steps away.
+    Assert::IsTrue(furthestMeters < 6.5f);
+    // It rested between bursts, and spent most of that time where the player has no line to it.
+    Assert::IsTrue(ticksResting > 60);
+    Assert::IsTrue(ticksRestingOutOfSight * 2 > ticksResting);
+  }
+
+  TEST_METHOD(ASoldierGivesItsCoverUpWhenANearTargetStaysOutOfSight)
+  {
+    // The soldier's own building, and a long wall that hides the player from every side of it.
+    const Game::Box building{.min = {98.0f, -0.5f, 116.0f}, .max = {102.0f, 3.0f, 120.0f}};
+    const Game::Box screen{.min = {80.0f, -0.5f, 104.0f}, .max = {120.0f, 4.0f, 105.0f}};
+    Duel duel(Game::SoldierTuningFor(2), 25.0f, {building, screen});
+    duel.mind.HoldCover(building);
+    for (int tick = 0; tick < 150; ++tick)
+    {
+      duel.Step();
+    }
+    Assert::IsTrue(duel.mind.HoldsCover());
+    for (int tick = 0; tick < 300; ++tick)
+    {
+      duel.Step();
+    }
+    // After that it goes looking, as a soldier without a post does.
+    Assert::IsFalse(duel.mind.HoldsCover());
+  }
 };
 
 } // namespace GameLogicTests

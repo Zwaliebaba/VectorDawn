@@ -122,8 +122,12 @@ SoldierCommand RunnerAi::Think(const Soldier& _self, const Soldier* _target, Ran
     command.move.yawRadians = std::atan2(XMVectorGetX(toMark), XMVectorGetZ(toMark));
   }
   // It slows over the last stretch, so that it stops at arm's length and not in its target.
+  // Not when it is on a roof over its target, where it would stop out of reach for good: there it runs
+  // on, off the edge, and comes at its target again from the ground.
+  const bool isHighOver = XMVectorGetY(selfFeet) - XMVectorGetY(targetFeet) > STRIKE_RISE_METERS;
   const float wantedMetersPerSecond =
-    std::clamp((apartMeters - m_tuning.standMeters) * BRAKING_PER_SECOND, 0.0f, m_tuning.runMetersPerSecond);
+    isHighOver ? m_tuning.runMetersPerSecond
+               : std::clamp((apartMeters - m_tuning.standMeters) * BRAKING_PER_SECOND, 0.0f, m_tuning.runMetersPerSecond);
   command.move.forward = wantedMetersPerSecond / RUNNER_METERS_PER_SECOND;
 
   bool windingUp = m_windUpTicksLeft > 0;
