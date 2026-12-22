@@ -29,6 +29,6 @@ Twenty-one tests run against the real file with g++ 13 on Linux: the model is wh
 
 ## What it leaves open
 
-- The one shoulder plate in the soldier's green (`ArmorGreen`) is drawn as authored. Green is the player's color in this game ([ADR-025](ADR-025-combat-effects-and-sides.md)); whether a misprint should carry it is the owner's call.
+- Materials other than Glow are drawn as authored. The first file had one shoulder plate in the soldier's green, the player's color in this game ([ADR-025](ADR-025-combat-effects-and-sides.md)); the model's next version takes it off.
 - No sound for a runner yet, as in ADR-031.
 - The pose is not fitted to the ground: on a slope or the edge of a block the hands and feet stay on the plane of the feet.

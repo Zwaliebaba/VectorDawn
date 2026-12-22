@@ -6,6 +6,7 @@
 #include "TestRig.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -48,10 +49,12 @@ TEST_CLASS(RunnerRigTests)
 public:
   TEST_METHOD(TheModelIsWhatItsNotesSayItIs)
   {
-    // Design/Art/Model/README.md, "The runner": 18 bones, 5 materials, 5 clips of these lengths.
+    // Design/Art/Model/README.md, "The runner": 18 bones, lights in a material named Glow, 5 clips of these lengths.
+    // How many other materials it has is the model's own business, and has changed before.
     const Game::RunnerRig& rig = TestRunnerRig();
     Assert::IsTrue(rig.Mesh().bones.size() == 18);
-    Assert::IsTrue(rig.Mesh().materials.size() == 5);
+    Assert::IsTrue(
+      std::ranges::any_of(rig.Mesh().materials, [](const Neuron::CmoMaterial& _material) { return _material.name == L"Glow"; }));
     Assert::IsTrue(rig.Mesh().clips.size() == Game::RUNNER_CLIP_COUNT);
     Assert::AreEqual(2.0f, LengthSeconds(Game::RunnerClip::Idle), 0.02f);
     Assert::AreEqual(0.4f, LengthSeconds(Game::RunnerClip::Run), 0.02f);
