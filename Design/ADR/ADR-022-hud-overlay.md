@@ -25,8 +25,9 @@ The rule the fight turns on is that bolts break shields and slugs break plating,
   - A mark around the crosshair when a shot of the player's lands, fading over a fifth of a second. It is white for a hit, yellow for a hit to the head, light blue when the target's shield went with it, and red and larger for a kill, which stays half a second. One shot that does several of these is marked as the most of them.
   - The player's shield and plating as two bars at the bottom, in the middle, shield above. The shield bar's back flashes red for half a second when the shield breaks.
   - A dead player has no crosshair. The bars stay, empty.
+  - **How the fight stands, as rows of marks at the top** (added 2026-12-22, when the server began to send it): the wave as a tally in the middle, a block for every five and a bar for each of the rest; below it one mark for each soldier of the wave still standing, up to 24; and at the right the player's deaths as a tally of crosses. A tally shows at most 49. `Hud::SetStanding` takes `GameClient::FightStanding()` once a step.
 - Sizes are set for a picture 1,080 pixels high and scale with the picture's height, down to half.
-- The busiest HUD is 114 vertices, counted from the code: both bars, the flash, the crosshair with its dot, and a mark.
+- The busiest HUD is 510 vertices, counted from the code: both bars, the flash, the crosshair with its dot, a mark, and the three rows at their fullest.
 - A full bar is the light frame's shield and plating, because the MVP has no other frame.
 - Colors, sizes and times are constants in `Hud.h` and `Hud.cpp`, to be tuned by eye.
 
@@ -37,7 +38,7 @@ The rule the fight turns on is that bolts break shields and slugs break plating,
 
 ## What it leaves open
 
-- **The wave number, the soldiers standing and the player's deaths.** They are getters on `Game::WaveDirector` on the server and are not on the wire, so the HUD cannot show them. They need the protocol's owner; without text they would be drawn as pips.
+- **An upright picture with the fullest tallies.** The wave's row and the deaths' row share a height and meet when the picture is higher than it is wide and both tallies are near 49.
 - **The dash's energy.** The client has it, predicted, in `MotionState::energyPoints`, and the HUD does not show it. The MVP's list was crosshair, bars and hit marker.
 - **Where a hit on the player came from.** The event carries the shot's direction; nothing draws it.
 - Smoothing of the bars. They show the newest snapshot's values, which ADR-016 leaves unpredicted.
