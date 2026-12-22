@@ -8,7 +8,7 @@ The client and the server talk over a network ([design foundation](../00-foundat
 
 ## Decision
 
-`Microsoft.Native.Quic.MsQuic.Schannel` is admitted: Microsoft's implementation of QUIC, under the MIT licence, in the variant that uses the operating system's TLS stack (Schannel) and so brings no second cryptography library with it. The package ships `msquic.dll` for x64 and ARM64, and the DLL is copied beside the executable by the build.
+`Microsoft.Native.Quic.MsQuic.Schannel` is admitted: Microsoft's implementation of QUIC, under the MIT licence, in the variant that uses the operating system's TLS stack (Schannel) and so brings no second cryptography library with it. The package ships `msquic.dll` for x64 and ARM64, and the DLL is copied beside the executable by the build. The application also lists the architecture-specific DLL as an MSIX packaging output, so deployment includes it beside the executable. When updating the NuGet package, update that output path alongside the package imports.
 
 ## What it buys
 

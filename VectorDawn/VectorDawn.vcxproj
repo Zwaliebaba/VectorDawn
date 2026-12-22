@@ -486,6 +486,7 @@
   </ItemGroup>
   <PropertyGroup>
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
+    <IncludeCustomOutputGroupForPackaging>true</IncludeCustomOutputGroupForPackaging>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
@@ -495,6 +496,14 @@
     <Import Project="..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets" Condition="Exists('..\packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\Microsoft.Native.Quic.MsQuic.schannel.targets')" />
     <Import Project="..\packages\WinPixEventRuntime.1.0.240308001\build\WinPixEventRuntime.targets" Condition="'$(Configuration)'=='Debug' And Exists('..\packages\WinPixEventRuntime.1.0.240308001\build\WinPixEventRuntime.targets')" />
   </ImportGroup>
+  <Target Name="CustomOutputGroupForPackaging" Returns="@(MsQuicPackageOutput)">
+    <ItemGroup>
+      <MsQuicPackageOutput Include="$(SolutionDir)packages\Microsoft.Native.Quic.MsQuic.Schannel.2.6.5\build\native\bin\$(Platform)\msquic.dll">
+        <TargetPath>msquic.dll</TargetPath>
+      </MsQuicPackageOutput>
+    </ItemGroup>
+    <Error Condition="!Exists('%(MsQuicPackageOutput.Identity)')" Text="MsQuic deployment DLL not found: %(MsQuicPackageOutput.Identity)" />
+  </Target>
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
       <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
