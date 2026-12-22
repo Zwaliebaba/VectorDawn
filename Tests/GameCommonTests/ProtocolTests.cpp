@@ -339,6 +339,8 @@ public:
     sent.board.lastEnding = Game::OrderEnding::Failed;
     sent.board.completed = 12;
     sent.board.failed = 700;
+    sent.board.money = 3000000000U;
+    sent.board.lastPay = 450;
 
     std::vector<std::byte> bytes;
     Game::Encode(sent, bytes);

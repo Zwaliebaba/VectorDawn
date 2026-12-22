@@ -12,6 +12,7 @@ The tests that need clang-format or clang-tidy are skipped when the tool is not 
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import shutil
@@ -952,6 +953,21 @@ class CompileArguments(CheckerTest):
       names,
       ["Engine/SceneTarget.cpp", "Engine/pch.cpp", "Tests/EngineTests/SuiteSmoke.cpp", "Tests/EngineTests/pch.cpp"],
     )
+
+  def test_the_parts_are_the_whole_tree_and_share_nothing(self) -> None:
+    tree = self.tree()
+    units = RunClangTidy.translation_units(tree.root, ProjectModel.list_files(tree.root))
+    names = [f"{project.directory}/{item.path}" for project, item in units]
+    for count in (1, 2, 3, 5):
+      parts = [RunClangTidy.take_shard(units, (index, count)) for index in range(1, count + 1)]
+      dealt = [f"{project.directory}/{item.path}" for part in parts for project, item in part]
+      self.assertEqual(sorted(dealt), sorted(names), f"{count} part(s)")
+
+  def test_a_part_that_does_not_exist(self) -> None:
+    self.assertEqual(RunClangTidy.parse_shard("2/2"), (2, 2))
+    for text in ("0/2", "3/2", "1/0", "2", "a/b"):
+      with self.assertRaises(argparse.ArgumentTypeError, msg=text):
+        RunClangTidy.parse_shard(text)
 
 
 def _clang_tidy() -> str | None:

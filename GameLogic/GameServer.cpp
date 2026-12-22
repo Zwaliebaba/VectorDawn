@@ -10,10 +10,20 @@
 namespace Game
 {
 
-GameServer::GameServer(Arena _arena, const WaveTuning& _waves)
+GameServer::GameServer(Arena _arena, const WaveTuning& _waves, std::filesystem::path _save)
   : m_simulation(std::move(_arena)),
-    m_waveTuning(_waves)
+    m_waveTuning(_waves),
+    m_savePath(std::move(_save))
 {
+  if (!m_savePath.empty())
+  {
+    m_save = ReadSave(m_savePath);
+  }
+  const Arena& world = m_simulation.World();
+  if (world.Hub().has_value() && !world.Sites().empty())
+  {
+    m_waysReady.emplace(world);
+  }
 }
 
 void GameServer::Step()
@@ -32,6 +42,15 @@ void GameServer::Step()
   if (m_orders.has_value())
   {
     m_orders->Step(m_simulation);
+    // Money is kept the moment it is had, so that a run that ends badly loses none of it.
+    if (m_orders->Money() != m_save.money)
+    {
+      m_save.money = m_orders->Money();
+      if (!m_savePath.empty())
+      {
+        (void)WriteSave(m_savePath, m_save);
+      }
+    }
   }
   else if (m_waves.has_value())
   {
@@ -100,6 +119,12 @@ void GameServer::TakeHello(const HelloMessage& _hello)
     orders.soldier = m_waveTuning.soldier;
     orders.runner = m_waveTuning.runner;
     m_orders.emplace(m_player, world, orders);
+    m_orders->SetMoney(m_save.money);
+    if (m_waysReady.has_value())
+    {
+      m_orders->GiveWays(std::move(*m_waysReady));
+      m_waysReady.reset();
+    }
   }
   else
   {

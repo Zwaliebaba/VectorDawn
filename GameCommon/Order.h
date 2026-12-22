@@ -21,7 +21,7 @@ struct OrderOffer
   OrderKind kind = OrderKind::Clear;
   std::uint8_t site = 0;     // which of `Arena::Sites()`
   std::uint8_t strength = 1; // from WEAKEST_ORDER_STRENGTH to STRONGEST_ORDER_STRENGTH
-  std::uint16_t reward = 0;  // what it pays at the hub, the day there is money
+  std::uint16_t reward = 0;  // what it pays, when it is brought home to the hub
 
   [[nodiscard]] friend bool operator==(const OrderOffer&, const OrderOffer&) = default;
 };
@@ -61,6 +61,8 @@ struct OrderBoard
   OrderEnding lastEnding = OrderEnding::None;
   std::uint16_t completed = 0; // how many orders the player brought home
   std::uint16_t failed = 0;
+  std::uint32_t money = 0;   // what the player has (ADR-042)
+  std::uint16_t lastPay = 0; // what the last order paid: nothing when it failed
 
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
 };

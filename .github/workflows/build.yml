@@ -1,6 +1,8 @@
 name: Build
 
-# CI for this repository (AGENTS.md §6).
+# The Windows half of CI (AGENTS.md §6): the build with its tests, and clang-tidy. The checks that
+# need no Windows are in checks.yml. Why the work is divided this way, and what each piece was
+# measured to cost, is Design/ADR/ADR-042-ci-runs-side-by-side.md.
 #
 # ── What blocks, and what is merely skipped ────────────────────────────────────────────────
 #
@@ -14,11 +16,6 @@ name: Build
 # gating with no edit here. Remove a guard once its input is permanently there; never add one to
 # get past a red build.
 #
-# The checker scripts are past that point: they exist, so their steps carry no guard. On a tree
-# with nothing to check each one says so and exits 0, which is a checker that ran, not one that
-# was skipped. Build/TestCheckers.py runs before them in both jobs, because a checker that is
-# wrong is a green tick over a rule nobody is enforcing.
-#
 # Nothing is discovered by name. The solution is whatever single .slnx/.sln sits at the root, and
 # the test suites are whatever *Tests.vcxproj the tree contains -- so adding a project does not
 # mean remembering to edit this file.
@@ -29,7 +26,7 @@ name: Build
 # roughly doubles it, for a tree where Debug and Release differ in exactly four things:
 # Optimization, _DEBUG vs NDEBUG, FunctionLevelLinking/IntrinsicFunctions, and the linker's
 # folding and LTCG switches. What stands in for the missing build is the "Check the build shape"
-# step below: the checker fails when Debug and Release drift apart on any setting that is not
+# step in checks.yml: the checker fails when Debug and Release drift apart on any setting that is not
 # about optimisation, so the Release nobody compiles here still cannot quietly lose an include
 # directory or sit on an older language standard. Before a release, somebody builds Release for
 # real -- see AGENTS.md §3.
@@ -46,11 +43,21 @@ name: Build
 # clang-format -- so a pin can be taken from evidence the day one is wanted, and so "it broke and
 # nothing changed" has somewhere to look.
 
+# ── What does not start it ─────────────────────────────────────────────────────────────────
+#
+# A change to nothing but Design/ and Markdown: no source, test or project file reads either, and
+# checks.yml still runs on it. Everything else starts it, VectorDawn/Assets/ included, because the
+# tests read what is in there. The filter looks at the whole pull request, not at its last push.
+# GitHub evaluates it over the first 3,000 changed files only, so a pull request larger than that
+# with code in it is started by hand (workflow_dispatch) if it did not start by itself.
+
 on:
   push:
     branches: [main]
+    paths-ignore: ['Design/**', '**.md']
   pull_request:
     branches: [main]
+    paths-ignore: ['Design/**', '**.md']
   workflow_dispatch:
 
 concurrency:
@@ -60,38 +67,155 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CONFIGURATION: Debug
+  PLATFORM: x64
+
+  # ── Why clang-tidy is pinned and the rest of the toolchain is not ──────────────────────
+  #
+  # The clang-format job in checks.yml pins clang-format 18 and says why: 18 and 22 break a long
+  # argument list in different places, so a floating version would flap. clang-tidy floated in
+  # the sibling tree and did exactly that -- the runner image moved to LLVM 20.1.8 and the
+  # build went red on code that had not changed, with two findings that were correct code:
+  #
+  #   clang-analyzer-optin.core.EnumCastOutOfRange on a BIT-FLAG enum, where an OR-ed pair of
+  #   enumerators names no enumerator of its own. Deliberate, and not reported by 22.
+  #
+  #   clang-analyzer-cplusplus.NewDeleteLeaks on a std::unique_ptr inside an aggregate
+  #   returned by value. Correct C++, and not reported by 22 either.
+  #
+  # A third finding from the same run was REAL -- an enum with no zero enumerator that the
+  # decoder cast one into -- and it was fixed in the code rather than pinned away. That is the
+  # distinction this pin is drawn on: a version change must not be able to turn main red on
+  # its own, and the way to bump it is to change the number here, run it, and fix what it says.
+  #
+  # From pip rather than from the image, because that is the only way a developer can run the
+  # same binary the gate runs. `python -m pip install clang-tidy==<this>` gets it on any
+  # machine; the runner's bundled LLVM cannot be asked for by version at all.
+  CLANG_TIDY_VERSION: 22.1.8
+
 jobs:
-  windows:
+  build:
     name: Debug|x64
     runs-on: windows-latest
     timeout-minutes: 30
 
-    env:
-      CONFIGURATION: Debug
-      PLATFORM: x64
+    steps:
+      - uses: actions/checkout@v4
 
-      # ── Why clang-tidy is pinned and the rest of the toolchain is not ──────────────────────
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Add NuGet to PATH
+        uses: nuget/setup-nuget@v2
+
+      - name: Record the toolchain
+        shell: pwsh
+        run: |
+          Write-Output "runner image : $env:ImageOS / $env:ImageVersion"
+          msbuild -version -nologo
+
+      # The solution is found, not named. Exactly one at the root, or none while the tree is still
+      # empty; two is a mistake worth failing on rather than picking between.
+      - name: Locate the solution
+        id: solution
+        shell: pwsh
+        run: |
+          $found = @(Get-ChildItem -Path . -File | Where-Object { $_.Extension -in '.slnx', '.sln' })
+          if ($found.Count -gt 1) { throw "More than one solution at the repository root: $($found.Name -join ', ')." }
+          if ($found.Count -eq 0) {
+            Write-Output "::notice::No solution at the repository root yet. The build and test steps will be skipped."
+            "path=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+          else {
+            Write-Output "Solution: $($found[0].Name)"
+            "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      # Packages are restored, never committed (AGENTS.md R14). One restore per packages.config,
+      # all into packages/ beside the solution, which is where the project files import them from.
+      # Found, not named, like the solution: a project that gains a packages.config needs no edit here.
+      - name: Restore the packages
+        if: steps.solution.outputs.path != ''
+        shell: pwsh
+        run: |
+          $configs = @(Get-ChildItem -Path . -Recurse -Filter 'packages.config' -File | Where-Object { $_.FullName -notmatch '[\\/]packages[\\/]' })
+          if ($configs.Count -eq 0) {
+            Write-Output "::notice::No packages.config in the tree. Nothing to restore."
+            exit 0
+          }
+          foreach ($config in $configs) {
+            nuget restore $config.FullName -PackagesDirectory packages -NonInteractive
+            if ($LASTEXITCODE -ne 0) { throw "nuget restore failed for $($config.FullName)." }
+          }
+
+      # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
       #
-      # The clang-format job below pins clang-format 18 and says why: 18 and 22 break a long
-      # argument list in different places, so a floating version would flap. clang-tidy floated in
-      # the sibling tree and did exactly that -- the runner image moved to LLVM 20.1.8 and the
-      # build went red on code that had not changed, with two findings that were correct code:
-      #
-      #   clang-analyzer-optin.core.EnumCastOutOfRange on a BIT-FLAG enum, where an OR-ed pair of
-      #   enumerators names no enumerator of its own. Deliberate, and not reported by 22.
-      #
-      #   clang-analyzer-cplusplus.NewDeleteLeaks on a std::unique_ptr inside an aggregate
-      #   returned by value. Correct C++, and not reported by 22 either.
-      #
-      # A third finding from the same run was REAL -- an enum with no zero enumerator that the
-      # decoder cast one into -- and it was fixed in the code rather than pinned away. That is the
-      # distinction this pin is drawn on: a version change must not be able to turn main red on
-      # its own, and the way to bump it is to change the number here, run it, and fix what it says.
-      #
-      # From pip rather than from the image, because that is the only way a developer can run the
-      # same binary the gate runs. `python -m pip install clang-tidy==<this>` gets it on any
-      # machine; the runner's bundled LLVM cannot be asked for by version at all.
-      CLANG_TIDY_VERSION: 22.1.8
+      # UseMultiToolTask compiles the files of one project side by side. /m alone only runs projects
+      # side by side, and the last two of this tree wait in line, the tests of the game for the game.
+      # EnforceProcessCountAcrossBuilds holds all projects together to one compiler per core.
+      - name: Build
+        if: steps.solution.outputs.path != ''
+        shell: pwsh
+        run: |
+          msbuild "${{ steps.solution.outputs.path }}" `
+            /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
+            /m /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true `
+            /nologo /v:minimal /warnaserror `
+            /flp:LogFile=build.log`;Verbosity=normal
+
+      # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
+      # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
+      # that passed. No suites at all is a state this repository is still legitimately in.
+      - name: Run the tests
+        if: steps.solution.outputs.path != ''
+        shell: pwsh
+        run: |
+          $projects = @(Get-ChildItem -Path . -Recurse -Filter '*Tests.vcxproj' -File)
+          if ($projects.Count -eq 0) {
+            Write-Output "::notice::No *Tests.vcxproj in the tree yet. Nothing to run."
+            exit 0
+          }
+          $suites = foreach ($project in $projects) {
+            $dll = "x64\$env:CONFIGURATION\$($project.BaseName).dll"
+            if (-not (Test-Path $dll)) { throw "$dll was not built. A suite that does not exist is not a suite that passed." }
+            $dll
+          }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          # The folder is named: a search for the file through all of Visual Studio took 40 seconds.
+          $vstest = & $vswhere -latest -products * -find 'Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe' | Select-Object -First 1
+          if (-not $vstest) { throw "vstest.console.exe not found." }
+          & $vstest $suites /Platform:x64 /Logger:trx /ResultsDirectory:TestResults
+          if ($LASTEXITCODE -ne 0) { throw "vstest reported failures." }
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: ignore
+
+  # Beside the build and not after it, over two machines: every translation unit is linted by one
+  # of the two, and clang-tidy keeps all cores of both busy. A file that does not compile is
+  # reported here too, as clang's error next to MSVC's own in the job above; read that one first.
+  tidy:
+    name: clang-tidy ${{ matrix.shard }}/2
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      # Both halves report, so that one push shows every finding.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     steps:
       - uses: actions/checkout@v4
@@ -123,7 +247,7 @@ jobs:
           }
           "VSWHERE_INSTALL=$install" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      # PINNED, and not taken from the runner image. CLANG_TIDY_VERSION at the top of this job
+      # PINNED, and not taken from the runner image. CLANG_TIDY_VERSION at the top of this file
       # carries the version and the reason.
       - name: Install the pinned clang-tidy
         shell: pwsh
@@ -134,11 +258,17 @@ jobs:
         run: |
           Write-Output "runner image : $env:ImageOS / $env:ImageVersion"
           Write-Output "visual studio: $env:VSWHERE_INSTALL"
-          msbuild -version -nologo
           Write-Output "--- clang-tidy (pinned to $env:CLANG_TIDY_VERSION) ---"
           clang-tidy --version
           Write-Output "--- python ---"
           python --version
+
+      # Before anything the linter gates, and once: the fixtures include a small C++ tree, so this is
+      # where the pinned clang-tidy is shown to find the CRT and the Windows SDK through INCLUDE.
+      - name: Test the checkers
+        if: matrix.shard == 1
+        shell: pwsh
+        run: python Build\TestCheckers.py
 
       # The solution is found, not named. Exactly one at the root, or none while the tree is still
       # empty; two is a mistake worth failing on rather than picking between.
@@ -157,19 +287,6 @@ jobs:
             "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
 
-      # Before anything the checkers gate. The fixtures include a small C++ tree, so this is also
-      # where the pinned clang-tidy is shown to find the CRT and the Windows SDK through INCLUDE.
-      - name: Test the checkers
-        shell: pwsh
-        run: python Build\TestCheckers.py
-
-      # First, because it is two seconds and it catches the class of mistake that would otherwise
-      # surface as a confusing build failure: a file missing from a project, a header in a
-      # subdirectory clang-tidy will never see, or Debug and Release drifting apart.
-      - name: Check the build shape and the project registries
-        shell: pwsh
-        run: python Build\CheckProjectFiles.py
-
       # Packages are restored, never committed (AGENTS.md R14). One restore per packages.config,
       # all into packages/ beside the solution, which is where the project files import them from.
       # Found, not named, like the solution: a project that gains a packages.config needs no edit here.
@@ -187,83 +304,16 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "nuget restore failed for $($config.FullName)." }
           }
 
-      # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
-      - name: Build
+      # The one thing the linter needs that only a build makes: CompiledShader/*.h, which the
+      # pipelines include. Through the solution (AGENTS.md §3); a project without shaders has nothing
+      # to do. A header that is not made is an error in the next step, not a file left out of it.
+      - name: Compile the shaders
         if: steps.solution.outputs.path != ''
         shell: pwsh
         run: |
-          msbuild "${{ steps.solution.outputs.path }}" `
-            /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
-            /m /nologo /v:minimal /warnaserror `
-            /flp:LogFile=build.log`;Verbosity=normal
+          msbuild "${{ steps.solution.outputs.path }}" /t:FxCompile `
+            /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /m /nologo /v:minimal /warnaserror
 
-      # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
-      # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
-      # that passed. No suites at all is a state this repository is still legitimately in.
-      - name: Run the tests
-        if: steps.solution.outputs.path != ''
-        shell: pwsh
-        run: |
-          $projects = @(Get-ChildItem -Path . -Recurse -Filter '*Tests.vcxproj' -File)
-          if ($projects.Count -eq 0) {
-            Write-Output "::notice::No *Tests.vcxproj in the tree yet. Nothing to run."
-            exit 0
-          }
-          $suites = foreach ($project in $projects) {
-            $dll = "x64\$env:CONFIGURATION\$($project.BaseName).dll"
-            if (-not (Test-Path $dll)) { throw "$dll was not built. A suite that does not exist is not a suite that passed." }
-            $dll
-          }
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vstest = & $vswhere -latest -products * -find '**\vstest.console.exe' | Select-Object -First 1
-          if (-not $vstest) { throw "vstest.console.exe not found." }
-          & $vstest $suites /Platform:x64 /Logger:trx /ResultsDirectory:TestResults
-          if ($LASTEXITCODE -ne 0) { throw "vstest reported failures." }
-
-      # After the build, so that a compile error is reported as a compile error rather than as
-      # forty linter findings about a file that does not parse.
       - name: Run clang-tidy
         shell: pwsh
-        run: python Build\RunClangTidy.py
-
-      - name: Upload the build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: build.log
-          if-no-files-found: ignore
-
-      - name: Upload the test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results
-          path: TestResults
-          if-no-files-found: ignore
-
-  format:
-    name: clang-format
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    # Its own Linux job, and not a step on the Windows one, for two reasons. It is seconds rather
-    # than minutes, so it reports a formatting problem long before the build would have. And the
-    # version is reproducible here: Ubuntu ships clang-format 18.1.3 from apt, where the Windows
-    # runner's clang-format is whatever Visual Studio happened to bundle -- and 18 and 22 break a
-    # long argument list in different places, so a floating version would flap.
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install clang-format 18
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-format-18
-
-      # Here as well as on Windows: this is the job with the pinned clang-format, so it is where
-      # CheckFormat.py is tested against the release that decides.
-      - name: Test the checkers
-        run: python3 Build/TestCheckers.py
-
-      - name: Check formatting
-        run: python3 Build/CheckFormat.py --clang-format clang-format-18
+        run: python Build\RunClangTidy.py --shard ${{ matrix.shard }}/2

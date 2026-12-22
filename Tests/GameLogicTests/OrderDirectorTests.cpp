@@ -424,6 +424,74 @@ public:
     outing.simulation.Restore(outing.player, 0.0f);
     Assert::IsFalse(outing.director.Take(0, outing.director.Board().offers[0], outing.simulation));
   }
+
+  TEST_METHOD(AnOrderPaysItsRewardWhenItIsBroughtHomeAndNotBefore)
+  {
+    Outing outing;
+    outing.director.SetMoney(250);
+    Assert::IsTrue(outing.director.Board().money == 250);
+    const Game::OrderOffer offer = outing.TakeAtTerminal();
+    Assert::IsTrue(offer.reward == offer.strength * Game::REWARD_PER_STRENGTH);
+    const Game::Arena::SiteDesc& site = outing.SiteOf(offer);
+    outing.simulation.Place(outing.player, site.xMeters + 60.0f, site.zMeters);
+    outing.FellGarrison();
+    outing.Run(2);
+    // The site is cleared, and that alone pays nothing: the order pays at the hub.
+    Assert::IsTrue(outing.director.Board().stage == Game::OrderStage::Homeward);
+    Assert::IsTrue(outing.director.Money() == 250);
+
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub().value_or(Game::Arena::HubDesc{});
+    outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
+    const std::uint32_t revision = outing.director.Revision();
+    outing.Run(1);
+    Assert::IsTrue(outing.director.Money() == 250U + offer.reward);
+    Assert::IsTrue(outing.director.Board().lastPay == offer.reward);
+    Assert::IsTrue(outing.director.Revision() != revision);
+    // Standing in the hub afterwards pays nothing more.
+    outing.Run(60);
+    Assert::IsTrue(outing.director.Money() == 250U + offer.reward);
+  }
+
+  TEST_METHOD(AnOrderThatFailsPaysNothingAndTakesNothing)
+  {
+    Outing outing;
+    outing.director.SetMoney(700);
+    (void)outing.TakeAtTerminal();
+    outing.simulation.Restore(outing.player, 0.0f);
+    outing.Run(1);
+    Assert::IsTrue(outing.director.Board().lastEnding == Game::OrderEnding::Failed);
+    Assert::IsTrue(outing.director.Money() == 700);
+    Assert::IsTrue(outing.director.Board().lastPay == 0);
+  }
+
+  TEST_METHOD(MoneyStopsAtTheMostThereCanBe)
+  {
+    Outing outing;
+    outing.director.SetMoney(0xFFFFFFFFU - 50U);
+    const Game::OrderOffer offer = outing.TakeAtTerminal();
+    outing.FellGarrison();
+    outing.Run(2);
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub().value_or(Game::Arena::HubDesc{});
+    outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
+    outing.Run(1);
+    Assert::IsTrue(offer.reward > 50);
+    Assert::IsTrue(outing.director.Money() == 0xFFFFFFFFU);
+  }
+
+  TEST_METHOD(WaysThatAreGivenAreUsedByTheRiflemen)
+  {
+    Outing outing;
+    outing.director.GiveWays(Game::WayField(outing.simulation.World()));
+    const Game::OrderOffer offer = outing.TakeAtTerminal();
+    const Game::Arena::SiteDesc& site = outing.SiteOf(offer);
+    // In among the garrison everybody wakes, and the fight goes on as it does with ways made on the spot.
+    outing.simulation.Place(outing.player, site.xMeters, site.zMeters);
+    outing.Run(90);
+    for (const Game::SoldierId id : outing.director.Garrison())
+    {
+      Assert::IsTrue(outing.director.IsAwake(id));
+    }
+  }
 };
 
 } // namespace GameLogicTests
