@@ -28,9 +28,10 @@ struct MaterialTint
   DirectX::XMFLOAT3 emissive{};
 };
 
-/// What a side changes of the soldier and its rifle as they were authored. The lights a soldier wears,
-/// the material named Glow, are the color of its side's bolts; a hostile soldier's armor is recolored
-/// too, because the lights are a few centimeters across and the armor is what is seen at forty meters.
+/// What a side changes of the soldier and its rifle as they were authored. The player's own side changes
+/// nothing: the model is authored in its green. A hostile soldier's lights, the material named Glow, are
+/// the red of its side's bolts, and its armor is recolored too, because the lights are a few centimeters
+/// across and the armor is what is seen at forty meters.
 [[nodiscard]] std::span<const MaterialTint> TintsOf(SoldierSide _side) noexcept;
 
 /// The materials to draw a mesh's parts with, one for each part in order: the part's own, or a tint's

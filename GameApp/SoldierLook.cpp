@@ -12,15 +12,13 @@ namespace Game
 namespace
 {
 
-// Cold is the player's and hot is everyone else's, as with the lights of their shots (CombatEffects.cpp).
-constexpr std::array<MaterialTint, 1> OWN_TINTS{{
-  {.name = L"Glow", .diffuse = {0.10f, 0.70f, 0.95f}, .emissive = {0.15f, 0.85f, 1.0f}},
-}};
-
+// The model is authored in the player's colors, the green of the concept art
+// (Design/Art/EnvironmentConcept01.png), so the player's own soldier is drawn as it is. Everyone else
+// takes the red of the towers on the far hill, as the lights of their shots do (CombatEffects.cpp).
 constexpr std::array<MaterialTint, 3> HOSTILE_TINTS{{
-  {.name = L"Glow", .diffuse = {0.95f, 0.25f, 0.06f}, .emissive = {1.0f, 0.32f, 0.08f}},
-  {.name = L"ArmorGreen", .diffuse = {0.46f, 0.15f, 0.10f}, .emissive = {0.0f, 0.0f, 0.0f}},
-  {.name = L"ArmorDark", .diffuse = {0.14f, 0.05f, 0.04f}, .emissive = {0.0f, 0.0f, 0.0f}},
+  {.name = L"Glow", .diffuse = {0.95f, 0.10f, 0.06f}, .emissive = {1.0f, 0.12f, 0.08f}},
+  {.name = L"ArmorGreen", .diffuse = {0.50f, 0.10f, 0.08f}, .emissive = {0.0f, 0.0f, 0.0f}},
+  {.name = L"ArmorDark", .diffuse = {0.14f, 0.04f, 0.04f}, .emissive = {0.0f, 0.0f, 0.0f}},
 }};
 
 } // namespace
@@ -29,7 +27,7 @@ std::span<const MaterialTint> TintsOf(SoldierSide _side) noexcept
 {
   if (_side == SoldierSide::Own)
   {
-    return OWN_TINTS;
+    return {};
   }
   return HOSTILE_TINTS;
 }

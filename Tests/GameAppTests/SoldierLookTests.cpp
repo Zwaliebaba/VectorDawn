@@ -41,12 +41,17 @@ TEST_CLASS(SoldierLookTests)
 public:
   TEST_METHOD(TheTwoSidesWearDifferentLights)
   {
-    const Game::MaterialTint* const own = TintNamed(Game::SoldierSide::Own, L"Glow");
+    // The player's own soldier is the model as authored, in the green of the concept art.
+    Assert::IsTrue(Game::TintsOf(Game::SoldierSide::Own).empty());
+    const Neuron::CmoMesh& soldier = TestRig().Soldier();
+    const auto authored = std::ranges::find(soldier.materials, std::wstring_view(L"Glow"), &Neuron::CmoMaterial::name);
+    Assert::IsTrue(authored != soldier.materials.end());
+    Assert::IsTrue(authored->emissive[1] > authored->emissive[0] + 0.3f);
+
+    // Everyone else wears red.
     const Game::MaterialTint* const hostile = TintNamed(Game::SoldierSide::Hostile, L"Glow");
-    Assert::IsNotNull(own);
     Assert::IsNotNull(hostile);
-    // Cold against hot: one is mostly blue and the other mostly red.
-    Assert::IsTrue(own->emissive.z > own->emissive.x + 0.5f);
+    Assert::IsTrue(hostile->emissive.x > hostile->emissive.y + 0.5f);
     Assert::IsTrue(hostile->emissive.x > hostile->emissive.z + 0.5f);
   }
 
