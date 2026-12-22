@@ -1,9 +1,10 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "CombatEvent.h"
 #include "CombatSound.h"
 #include "SoundClip.h"
-#include "Vec3.h"
 
 #include <cstddef>
 #include <span>
@@ -17,7 +18,7 @@ namespace Game
 struct SoundListener
 {
   SoldierId own = 0;
-  Neuron::Vec3 positionMeters;
+  DirectX::XMFLOAT3 positionMeters{};
   float yawRadians = 0.0f; // 0 faces +Z; a positive yaw turns right, toward +X
 };
 
@@ -57,7 +58,7 @@ inline constexpr std::size_t MAX_CUES_PER_STEP = 12;
 [[nodiscard]] float VolumeAt(float _meters) noexcept;
 
 /// Where between the speakers a sound at `_position` belongs, from -WIDEST_PAN on the left to WIDEST_PAN on the right.
-[[nodiscard]] float PanOf(const SoundListener& _listener, const Neuron::Vec3& _position) noexcept;
+[[nodiscard]] float XM_CALLCONV PanOf(const SoundListener& _listener, DirectX::FXMVECTOR _position) noexcept;
 
 /// The sounds of one step's events, loudest first when there are too many. Replaces `_outCues`.
 void CuesOf(std::span<const CombatEvent> _events, const SoundListener& _listener, std::vector<SoundCue>& _outCues);

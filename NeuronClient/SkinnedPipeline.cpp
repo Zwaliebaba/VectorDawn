@@ -21,17 +21,17 @@ namespace
 struct FrameConstants
 {
   DirectX::XMFLOAT4X4 viewProjection;
-  Vec3 cameraPosition;
+  DirectX::XMFLOAT3 cameraPosition;
   float fogPerMeter;
-  Vec3 towardSun;
+  DirectX::XMFLOAT3 towardSun;
   float unused0;
-  Vec3 sunColor;
+  DirectX::XMFLOAT3 sunColor;
   float unused1;
-  Vec3 skyColor;
+  DirectX::XMFLOAT3 skyColor;
   float unused2;
-  Vec3 groundColor;
+  DirectX::XMFLOAT3 groundColor;
   float unused3;
-  Vec3 fogColor;
+  DirectX::XMFLOAT3 fogColor;
   float unused4;
 };
 

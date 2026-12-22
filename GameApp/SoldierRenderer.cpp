@@ -34,13 +34,14 @@ std::uint32_t SoldierRenderer::Draw(ID3D12GraphicsCommandList* _commandList, std
   std::uint32_t leftOut = 0;
   for (const SoldierCast::Member& member : _cast.Members())
   {
-    member.animator.SoldierPalette(member.modelToWorld, m_palette);
+    const DirectX::XMMATRIX modelToWorld = DirectX::XMLoadFloat4x4(&member.modelToWorld);
+    member.animator.SoldierPalette(modelToWorld, m_palette);
     if (!m_pipeline.Draw(_commandList, m_soldier, m_palette))
     {
       ++leftOut;
       continue;
     }
-    member.animator.RiflePalette(member.modelToWorld, m_palette);
+    member.animator.RiflePalette(modelToWorld, m_palette);
     (void)m_pipeline.Draw(_commandList, m_rifle, m_palette);
   }
   return leftOut;

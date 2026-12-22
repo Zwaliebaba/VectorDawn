@@ -1,10 +1,11 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "Arena.h"
 #include "Random.h"
 #include "Simulation.h"
 #include "Tuning.h"
-#include "Vec3.h"
 
 #include <array>
 #include <cstddef>
@@ -70,13 +71,14 @@ public:
 private:
   struct Sighting
   {
-    Neuron::Vec3 feet;
-    Neuron::Vec3 velocity;
+    DirectX::XMFLOAT3 feet{};
+    DirectX::XMFLOAT3 velocity{};
   };
 
   void Remember(const Soldier& _target) noexcept;
   [[nodiscard]] const Sighting& Recall(std::size_t _ticksAgo) const noexcept;
-  [[nodiscard]] Neuron::Vec3 Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random) noexcept;
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target,
+                                                      Random& _random) noexcept;
   void Aim(const Soldier& _self, WeaponKind _weapon, Random& _random, MoveInput& _outMove) noexcept;
 
   SoldierAiTuning m_tuning;
@@ -85,7 +87,7 @@ private:
   std::size_t m_newestSighting = 0;
   SoldierAiMode m_mode = SoldierAiMode::Idle;
   WeaponKind m_weapon = WeaponKind::PulseRifle;
-  Neuron::Vec3 m_feetLastTick;
+  DirectX::XMFLOAT3 m_feetLastTick{};
   float m_ringBearingRadians = 0.0f;
   float m_aimErrorYawRadians = 0.0f;
   float m_aimErrorPitchRadians = 0.0f;

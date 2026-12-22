@@ -1,8 +1,9 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "Box.h"
 #include "Heightfield.h"
-#include "Vec3.h"
 
 #include <optional>
 #include <vector>
@@ -27,15 +28,15 @@ public:
 
   /// What a character with its feet at `_feet` stands on: the ground, or the top of a box it is over
   /// and can step onto.
-  [[nodiscard]] float FloorMeters(const Neuron::Vec3& _feet) const noexcept;
+  [[nodiscard]] float XM_CALLCONV FloorMeters(DirectX::FXMVECTOR _feet) const noexcept;
 
   /// Push a character out of the boxes it cannot step onto, and keep it inside the field.
-  [[nodiscard]] Neuron::Vec3 KeepClear(const Neuron::Vec3& _feet) const noexcept;
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV KeepClear(DirectX::FXMVECTOR _feet) const noexcept;
 
   /// The distance along a ray to the ground or to cover, if either is within `_maxMeters`.
   /// `_direction` has length one.
-  [[nodiscard]] std::optional<float> RayMeters(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction,
-                                               float _maxMeters) const noexcept;
+  [[nodiscard]] std::optional<float> XM_CALLCONV RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
+                                                           float _maxMeters) const noexcept;
 
 private:
   Heightfield m_ground;

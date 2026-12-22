@@ -31,34 +31,37 @@ public:
   {
     const Game::Heightfield field = Game::Heightfield::Flat({.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f}, 1.0f);
     // From four meters above the ground, down at 45 degrees.
-    const Neuron::Vec3 direction = Neuron::Normalize({0.0f, -1.0f, 1.0f});
-    const float meters = field.RayMeters({20.0f, 5.0f, 10.0f}, direction, 100.0f).value_or(-1.0f);
+    const DirectX::XMVECTOR direction = DirectX::XMVector3Normalize(DirectX::XMVectorSet(0.0f, -1.0f, 1.0f, 0.0f));
+    const float meters = field.RayMeters(DirectX::XMVectorSet(20.0f, 5.0f, 10.0f, 0.0f), direction, 100.0f).value_or(-1.0f);
     Assert::AreEqual(5.657f, meters, 0.01f);
-    Assert::IsFalse(field.RayMeters({20.0f, 5.0f, 10.0f}, {0.0f, 1.0f, 0.0f}, 100.0f).has_value());
-    Assert::IsFalse(field.RayMeters({20.0f, 5.0f, 10.0f}, direction, 3.0f).has_value());
+    Assert::IsFalse(
+      field.RayMeters(DirectX::XMVectorSet(20.0f, 5.0f, 10.0f, 0.0f), DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), 100.0f).has_value());
+    Assert::IsFalse(field.RayMeters(DirectX::XMVectorSet(20.0f, 5.0f, 10.0f, 0.0f), direction, 3.0f).has_value());
   }
 
   TEST_METHOD(RayStopsAtCoverBeforeTheGround)
   {
     const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f}, 0.0f),
                             {Game::Box{.min = {19.0f, 0.0f, 15.0f}, .max = {21.0f, 2.0f, 16.0f}}});
-    const float blocked = arena.RayMeters({20.0f, 1.0f, 10.0f}, {0.0f, 0.0f, 1.0f}, 100.0f).value_or(-1.0f);
+    const float blocked =
+      arena.RayMeters(DirectX::XMVectorSet(20.0f, 1.0f, 10.0f, 0.0f), DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), 100.0f).value_or(-1.0f);
     Assert::AreEqual(5.0f, blocked, 1.0e-4f);
-    Assert::IsFalse(arena.RayMeters({20.0f, 3.0f, 10.0f}, {0.0f, 0.0f, 1.0f}, 20.0f).has_value());
+    Assert::IsFalse(
+      arena.RayMeters(DirectX::XMVectorSet(20.0f, 3.0f, 10.0f, 0.0f), DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), 20.0f).has_value());
   }
 
   TEST_METHOD(ACharacterIsPushedOutOfCover)
   {
     const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f}, 0.0f),
                             {Game::Box{.min = {19.0f, 0.0f, 15.0f}, .max = {21.0f, 2.0f, 16.0f}}});
-    const Neuron::Vec3 pushed = arena.KeepClear({20.0f, 0.0f, 14.9f});
-    Assert::AreEqual(15.0f - Game::CHARACTER_RADIUS_METERS, pushed.z, 1.0e-4f);
-    Assert::AreEqual(20.0f, pushed.x, 1.0e-4f);
+    const DirectX::XMVECTOR pushed = arena.KeepClear(DirectX::XMVectorSet(20.0f, 0.0f, 14.9f, 0.0f));
+    Assert::AreEqual(15.0f - Game::CHARACTER_RADIUS_METERS, DirectX::XMVectorGetZ(pushed), 1.0e-4f);
+    Assert::AreEqual(20.0f, DirectX::XMVectorGetX(pushed), 1.0e-4f);
     // On top of it there is nothing to be pushed out of, and the top is the floor.
-    const Neuron::Vec3 onTop = arena.KeepClear({20.0f, 2.0f, 15.5f});
-    Assert::AreEqual(15.5f, onTop.z, 1.0e-4f);
-    Assert::AreEqual(2.0f, arena.FloorMeters({20.0f, 2.0f, 15.5f}), 1.0e-4f);
-    Assert::AreEqual(0.0f, arena.FloorMeters({20.0f, 0.0f, 15.5f}), 1.0e-4f);
+    const DirectX::XMVECTOR onTop = arena.KeepClear(DirectX::XMVectorSet(20.0f, 2.0f, 15.5f, 0.0f));
+    Assert::AreEqual(15.5f, DirectX::XMVectorGetZ(onTop), 1.0e-4f);
+    Assert::AreEqual(2.0f, arena.FloorMeters(DirectX::XMVectorSet(20.0f, 2.0f, 15.5f, 0.0f)), 1.0e-4f);
+    Assert::AreEqual(0.0f, arena.FloorMeters(DirectX::XMVectorSet(20.0f, 0.0f, 15.5f, 0.0f)), 1.0e-4f);
   }
 
   TEST_METHOD(TheMvpArenaIsTheSizeTheDesignAsksFor)

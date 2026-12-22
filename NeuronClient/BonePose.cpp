@@ -81,20 +81,25 @@ void ComputeBoneMatrices(const CmoMesh& _mesh, const BonePose& _pose, std::vecto
     {
       continue;
     }
-    const DirectX::XMFLOAT4X4 toParent = ToMatrix(_pose[bone]);
+    const DirectX::XMMATRIX toParent = ToMatrix(_pose[bone]);
     const std::int32_t parent = _mesh.bones[bone].parent;
-    _outBoneToModel[bone] = parent < 0 ? toParent : Concatenate(toParent, _outBoneToModel[static_cast<std::size_t>(parent)]);
+    DirectX::XMStoreFloat4x4(
+      &_outBoneToModel[bone],
+      parent < 0 ? toParent
+                 : DirectX::XMMatrixMultiply(toParent, DirectX::XMLoadFloat4x4(&_outBoneToModel[static_cast<std::size_t>(parent)])));
   }
 }
 
-void ComputeSkinPalette(const CmoMesh& _mesh, const std::vector<DirectX::XMFLOAT4X4>& _boneToModel,
-                        const DirectX::XMFLOAT4X4& _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette)
+void XM_CALLCONV ComputeSkinPalette(const CmoMesh& _mesh, const std::vector<DirectX::XMFLOAT4X4>& _boneToModel,
+                                    DirectX::FXMMATRIX _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette)
 {
   const std::size_t boneCount = std::min(_mesh.bones.size(), _boneToModel.size());
   _outPalette.resize(boneCount);
   for (std::size_t bone = 0; bone < boneCount; ++bone)
   {
-    _outPalette[bone] = Concatenate(Concatenate(_mesh.bones[bone].inverseBind, _boneToModel[bone]), _modelToWorld);
+    const DirectX::XMMATRIX bindToModel =
+      DirectX::XMMatrixMultiply(DirectX::XMLoadFloat4x4(&_mesh.bones[bone].inverseBind), DirectX::XMLoadFloat4x4(&_boneToModel[bone]));
+    DirectX::XMStoreFloat4x4(&_outPalette[bone], DirectX::XMMatrixMultiply(bindToModel, _modelToWorld));
   }
 }
 

@@ -54,11 +54,12 @@ struct Duel
   // The player holds the trigger of the autorifle on the middle of the soldier, or lets go of it.
   void PlayerShoots(bool _fire)
   {
-    const Neuron::Vec3 line = Soldier().motion.feet - Player().motion.feet;
+    const float lineX = Soldier().motion.feet.x - Player().motion.feet.x;
+    const float lineZ = Soldier().motion.feet.z - Player().motion.feet.z;
     Game::SoldierCommand command = Player().command;
     command.weapon = Game::WeaponKind::Autorifle;
-    command.move.yawRadians = std::atan2(line.x, line.z);
-    command.move.pitchRadians = std::atan2(-0.4f, std::sqrt(line.x * line.x + line.z * line.z));
+    command.move.yawRadians = std::atan2(lineX, lineZ);
+    command.move.pitchRadians = std::atan2(-0.4f, std::hypot(lineX, lineZ));
     command.move.buttons = _fire ? Game::Button::FIRE : std::uint8_t{0};
     simulation.Command(player, command);
   }
@@ -73,8 +74,7 @@ struct Duel
   }
   [[nodiscard]] float ApartMeters() const
   {
-    const Neuron::Vec3 line = Soldier().motion.feet - Player().motion.feet;
-    return std::sqrt(line.x * line.x + line.z * line.z);
+    return std::hypot(Soldier().motion.feet.x - Player().motion.feet.x, Soldier().motion.feet.z - Player().motion.feet.z);
   }
 
   Game::Simulation simulation;

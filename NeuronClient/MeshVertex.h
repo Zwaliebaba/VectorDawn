@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Vec3.h"
+#include <DirectXMath.h>
 
 #include <cstdint>
 
@@ -11,9 +11,9 @@ namespace Neuron
 /// and all three carry the normal of their own face: that is what makes the shading faceted.
 struct MeshVertex
 {
-  Vec3 position;           // in meters, in the mesh's own space
-  Vec3 normal;             // length one
-  std::uint32_t colorSrgb; // from PackColor
+  DirectX::XMFLOAT3 position{}; // in meters, in the mesh's own space
+  DirectX::XMFLOAT3 normal{};   // length one
+  std::uint32_t colorSrgb = 0;  // from PackColor
 };
 
 // The pipeline's input layout names these offsets, so the layout of this struct is load-bearing.

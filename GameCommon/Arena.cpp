@@ -19,9 +19,9 @@ namespace
 constexpr float EDGE_MARGIN_METERS = 1.0f;
 
 // A character can stand on a box when its feet are no more than a step below the top.
-[[nodiscard]] bool CanStandOn(const Box& _box, const Neuron::Vec3& _feet) noexcept
+[[nodiscard]] bool CanStandOn(const Box& _box, float _feetMeters) noexcept
 {
-  return _feet.y + STEP_HEIGHT_METERS >= _box.max.y;
+  return _feetMeters + STEP_HEIGHT_METERS >= _box.max.y;
 }
 
 } // namespace
@@ -32,13 +32,15 @@ Arena::Arena(Heightfield _ground, std::vector<Box> _cover)
 {
 }
 
-float Arena::FloorMeters(const Neuron::Vec3& _feet) const noexcept
+float XM_CALLCONV Arena::FloorMeters(DirectX::FXMVECTOR _feet) const noexcept
 {
-  float floorMeters = m_ground.HeightMeters(_feet.x, _feet.z);
+  DirectX::XMFLOAT3 feet;
+  DirectX::XMStoreFloat3(&feet, _feet);
+  float floorMeters = m_ground.HeightMeters(feet.x, feet.z);
   for (const Box& box : m_cover)
   {
-    const bool over = _feet.x >= box.min.x && _feet.x <= box.max.x && _feet.z >= box.min.z && _feet.z <= box.max.z;
-    if (over && CanStandOn(box, _feet))
+    const bool over = feet.x >= box.min.x && feet.x <= box.max.x && feet.z >= box.min.z && feet.z <= box.max.z;
+    if (over && CanStandOn(box, feet.y))
     {
       floorMeters = std::max(floorMeters, box.max.y);
     }
@@ -46,22 +48,24 @@ float Arena::FloorMeters(const Neuron::Vec3& _feet) const noexcept
   return floorMeters;
 }
 
-Neuron::Vec3 Arena::KeepClear(const Neuron::Vec3& _feet) const noexcept
+DirectX::XMVECTOR XM_CALLCONV Arena::KeepClear(DirectX::FXMVECTOR _feet) const noexcept
 {
-  Neuron::Vec3 feet = _feet;
+  DirectX::XMVECTOR feet = _feet;
   for (const Box& box : m_cover)
   {
-    const bool besideIt = feet.y < box.max.y && feet.y + CHARACTER_HEIGHT_METERS > box.min.y;
-    if (!besideIt || CanStandOn(box, feet))
+    const float feetMeters = DirectX::XMVectorGetY(feet);
+    const bool besideIt = feetMeters < box.max.y && feetMeters + CHARACTER_HEIGHT_METERS > box.min.y;
+    if (!besideIt || CanStandOn(box, feetMeters))
     {
       continue;
     }
 
-    const float nearestX = std::clamp(feet.x, box.min.x, box.max.x);
-    const float nearestZ = std::clamp(feet.z, box.min.z, box.max.z);
-    const float awayX = feet.x - nearestX;
-    const float awayZ = feet.z - nearestZ;
-    const float distanceSquared = awayX * awayX + awayZ * awayZ;
+    // The level line from the nearest point of the box to the character's center.
+    const DirectX::XMVECTOR boxMin = DirectX::XMLoadFloat3(&box.min);
+    const DirectX::XMVECTOR boxMax = DirectX::XMLoadFloat3(&box.max);
+    const DirectX::XMVECTOR away =
+      DirectX::XMVectorSetY(DirectX::XMVectorSubtract(feet, DirectX::XMVectorClamp(feet, boxMin, boxMax)), 0.0f);
+    const float distanceSquared = DirectX::XMVectorGetX(DirectX::XMVector3LengthSq(away));
     if (distanceSquared >= CHARACTER_RADIUS_METERS * CHARACTER_RADIUS_METERS)
     {
       continue;
@@ -71,42 +75,45 @@ Neuron::Vec3 Arena::KeepClear(const Neuron::Vec3& _feet) const noexcept
     {
       // The center is outside the box and the body overlaps a face or a corner: back off along the shortest line.
       const float distance = std::sqrt(distanceSquared);
-      const float push = (CHARACTER_RADIUS_METERS - distance) / distance;
-      feet.x += awayX * push;
-      feet.z += awayZ * push;
+      feet = DirectX::XMVectorAdd(feet, DirectX::XMVectorScale(away, (CHARACTER_RADIUS_METERS - distance) / distance));
       continue;
     }
 
     // The center is inside the box: leave by the nearest face.
-    const float toMinX = feet.x - box.min.x;
-    const float toMaxX = box.max.x - feet.x;
-    const float toMinZ = feet.z - box.min.z;
-    const float toMaxZ = box.max.z - feet.z;
+    const float toMinX = DirectX::XMVectorGetX(feet) - box.min.x;
+    const float toMaxX = box.max.x - DirectX::XMVectorGetX(feet);
+    const float toMinZ = DirectX::XMVectorGetZ(feet) - box.min.z;
+    const float toMaxZ = box.max.z - DirectX::XMVectorGetZ(feet);
     const float nearest = std::min({toMinX, toMaxX, toMinZ, toMaxZ});
     if (nearest == toMinX)
     {
-      feet.x = box.min.x - CHARACTER_RADIUS_METERS;
+      feet = DirectX::XMVectorSetX(feet, box.min.x - CHARACTER_RADIUS_METERS);
     }
     else if (nearest == toMaxX)
     {
-      feet.x = box.max.x + CHARACTER_RADIUS_METERS;
+      feet = DirectX::XMVectorSetX(feet, box.max.x + CHARACTER_RADIUS_METERS);
     }
     else if (nearest == toMinZ)
     {
-      feet.z = box.min.z - CHARACTER_RADIUS_METERS;
+      feet = DirectX::XMVectorSetZ(feet, box.min.z - CHARACTER_RADIUS_METERS);
     }
     else
     {
-      feet.z = box.max.z + CHARACTER_RADIUS_METERS;
+      feet = DirectX::XMVectorSetZ(feet, box.max.z + CHARACTER_RADIUS_METERS);
     }
   }
 
-  feet.x = std::clamp(feet.x, m_ground.MinXMeters() + EDGE_MARGIN_METERS, m_ground.MaxXMeters() - EDGE_MARGIN_METERS);
-  feet.z = std::clamp(feet.z, m_ground.MinZMeters() + EDGE_MARGIN_METERS, m_ground.MaxZMeters() - EDGE_MARGIN_METERS);
-  return feet;
+  // Inside the field, at whatever height.
+  const float feetMeters = DirectX::XMVectorGetY(feet);
+  const DirectX::XMVECTOR fieldMin =
+    DirectX::XMVectorSet(m_ground.MinXMeters() + EDGE_MARGIN_METERS, feetMeters, m_ground.MinZMeters() + EDGE_MARGIN_METERS, 0.0f);
+  const DirectX::XMVECTOR fieldMax =
+    DirectX::XMVectorSet(m_ground.MaxXMeters() - EDGE_MARGIN_METERS, feetMeters, m_ground.MaxZMeters() - EDGE_MARGIN_METERS, 0.0f);
+  return DirectX::XMVectorClamp(DirectX::XMVectorSetW(feet, 0.0f), fieldMin, fieldMax);
 }
 
-std::optional<float> Arena::RayMeters(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction, float _maxMeters) const noexcept
+std::optional<float> XM_CALLCONV Arena::RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
+                                                  float _maxMeters) const noexcept
 {
   std::optional<float> nearest = m_ground.RayMeters(_origin, _direction, _maxMeters);
   for (const Box& box : m_cover)

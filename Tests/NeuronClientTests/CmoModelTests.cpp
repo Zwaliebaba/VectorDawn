@@ -38,29 +38,34 @@ namespace
 
 // The way a triangle faces by the rule both conventions share: counter-clockwise in a right-handed
 // space and clockwise in a left-handed one give the same cross product.
-[[nodiscard]] Neuron::Vec3 FacingOf(const Neuron::CmoMesh& _mesh, std::size_t _triangle)
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV FacingOf(const Neuron::CmoMesh& _mesh, std::size_t _triangle)
 {
   const std::vector<std::uint16_t>& indices = _mesh.indexBuffers[0];
   const std::vector<Neuron::CmoVertex>& vertices = _mesh.vertexBuffers[0];
-  const Neuron::Vec3 first = vertices[indices[_triangle * 3]].position;
-  const Neuron::Vec3 second = vertices[indices[_triangle * 3 + 1]].position;
-  const Neuron::Vec3 third = vertices[indices[_triangle * 3 + 2]].position;
-  return Neuron::Normalize(Neuron::Cross(second - first, third - first));
+  const DirectX::XMVECTOR first = DirectX::XMLoadFloat3(&vertices[indices[_triangle * 3]].position);
+  const DirectX::XMVECTOR second = DirectX::XMLoadFloat3(&vertices[indices[_triangle * 3 + 1]].position);
+  const DirectX::XMVECTOR third = DirectX::XMLoadFloat3(&vertices[indices[_triangle * 3 + 2]].position);
+  return DirectX::XMVector3Normalize(
+    DirectX::XMVector3Cross(DirectX::XMVectorSubtract(second, first), DirectX::XMVectorSubtract(third, first)));
 }
 
 // Where the skin puts a vertex of the first buffer in a pose.
-[[nodiscard]] Neuron::Vec3 Skinned(const Neuron::CmoMesh& _mesh, const Neuron::BonePose& _pose, std::size_t _vertex)
+[[nodiscard]] DirectX::XMFLOAT3 Skinned(const Neuron::CmoMesh& _mesh, const Neuron::BonePose& _pose, std::size_t _vertex)
 {
   std::vector<DirectX::XMFLOAT4X4> boneToModel;
   std::vector<DirectX::XMFLOAT4X4> palette;
   Neuron::ComputeBoneMatrices(_mesh, _pose, boneToModel);
-  Neuron::ComputeSkinPalette(_mesh, boneToModel, Neuron::IDENTITY_MATRIX, palette);
+  Neuron::ComputeSkinPalette(_mesh, boneToModel, DirectX::XMMatrixIdentity(), palette);
   const Neuron::CmoSkinWeights& skin = _mesh.skinning[0][_vertex];
-  Neuron::Vec3 result;
+  const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&_mesh.vertexBuffers[0][_vertex].position);
+  DirectX::XMVECTOR blended = DirectX::XMVectorZero();
   for (std::size_t slot = 0; slot < skin.bones.size(); ++slot)
   {
-    result = result + Neuron::TransformPoint(_mesh.vertexBuffers[0][_vertex].position, palette[skin.bones[slot]]) * skin.weights[slot];
+    const DirectX::XMVECTOR moved = DirectX::XMVector3Transform(position, DirectX::XMLoadFloat4x4(&palette[skin.bones[slot]]));
+    blended = DirectX::XMVectorAdd(blended, DirectX::XMVectorScale(moved, skin.weights[slot]));
   }
+  DirectX::XMFLOAT3 result;
+  DirectX::XMStoreFloat3(&result, blended);
   return result;
 }
 
@@ -317,7 +322,7 @@ public:
           {
             Neuron::SampleClip(mesh, clip, 0.5f, true, pose);
             Neuron::ComputeBoneMatrices(mesh, pose, boneToModel);
-            Neuron::ComputeSkinPalette(mesh, boneToModel, Neuron::IDENTITY_MATRIX, palette);
+            Neuron::ComputeSkinPalette(mesh, boneToModel, DirectX::XMMatrixIdentity(), palette);
             Assert::IsTrue(palette.size() == mesh.bones.size());
           }
           Neuron::MirrorX(mesh);
@@ -338,8 +343,7 @@ public:
   TEST_METHOD(AMirrorSwapsLeftAndRightAndKeepsTheFrontInFront)
   {
     Neuron::CmoMesh mesh = ParseMesh();
-    const Neuron::Vec3 facingBefore = FacingOf(mesh, 0);
-    Assert::AreEqual(-1.0f, facingBefore.z, 1.0e-6f);
+    Assert::AreEqual(-1.0f, DirectX::XMVectorGetZ(FacingOf(mesh, 0)), 1.0e-6f);
 
     Neuron::MirrorX(mesh);
     Assert::AreEqual(-1.0f, mesh.vertexBuffers[0][0].position.x, 0.0f);
@@ -349,8 +353,11 @@ public:
     // Both triangles still face the way their normals say, by the left-handed world's clockwise rule.
     for (std::size_t triangle = 0; triangle < 2; ++triangle)
     {
-      Assert::AreEqual(-1.0f, FacingOf(mesh, triangle).z, 1.0e-6f);
-      Assert::AreEqual(1.0f, Neuron::Dot(FacingOf(mesh, triangle), mesh.vertexBuffers[0][0].normal), 1.0e-6f);
+      Assert::AreEqual(-1.0f, DirectX::XMVectorGetZ(FacingOf(mesh, triangle)), 1.0e-6f);
+      Assert::AreEqual(
+        1.0f,
+        DirectX::XMVectorGetX(DirectX::XMVector3Dot(FacingOf(mesh, triangle), DirectX::XMLoadFloat3(&mesh.vertexBuffers[0][0].normal))),
+        1.0e-6f);
     }
   }
 
@@ -368,8 +375,8 @@ public:
       Neuron::SampleClip(mirrored, mirrored.clips[0], seconds, false, mirroredPose);
       for (std::size_t vertex = 0; vertex < 4; ++vertex)
       {
-        const Neuron::Vec3 expected = Skinned(original, pose, vertex);
-        const Neuron::Vec3 actual = Skinned(mirrored, mirroredPose, vertex);
+        const DirectX::XMFLOAT3 expected = Skinned(original, pose, vertex);
+        const DirectX::XMFLOAT3 actual = Skinned(mirrored, mirroredPose, vertex);
         Assert::AreEqual(-expected.x, actual.x, 1.0e-5f);
         Assert::AreEqual(expected.y, actual.y, 1.0e-5f);
         Assert::AreEqual(expected.z, actual.z, 1.0e-5f);

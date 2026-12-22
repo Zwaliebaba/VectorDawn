@@ -1,8 +1,9 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "Arena.h"
 #include "Protocol.h"
-#include "Vec3.h"
 
 #include <span>
 
@@ -22,21 +23,22 @@ inline constexpr float AIM_FAR_METERS = 150.0f;
 /// Where the chase camera is and where it looks. The angles are the player's own: the camera looks the way the soldier faces.
 struct ChaseView
 {
-  Neuron::Vec3 eyeMeters;
-  Neuron::Vec3 pivotMeters; // the point beside the soldier's head that the camera swings around
+  DirectX::XMFLOAT3 eyeMeters{};
+  DirectX::XMFLOAT3 pivotMeters{}; // the point beside the soldier's head that the camera swings around
   float yawRadians = 0.0f;
   float pitchRadians = 0.0f;
 };
 
 /// Put the camera behind a soldier that stands at `_feet` and looks along a yaw and a pitch. The ground
 /// and the cover push it in toward the soldier, so that it never looks through them from behind.
-[[nodiscard]] ChaseView PlaceChaseCamera(const Arena& _arena, const Neuron::Vec3& _feet, float _yawRadians, float _pitchRadians) noexcept;
+[[nodiscard]] ChaseView XM_CALLCONV PlaceChaseCamera(const Arena& _arena, DirectX::FXMVECTOR _feet, float _yawRadians,
+                                                     float _pitchRadians) noexcept;
 
 /// What the crosshair is on, and how a shot gets there.
 struct CrosshairAim
 {
-  Neuron::Vec3 pointMeters;      // the first thing on the line from the camera through the middle of the screen
-  float yawOffsetRadians = 0.0f; // from where the soldier faces to that point, seen from where its shots start
+  DirectX::XMFLOAT3 pointMeters{}; // the first thing on the line from the camera through the middle of the screen
+  float yawOffsetRadians = 0.0f;   // from where the soldier faces to that point, seen from where its shots start
   float pitchOffsetRadians = 0.0f;
   bool onSoldier = false;
 };
@@ -45,7 +47,7 @@ struct CrosshairAim
 /// weapon is, so a shot along the camera's own direction would pass the target by the camera's offset;
 /// shots leave from the soldier toward the point the player is looking at instead (ADR-017).
 /// Nothing between the camera and the soldier counts as under the crosshair.
-[[nodiscard]] CrosshairAim AimThroughCrosshair(const Arena& _arena, const ChaseView& _view, const Neuron::Vec3& _feet,
-                                               std::span<const SoldierView> _others) noexcept;
+[[nodiscard]] CrosshairAim XM_CALLCONV AimThroughCrosshair(const Arena& _arena, const ChaseView& _view, DirectX::FXMVECTOR _feet,
+                                                           std::span<const SoldierView> _others) noexcept;
 
 } // namespace Game

@@ -129,7 +129,7 @@ private:
 |---|---|
 | The naming table, R1, R3, R5, R8 | [`.clang-tidy`](.clang-tidy), gated in CI over the whole tree |
 | R2 affixes, R7 file names and project registration, R11 spellings, §2 flat directories, shader names and functional filters | `Build/CheckProjectFiles.py`, gated in CI |
-| R4, R6, R9, R10 | Review. Check your own diff against the table before handing it back. |
+| R4, R6, R9, R10, R13 | Review. Check your own diff against the table before handing it back. |
 
 **Both checkers exist, and today they have nothing to check** (§6). `.clang-tidy` gates the moment there is a translation unit to run it over, and `Build/CheckProjectFiles.py` the moment there is a project. The checkers are tested themselves: `Build/TestCheckers.py` breaks one rule at a time in a small conforming tree and expects exactly that rule to be reported. A rule nobody can run is a rule that rots, and so is a checker nobody tests.
 
@@ -240,7 +240,29 @@ python Build\TestCheckers.py          # the checkers' own tests; run it when you
 
 **R12 — Graphics is Direct3D 12.** COM lifetimes are RAII from the first line — a raw `AddRef`/`Release` pair in new code is a defect, not a style. How the renderer is shaped — passes, render targets, resolution, scaling, window style, multisampling, text — is not settled here; it is a design and engineering decision taken when the renderer is built, and recorded as an ADR (§6).
 
-**R13 is unassigned**, and the numbers around it do not move to close the gap.
+**R13 — Vector math is DirectXMath, native** ([ADR-024](Design/ADR/ADR-024-native-directxmath.md)). There is no `Vec3`, no quaternion type and no wrapper of our own, and none is to be added.
+
+- **Compute in `XMVECTOR` and `XMMATRIX`; keep in `XMFLOAT3`, `XMFLOAT4`, `XMFLOAT4X4`.** A field, a container element, and anything on the wire or in a file is storage. An `XMVECTOR` or `XMMATRIX` is only ever a local, a parameter or a return value. Cross over with `XMLoadFloat3` / `XMStoreFloat3` and their kin, written where it happens.
+- **Initialize every storage field**: `DirectX::XMFLOAT3 feet{};`. Its default constructor sets nothing.
+- **A function that takes or returns a vector or matrix is `XM_CALLCONV`**, with `FXMVECTOR` for vector parameters one to three, `GXMVECTOR` for the fourth, `HXMVECTOR` for the fifth and sixth, `CXMVECTOR` beyond; `FXMMATRIX` for the first matrix and `CXMMATRIX` beyond. A constructor takes `FXMVECTOR` for the first three and `CXMVECTOR` beyond, without `XM_CALLCONV`.
+- **Use the library's named functions and constants** — `XMVectorAdd`, `XMVector3Dot`, `XMQuaternionMultiply`, `XMMatrixMultiply`, `XMVECTORF32`, `g_XMIdentityR1`, `XM_PI` — not the overloaded operators (clang has none) and not a hand-written equivalent.
+- **One angle is `<cmath>`**: `std::sin`, `std::cos`, `std::atan2` on a `float`. Everything with more than one component is DirectXMath.
+- **`DirectX::` is written out** (R10), in sources and tests as well as headers.
+
+```cpp
+struct Bolt
+{
+  DirectX::XMFLOAT3 position{};                                   // storage
+  DirectX::XMFLOAT3 direction{};
+};
+
+[[nodiscard]] float XM_CALLCONV RayMeters(DirectX::FXMVECTOR _origin,      // R1 still applies
+                                          DirectX::FXMVECTOR _direction,
+                                          float _reachMeters) noexcept;
+
+const DirectX::XMVECTOR origin = DirectX::XMLoadFloat3(&bolt.position);
+DirectX::XMStoreFloat3(&bolt.position, DirectX::XMVectorAdd(origin, DirectX::XMVectorScale(step, seconds)));
+```
 
 **R14 — Dependencies are a closed list, and an ADR is the only way onto it.** The Windows SDK and the MSVC standard library need no entry. Anything else is a NuGet package, and each one is admitted by an ADR that says what it buys and what it costs. If you believe something more is unavoidable, propose it in your report — do not add it. This is a closed list, not a high bar.
 
@@ -293,6 +315,7 @@ For Direct3D the list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h
 - [ ] New, removed or moved files are in the `.vcxproj` **and** the `.filters` of every project involved.
 - [ ] No project's `ConformanceMode`, `LanguageStandard`, `WarningLevel` or `TreatWarningAsError` was changed, and no warning was silenced with a pragma.
 - [ ] Debug and Release still agree on everything §3 says they must.
+- [ ] Vector math is DirectXMath, native: no math type of our own, `XM_CALLCONV` and the `FXMVECTOR` family on signatures, storage types in fields (R13).
 - [ ] No new third-party dependency (R14).
 - [ ] The checkers pass, and a changed checker comes with a test in `Build/TestCheckers.py`.
 - [ ] It builds Debug|x64, and every test suite runs and passes.

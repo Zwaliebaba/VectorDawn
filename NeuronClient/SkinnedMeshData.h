@@ -1,7 +1,8 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "CmoModel.h"
-#include "Vec3.h"
 
 #include <array>
 #include <cstddef>
@@ -17,8 +18,8 @@ inline constexpr std::size_t MAX_SKIN_BONES = 32;
 /// One corner of a skinned mesh as the GPU reads it (ADR-019). It is moved by up to four bones.
 struct SkinnedVertex
 {
-  Vec3 position;                       // in meters, in the pose the mesh was made in
-  Vec3 normal;                         // length one
+  DirectX::XMFLOAT3 position{};        // in meters, in the pose the mesh was made in
+  DirectX::XMFLOAT3 normal{};          // length one
   std::array<std::uint8_t, 4> bones{}; // each below MAX_SKIN_BONES; an unused slot is bone 0
   std::array<float, 4> weights{};      // they add up to one
 };
@@ -29,11 +30,11 @@ static_assert(sizeof(SkinnedVertex) == 44);
 /// How one part of a skinned mesh answers light, as the pixel shader reads it. Colors are sRGB.
 struct SkinnedMaterial
 {
-  Vec3 diffuse;
+  DirectX::XMFLOAT3 diffuse{};
   float specularPower = 1.0f;
-  Vec3 specular;
+  DirectX::XMFLOAT3 specular{};
   float unused0 = 0.0f;
-  Vec3 emissive;
+  DirectX::XMFLOAT3 emissive{};
   float unused1 = 0.0f;
 };
 

@@ -14,9 +14,9 @@
 namespace Game
 {
 
-Neuron::Vec3 ShotOriginOf(const Soldier& _soldier) noexcept
+DirectX::XMVECTOR XM_CALLCONV ShotOriginOf(const Soldier& _soldier) noexcept
 {
-  return ShotOriginAt(_soldier.motion.feet);
+  return ShotOriginAt(DirectX::XMLoadFloat3(&_soldier.motion.feet));
 }
 
 Simulation::Simulation(Arena _arena)
@@ -49,10 +49,9 @@ void Simulation::Place(SoldierId _id, float _xMeters, float _zMeters)
 void Simulation::StandAt(std::size_t _index, float _xMeters, float _zMeters)
 {
   MotionState& motion = m_soldiers[_index].motion;
-  motion.feet = m_arena.KeepClear({_xMeters, 0.0f, _zMeters});
   // Start above everything at that point, so that the floor found is the top of a box and not the ground inside it.
-  motion.feet.y = 1.0e4f;
-  motion.feet.y = m_arena.FloorMeters(motion.feet);
+  const DirectX::XMVECTOR above = DirectX::XMVectorSetY(m_arena.KeepClear(DirectX::XMVectorSet(_xMeters, 0.0f, _zMeters, 0.0f)), 1.0e4f);
+  DirectX::XMStoreFloat3(&motion.feet, DirectX::XMVectorSetY(above, m_arena.FloorMeters(above)));
   motion.velocity = {};
   motion.dashTicksLeft = 0;
   motion.grounded = true;
@@ -60,20 +59,20 @@ void Simulation::StandAt(std::size_t _index, float _xMeters, float _zMeters)
   m_trails[_index].fill(motion.feet);
 }
 
-Neuron::Vec3 Simulation::FeetAgo(std::size_t _index, float _ticksAgo) const noexcept
+DirectX::XMVECTOR XM_CALLCONV Simulation::FeetAgo(std::size_t _index, float _ticksAgo) const noexcept
 {
   const Trail& trail = m_trails[_index];
   const float limitTicks = static_cast<float>(std::min(m_tick, MAX_REWIND_TICKS));
   const float ticksAgo = std::clamp(_ticksAgo, 0.0f, limitTicks);
   const auto wholeTicks = static_cast<std::uint32_t>(ticksAgo);
   const float fraction = ticksAgo - static_cast<float>(wholeTicks);
-  const Neuron::Vec3 later = trail[(m_tick - wholeTicks) % trail.size()];
+  const DirectX::XMVECTOR later = DirectX::XMLoadFloat3(&trail[(m_tick - wholeTicks) % trail.size()]);
   if (fraction <= 0.0f)
   {
     return later;
   }
-  const Neuron::Vec3 earlier = trail[(m_tick - wholeTicks - 1) % trail.size()];
-  return later + (earlier - later) * fraction;
+  const DirectX::XMVECTOR earlier = DirectX::XMLoadFloat3(&trail[(m_tick - wholeTicks - 1) % trail.size()]);
+  return DirectX::XMVectorLerp(later, earlier, fraction);
 }
 
 void Simulation::Restore(SoldierId _id)
@@ -147,8 +146,8 @@ void Simulation::Step()
   }
 }
 
-bool Simulation::Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction, float _maxMeters, SoldierId _owner, float _ticksAgo,
-                       Impact& _outImpact) noexcept
+bool XM_CALLCONV Simulation::Trace(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction, float _maxMeters, SoldierId _owner,
+                                   float _ticksAgo, Impact& _outImpact) noexcept
 {
   const std::optional<float> world = m_arena.RayMeters(_origin, _direction, _maxMeters);
   Impact impact{.meters = world.value_or(_maxMeters)};
@@ -161,7 +160,7 @@ bool Simulation::Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _directi
     {
       continue;
     }
-    const Neuron::Vec3 feet = FeetAgo(index, _ticksAgo);
+    const DirectX::XMVECTOR feet = FeetAgo(index, _ticksAgo);
     const std::optional<float> head = RayBoxMeters(_origin, _direction, impact.meters, HeadAt(feet));
     if (head.has_value())
     {
@@ -181,17 +180,13 @@ bool Simulation::Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _directi
   return hitSomething;
 }
 
-void Simulation::Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead, const Neuron::Vec3& _position,
-                        const Neuron::Vec3& _direction)
+void XM_CALLCONV Simulation::Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead,
+                                    DirectX::FXMVECTOR _position, DirectX::FXMVECTOR _direction)
 {
   const DamageResult result = ApplyDamage(_target.vitals, SpecOf(_weapon).type, _points, _toHead);
-  CombatEvent event{.kind = CombatEventKind::Hit,
-                    .source = _source,
-                    .target = _target.id,
-                    .weapon = _weapon,
-                    .position = _position,
-                    .direction = _direction,
-                    .toHead = _toHead};
+  CombatEvent event{.kind = CombatEventKind::Hit, .source = _source, .target = _target.id, .weapon = _weapon, .toHead = _toHead};
+  DirectX::XMStoreFloat3(&event.position, _position);
+  DirectX::XMStoreFloat3(&event.direction, _direction);
   m_events.push_back(event);
   if (result.shieldBroke)
   {
@@ -214,19 +209,21 @@ void Simulation::StepBolts()
   for (std::size_t index = 0; index < m_bolts.size(); ++index)
   {
     Bolt bolt = m_bolts[index];
+    const DirectX::XMVECTOR position = DirectX::XMLoadFloat3(&bolt.position);
+    const DirectX::XMVECTOR direction = DirectX::XMLoadFloat3(&bolt.direction);
     const float reachMeters = std::min(stepMeters, spec.reachMeters - bolt.traveledMeters);
     Impact impact;
     // A bolt is a thing in the world and meets soldiers where they are now. Only an instant shot looks back.
-    if (Trace(bolt.position, bolt.direction, reachMeters, bolt.owner, 0.0f, impact))
+    if (Trace(position, direction, reachMeters, bolt.owner, 0.0f, impact))
     {
       if (impact.soldier != nullptr)
       {
         Damage(bolt.owner, *impact.soldier, WeaponKind::PulseRifle, spec.damagePoints, impact.toHead,
-               bolt.position + bolt.direction * impact.meters, bolt.direction);
+               DirectX::XMVectorAdd(position, DirectX::XMVectorScale(direction, impact.meters)), direction);
       }
       continue;
     }
-    bolt.position = bolt.position + bolt.direction * reachMeters;
+    DirectX::XMStoreFloat3(&bolt.position, DirectX::XMVectorAdd(position, DirectX::XMVectorScale(direction, reachMeters)));
     bolt.traveledMeters += reachMeters;
     if (bolt.traveledMeters < spec.reachMeters)
     {
@@ -240,30 +237,28 @@ void Simulation::Fire(Soldier& _soldier)
 {
   const WeaponKind weapon = _soldier.command.weapon;
   const WeaponSpec& spec = SpecOf(weapon);
-  const Neuron::Vec3 origin = ShotOriginOf(_soldier);
+  const DirectX::XMVECTOR origin = ShotOriginOf(_soldier);
   const SoldierCommand& command = _soldier.command;
-  const Neuron::Vec3 direction =
+  const DirectX::XMVECTOR direction =
     AimOf(command.move.yawRadians + command.aimYawOffsetRadians, command.move.pitchRadians + command.aimPitchOffsetRadians);
 
   _soldier.ticksUntilShot = spec.ticksBetweenShots;
-  m_events.push_back({.kind = CombatEventKind::Fired,
-                      .source = _soldier.id,
-                      .target = _soldier.id,
-                      .weapon = weapon,
-                      .position = origin,
-                      .direction = direction});
+  CombatEvent& fired =
+    m_events.emplace_back(CombatEvent{.kind = CombatEventKind::Fired, .source = _soldier.id, .target = _soldier.id, .weapon = weapon});
+  DirectX::XMStoreFloat3(&fired.position, origin);
+  DirectX::XMStoreFloat3(&fired.direction, direction);
 
   if (spec.boltMetersPerSecond > 0.0f)
   {
-    m_bolts.push_back({.position = origin, .direction = direction, .traveledMeters = 0.0f, .owner = _soldier.id});
+    m_bolts.push_back({.position = fired.position, .direction = fired.direction, .traveledMeters = 0.0f, .owner = _soldier.id});
     return;
   }
 
   Impact impact;
   if (Trace(origin, direction, spec.reachMeters, _soldier.id, _soldier.command.seenTicksAgo, impact) && impact.soldier != nullptr)
   {
-    Damage(_soldier.id, *impact.soldier, weapon, DamageAt(spec, impact.meters), impact.toHead, origin + direction * impact.meters,
-           direction);
+    Damage(_soldier.id, *impact.soldier, weapon, DamageAt(spec, impact.meters), impact.toHead,
+           DirectX::XMVectorAdd(origin, DirectX::XMVectorScale(direction, impact.meters)), direction);
   }
 }
 

@@ -1,10 +1,9 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "GraphicsDevice.h"
 #include "Mesh.h"
-#include "Vec3.h"
-
-#include <DirectXMath.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -21,12 +20,12 @@ public:
   struct FrameDesc
   {
     DirectX::XMFLOAT4X4 viewProjection{};
-    Vec3 cameraPositionMeters;
-    Vec3 towardSun{0.0f, 1.0f, 0.0f}; // length one
-    Vec3 sunColor{1.0f, 1.0f, 1.0f};
-    Vec3 skyColor;    // the light a face gets from above
-    Vec3 groundColor; // and from below
-    Vec3 fogColor;
+    DirectX::XMFLOAT3 cameraPositionMeters{};
+    DirectX::XMFLOAT3 towardSun{0.0f, 1.0f, 0.0f}; // length one
+    DirectX::XMFLOAT3 sunColor{1.0f, 1.0f, 1.0f};
+    DirectX::XMFLOAT3 skyColor{};    // the light a face gets from above
+    DirectX::XMFLOAT3 groundColor{}; // and from below
+    DirectX::XMFLOAT3 fogColor{};
     float fogPerMeter = 0.0f; // zero is no fog
   };
 

@@ -1,9 +1,8 @@
 #pragma once
 
-#include "BoneTransform.h"
-#include "Vec3.h"
-
 #include <DirectXMath.h>
+
+#include "BoneTransform.h"
 
 #include <array>
 #include <cstddef>
@@ -64,8 +63,8 @@ struct CmoSubMesh
 /// which nothing here draws with (ADR-012: no textures).
 struct CmoVertex
 {
-  Vec3 position; // in meters
-  Vec3 normal;   // length one
+  DirectX::XMFLOAT3 position{}; // in meters
+  DirectX::XMFLOAT3 normal{};   // length one
 };
 
 /// The bones that move one vertex. An unused slot is bone 0 at weight 0.
@@ -105,8 +104,8 @@ struct CmoMesh
   std::vector<std::vector<std::uint16_t>> indexBuffers;
   std::vector<std::vector<CmoVertex>> vertexBuffers;
   std::vector<std::vector<CmoSkinWeights>> skinning; // empty, or one for each vertex buffer and as long
-  Vec3 boundsMin;                                    // of the pose the mesh was made in
-  Vec3 boundsMax;
+  DirectX::XMFLOAT3 boundsMin{};                     // of the pose the mesh was made in
+  DirectX::XMFLOAT3 boundsMax{};
   std::vector<CmoBone> bones;
   std::vector<std::uint32_t> boneOrder; // every bone once, each after its parent
   std::vector<CmoClip> clips;

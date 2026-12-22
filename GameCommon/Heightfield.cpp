@@ -66,12 +66,13 @@ float Heightfield::HeightMeters(float _xMeters, float _zMeters) const noexcept
   return nearLeft + alongX * (farRight - farLeft) + alongZ * (farLeft - nearLeft);
 }
 
-std::optional<float> Heightfield::RayMeters(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction, float _maxMeters) const noexcept
+std::optional<float> XM_CALLCONV Heightfield::RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
+                                                        float _maxMeters) const noexcept
 {
   const auto heightAbove = [&](float _meters)
   {
-    const Neuron::Vec3 point = _origin + _direction * _meters;
-    return point.y - HeightMeters(point.x, point.z);
+    const DirectX::XMVECTOR point = DirectX::XMVectorAdd(_origin, DirectX::XMVectorScale(_direction, _meters));
+    return DirectX::XMVectorGetY(point) - HeightMeters(DirectX::XMVectorGetX(point), DirectX::XMVectorGetZ(point));
   };
 
   if (heightAbove(0.0f) < 0.0f)

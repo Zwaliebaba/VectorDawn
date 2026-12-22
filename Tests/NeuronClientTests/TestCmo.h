@@ -1,8 +1,8 @@
 #pragma once
 
-#include "BoneTransform.h"
-
 #include <DirectXMath.h>
+
+#include "BoneTransform.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -70,9 +70,11 @@ struct TestCmo
     }
     Put(std::uint16_t{0});
   }
-  void PutMatrix(const DirectX::XMFLOAT4X4& _matrix)
+  void XM_CALLCONV PutMatrix(DirectX::FXMMATRIX _matrix)
   {
-    for (const auto& row : _matrix.m)
+    DirectX::XMFLOAT4X4 stored;
+    DirectX::XMStoreFloat4x4(&stored, _matrix);
+    for (const auto& row : stored.m)
     {
       for (const float value : row)
       {
@@ -103,13 +105,13 @@ struct TestCmo
   }
 };
 
-[[nodiscard]] inline DirectX::XMFLOAT4X4 Translation(float _x, float _y, float _z)
+[[nodiscard]] inline DirectX::XMMATRIX XM_CALLCONV Translation(float _x, float _y, float _z)
 {
-  return Neuron::ToMatrix({.translation = {_x, _y, _z}});
+  return DirectX::XMMatrixTranslation(_x, _y, _z);
 }
 
 /// A quarter turn about +Z that takes +X to +Y, in the file's own right-handed space.
-inline constexpr Neuron::Quaternion QUARTER_TURN_ABOUT_Z{0.0f, 0.0f, 0.70710678f, 0.70710678f};
+inline constexpr DirectX::XMFLOAT4 QUARTER_TURN_ABOUT_Z{0.0f, 0.0f, 0.70710678f, 0.70710678f};
 
 [[nodiscard]] inline TestCmo MakeTestCmo(const TestCmo::Desc& _desc = {})
 {
@@ -124,10 +126,10 @@ inline constexpr Neuron::Quaternion QUARTER_TURN_ABOUT_Z{0.0f, 0.0f, 0.70710678f
   cmo.Put(0.4f);
   cmo.Put(0.6f);
   cmo.Put(1.0f);
-  cmo.PutFloats(4, 0.5f);                 // specular
-  cmo.Put(32.0f);                         // its power
-  cmo.PutFloats(4, 0.25f);                // emissive
-  cmo.PutMatrix(Neuron::IDENTITY_MATRIX); // texture transform
+  cmo.PutFloats(4, 0.5f);                     // specular
+  cmo.Put(32.0f);                             // its power
+  cmo.PutFloats(4, 0.25f);                    // emissive
+  cmo.PutMatrix(DirectX::XMMatrixIdentity()); // texture transform
   cmo.PutString(L"Phong.dgsl");
   for (int texture = 0; texture < 8; ++texture)
   {
@@ -193,9 +195,9 @@ inline constexpr Neuron::Quaternion QUARTER_TURN_ABOUT_Z{0.0f, 0.0f, 0.70710678f
     cmo.PutString(L"Root");
     cmo.rootParentAt = cmo.bytes.size();
     cmo.Put(std::int32_t{-1});
-    cmo.PutMatrix(Neuron::IDENTITY_MATRIX);
-    cmo.PutMatrix(Neuron::IDENTITY_MATRIX);
-    cmo.PutMatrix(Neuron::IDENTITY_MATRIX);
+    cmo.PutMatrix(DirectX::XMMatrixIdentity());
+    cmo.PutMatrix(DirectX::XMMatrixIdentity());
+    cmo.PutMatrix(DirectX::XMMatrixIdentity());
     cmo.PutString(L"Tip");
     cmo.tipParentAt = cmo.bytes.size();
     cmo.Put(std::int32_t{0});

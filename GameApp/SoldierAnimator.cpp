@@ -2,6 +2,7 @@
 
 #include "SoldierAnimator.h"
 
+#include "Motion.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -15,7 +16,7 @@ namespace
 {
 
 // The tip of the barrel in the rifle's own space (Design/Art/Model/README.md). It lies on the mirror plane.
-constexpr Neuron::Vec3 MUZZLE_IN_RIFLE{0.0f, 0.10f, 0.56f};
+constexpr DirectX::XMVECTORF32 MUZZLE_IN_RIFLE = {{{0.0f, 0.10f, 0.56f, 0.0f}}};
 // The legs never cycle faster than a sprint and a little: a dash covers ground without a stride of its own.
 constexpr float MAX_STRIDE_METERS_PER_SECOND = LIGHT_SPRINT_METERS_PER_SECOND * 1.1f;
 
@@ -110,9 +111,9 @@ SoldierClip FallClipOf(float _right, float _forward) noexcept
   return _forward > 0.0f ? SoldierClip::DeathForward : SoldierClip::Death;
 }
 
-DirectX::XMFLOAT4X4 SoldierWorld(const Neuron::Vec3& _feet, float _yawRadians) noexcept
+DirectX::XMMATRIX XM_CALLCONV SoldierWorld(DirectX::FXMVECTOR _feet, float _yawRadians) noexcept
 {
-  return Neuron::ToMatrix({.translation = _feet, .rotation = Neuron::YawRotation(_yawRadians)});
+  return DirectX::XMMatrixAffineTransformation(DirectX::g_XMOne, DirectX::XMVectorZero(), Neuron::YawRotation(_yawRadians), _feet);
 }
 
 SoldierAnimator::SoldierAnimator(const SoldierRig& _rig)
@@ -127,12 +128,13 @@ void SoldierAnimator::Update(float _deltaSeconds, const SoldierStance& _stance)
 
   if (m_hasStance && deltaSeconds > 0.0f)
   {
-    Neuron::Vec3 moved = _stance.feet - m_feet;
-    moved.y = 0.0f;
-    if (Neuron::Length(moved) <= TELEPORT_METERS)
+    const DirectX::XMVECTOR moved =
+      DirectX::XMVectorSetY(DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&_stance.feet), DirectX::XMLoadFloat3(&m_feet)), 0.0f);
+    if (DirectX::XMVectorGetX(DirectX::XMVector3Length(moved)) <= TELEPORT_METERS)
     {
-      const Neuron::Vec3 measured = moved * (1.0f / deltaSeconds);
-      m_velocity = m_velocity + (measured - m_velocity) * std::min(1.0f, deltaSeconds / VELOCITY_SMOOTHING_SECONDS);
+      const DirectX::XMVECTOR measured = DirectX::XMVectorScale(moved, 1.0f / deltaSeconds);
+      DirectX::XMStoreFloat3(&m_velocity, DirectX::XMVectorLerp(DirectX::XMLoadFloat3(&m_velocity), measured,
+                                                                std::min(1.0f, deltaSeconds / VELOCITY_SMOOTHING_SECONDS)));
     }
   }
   m_feet = _stance.feet;
@@ -237,15 +239,16 @@ void SoldierAnimator::Reload() noexcept
   }
 }
 
-void SoldierAnimator::Kill(const Neuron::Vec3& _shotDirection)
+void XM_CALLCONV SoldierAnimator::Kill(DirectX::FXMVECTOR _shotDirection)
 {
   if (m_dead)
   {
     return;
   }
-  const float sine = std::sin(m_yawRadians);
-  const float cosine = std::cos(m_yawRadians);
-  m_fall = FallClipOf(_shotDirection.x * cosine - _shotDirection.z * sine, _shotDirection.x * sine + _shotDirection.z * cosine);
+  // The shot along the soldier's own right and forward.
+  const DirectX::XMVECTOR facing = FacingOf(m_yawRadians);
+  m_fall = FallClipOf(DirectX::XMVectorGetX(DirectX::XMVector3Dot(_shotDirection, AcrossOf(facing))),
+                      DirectX::XMVectorGetX(DirectX::XMVector3Dot(_shotDirection, facing)));
   m_fallFrom = m_pose;
   m_sinceDeathSeconds = 0.0f;
   m_dead = true;
@@ -269,25 +272,27 @@ void SoldierAnimator::Revive()
   Evaluate();
 }
 
-void SoldierAnimator::SoldierPalette(const DirectX::XMFLOAT4X4& _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const
+void XM_CALLCONV SoldierAnimator::SoldierPalette(DirectX::FXMMATRIX _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const
 {
   Neuron::ComputeSkinPalette(m_rig->Soldier(), m_boneToModel, _modelToWorld, _outPalette);
 }
 
-void SoldierAnimator::RiflePalette(const DirectX::XMFLOAT4X4& _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const
+void XM_CALLCONV SoldierAnimator::RiflePalette(DirectX::FXMMATRIX _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const
 {
   if (m_rig->Rifle().bones.empty())
   {
     // A rifle without bones hangs whole from the hand.
-    _outPalette.assign(1, Neuron::Concatenate(m_rifleBoneToModel.front(), _modelToWorld));
+    _outPalette.resize(1);
+    DirectX::XMStoreFloat4x4(&_outPalette.front(),
+                             DirectX::XMMatrixMultiply(DirectX::XMLoadFloat4x4(&m_rifleBoneToModel.front()), _modelToWorld));
     return;
   }
   Neuron::ComputeSkinPalette(m_rig->Rifle(), m_rifleBoneToModel, _modelToWorld, _outPalette);
 }
 
-Neuron::Vec3 SoldierAnimator::MuzzleInModel() const noexcept
+DirectX::XMVECTOR XM_CALLCONV SoldierAnimator::MuzzleInModel() const noexcept
 {
-  return Neuron::TransformPoint(MUZZLE_IN_RIFLE, m_boneToModel[m_rig->RifleSocket()]);
+  return DirectX::XMVector3Transform(MUZZLE_IN_RIFLE, DirectX::XMLoadFloat4x4(&m_boneToModel[m_rig->RifleSocket()]));
 }
 
 bool SoldierAnimator::IsFiring() const noexcept
@@ -371,14 +376,16 @@ void SoldierAnimator::EvaluateLiving()
     // The aiming clips turn the hips a little, and the legs' clip turns them its own way. The spine is
     // set so that the torso faces where it does in the aiming clip, pitched to the aim, whatever the
     // moving hips under it are doing. The hips and the legs stay exactly as the gait has them.
-    const Neuron::Quaternion torso = Neuron::Concatenate((*upper)[spine].rotation, (*upper)[hips].rotation);
-    const Neuron::Quaternion aimed = Neuron::Concatenate(torso, Neuron::PitchRotation(m_pitchRadians));
+    const DirectX::XMVECTOR torso =
+      DirectX::XMQuaternionMultiply(DirectX::XMLoadFloat4(&(*upper)[spine].rotation), DirectX::XMLoadFloat4(&(*upper)[hips].rotation));
+    const DirectX::XMVECTOR aimed = DirectX::XMQuaternionMultiply(torso, Neuron::PitchRotation(m_pitchRadians));
+    const DirectX::XMVECTOR hipsBack = DirectX::XMQuaternionConjugate(DirectX::XMLoadFloat4(&m_locomotion[hips].rotation));
     for (const std::size_t bone : m_rig->UpperBody())
     {
       Neuron::BoneTransform target = (*upper)[bone];
       if (bone == spine)
       {
-        target.rotation = Neuron::Concatenate(aimed, Neuron::Conjugate(m_locomotion[hips].rotation));
+        DirectX::XMStoreFloat4(&target.rotation, DirectX::XMQuaternionMultiply(aimed, hipsBack));
       }
       m_pose[bone] = Neuron::Blend(m_locomotion[bone], target, sight);
     }
@@ -392,16 +399,20 @@ void SoldierAnimator::EvaluateLiving()
     const Neuron::CmoClip& hit = m_rig->Clip(SoldierClip::HitReaction);
     Neuron::SampleClip(soldier, hit, hit.startSeconds + m_sinceHitSeconds, false, m_action);
     const Neuron::BonePose& rest = m_rig->RestPose();
-    const Neuron::Quaternion chestInHips = Neuron::Concatenate(m_pose[chest].rotation, m_pose[spine].rotation);
+    const DirectX::XMVECTOR chestInHips =
+      DirectX::XMQuaternionMultiply(DirectX::XMLoadFloat4(&m_pose[chest].rotation), DirectX::XMLoadFloat4(&m_pose[spine].rotation));
     for (const std::size_t bone : {spine, chest, m_rig->Neck(), m_rig->Head()})
     {
-      const Neuron::Quaternion flinch = Neuron::Concatenate(m_action[bone].rotation, Neuron::Conjugate(rest[bone].rotation));
-      m_pose[bone].rotation = Neuron::Concatenate(flinch, m_pose[bone].rotation);
+      const DirectX::XMVECTOR flinch = DirectX::XMQuaternionMultiply(
+        DirectX::XMLoadFloat4(&m_action[bone].rotation), DirectX::XMQuaternionConjugate(DirectX::XMLoadFloat4(&rest[bone].rotation)));
+      DirectX::XMStoreFloat4(&m_pose[bone].rotation, DirectX::XMQuaternionMultiply(flinch, DirectX::XMLoadFloat4(&m_pose[bone].rotation)));
     }
     if (sight > 0.0f)
     {
-      const Neuron::Quaternion steady = Neuron::Concatenate(chestInHips, Neuron::Conjugate(m_pose[spine].rotation));
-      m_pose[chest].rotation = Neuron::Slerp(m_pose[chest].rotation, steady, sight);
+      const DirectX::XMVECTOR steady =
+        DirectX::XMQuaternionMultiply(chestInHips, DirectX::XMQuaternionConjugate(DirectX::XMLoadFloat4(&m_pose[spine].rotation)));
+      DirectX::XMStoreFloat4(&m_pose[chest].rotation, DirectX::XMQuaternionNormalize(DirectX::XMQuaternionSlerp(
+                                                        DirectX::XMLoadFloat4(&m_pose[chest].rotation), steady, sight)));
     }
   }
 }
@@ -410,12 +421,12 @@ void SoldierAnimator::EvaluateRifle()
 {
   // The socket is the rifle's own space as the right hand holds it, so the rifle's bones follow it.
   const Neuron::CmoMesh& rifle = m_rig->Rifle();
-  const DirectX::XMFLOAT4X4& socket = m_boneToModel[m_rig->RifleSocket()];
   if (rifle.bones.empty())
   {
-    m_rifleBoneToModel.assign(1, socket);
+    m_rifleBoneToModel.assign(1, m_boneToModel[m_rig->RifleSocket()]);
     return;
   }
+  const DirectX::XMMATRIX socket = DirectX::XMLoadFloat4x4(&m_boneToModel[m_rig->RifleSocket()]);
   const Neuron::CmoClip* const reload = m_rig->RifleReload();
   if (reload != nullptr && IsReloading() && !m_dead)
   {
@@ -429,7 +440,7 @@ void SoldierAnimator::EvaluateRifle()
   Neuron::ComputeBoneMatrices(rifle, m_riflePose, m_rifleBoneToModel);
   for (DirectX::XMFLOAT4X4& boneToModel : m_rifleBoneToModel)
   {
-    boneToModel = Neuron::Concatenate(boneToModel, socket);
+    DirectX::XMStoreFloat4x4(&boneToModel, DirectX::XMMatrixMultiply(DirectX::XMLoadFloat4x4(&boneToModel), socket));
   }
 }
 

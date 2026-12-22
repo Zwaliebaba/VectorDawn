@@ -85,7 +85,6 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Vec3Tests.cpp" />
     <ClCompile Include="ByteStreamTests.cpp" />
     <ClCompile Include="TransportTests.cpp" />
   </ItemGroup>

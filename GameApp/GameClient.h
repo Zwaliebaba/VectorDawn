@@ -1,5 +1,7 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "Arena.h"
 #include "CombatEvent.h"
 #include "Motion.h"
@@ -87,7 +89,7 @@ public:
     return m_standing;
   }
   /// Where to draw the player's own soldier part of the way from the last step to the next, from 0 to 1.
-  [[nodiscard]] Neuron::Vec3 OwnFeet(float _stepFraction) const noexcept;
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV OwnFeet(float _stepFraction) const noexcept;
 
   /// The other soldiers as they are to be drawn part of the way from the last step to the next. Replaces `_outSoldiers`.
   void Others(float _stepFraction, std::vector<SoldierView>& _outSoldiers) const;
@@ -133,7 +135,7 @@ private:
   MotionState m_motion;
   Vitals m_vitals;
   Standing m_standing;
-  Neuron::Vec3 m_feetBeforeStep;
+  DirectX::XMFLOAT3 m_feetBeforeStep{};
   std::deque<PlayedInput> m_unconfirmed; // oldest first
   std::deque<InputFrame> m_recent;       // newest first, the frames the next datagram repeats
   std::deque<KeptSnapshot> m_snapshots;  // oldest first

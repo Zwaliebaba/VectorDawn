@@ -28,7 +28,7 @@ void SoldierCast::Play(std::span<const CombatEvent> _events)
     case CombatEventKind::Killed:
       if (Member* const target = FindMember(event.target); target != nullptr)
       {
-        target->animator.Kill(event.direction);
+        target->animator.Kill(DirectX::XMLoadFloat3(&event.direction));
       }
       break;
     case CombatEventKind::ShieldBroke:
@@ -65,10 +65,10 @@ void SoldierCast::Advance(float _deltaSeconds, std::span<const SoldierView> _sol
     }
     else if (!alive && !member->animator.IsDead())
     {
-      member->animator.Kill({});
+      member->animator.Kill(DirectX::XMVectorZero());
     }
     member->stance = {.feet = view.feet, .yawRadians = view.yawRadians, .pitchRadians = view.pitchRadians};
-    member->modelToWorld = SoldierWorld(view.feet, view.yawRadians);
+    DirectX::XMStoreFloat4x4(&member->modelToWorld, SoldierWorld(DirectX::XMLoadFloat3(&view.feet), view.yawRadians));
     member->animator.Update(_deltaSeconds, member->stance);
   }
 

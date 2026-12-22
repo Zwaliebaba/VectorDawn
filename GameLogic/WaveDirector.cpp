@@ -2,8 +2,9 @@
 
 #include "WaveDirector.h"
 
+#include <DirectXMath.h>
+
 #include "Motion.h"
-#include "Vec3.h"
 #include "Vitals.h"
 
 #include <algorithm>
@@ -11,13 +12,6 @@
 
 namespace Game
 {
-
-namespace
-{
-
-constexpr float TURN_RADIANS = 6.2831853f;
-
-} // namespace
 
 WaveDirector::WaveDirector(SoldierId _player, const WaveTuning& _tuning)
   : m_tuning(_tuning),
@@ -96,7 +90,7 @@ void WaveDirector::StartWave(Simulation& _simulation)
   m_standing = SoldiersIn(m_wave);
 
   const Soldier* player = _simulation.Find(m_player);
-  const Neuron::Vec3 center = player != nullptr ? player->motion.feet : Neuron::Vec3{};
+  const DirectX::XMVECTOR center = player != nullptr ? DirectX::XMLoadFloat3(&player->motion.feet) : DirectX::XMVectorZero();
 
   for (std::size_t index = 0; index < m_standing; ++index)
   {
@@ -108,9 +102,9 @@ void WaveDirector::StartWave(Simulation& _simulation)
       continue;
     }
     // A soldier new to the fight arrives at a distance, anywhere around the player, facing it.
-    const float bearingRadians = m_random.Unit() * TURN_RADIANS;
-    const Neuron::Vec3 place = center + FacingOf(bearingRadians) * m_tuning.arriveMeters;
-    m_soldiers.push_back(_simulation.Spawn(place.x, place.z, bearingRadians + TURN_RADIANS * 0.5f));
+    const float bearingRadians = m_random.Unit() * DirectX::XM_2PI;
+    const DirectX::XMVECTOR place = DirectX::XMVectorAdd(center, DirectX::XMVectorScale(FacingOf(bearingRadians), m_tuning.arriveMeters));
+    m_soldiers.push_back(_simulation.Spawn(DirectX::XMVectorGetX(place), DirectX::XMVectorGetZ(place), bearingRadians + DirectX::XM_PI));
     m_minds.emplace_back(m_tuning.soldier);
   }
 }
