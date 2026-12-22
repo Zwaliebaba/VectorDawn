@@ -7,8 +7,10 @@
 | `rifle_animated.cmo` | Optional skinned version of the same rifle, 2 bones and a synchronized Reload clip |
 | `CmoReader.h` | Header-only C++17 reader: parsing, clip sampling, skin palette, handedness conversion |
 | `SoldierPose.h` | CPU reference for locomotion, sighted upper body, hit reactions and directional falls |
+| `runner.cmo` | The runner, a failed print of the soldier: 1 skinned mesh, 5928 vertices, 3124 triangles, 5 materials, 18 bones, 5 clips. See [the runner](#the-runner) |
+| `runner_preview.png` | The same views of the runner, by `tools/runner.py` |
 | `preview.png` | Studio views rendered directly from the CMOs with `tools/preview.py` |
-| `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`) and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
+| `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`, and `runner.py` for the runner) and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
 
 ## Conventions
 
@@ -214,3 +216,25 @@ g++ -std=c++17 -O2 CheckSoldierPose.cpp -o check_pose && ./check_pose ..
 ```
 
 Proportions, colours, bone positions and the pose functions are all in `rig.py`.
+
+## The runner
+
+Made by `python tools/runner.py .` from this directory, with numpy and Pillow. It needs no Blender. The script holds the clips
+against section 7 of [the art brief](../ArtBrief.md) and prints what differs. The conventions are the soldier's, except where
+this says otherwise.
+
+- The bones are the soldier's first 18, with the same names, order and parents. The two hand sockets are left out. The bind
+  pose stands upright and no clip shows it: every clip bends the body down onto its hands.
+- `Glow` holds the soldier's green in the file. The game has to give it the weak, flickering white, as it gives soldiers their color.
+- The trunk is a stack of closed slabs that each hang on one bone, so Death can pull them apart. Death therefore moves bones and
+  not only turns them. A player that keeps only the rotations shows it wrong.
+- Outside Death the trunk and head stay in the solid block of 1.2 x 1.2 x 0.9 m. Hands and feet reach 30 cm outside it at most. The raised
+  arm of Strike goes up to 1.23 m. For culling use x -1.45..0.95, y 0..1.25, z -1.15..1.00, before mirroring.
+
+| Clip | Length | Keys at 60 Hz | Notes |
+|---|---|---|---|
+| Idle | 2.0 s, loops | 121 per bone | Starts crouched. The same jerk comes at 0.6 and at 1.1 s |
+| Run | 0.4 s, loops | 25 per bone | 3.4 m per cycle at 8.5 m/s. Left foot down at 0 s, right foot at 0.033, right hand at 0.2, long arm at 0.25 |
+| Strike | 1.0 s | 61 per bone | From the first frame of Idle and back to it. Arm highest at 0.27 to 0.3 s, hit at 0.4 s |
+| Flinch | 0.15 s | 10 per bone | From the first frame of Run and back to it |
+| Death | 1.0 s | 61 per bone | From the first frame of Run. Falls apart to its right and lies still from about 0.95 s |
