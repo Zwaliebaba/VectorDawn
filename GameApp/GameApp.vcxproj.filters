@@ -45,6 +45,12 @@
     <ClInclude Include="ArenaMesh.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="LightSpill.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="LightSpill.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClInclude Include="SiteMesh.h">
       <Filter>Rendering</Filter>
     </ClInclude>

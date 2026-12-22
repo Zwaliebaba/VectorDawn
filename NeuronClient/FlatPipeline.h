@@ -3,6 +3,7 @@
 #include <DirectXMath.h>
 
 #include "GraphicsDevice.h"
+#include "GroundLight.h"
 #include "Mesh.h"
 #include "ShadowMaps.h"
 
@@ -36,6 +37,10 @@ public:
 
   explicit FlatPipeline(GraphicsDevice& _graphics);
 
+  /// The light that lamps throw on the ground, from now on. Not to be called between BeginFrame and
+  /// EndFrame, or while the GPU may still be drawing with the light before.
+  void SetGroundLight(GraphicsDevice& _graphics, const GroundLight& _light);
+
   /// Bind the pipeline, the frame's constants and what the sun does not reach. Once per frame: a second call in the same frame
   /// would overwrite constants the first one's draws still read.
   void Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FrameDesc& _frame, const ShadowMaps& _shadows);
@@ -47,6 +52,10 @@ private:
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipelineState;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_frameConstants;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_groundLight; // one dark sample until there is one to show
+  DirectX::XMFLOAT2 m_groundLightFirstMeters{};
+  float m_groundLightPerMeter = 0.0f;
+  std::uint32_t m_groundLightSide = 0;
   std::byte* m_frameConstantsMapped = nullptr; // stays mapped for as long as the buffer lives
 };
 

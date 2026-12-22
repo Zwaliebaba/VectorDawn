@@ -6,6 +6,7 @@
 
 #include <d3d12sdklayers.h>
 
+#include <algorithm>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -33,8 +34,14 @@ constexpr float FAR_DEPTH = 0.0f;
 // The marks a frame leaves on the GPU's clock.
 constexpr std::uint32_t FRAME_BEGAN = 0;
 constexpr std::uint32_t PICTURE_BEGAN = 1;
-constexpr std::uint32_t FRAME_ENDED = 2;
-constexpr std::uint32_t MARKS_PER_FRAME = 3;
+constexpr std::uint32_t PICTURE_ENDED = 2;
+constexpr std::uint32_t FRAME_ENDED = 3;
+constexpr std::uint32_t MARKS_PER_FRAME = 4;
+
+// The picture's place among the render target views, after the back buffers'.
+constexpr std::uint32_t PICTURE_VIEW = GraphicsDevice::FRAME_COUNT;
+// Black, and no part of it a light's own color. The sky covers it.
+constexpr float EMPTY_PICTURE[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
 [[nodiscard]] D3D12_HEAP_PROPERTIES HeapOf(D3D12_HEAP_TYPE _type) noexcept
 {
@@ -102,7 +109,7 @@ GraphicsDevice::GraphicsDevice(HWND _window, std::uint32_t _widthPixels, std::ui
   CreateSwapChain(_window);
 
   const D3D12_DESCRIPTOR_HEAP_DESC renderTargetHeapDesc{
-    .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV, .NumDescriptors = FRAME_COUNT, .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE, .NodeMask = 0};
+    .Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV, .NumDescriptors = FRAME_COUNT + 1, .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE, .NodeMask = 0};
   RequireSuccess(m_device->CreateDescriptorHeap(&renderTargetHeapDesc, IID_PPV_ARGS(&m_renderTargetHeap)),
                  "The render target descriptor heap could not be created.");
   m_renderTargetViewBytes = m_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
@@ -221,15 +228,31 @@ void GraphicsDevice::CreateTargets()
   D3D12_RENDER_TARGET_VIEW_DESC renderTargetViewDesc{};
   renderTargetViewDesc.Format = RENDER_TARGET_FORMAT;
   renderTargetViewDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-  D3D12_CPU_DESCRIPTOR_HANDLE renderTargetView = m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart();
   for (std::uint32_t index = 0; index < FRAME_COUNT; ++index)
   {
     RequireSuccess(m_swapChain->GetBuffer(index, IID_PPV_ARGS(&m_backBuffers[index])), "A back buffer could not be reached.");
-    m_device->CreateRenderTargetView(m_backBuffers[index].Get(), &renderTargetViewDesc, renderTargetView);
-    renderTargetView.ptr += m_renderTargetViewBytes;
+    m_device->CreateRenderTargetView(m_backBuffers[index].Get(), &renderTargetViewDesc, RenderTargetView(index));
   }
 
   const D3D12_HEAP_PROPERTIES heap = HeapOf(D3D12_HEAP_TYPE_DEFAULT);
+  const D3D12_RESOURCE_DESC pictureDesc{.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                                        .Alignment = 0,
+                                        .Width = m_widthPixels,
+                                        .Height = m_heightPixels,
+                                        .DepthOrArraySize = 1,
+                                        .MipLevels = 1,
+                                        .Format = RENDER_TARGET_FORMAT,
+                                        .SampleDesc = {.Count = 1, .Quality = 0},
+                                        .Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN,
+                                        .Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET};
+  D3D12_CLEAR_VALUE pictureClear{};
+  pictureClear.Format = RENDER_TARGET_FORMAT;
+  std::ranges::copy(EMPTY_PICTURE, pictureClear.Color);
+  RequireSuccess(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &pictureDesc, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+                                                   &pictureClear, IID_PPV_ARGS(&m_picture)),
+                 "The picture could not be created.");
+  m_device->CreateRenderTargetView(m_picture.Get(), &renderTargetViewDesc, RenderTargetView(PICTURE_VIEW));
+
   const D3D12_RESOURCE_DESC depthDesc{.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
                                       .Alignment = 0,
                                       .Width = m_widthPixels,
@@ -262,6 +285,7 @@ void GraphicsDevice::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPix
   {
     backBuffer.Reset();
   }
+  m_picture.Reset();
   m_depthBuffer.Reset();
   m_fenceValues.fill(m_fenceValues[m_frameIndex]);
 
@@ -282,21 +306,42 @@ ID3D12GraphicsCommandList* GraphicsDevice::BeginFrame()
   return m_commandList.Get();
 }
 
-void GraphicsDevice::BeginPicture(const ClearColor& _clearColor)
+void GraphicsDevice::BeginPicture()
 {
   MarkTime(PICTURE_BEGAN);
   const D3D12_RESOURCE_BARRIER toRenderTarget =
+    TransitionOf(m_picture.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  m_commandList->ResourceBarrier(1, &toRenderTarget);
+  const D3D12_CPU_DESCRIPTOR_HANDLE pictureView = RenderTargetView(PICTURE_VIEW);
+  Cover(pictureView);
+  m_commandList->ClearRenderTargetView(pictureView, EMPTY_PICTURE, 0, nullptr);
+  m_commandList->ClearDepthStencilView(m_depthHeap->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH, FAR_DEPTH, 0, 0, nullptr);
+}
+
+void GraphicsDevice::EndPicture()
+{
+  const D3D12_RESOURCE_BARRIER toRead =
+    TransitionOf(m_picture.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  m_commandList->ResourceBarrier(1, &toRead);
+  MarkTime(PICTURE_ENDED);
+}
+
+void GraphicsDevice::BeginScreen()
+{
+  const D3D12_RESOURCE_BARRIER toRenderTarget =
     TransitionOf(m_backBuffers[m_frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
   m_commandList->ResourceBarrier(1, &toRenderTarget);
+  Cover(RenderTargetView(m_frameIndex));
+  // Neither what an earlier frame left on the screen nor this one's depth is needed again.
+  m_commandList->DiscardResource(m_backBuffers[m_frameIndex].Get(), nullptr);
+  m_commandList->DiscardResource(m_depthBuffer.Get(), nullptr);
+}
 
-  const D3D12_CPU_DESCRIPTOR_HANDLE renderTargetView = BackBufferView();
+void GraphicsDevice::Cover(const D3D12_CPU_DESCRIPTOR_HANDLE& _target)
+{
+  // The depth buffer stays bound with the screen, because the pipeline of the HUD names it.
   const D3D12_CPU_DESCRIPTOR_HANDLE depthView = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
-  m_commandList->OMSetRenderTargets(1, &renderTargetView, FALSE, &depthView);
-
-  const float clearColor[4] = {_clearColor.red, _clearColor.green, _clearColor.blue, 1.0f};
-  m_commandList->ClearRenderTargetView(renderTargetView, clearColor, 0, nullptr);
-  m_commandList->ClearDepthStencilView(depthView, D3D12_CLEAR_FLAG_DEPTH, FAR_DEPTH, 0, 0, nullptr);
-
+  m_commandList->OMSetRenderTargets(1, &_target, FALSE, &depthView);
   const D3D12_VIEWPORT viewport{.TopLeftX = 0.0f,
                                 .TopLeftY = 0.0f,
                                 .Width = static_cast<float>(m_widthPixels),
@@ -379,7 +424,7 @@ void GraphicsDevice::ReadTimestamps()
   m_timestampReadback->Unmap(0, &nothingWritten);
 
   // A clock that was reset between two marks, as when the GPU sleeps, tells nothing.
-  if (m_timestampsPerSecond == 0 || marks[PICTURE_BEGAN] < marks[FRAME_BEGAN] || marks[FRAME_ENDED] < marks[PICTURE_BEGAN])
+  if (m_timestampsPerSecond == 0 || !std::ranges::is_sorted(marks))
   {
     return;
   }
@@ -389,7 +434,8 @@ void GraphicsDevice::ReadTimestamps()
     return std::chrono::duration_cast<std::chrono::nanoseconds>(seconds);
   };
   m_gpuTime = GpuTime{.beforePicture = lasted(marks[PICTURE_BEGAN] - marks[FRAME_BEGAN]),
-                      .picture = lasted(marks[FRAME_ENDED] - marks[PICTURE_BEGAN])};
+                      .picture = lasted(marks[PICTURE_ENDED] - marks[PICTURE_BEGAN]),
+                      .afterPicture = lasted(marks[FRAME_ENDED] - marks[PICTURE_ENDED])};
 }
 
 ComPtr<ID3D12Resource> GraphicsDevice::CreateStaticBuffer(std::span<const std::byte> _bytes)
@@ -548,10 +594,10 @@ bool GraphicsDevice::TryWaitForGpu() noexcept
   return true;
 }
 
-D3D12_CPU_DESCRIPTOR_HANDLE GraphicsDevice::BackBufferView() const noexcept
+D3D12_CPU_DESCRIPTOR_HANDLE GraphicsDevice::RenderTargetView(std::uint32_t _index) const noexcept
 {
   D3D12_CPU_DESCRIPTOR_HANDLE view = m_renderTargetHeap->GetCPUDescriptorHandleForHeapStart();
-  view.ptr += static_cast<SIZE_T>(m_frameIndex) * m_renderTargetViewBytes;
+  view.ptr += static_cast<SIZE_T>(_index) * m_renderTargetViewBytes;
   return view;
 }
 

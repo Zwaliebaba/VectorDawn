@@ -19,7 +19,8 @@ namespace Neuron
 {
 
 /// The Direct3D 12 device, the swap chain of one window, and the frame that is being drawn (ADR-012).
-/// One thread uses it. A frame is BeginFrame, the maps the picture reads, BeginPicture, the draws, EndFrame.
+/// One thread uses it. A frame is BeginFrame, the maps the picture reads, BeginPicture, the draws of the
+/// world, EndPicture, what is made from the picture, BeginScreen, what goes over it, EndFrame.
 class GraphicsDevice
 {
 public:
@@ -29,14 +30,6 @@ public:
   /// render target view encodes sRGB on write.
   static constexpr DXGI_FORMAT RENDER_TARGET_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
   static constexpr DXGI_FORMAT DEPTH_FORMAT = DXGI_FORMAT_D32_FLOAT;
-
-  /// A color in linear light.
-  struct ClearColor
-  {
-    float red = 0.0f;
-    float green = 0.0f;
-    float blue = 0.0f;
-  };
 
   GraphicsDevice(HWND _window, std::uint32_t _widthPixels, std::uint32_t _heightPixels);
   ~GraphicsDevice();
@@ -71,19 +64,34 @@ public:
   /// targets of its own and read by the picture, and after BeginPicture the picture itself.
   [[nodiscard]] ID3D12GraphicsCommandList* BeginFrame();
 
-  /// Start the picture: the back buffer and the depth buffer are bound and cleared, and the viewport covers
-  /// them. The picture is one stretch from here to EndFrame, because a GPU that draws in tiles pays for
-  /// every change of target.
-  void BeginPicture(const ClearColor& _clearColor);
+  /// Start the picture of the world: a target of the screen's size and the depth buffer are bound and
+  /// cleared, and the viewport covers them. Its alpha is not cover: it is how much of a pixel is a light's own
+  /// color (ADR-049), and it starts at none. Everything up to EndPicture is one stretch, because a GPU that
+  /// draws in tiles pays for every change of target.
+  void BeginPicture();
+
+  /// End the picture. From here to EndFrame a pixel stage may read it.
+  void EndPicture();
+
+  /// The picture, for a view of it. It is another one after a Resize.
+  [[nodiscard]] ID3D12Resource* Picture() const noexcept
+  {
+    return m_picture.Get();
+  }
+
+  /// Start the screen: the back buffer is bound, holding nothing yet, and the viewport covers it. The first
+  /// draw has to cover all of it.
+  void BeginScreen();
 
   /// Submit the frame and present it at the next vertical blank.
   void EndFrame();
 
-  /// How long the GPU was at work on one frame: before BeginPicture, and on the picture.
+  /// How long the GPU was at work on one frame: before BeginPicture, on the picture, and after EndPicture.
   struct GpuTime
   {
     std::chrono::nanoseconds beforePicture{0};
     std::chrono::nanoseconds picture{0};
+    std::chrono::nanoseconds afterPicture{0};
   };
 
   /// The time of the last frame the GPU has finished, once: nothing until there is another one.
@@ -125,7 +133,9 @@ private:
   void MarkTime(std::uint32_t _mark) noexcept;
   void ReadTimestamps();
   [[nodiscard]] bool TryWaitForGpu() noexcept;
-  [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE BackBufferView() const noexcept;
+  // The views of the back buffers, and after them the picture's.
+  [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE RenderTargetView(std::uint32_t _index) const noexcept;
+  void Cover(const D3D12_CPU_DESCRIPTOR_HANDLE& _target);
 
   Microsoft::WRL::ComPtr<IDXGIFactory6> m_factory;
   Microsoft::WRL::ComPtr<ID3D12Device> m_device;
@@ -134,6 +144,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_renderTargetHeap;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_depthHeap;
   std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, FRAME_COUNT> m_backBuffers;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_picture;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_depthBuffer;
   std::array<Microsoft::WRL::ComPtr<ID3D12CommandAllocator>, FRAME_COUNT> m_allocators;
   Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> m_commandList;

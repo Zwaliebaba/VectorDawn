@@ -96,5 +96,6 @@ float4 main(PixelInput _input) : SV_Target
       color = lerp(color, lerp(g_cloudShadeColor, g_cloudLitColor, lit), cover);
     }
   }
-  return float4(color, 1.0f);
+  // No part of the sky is a light with a halo (ADR-049).
+  return float4(color, 0.0f);
 }
