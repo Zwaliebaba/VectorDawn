@@ -92,7 +92,7 @@ An AI soldier uses the player's body, weapons and damage rules, and its shots go
 2. Shoot the way a player does, with a reaction delay and an aim error, so that its bolts can be dodged.
 3. Fall back when its shield breaks.
 
-One player under the fire of several soldiers dies quickly at a time to kill of three to five seconds. Waves therefore start at one or two soldiers and grow, and the size at which the fight stops being fair is one of the things the MVP measures.
+One player under the fire of several soldiers dies quickly at a time to kill of three to five seconds. Waves therefore start at one or two soldiers and grow, and the size at which the fight stops being fair is one of the things the MVP measures. After the first play test the soldier was made easier in how it behaves, not in what its weapons do: it reacts later, strays wider, fires in bursts, the waves grow every second wave up to five soldiers, and a player still standing is made whole between waves ([ADR-014](ADR/ADR-014-ai-soldiers-and-waves.md)).
 
 ## 8. When it passes
 

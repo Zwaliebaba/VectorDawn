@@ -28,7 +28,8 @@ std::uint32_t WaveDirector::SoldiersIn(std::uint32_t _wave) const noexcept
   {
     return 0;
   }
-  const std::uint64_t grown = m_tuning.firstWaveSoldiers + static_cast<std::uint64_t>(_wave - 1) * m_tuning.soldiersAddedPerWave;
+  const std::uint64_t timesGrown = (_wave - 1) / std::max<std::uint32_t>(m_tuning.wavesOfEachSize, 1);
+  const std::uint64_t grown = m_tuning.firstWaveSoldiers + timesGrown * m_tuning.soldiersAddedPerWave;
   return static_cast<std::uint32_t>(std::min<std::uint64_t>(grown, m_tuning.mostSoldiers));
 }
 
@@ -48,6 +49,14 @@ void WaveDirector::Step(Simulation& _simulation)
   {
     if (m_quietTicks < m_tuning.ticksBetweenWaves)
     {
+      if (m_quietTicks == 0 && m_wave > 0 && m_tuning.mendsPlayerBetweenWaves)
+      {
+        const Soldier* player = _simulation.Find(m_player);
+        if (player != nullptr && IsAlive(player->vitals))
+        {
+          _simulation.Restore(m_player);
+        }
+      }
       ++m_quietTicks;
       return;
     }

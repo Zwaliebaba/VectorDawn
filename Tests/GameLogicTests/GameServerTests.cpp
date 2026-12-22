@@ -323,6 +323,7 @@ public:
     Game::WaveTuning waves;
     waves.ticksBetweenWaves = 1;
     waves.firstWaveSoldiers = 8;
+    waves.mostSoldiers = 8;
     Table table(waves);
     table.SayHello();
     Game::StepRecord record;
