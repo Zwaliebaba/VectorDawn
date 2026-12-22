@@ -1,6 +1,6 @@
 # ADR-021 — Sound is XAudio2, and the MVP's sounds are made in code
 
-Accepted on 2026-12-21, with the code that implements it.
+Accepted on 2026-12-21, with the code that implements it. Partly superseded by [ADR-026](ADR-026-sound-in-three-dimensions.md): where a sound is placed, how it fades with distance, and how voices are shared.
 
 ## Context
 

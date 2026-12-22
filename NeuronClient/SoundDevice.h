@@ -1,12 +1,17 @@
 #pragma once
 
 #include "SoundClip.h"
+#include "SoundSpace.h"
+#include "SoundVoices.h"
 #include "WindowsHeaders.h"
 
 #include <xaudio2.h>
+#include <xapo.h>
+#include <hrtfapoapi.h>
 
 #include <wrl/client.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -16,16 +21,28 @@
 namespace Neuron
 {
 
-/// The machine's sound output, through XAudio2 (ADR-021). It keeps the clips it is given and plays them
-/// on a fixed number of voices; a clip asked for when every voice is busy takes the place of one that is playing.
+/// What the device has had to do for want of voices, since it was made. For the record of a run.
+struct SoundCounts
+{
+  std::uint32_t mostVoicesAtOnce = 0;
+  std::uint32_t voicesTaken = 0;   // sounds cut short for a new one
+  std::uint32_t soundsRefused = 0; // sounds never started
+};
+
+/// The machine's sound output, through XAudio2 (ADR-021, ADR-026). It keeps the clips it is given and plays
+/// them two ways: flat, straight to both ears, and placed, from somewhere in the world. A placed sound is
+/// heard when it has had time to arrive, from the direction it comes from, fainter, duller and shifted in
+/// pitch as its distance and its movement say. On headphones the direction is made by a head-related effect
+/// on each placed voice; without it, a placed sound is put between the left and the right.
 ///
 /// A machine without a sound output is not a fault: the device is then silent, and every call does nothing.
 /// One thread uses it.
 class SoundDevice
 {
 public:
-  /// How many clips sound at once.
-  static constexpr std::size_t VOICE_COUNT = 24;
+  /// How many clips sound at once, of each kind. A placed sound never takes a flat sound's voice.
+  static constexpr std::size_t FLAT_VOICE_COUNT = 8;
+  static constexpr std::size_t PLACED_VOICE_COUNT = 24;
 
   SoundDevice();
   ~SoundDevice();
@@ -38,17 +55,44 @@ public:
   /// True when there is nothing to play through.
   [[nodiscard]] bool IsSilent() const noexcept
   {
-    return m_voices.empty();
+    return m_flat.empty();
   }
 
-  /// Keep a clip for as long as the device lives. What comes back is what `Play` is asked for.
+  /// Keep a clip for as long as the device lives. What comes back is what `Play` and `PlayAt` are asked for.
   [[nodiscard]] std::size_t AddClip(SoundClip _clip);
 
-  /// Start a clip from its beginning. A clip that was never added plays nothing.
+  /// Start a clip from its beginning, at once and with no place. A clip that was never added plays nothing.
   void Play(std::size_t _clip, const SoundPlay& _play) noexcept;
+
+  /// Where the ears are. Set it before `Update`, once a frame.
+  void SetListener(const SoundListener& _listener) noexcept
+  {
+    m_listener = _listener;
+  }
+
+  /// Make a sound in the world. It starts when it has had time to reach the ears from where it was made.
+  void PlayAt(std::size_t _clip, const SoundEmitter& _emitter);
+
+  /// Once a frame: start the sounds that have arrived, and put every placed sound where it now is for the ears.
+  void Update(float _secondsPassed);
+
+  /// Whether direction is made for headphones. It cannot be switched on where the effect is not to be had.
+  void SetHeadRelated(bool _on) noexcept
+  {
+    m_headRelated = _on && m_canBeHeadRelated;
+  }
+  [[nodiscard]] bool IsHeadRelated() const noexcept
+  {
+    return m_headRelated;
+  }
 
   /// The volume of everything, from 0 to 1.
   void SetVolume(float _volume) noexcept;
+
+  [[nodiscard]] const SoundCounts& Counts() const noexcept
+  {
+    return m_counts;
+  }
 
 private:
   // COM for this thread, for as long as the device lives.
@@ -72,8 +116,21 @@ private:
     void operator()(IXAudio2Voice* _voice) const noexcept;
   };
 
-  [[nodiscard]] bool TryStart() noexcept;
-  [[nodiscard]] IXAudio2SourceVoice* TakeVoice() noexcept;
+  // A voice for a sound in the world. The effect that gives it a direction sits on a voice of its own,
+  // which the playing voice feeds; `head` is declared first so that it is destroyed last.
+  struct PlacedVoice
+  {
+    std::unique_ptr<IXAudio2SubmixVoice, VoiceDestroyer> head; // none without the effect
+    Microsoft::WRL::ComPtr<IXAPOHrtfParameters> place;         // none without the effect
+    std::unique_ptr<IXAudio2SourceVoice, VoiceDestroyer> voice;
+    SoundEmitter emitter;
+  };
+
+  [[nodiscard]] bool TryStart();
+  [[nodiscard]] bool TryAddPlacedVoice();
+  void StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness) noexcept;
+  void Place(PlacedVoice& _placed) noexcept;
+  void NoteWhoIsBusy() noexcept;
 
   // In the order they are made. They are destroyed the other way round: the voices before the clips
   // they read from, and everything before the engine.
@@ -81,9 +138,19 @@ private:
   std::deque<SoundClip> m_clips; // a deque, so that a clip stays where it is when another is added
   Microsoft::WRL::ComPtr<IXAudio2> m_engine;
   std::unique_ptr<IXAudio2MasteringVoice, VoiceDestroyer> m_output;
-  std::vector<std::unique_ptr<IXAudio2SourceVoice, VoiceDestroyer>> m_voices; // none when silent
-  std::size_t m_nextVoice = 0;
+  std::vector<std::unique_ptr<IXAudio2SourceVoice, VoiceDestroyer>> m_flat; // none when silent
+  std::vector<PlacedVoice> m_placed;
+  std::array<VoiceUse, FLAT_VOICE_COUNT> m_flatUse{};
+  std::array<VoiceUse, PLACED_VOICE_COUNT> m_placedUse{};
+  WaitingSounds m_waiting;
+  std::vector<WaitingSound> m_due;
+  SoundListener m_listener;
+  SoundCounts m_counts;
+  double m_nowSeconds = 0.0;
+  std::uint64_t m_started = 0;
   std::uint32_t m_outputChannels = 0;
+  bool m_canBeHeadRelated = false;
+  bool m_headRelated = false;
 };
 
 } // namespace Neuron

@@ -260,6 +260,8 @@ void Run()
   PlayerControls controls;
   PressedKey styleKey(VK_F11);
   PressedKey linkKey(VK_F2);
+  PressedKey earsKey(VK_F3);
+  PressedKey circleKey(VK_F4);
   std::vector<Game::SoldierView> others;
 
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
@@ -283,6 +285,16 @@ void Run()
     {
       link.SetConditions(link.Conditions().delayMilliseconds == 0 ? PRETEND_LINK : Neuron::LinkConditions{});
     }
+    // F3 goes between sound made for headphones and plain left and right, to hear what the first one adds.
+    if (earsKey.WasPressed(window))
+    {
+      sound.SetHeadRelated(!sound.IsHeadRelated());
+    }
+    // F4 sends a tick around the head and then over it, to check that ahead is ahead and above is above.
+    if (circleKey.WasPressed(window))
+    {
+      audio.StartCircle();
+    }
     if (!connection->IsOpen())
     {
       throw std::runtime_error("The connection to the server was lost.");
@@ -294,6 +306,13 @@ void Run()
     lastFrame = now;
     link.Advance(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count()));
     TurnView(controls, window);
+    if (client.IsPlaying())
+    {
+      // The ears are the soldier's, turned the way the camera looks (ADR-026).
+      const Game::MotionState& own = client.OwnMotion();
+      audio.Update(Game::ListenerAt(XMLoadFloat3(&own.feet), XMLoadFloat3(&own.velocity), controls.yawRadians, controls.pitchRadians),
+                   frameSeconds);
+    }
 
     // The fight runs at its own pace, thirty ticks a second, however fast the frames come.
     while (secondsSinceTick >= Game::TICK_SECONDS)
@@ -314,10 +333,8 @@ void Run()
       ++clientTicks;
       if (client.IsPlaying())
       {
-        // Each event is there for this one step, so it is heard and shown here or never. The listener is the camera.
-        const Game::ChaseView ears =
-          Game::PlaceChaseCamera(arena, XMLoadFloat3(&client.OwnMotion().feet), controls.yawRadians, controls.pitchRadians);
-        audio.Play(client.Events(), {.own = client.Own(), .positionMeters = ears.eyeMeters, .yawRadians = ears.yawRadians});
+        // Each event is there for this one step, so it is heard and shown here or never.
+        audio.Play(client.Events(), client.Own());
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
         hud.SetStanding(client.FightStanding());
         if (cast.has_value())

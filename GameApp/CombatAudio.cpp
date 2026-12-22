@@ -14,17 +14,53 @@ CombatAudio::CombatAudio(Neuron::SoundDevice& _device)
   }
 }
 
-void CombatAudio::Play(std::span<const CombatEvent> _events, const SoundListener& _listener)
+void CombatAudio::Update(const Neuron::SoundListener& _listener, float _secondsPassed)
+{
+  m_listener = _listener;
+  if (m_device->IsSilent())
+  {
+    return;
+  }
+  m_device->SetListener(_listener);
+  if (m_circleStop < CIRCLE_STOPS)
+  {
+    m_secondsToNextStop -= _secondsPassed;
+    if (m_secondsToNextStop <= 0.0f)
+    {
+      m_device->PlayAt(m_clips[static_cast<std::size_t>(CombatSound::Hit)],
+                       {.positionMeters = CircleStopAt(_listener, m_circleStop), .falloff = FALL_FALLOFF, .priority = FALL_PRIORITY});
+      ++m_circleStop;
+      m_secondsToNextStop = CIRCLE_STOP_SECONDS;
+    }
+  }
+  m_device->Update(_secondsPassed);
+}
+
+void CombatAudio::Play(std::span<const CombatEvent> _events, SoldierId _own)
 {
   if (m_device->IsSilent())
   {
     return;
   }
-  CuesOf(_events, _listener, m_cues);
+  CuesOf(_events, _own, m_listener, m_cues);
   for (const SoundCue& cue : m_cues)
   {
-    m_device->Play(m_clips[static_cast<std::size_t>(cue.sound)], cue.play);
+    const std::size_t clip = m_clips[static_cast<std::size_t>(cue.sound)];
+    if (cue.placed)
+    {
+      m_device->PlayAt(clip, cue.emitter);
+    }
+    else
+    {
+      m_device->Play(clip, cue.flat);
+    }
   }
+}
+
+void CombatAudio::StartCircle() noexcept
+{
+  m_circleStop = 0;
+  m_secondsToNextStop = 0.0f;
 }
 
 } // namespace Game
