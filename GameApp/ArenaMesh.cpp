@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 
 namespace Game
 {
@@ -14,7 +15,6 @@ namespace
 {
 
 using Neuron::MeshVertex;
-using Neuron::Vec3;
 
 // Placeholder colors, sRGB. The ground runs from the first in the hollows to the second on the crests.
 struct Rgb
@@ -34,17 +34,23 @@ constexpr Rgb COVER_COLOR{196, 118, 62};
 }
 
 // One triangle, its corners given clockwise as seen from the side it faces.
-void AddTriangle(std::vector<MeshVertex>& _vertices, const Vec3& _first, const Vec3& _second, const Vec3& _third, std::uint32_t _colorSrgb)
+void XM_CALLCONV AddTriangle(std::vector<MeshVertex>& _vertices, DirectX::FXMVECTOR _first, DirectX::FXMVECTOR _second,
+                             DirectX::FXMVECTOR _third, std::uint32_t _colorSrgb)
 {
-  const Vec3 normal = Neuron::Normalize(Neuron::Cross(_second - _first, _third - _first));
-  _vertices.push_back({.position = _first, .normal = normal, .colorSrgb = _colorSrgb});
-  _vertices.push_back({.position = _second, .normal = normal, .colorSrgb = _colorSrgb});
-  _vertices.push_back({.position = _third, .normal = normal, .colorSrgb = _colorSrgb});
+  const DirectX::XMVECTOR normal = DirectX::XMVector3Normalize(
+    DirectX::XMVector3Cross(DirectX::XMVectorSubtract(_second, _first), DirectX::XMVectorSubtract(_third, _first)));
+  for (const DirectX::XMVECTOR corner : {_first, _second, _third})
+  {
+    MeshVertex& vertex = _vertices.emplace_back();
+    DirectX::XMStoreFloat3(&vertex.position, corner);
+    DirectX::XMStoreFloat3(&vertex.normal, normal);
+    vertex.colorSrgb = _colorSrgb;
+  }
 }
 
 // A flat four-sided face, its corners given clockwise as seen from the side it faces.
-void AddFace(std::vector<MeshVertex>& _vertices, const Vec3& _first, const Vec3& _second, const Vec3& _third, const Vec3& _fourth,
-             std::uint32_t _colorSrgb)
+void XM_CALLCONV AddFace(std::vector<MeshVertex>& _vertices, DirectX::FXMVECTOR _first, DirectX::FXMVECTOR _second,
+                         DirectX::FXMVECTOR _third, DirectX::GXMVECTOR _fourth, std::uint32_t _colorSrgb)
 {
   AddTriangle(_vertices, _first, _second, _third, _colorSrgb);
   AddTriangle(_vertices, _first, _third, _fourth, _colorSrgb);
@@ -68,15 +74,17 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
   }
   const float reliefMeters = std::max(highestMeters - lowestMeters, 1.0e-3f);
 
-  const auto corner = [&](std::uint32_t _sampleX, std::uint32_t _sampleZ) -> Vec3
+  const auto corner = [&](std::uint32_t _sampleX, std::uint32_t _sampleZ)
   {
-    return {desc.originXMeters + static_cast<float>(_sampleX) * desc.spacingMeters, _ground.SampleMeters(_sampleX, _sampleZ),
-            desc.originZMeters + static_cast<float>(_sampleZ) * desc.spacingMeters};
+    return DirectX::XMVectorSet(desc.originXMeters + static_cast<float>(_sampleX) * desc.spacingMeters,
+                                _ground.SampleMeters(_sampleX, _sampleZ),
+                                desc.originZMeters + static_cast<float>(_sampleZ) * desc.spacingMeters, 0.0f);
   };
   // A triangle takes one color, by the height of its middle.
-  const auto colorOf = [&](const Vec3& _first, const Vec3& _second, const Vec3& _third)
+  const auto colorOf = [&](DirectX::FXMVECTOR _first, DirectX::FXMVECTOR _second, DirectX::FXMVECTOR _third)
   {
-    const float amount = std::clamp(((_first.y + _second.y + _third.y) / 3.0f - lowestMeters) / reliefMeters, 0.0f, 1.0f);
+    const float middleMeters = DirectX::XMVectorGetY(DirectX::XMVectorAdd(DirectX::XMVectorAdd(_first, _second), _third)) / 3.0f;
+    const float amount = std::clamp((middleMeters - lowestMeters) / reliefMeters, 0.0f, 1.0f);
     return Neuron::PackColor(Blend(HOLLOW_COLOR.red, CREST_COLOR.red, amount), Blend(HOLLOW_COLOR.green, CREST_COLOR.green, amount),
                              Blend(HOLLOW_COLOR.blue, CREST_COLOR.blue, amount));
   };
@@ -87,10 +95,10 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
   {
     for (std::uint32_t cellX = 0; cellX < desc.cellsX; ++cellX)
     {
-      const Vec3 nearLeft = corner(cellX, cellZ);
-      const Vec3 nearRight = corner(cellX + 1, cellZ);
-      const Vec3 farLeft = corner(cellX, cellZ + 1);
-      const Vec3 farRight = corner(cellX + 1, cellZ + 1);
+      const DirectX::XMVECTOR nearLeft = corner(cellX, cellZ);
+      const DirectX::XMVECTOR nearRight = corner(cellX + 1, cellZ);
+      const DirectX::XMVECTOR farLeft = corner(cellX, cellZ + 1);
+      const DirectX::XMVECTOR farRight = corner(cellX + 1, cellZ + 1);
       // The diagonal runs from the near-left corner to the far-right one, as Heightfield::HeightMeters has it.
       AddTriangle(vertices, nearLeft, farRight, nearRight, colorOf(nearLeft, farRight, nearRight));
       AddTriangle(vertices, nearLeft, farLeft, farRight, colorOf(nearLeft, farLeft, farRight));
@@ -108,14 +116,14 @@ std::vector<MeshVertex> MakeCoverVertices(std::span<const Box> _cover)
   for (const Box& box : _cover)
   {
     // The eight corners, named by which end of each axis they are at: x, then y, then z.
-    const Vec3 lowLowLow{box.min.x, box.min.y, box.min.z};
-    const Vec3 highLowLow{box.max.x, box.min.y, box.min.z};
-    const Vec3 lowHighLow{box.min.x, box.max.y, box.min.z};
-    const Vec3 highHighLow{box.max.x, box.max.y, box.min.z};
-    const Vec3 lowLowHigh{box.min.x, box.min.y, box.max.z};
-    const Vec3 highLowHigh{box.max.x, box.min.y, box.max.z};
-    const Vec3 lowHighHigh{box.min.x, box.max.y, box.max.z};
-    const Vec3 highHighHigh{box.max.x, box.max.y, box.max.z};
+    const DirectX::XMVECTOR lowLowLow = DirectX::XMVectorSet(box.min.x, box.min.y, box.min.z, 0.0f);
+    const DirectX::XMVECTOR highLowLow = DirectX::XMVectorSet(box.max.x, box.min.y, box.min.z, 0.0f);
+    const DirectX::XMVECTOR lowHighLow = DirectX::XMVectorSet(box.min.x, box.max.y, box.min.z, 0.0f);
+    const DirectX::XMVECTOR highHighLow = DirectX::XMVectorSet(box.max.x, box.max.y, box.min.z, 0.0f);
+    const DirectX::XMVECTOR lowLowHigh = DirectX::XMVectorSet(box.min.x, box.min.y, box.max.z, 0.0f);
+    const DirectX::XMVECTOR highLowHigh = DirectX::XMVectorSet(box.max.x, box.min.y, box.max.z, 0.0f);
+    const DirectX::XMVECTOR lowHighHigh = DirectX::XMVectorSet(box.min.x, box.max.y, box.max.z, 0.0f);
+    const DirectX::XMVECTOR highHighHigh = DirectX::XMVectorSet(box.max.x, box.max.y, box.max.z, 0.0f);
 
     AddFace(vertices, lowHighLow, lowHighHigh, highHighHigh, highHighLow, color); // top, facing +Y
     AddFace(vertices, lowLowLow, highLowLow, highLowHigh, lowLowHigh, color);     // bottom, facing -Y

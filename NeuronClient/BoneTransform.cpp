@@ -12,71 +12,36 @@ constexpr float SMALLEST_SCALE = 1.0e-6f;
 
 } // namespace
 
-bool FromMatrix(const DirectX::XMFLOAT4X4& _matrix, BoneTransform& _outTransform) noexcept
+bool XM_CALLCONV FromMatrix(DirectX::FXMMATRIX _matrix, BoneTransform& _outTransform) noexcept
 {
-  for (const auto& row : _matrix.m)
+  if (DirectX::XMMatrixIsNaN(_matrix) || DirectX::XMMatrixIsInfinite(_matrix))
   {
-    for (const float value : row)
-    {
-      if (!std::isfinite(value))
-      {
-        return false;
-      }
-    }
+    return false;
   }
 
   // The three rows are the bone's axes, each as long as the scale along it.
-  Vec3 axes[3] = {{_matrix.m[0][0], _matrix.m[0][1], _matrix.m[0][2]},
-                  {_matrix.m[1][0], _matrix.m[1][1], _matrix.m[1][2]},
-                  {_matrix.m[2][0], _matrix.m[2][1], _matrix.m[2][2]}};
-  float scales[3] = {};
-  for (int axis = 0; axis < 3; ++axis)
+  DirectX::XMVECTOR scales = DirectX::XMVectorSet(DirectX::XMVectorGetX(DirectX::XMVector3Length(_matrix.r[0])),
+                                                  DirectX::XMVectorGetX(DirectX::XMVector3Length(_matrix.r[1])),
+                                                  DirectX::XMVectorGetX(DirectX::XMVector3Length(_matrix.r[2])), 0.0f);
+  if (!DirectX::XMVector3Greater(scales, DirectX::XMVectorReplicate(SMALLEST_SCALE)))
   {
-    scales[axis] = Length(axes[axis]);
-    if (!(scales[axis] > SMALLEST_SCALE))
-    {
-      return false;
-    }
-    axes[axis] = axes[axis] * (1.0f / scales[axis]);
+    return false;
   }
+  DirectX::XMMATRIX turn;
+  turn.r[0] = DirectX::XMVector3Normalize(DirectX::XMVectorAndInt(_matrix.r[0], DirectX::g_XMMask3));
+  turn.r[1] = DirectX::XMVector3Normalize(DirectX::XMVectorAndInt(_matrix.r[1], DirectX::g_XMMask3));
+  turn.r[2] = DirectX::XMVector3Normalize(DirectX::XMVectorAndInt(_matrix.r[2], DirectX::g_XMMask3));
+  turn.r[3] = DirectX::g_XMIdentityR3;
   // Axes that run the wrong way round are a mirror. It is folded into the scale along X, which leaves a turn.
-  if (Dot(Cross(axes[0], axes[1]), axes[2]) < 0.0f)
+  if (DirectX::XMVectorGetX(DirectX::XMVector3Dot(DirectX::XMVector3Cross(turn.r[0], turn.r[1]), turn.r[2])) < 0.0f)
   {
-    scales[0] = -scales[0];
-    axes[0] = axes[0] * -1.0f;
+    scales = DirectX::XMVectorSetX(scales, -DirectX::XMVectorGetX(scales));
+    turn.r[0] = DirectX::XMVectorNegate(turn.r[0]);
   }
 
-  // The rotation whose matrix has these axes as rows, by the largest of the four candidates so that the
-  // division is never by something small.
-  const float m00 = axes[0].x;
-  const float m11 = axes[1].y;
-  const float m22 = axes[2].z;
-  Quaternion rotation;
-  const float trace = m00 + m11 + m22;
-  if (trace > 0.0f)
-  {
-    const float root = 2.0f * std::sqrt(trace + 1.0f);
-    rotation = {(axes[1].z - axes[2].y) / root, (axes[2].x - axes[0].z) / root, (axes[0].y - axes[1].x) / root, 0.25f * root};
-  }
-  else if (m00 > m11 && m00 > m22)
-  {
-    const float root = 2.0f * std::sqrt(1.0f + m00 - m11 - m22);
-    rotation = {0.25f * root, (axes[1].x + axes[0].y) / root, (axes[2].x + axes[0].z) / root, (axes[1].z - axes[2].y) / root};
-  }
-  else if (m11 > m22)
-  {
-    const float root = 2.0f * std::sqrt(1.0f + m11 - m00 - m22);
-    rotation = {(axes[1].x + axes[0].y) / root, 0.25f * root, (axes[2].y + axes[1].z) / root, (axes[2].x - axes[0].z) / root};
-  }
-  else
-  {
-    const float root = 2.0f * std::sqrt(1.0f + m22 - m00 - m11);
-    rotation = {(axes[2].x + axes[0].z) / root, (axes[2].y + axes[1].z) / root, 0.25f * root, (axes[0].y - axes[1].x) / root};
-  }
-
-  _outTransform = {.translation = {_matrix.m[3][0], _matrix.m[3][1], _matrix.m[3][2]},
-                   .rotation = NormalizeRotation(rotation),
-                   .scale = {scales[0], scales[1], scales[2]}};
+  DirectX::XMStoreFloat3(&_outTransform.translation, _matrix.r[3]);
+  DirectX::XMStoreFloat4(&_outTransform.rotation, DirectX::XMQuaternionNormalize(DirectX::XMQuaternionRotationMatrix(turn)));
+  DirectX::XMStoreFloat3(&_outTransform.scale, scales);
   return true;
 }
 

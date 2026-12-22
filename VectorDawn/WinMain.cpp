@@ -41,15 +41,14 @@ namespace
 {
 
 // The light of the place, in linear light. Placeholders until the world has a look of its own.
-constexpr Neuron::Vec3 SKY_COLOR{0.32f, 0.49f, 0.66f};
-constexpr Neuron::Vec3 SUN_COLOR{1.0f, 0.93f, 0.8f};
-constexpr Neuron::Vec3 SKY_LIGHT_COLOR{0.2f, 0.27f, 0.36f};
-constexpr Neuron::Vec3 GROUND_LIGHT_COLOR{0.1f, 0.09f, 0.08f};
+constexpr DirectX::XMFLOAT3 SKY_COLOR{0.32f, 0.49f, 0.66f};
+constexpr DirectX::XMFLOAT3 SUN_COLOR{1.0f, 0.93f, 0.8f};
+constexpr DirectX::XMFLOAT3 SKY_LIGHT_COLOR{0.2f, 0.27f, 0.36f};
+constexpr DirectX::XMFLOAT3 GROUND_LIGHT_COLOR{0.1f, 0.09f, 0.08f};
 constexpr float FOG_PER_METER = 0.0025f;
 
 // A count of the mouse turns the view by this much. A setting, the day there are settings.
 constexpr float LOOK_RADIANS_PER_COUNT = 0.0022f;
-constexpr float TWO_PI = 6.28318530717959f;
 // A frame that took longer than this, under a debugger or a dragged window, does not make the client play a burst of ticks.
 constexpr float LONGEST_FRAME_SECONDS = 0.1f;
 
@@ -60,12 +59,10 @@ constexpr std::uint32_t PRETEND_LINK_SEED = 20261221;
 constexpr DirectX::XMFLOAT4X4 IDENTITY{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 
 // The matrix that moves a mesh to a place without turning it.
-[[nodiscard]] DirectX::XMFLOAT4X4 MovedTo(const Neuron::Vec3& _positionMeters) noexcept
+[[nodiscard]] DirectX::XMFLOAT4X4 MovedTo(const DirectX::XMFLOAT3& _positionMeters) noexcept
 {
-  DirectX::XMFLOAT4X4 world = IDENTITY;
-  world._41 = _positionMeters.x;
-  world._42 = _positionMeters.y;
-  world._43 = _positionMeters.z;
+  DirectX::XMFLOAT4X4 world;
+  DirectX::XMStoreFloat4x4(&world, DirectX::XMMatrixTranslationFromVector(DirectX::XMLoadFloat3(&_positionMeters)));
   return world;
 }
 
@@ -112,13 +109,13 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
   const Neuron::Window::MouseDelta mouse = _window.TakeMouseDelta();
   _controls.yawRadians += static_cast<float>(mouse.xPixels) * LOOK_RADIANS_PER_COUNT;
   // Kept within one turn, so that the yaw stays as fine after an hour of turning one way as at the start.
-  if (_controls.yawRadians >= TWO_PI)
+  if (_controls.yawRadians >= DirectX::XM_2PI)
   {
-    _controls.yawRadians -= TWO_PI;
+    _controls.yawRadians -= DirectX::XM_2PI;
   }
   else if (_controls.yawRadians < 0.0f)
   {
-    _controls.yawRadians += TWO_PI;
+    _controls.yawRadians += DirectX::XM_2PI;
   }
   _controls.pitchRadians = std::clamp(_controls.pitchRadians - static_cast<float>(mouse.yPixels) * LOOK_RADIANS_PER_COUNT,
                                       -Neuron::CAMERA_PITCH_LIMIT_RADIANS, Neuron::CAMERA_PITCH_LIMIT_RADIANS);
@@ -245,7 +242,7 @@ void Run()
   client.Attach(link);
 
   Neuron::FlatPipeline::FrameDesc frame;
-  frame.towardSun = Neuron::Normalize(Neuron::Vec3{0.45f, 0.8f, -0.4f});
+  DirectX::XMStoreFloat3(&frame.towardSun, DirectX::XMVector3Normalize(DirectX::XMVectorSet(0.45f, 0.8f, -0.4f, 0.0f)));
   frame.sunColor = SUN_COLOR;
   frame.skyColor = SKY_LIGHT_COLOR;
   frame.groundColor = GROUND_LIGHT_COLOR;
@@ -299,7 +296,7 @@ void Run()
       if (client.IsPlaying())
       {
         // The shot goes to what the crosshair is on, as the player sees it at this tick.
-        const Neuron::Vec3 feet = client.OwnMotion().feet;
+        const DirectX::XMVECTOR feet = DirectX::XMLoadFloat3(&client.OwnMotion().feet);
         client.Others(0.0f, others);
         const Game::ChaseView view = Game::PlaceChaseCamera(arena, feet, controls.yawRadians, controls.pitchRadians);
         const Game::CrosshairAim aim = Game::AimThroughCrosshair(arena, view, feet, others);
@@ -311,7 +308,8 @@ void Run()
       if (client.IsPlaying())
       {
         // Each event is there for this one step, so it is heard and shown here or never. The listener is the camera.
-        const Game::ChaseView ears = Game::PlaceChaseCamera(arena, client.OwnMotion().feet, controls.yawRadians, controls.pitchRadians);
+        const Game::ChaseView ears =
+          Game::PlaceChaseCamera(arena, DirectX::XMLoadFloat3(&client.OwnMotion().feet), controls.yawRadians, controls.pitchRadians);
         audio.Play(client.Events(), {.own = client.Own(), .positionMeters = ears.eyeMeters, .yawRadians = ears.yawRadians});
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
         if (cast.has_value())
@@ -330,16 +328,17 @@ void Run()
 
     // Between two ticks everything is drawn part of the way from the last to the next.
     const float stepFraction = secondsSinceTick / Game::TICK_SECONDS;
-    const Neuron::Vec3 ownFeet = client.OwnFeet(stepFraction);
-    const Game::ChaseView view = Game::PlaceChaseCamera(arena, ownFeet, controls.yawRadians, controls.pitchRadians);
+    DirectX::XMFLOAT3 ownFeet;
+    DirectX::XMStoreFloat3(&ownFeet, client.OwnFeet(stepFraction));
+    const Game::ChaseView view = Game::PlaceChaseCamera(arena, DirectX::XMLoadFloat3(&ownFeet), controls.yawRadians, controls.pitchRadians);
     Neuron::Camera camera;
     camera.positionMeters = view.eyeMeters;
     camera.yawRadians = view.yawRadians;
     camera.pitchRadians = view.pitchRadians;
 
     graphics.Resize(window.WidthPixels(), window.HeightPixels());
-    frame.viewProjection =
-      Neuron::ViewProjection(camera, static_cast<float>(graphics.WidthPixels()) / static_cast<float>(graphics.HeightPixels()));
+    DirectX::XMStoreFloat4x4(&frame.viewProjection, Neuron::ViewProjection(camera, static_cast<float>(graphics.WidthPixels()) /
+                                                                                     static_cast<float>(graphics.HeightPixels())));
     frame.cameraPositionMeters = camera.positionMeters;
 
     ID3D12GraphicsCommandList* const commandList = graphics.BeginFrame({.red = SKY_COLOR.x, .green = SKY_COLOR.y, .blue = SKY_COLOR.z});

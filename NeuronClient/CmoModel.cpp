@@ -86,7 +86,7 @@ public:
   {
     return Read<float>();
   }
-  [[nodiscard]] Vec3 ReadVec3() noexcept
+  [[nodiscard]] DirectX::XMFLOAT3 ReadFloat3() noexcept
   {
     const float x = ReadFloat();
     const float y = ReadFloat();
@@ -157,9 +157,10 @@ private:
   bool m_failed = false;
 };
 
-[[nodiscard]] bool IsFinite(const Vec3& _value) noexcept
+[[nodiscard]] bool IsFinite(const DirectX::XMFLOAT3& _value) noexcept
 {
-  return std::isfinite(_value.x) && std::isfinite(_value.y) && std::isfinite(_value.z);
+  const DirectX::XMVECTOR value = DirectX::XMLoadFloat3(&_value);
+  return !DirectX::XMVector3IsNaN(value) && !DirectX::XMVector3IsInfinite(value);
 }
 
 [[nodiscard]] CmoFault ReadMaterials(Cursor& _cursor, CmoMesh& _mesh)
@@ -232,8 +233,8 @@ private:
     std::vector<CmoVertex>& vertices = _mesh.vertexBuffers.emplace_back(vertexCount);
     for (CmoVertex& vertex : vertices)
     {
-      vertex.position = _cursor.ReadVec3();
-      vertex.normal = _cursor.ReadVec3();
+      vertex.position = _cursor.ReadFloat3();
+      vertex.normal = _cursor.ReadFloat3();
       _cursor.Skip(VERTEX_UNREAD_BYTES);
       if (!IsFinite(vertex.position) || !IsFinite(vertex.normal))
       {
@@ -268,10 +269,10 @@ private:
     }
   }
 
-  (void)_cursor.ReadVec3();  // the center of the bounding sphere
-  (void)_cursor.ReadFloat(); // and its radius
-  _mesh.boundsMin = _cursor.ReadVec3();
-  _mesh.boundsMax = _cursor.ReadVec3();
+  (void)_cursor.ReadFloat3(); // the center of the bounding sphere
+  (void)_cursor.ReadFloat();  // and its radius
+  _mesh.boundsMin = _cursor.ReadFloat3();
+  _mesh.boundsMax = _cursor.ReadFloat3();
   if (!_cursor.Ok())
   {
     return CmoFault::Truncated;
@@ -368,7 +369,7 @@ private:
       return CmoFault::BadHierarchy;
     }
     BoneTransform unused;
-    if (!FromMatrix(local, bone.local) || !FromMatrix(bone.inverseBind, unused))
+    if (!FromMatrix(DirectX::XMLoadFloat4x4(&local), bone.local) || !FromMatrix(DirectX::XMLoadFloat4x4(&bone.inverseBind), unused))
     {
       return CmoFault::BadTransform;
     }
@@ -410,7 +411,7 @@ private:
       {
         return CmoFault::BadClip;
       }
-      if (!FromMatrix(matrix, kept.transform))
+      if (!FromMatrix(DirectX::XMLoadFloat4x4(&matrix), kept.transform))
       {
         return CmoFault::BadTransform;
       }

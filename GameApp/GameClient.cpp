@@ -12,27 +12,26 @@ namespace Game
 namespace
 {
 
-constexpr float PI = 3.14159265358979f;
-constexpr float TWO_PI = 2.0f * PI;
 // A prediction that is off by less than this is the same prediction: a millimeter, or a millimeter a second.
 constexpr float SAME_PREDICTION = 1.0e-3f;
 
-[[nodiscard]] bool IsNear(const Neuron::Vec3& _a, const Neuron::Vec3& _b) noexcept
+[[nodiscard]] bool IsNear(const DirectX::XMFLOAT3& _a, const DirectX::XMFLOAT3& _b) noexcept
 {
-  return Neuron::Length(_a - _b) < SAME_PREDICTION;
+  const DirectX::XMVECTOR apart = DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&_a), DirectX::XMLoadFloat3(&_b));
+  return DirectX::XMVectorGetX(DirectX::XMVector3Length(apart)) < SAME_PREDICTION;
 }
 
 // From one yaw part of the way to another, the short way round.
 [[nodiscard]] float BlendYaw(float _fromRadians, float _toRadians, float _part) noexcept
 {
-  float turnRadians = std::fmod(_toRadians - _fromRadians, TWO_PI);
-  if (turnRadians > PI)
+  float turnRadians = std::fmod(_toRadians - _fromRadians, DirectX::XM_2PI);
+  if (turnRadians > DirectX::XM_PI)
   {
-    turnRadians -= TWO_PI;
+    turnRadians -= DirectX::XM_2PI;
   }
-  else if (turnRadians < -PI)
+  else if (turnRadians < -DirectX::XM_PI)
   {
-    turnRadians += TWO_PI;
+    turnRadians += DirectX::XM_2PI;
   }
   return _fromRadians + turnRadians * _part;
 }
@@ -194,9 +193,10 @@ void GameClient::SendInput()
   m_server->Send(Neuron::Delivery::Datagram, m_bytes);
 }
 
-Neuron::Vec3 GameClient::OwnFeet(float _stepFraction) const noexcept
+DirectX::XMVECTOR XM_CALLCONV GameClient::OwnFeet(float _stepFraction) const noexcept
 {
-  return m_feetBeforeStep + (m_motion.feet - m_feetBeforeStep) * std::clamp(_stepFraction, 0.0f, 1.0f);
+  return DirectX::XMVectorLerp(DirectX::XMLoadFloat3(&m_feetBeforeStep), DirectX::XMLoadFloat3(&m_motion.feet),
+                               std::clamp(_stepFraction, 0.0f, 1.0f));
 }
 
 void GameClient::Others(float _stepFraction, std::vector<SoldierView>& _outSoldiers) const
@@ -231,7 +231,8 @@ void GameClient::Others(float _stepFraction, std::vector<SoldierView>& _outSoldi
     {
       continue;
     }
-    soldier.feet = soldier.feet + (next->feet - soldier.feet) * part;
+    DirectX::XMStoreFloat3(&soldier.feet,
+                           DirectX::XMVectorLerp(DirectX::XMLoadFloat3(&soldier.feet), DirectX::XMLoadFloat3(&next->feet), part));
     soldier.yawRadians = BlendYaw(soldier.yawRadians, next->yawRadians, part);
     soldier.pitchRadians = soldier.pitchRadians + (next->pitchRadians - soldier.pitchRadians) * part;
   }

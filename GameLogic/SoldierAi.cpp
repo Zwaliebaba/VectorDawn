@@ -24,9 +24,17 @@ constexpr float BLOCKED_METERS_PER_TICK = LIGHT_RUN_METERS_PER_SECOND * TICK_SEC
 constexpr std::uint8_t BLOCKED_TICKS = 6;
 constexpr std::uint8_t SIDESTEP_TICKS = 20;
 
-[[nodiscard]] Neuron::Vec3 Level(const Neuron::Vec3& _a) noexcept
+constexpr DirectX::XMVECTORF32 AIM_FROM_FEET = {{{0.0f, AIM_HEIGHT_METERS, 0.0f, 0.0f}}};
+
+// A vector without its rise or fall.
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Level(DirectX::FXMVECTOR _a) noexcept
 {
-  return {_a.x, 0.0f, _a.z};
+  return DirectX::XMVectorSetY(_a, 0.0f);
+}
+
+[[nodiscard]] float XM_CALLCONV LengthOf(DirectX::FXMVECTOR _a) noexcept
+{
+  return DirectX::XMVectorGetX(DirectX::XMVector3Length(_a));
 }
 
 } // namespace
@@ -47,10 +55,13 @@ void SoldierAi::Remember(const Soldier& _target) noexcept
 {
   // The speed is what the eye sees, the ground covered since the last look, and not what the target's legs
   // ask for: a target running into a wall is standing still.
-  const Neuron::Vec3 before = m_sightingCount > 0 ? m_sightings[m_newestSighting].feet : _target.motion.feet;
+  const DirectX::XMVECTOR feet = DirectX::XMLoadFloat3(&_target.motion.feet);
+  const DirectX::XMVECTOR before = m_sightingCount > 0 ? DirectX::XMLoadFloat3(&m_sightings[m_newestSighting].feet) : feet;
   m_newestSighting = (m_newestSighting + 1) % m_sightings.size();
-  m_sightings[m_newestSighting] = {.feet = _target.motion.feet,
-                                   .velocity = Level(_target.motion.feet - before) * static_cast<float>(TICKS_PER_SECOND)};
+  Sighting& sighting = m_sightings[m_newestSighting];
+  sighting.feet = _target.motion.feet;
+  DirectX::XMStoreFloat3(&sighting.velocity,
+                         DirectX::XMVectorScale(Level(DirectX::XMVectorSubtract(feet, before)), static_cast<float>(TICKS_PER_SECOND)));
   m_sightingCount = std::min(m_sightingCount + 1, m_sightings.size());
 }
 
@@ -70,10 +81,13 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   }
   Remember(*_target);
 
-  const Neuron::Vec3 eye = ShotOriginOf(_self);
-  const Neuron::Vec3 toChest = _target->motion.feet + Neuron::Vec3{0.0f, AIM_HEIGHT_METERS, 0.0f} - eye;
-  const float sightMeters = Neuron::Length(toChest);
-  const bool sees = sightMeters < 1.0e-3f || !_arena.RayMeters(eye, toChest * (1.0f / sightMeters), sightMeters).has_value();
+  const DirectX::XMVECTOR selfFeet = DirectX::XMLoadFloat3(&_self.motion.feet);
+  const DirectX::XMVECTOR targetFeet = DirectX::XMLoadFloat3(&_target->motion.feet);
+  const DirectX::XMVECTOR eye = ShotOriginOf(_self);
+  const DirectX::XMVECTOR toChest = DirectX::XMVectorSubtract(DirectX::XMVectorAdd(targetFeet, AIM_FROM_FEET), eye);
+  const float sightMeters = LengthOf(toChest);
+  const bool sees =
+    sightMeters < 1.0e-3f || !_arena.RayMeters(eye, DirectX::XMVectorScale(toChest, 1.0f / sightMeters), sightMeters).has_value();
   m_ticksSeen = sees ? static_cast<std::uint16_t>(std::min(m_ticksSeen + 1, 0xFFFF)) : std::uint16_t{0};
 
   // Fall back once for each time the shield breaks: until there is distance, or until it has taken too long.
@@ -87,7 +101,7 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   if (fallingBack)
   {
     ++m_ticksFallingBack;
-    const float apartMeters = Neuron::Length(Level(_target->motion.feet - _self.motion.feet));
+    const float apartMeters = LengthOf(Level(DirectX::XMVectorSubtract(targetFeet, selfFeet)));
     if (apartMeters >= m_tuning.fallBackMeters - m_tuning.arriveMeters || m_ticksFallingBack > m_tuning.fallBackMaxTicks)
     {
       m_fellBack = true;
@@ -113,11 +127,10 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   Aim(_self, m_weapon, _random, command.move);
 
   // The body moves one way while the weapon points another, so the heading is split along and across the aim.
-  const Neuron::Vec3 heading = Heading(_arena, _self, *_target, _random);
-  const Neuron::Vec3 facing = FacingOf(command.move.yawRadians);
-  const Neuron::Vec3 across{facing.z, 0.0f, -facing.x};
-  command.move.forward = Neuron::Dot(heading, facing);
-  command.move.right = Neuron::Dot(heading, across);
+  const DirectX::XMVECTOR heading = Heading(_arena, _self, *_target, _random);
+  const DirectX::XMVECTOR facing = FacingOf(command.move.yawRadians);
+  command.move.forward = DirectX::XMVectorGetX(DirectX::XMVector3Dot(heading, facing));
+  command.move.right = DirectX::XMVectorGetX(DirectX::XMVector3Dot(heading, AcrossOf(facing)));
 
   if (m_mode != SoldierAiMode::Engage)
   {
@@ -135,10 +148,13 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   return command;
 }
 
-Neuron::Vec3 SoldierAi::Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random) noexcept
+DirectX::XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target,
+                                                 Random& _random) noexcept
 {
   // Notice being stopped by cover: a soldier that asked to move last tick and did not is against a box.
-  const float movedMeters = Neuron::Length(Level(_self.motion.feet - m_feetLastTick));
+  const DirectX::XMVECTOR selfFeet = DirectX::XMLoadFloat3(&_self.motion.feet);
+  const DirectX::XMVECTOR targetFeet = DirectX::XMLoadFloat3(&_target.motion.feet);
+  const float movedMeters = LengthOf(Level(DirectX::XMVectorSubtract(selfFeet, DirectX::XMLoadFloat3(&m_feetLastTick))));
   m_feetLastTick = _self.motion.feet;
   m_ticksBlocked =
     m_wantedToMove && movedMeters < BLOCKED_METERS_PER_TICK ? static_cast<std::uint8_t>(m_ticksBlocked + 1) : std::uint8_t{0};
@@ -149,26 +165,26 @@ Neuron::Vec3 SoldierAi::Heading(const Arena& _arena, const Soldier& _self, const
     m_sidestepSign = _random.Unit() < 0.5f ? -1.0f : 1.0f;
   }
 
-  const Neuron::Vec3 toTarget = Level(_target.motion.feet - _self.motion.feet);
-  const float apartMeters = Neuron::Length(toTarget);
+  const DirectX::XMVECTOR toTarget = Level(DirectX::XMVectorSubtract(targetFeet, selfFeet));
+  const float apartMeters = LengthOf(toTarget);
   // Standing on the target, any way out is as good as another.
-  const Neuron::Vec3 toward = apartMeters > 1.0e-3f ? toTarget * (1.0f / apartMeters) : Neuron::Vec3{0.0f, 0.0f, 1.0f};
+  const DirectX::XMVECTOR toward = apartMeters > 1.0e-3f ? DirectX::XMVectorScale(toTarget, 1.0f / apartMeters) : DirectX::g_XMIdentityR2;
 
-  Neuron::Vec3 heading;
+  DirectX::XMVECTOR heading = DirectX::XMVectorZero();
   if (m_mode == SoldierAiMode::FallBack)
   {
-    heading = toward * -1.0f;
+    heading = DirectX::XMVectorNegate(toward);
   }
   else if (m_mode == SoldierAiMode::Advance)
   {
-    heading = apartMeters > m_tuning.arriveMeters ? toward : Neuron::Vec3{};
+    heading = apartMeters > m_tuning.arriveMeters ? toward : DirectX::XMVectorZero();
   }
   else
   {
     // A place on a ring around the target, picked again every so often so that the soldier is not a standing mark.
     if (m_ticksUntilReposition == 0)
     {
-      const float bearingRadians = std::atan2(-toward.x, -toward.z);
+      const float bearingRadians = std::atan2(-DirectX::XMVectorGetX(toward), -DirectX::XMVectorGetZ(toward));
       m_ringBearingRadians = bearingRadians + _random.Signed() * m_tuning.repositionArcRadians;
       m_ticksUntilReposition = m_tuning.repositionTicks;
     }
@@ -177,16 +193,17 @@ Neuron::Vec3 SoldierAi::Heading(const Arena& _arena, const Soldier& _self, const
       --m_ticksUntilReposition;
     }
     const float ringMeters = _self.vitals.shieldPoints > 0.0f ? m_tuning.engageMeters : m_tuning.fallBackMeters;
-    const Neuron::Vec3 place = _arena.KeepClear(_target.motion.feet + FacingOf(m_ringBearingRadians) * ringMeters);
-    const Neuron::Vec3 toPlace = Level(place - _self.motion.feet);
-    heading = Neuron::Length(toPlace) > m_tuning.arriveMeters ? Neuron::Normalize(toPlace) : Neuron::Vec3{};
+    const DirectX::XMVECTOR place =
+      _arena.KeepClear(DirectX::XMVectorAdd(targetFeet, DirectX::XMVectorScale(FacingOf(m_ringBearingRadians), ringMeters)));
+    const DirectX::XMVECTOR toPlace = Level(DirectX::XMVectorSubtract(place, selfFeet));
+    heading = LengthOf(toPlace) > m_tuning.arriveMeters ? DirectX::XMVector3Normalize(toPlace) : DirectX::XMVectorZero();
   }
 
-  m_wantedToMove = Neuron::Length(heading) > 0.5f;
+  m_wantedToMove = LengthOf(heading) > 0.5f;
   if (m_ticksSidestepping > 0 && m_wantedToMove)
   {
     --m_ticksSidestepping;
-    heading = Neuron::Vec3{heading.z, 0.0f, -heading.x} * m_sidestepSign;
+    heading = DirectX::XMVectorScale(AcrossOf(heading), m_sidestepSign);
   }
   return heading;
 }
@@ -197,14 +214,17 @@ void SoldierAi::Aim(const Soldier& _self, WeaponKind _weapon, Random& _random, M
   // add the time the bolt is in the air. A target that turns in the meantime is somewhere else.
   const std::size_t ticksAgo = std::min<std::size_t>(m_tuning.reactionTicks, m_sightingCount - 1);
   const Sighting& seen = Recall(ticksAgo);
-  const Neuron::Vec3 eye = ShotOriginOf(_self);
+  const DirectX::XMVECTOR eye = ShotOriginOf(_self);
+  const DirectX::XMVECTOR seenVelocity = DirectX::XMLoadFloat3(&seen.velocity);
   const WeaponSpec& spec = SpecOf(_weapon);
   // The command is acted on in the step after this one.
   const float staleSeconds = static_cast<float>(ticksAgo + 1) * TICK_SECONDS;
-  Neuron::Vec3 mark = seen.feet + seen.velocity * staleSeconds + Neuron::Vec3{0.0f, AIM_HEIGHT_METERS, 0.0f};
+  DirectX::XMVECTOR mark = DirectX::XMVectorAdd(
+    DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&seen.feet), DirectX::XMVectorScale(seenVelocity, staleSeconds)), AIM_FROM_FEET);
   if (spec.boltMetersPerSecond > 0.0f)
   {
-    mark = mark + seen.velocity * (Neuron::Length(mark - eye) / spec.boltMetersPerSecond);
+    const float flightSeconds = LengthOf(DirectX::XMVectorSubtract(mark, eye)) / spec.boltMetersPerSecond;
+    mark = DirectX::XMVectorAdd(mark, DirectX::XMVectorScale(seenVelocity, flightSeconds));
   }
 
   if (m_ticksUntilAimError == 0)
@@ -219,13 +239,13 @@ void SoldierAi::Aim(const Soldier& _self, WeaponKind _weapon, Random& _random, M
     --m_ticksUntilAimError;
   }
 
-  const Neuron::Vec3 line = mark - eye;
-  const float levelMeters = Neuron::Length(Level(line));
+  const DirectX::XMVECTOR line = DirectX::XMVectorSubtract(mark, eye);
+  const float levelMeters = LengthOf(Level(line));
   if (levelMeters > 1.0e-3f)
   {
-    _outMove.yawRadians = std::atan2(line.x, line.z) + m_aimErrorYawRadians;
+    _outMove.yawRadians = std::atan2(DirectX::XMVectorGetX(line), DirectX::XMVectorGetZ(line)) + m_aimErrorYawRadians;
   }
-  _outMove.pitchRadians = std::atan2(line.y, levelMeters) + m_aimErrorPitchRadians;
+  _outMove.pitchRadians = std::atan2(DirectX::XMVectorGetY(line), levelMeters) + m_aimErrorPitchRadians;
 }
 
 } // namespace Game

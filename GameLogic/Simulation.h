@@ -1,9 +1,10 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "Arena.h"
 #include "CombatEvent.h"
 #include "Motion.h"
-#include "Vec3.h"
 #include "Vitals.h"
 #include "Weapon.h"
 
@@ -42,8 +43,8 @@ struct Soldier
 /// A bolt in flight. Bolts exist on the server only; a client is told that a weapon fired.
 struct Bolt
 {
-  Neuron::Vec3 position;
-  Neuron::Vec3 direction;
+  DirectX::XMFLOAT3 position{};
+  DirectX::XMFLOAT3 direction{};
   float traveledMeters = 0.0f;
   SoldierId owner = 0;
 };
@@ -100,15 +101,15 @@ private:
   };
 
   // Where a soldier's feet were at the end of each of the last ticks, at `tick % size`.
-  using Trail = std::array<Neuron::Vec3, MAX_REWIND_TICKS + 1>;
+  using Trail = std::array<DirectX::XMFLOAT3, MAX_REWIND_TICKS + 1>;
 
   [[nodiscard]] Soldier* FindMutable(SoldierId _id) noexcept;
   void StandAt(std::size_t _index, float _xMeters, float _zMeters);
-  [[nodiscard]] Neuron::Vec3 FeetAgo(std::size_t _index, float _ticksAgo) const noexcept;
-  [[nodiscard]] bool Trace(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction, float _maxMeters, SoldierId _owner, float _ticksAgo,
-                           Impact& _outImpact) noexcept;
-  void Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead, const Neuron::Vec3& _position,
-              const Neuron::Vec3& _direction);
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV FeetAgo(std::size_t _index, float _ticksAgo) const noexcept;
+  [[nodiscard]] bool XM_CALLCONV Trace(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction, float _maxMeters, SoldierId _owner,
+                                       float _ticksAgo, Impact& _outImpact) noexcept;
+  void XM_CALLCONV Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead,
+                          DirectX::FXMVECTOR _position, DirectX::FXMVECTOR _direction);
   void StepBolts();
   void Fire(Soldier& _soldier);
 
@@ -122,6 +123,6 @@ private:
 };
 
 /// Where a soldier's shots start: a point at chest height.
-[[nodiscard]] Neuron::Vec3 ShotOriginOf(const Soldier& _soldier) noexcept;
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV ShotOriginOf(const Soldier& _soldier) noexcept;
 
 } // namespace Game

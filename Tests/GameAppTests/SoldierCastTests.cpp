@@ -18,7 +18,7 @@ namespace
 
 constexpr float FRAME_SECONDS = 1.0f / 60.0f;
 
-[[nodiscard]] Game::SoldierView ViewOf(Game::SoldierId _id, const Neuron::Vec3& _feet = {},
+[[nodiscard]] Game::SoldierView ViewOf(Game::SoldierId _id, const DirectX::XMFLOAT3& _feet = {},
                                        float _platingPoints = Game::LIGHT_PLATING_POINTS)
 {
   return {.id = _id, .feet = _feet, .shieldPoints = Game::LIGHT_SHIELD_POINTS, .platingPoints = _platingPoints};
@@ -33,9 +33,11 @@ void Advance(Game::SoldierCast& _cast, const std::vector<Game::SoldierView>& _so
   }
 }
 
-[[nodiscard]] Neuron::Vec3 HeadInModel(const Game::SoldierCast::Member& _member)
+// Where the head is in the soldier model: the fourth row of its matrix.
+[[nodiscard]] DirectX::XMFLOAT3 HeadInModel(const Game::SoldierCast::Member& _member)
 {
-  return Neuron::TransformPoint({}, _member.animator.BoneToModel()[TestRig().Head()]);
+  const DirectX::XMFLOAT4X4& head = _member.animator.BoneToModel()[TestRig().Head()];
+  return {head._41, head._42, head._43};
 }
 
 } // namespace
@@ -57,7 +59,8 @@ public:
     // Each stands where it is shown, turned the way it is shown.
     const Game::SoldierCast::Member* const nine = cast.Find(9);
     Assert::IsNotNull(nine);
-    const Neuron::Vec3 ahead = Neuron::TransformPoint({0.0f, 0.0f, 1.0f}, nine->modelToWorld);
+    DirectX::XMFLOAT3 ahead;
+    DirectX::XMStoreFloat3(&ahead, DirectX::XMVector3Transform(DirectX::g_XMIdentityR2, DirectX::XMLoadFloat4x4(&nine->modelToWorld)));
     Assert::AreEqual(-3.0f, ahead.x, 1.0e-5f);
     Assert::AreEqual(0.5f, ahead.y, 1.0e-5f);
     Assert::AreEqual(0.0f, ahead.z, 1.0e-5f);
@@ -102,8 +105,8 @@ public:
     Assert::IsTrue(cast.Find(1)->animator.SightWeight() > 0.0f); // the rifle is on its way up
     Assert::AreEqual(0.0f, cast.Find(2)->animator.SightWeight(), 0.0f);
     const std::size_t head = TestRig().Head();
-    const Neuron::Quaternion& flinched = cast.Find(2)->animator.Pose()[head].rotation;
-    const Neuron::Quaternion& steady = cast.Find(3)->animator.Pose()[head].rotation;
+    const DirectX::XMFLOAT4& flinched = cast.Find(2)->animator.Pose()[head].rotation;
+    const DirectX::XMFLOAT4& steady = cast.Find(3)->animator.Pose()[head].rotation;
     Assert::IsTrue(std::abs(flinched.x - steady.x) + std::abs(flinched.y - steady.y) + std::abs(flinched.z - steady.z) > 1.0e-3f);
     Assert::IsTrue(cast.Members().size() == 3);
     Assert::IsFalse(cast.Find(1)->animator.IsDead() || cast.Find(2)->animator.IsDead() || cast.Find(3)->animator.IsDead());

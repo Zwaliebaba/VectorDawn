@@ -15,9 +15,6 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
-    <ClCompile Include="Vec3Tests.cpp">
-      <Filter>Suites</Filter>
-    </ClCompile>
     <ClCompile Include="ByteStreamTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

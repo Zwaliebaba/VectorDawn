@@ -147,12 +147,12 @@ public:
     // The real ground: a run across it stays on the surface the whole way.
     const Game::Arena arena = Game::MakeMvpArena();
     Game::MotionState runner = StandingAt(-60.0f, -60.0f);
-    runner.feet.y = arena.FloorMeters(runner.feet);
+    runner.feet.y = arena.FloorMeters(DirectX::XMLoadFloat3(&runner.feet));
     for (int tick = 0; tick < 300; ++tick)
     {
       Game::StepMotion(runner, {.forward = 1.0f, .yawRadians = 0.7f, .buttons = Game::Button::SPRINT}, arena);
       Assert::IsTrue(runner.grounded);
-      Assert::AreEqual(arena.FloorMeters(runner.feet), runner.feet.y, 1.0e-4f);
+      Assert::AreEqual(arena.FloorMeters(DirectX::XMLoadFloat3(&runner.feet)), runner.feet.y, 1.0e-4f);
     }
   }
 };

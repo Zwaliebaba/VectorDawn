@@ -14,9 +14,6 @@ namespace Game
 namespace
 {
 
-constexpr float PI = 3.14159265358979f;
-constexpr float TWO_PI = 2.0f * PI;
-constexpr float HALF_PI = 0.5f * PI;
 constexpr float AXIS_STEPS = 127.0f;
 constexpr float YAW_STEPS = 65536.0f;
 constexpr float PITCH_STEPS = 32767.0f;
@@ -29,9 +26,10 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
   return std::isfinite(_value);
 }
 
-[[nodiscard]] bool IsUsable(const Neuron::Vec3& _value) noexcept
+[[nodiscard]] bool IsUsable(const DirectX::XMFLOAT3& _value) noexcept
 {
-  return IsUsable(_value.x) && IsUsable(_value.y) && IsUsable(_value.z);
+  const DirectX::XMVECTOR value = DirectX::XMLoadFloat3(&_value);
+  return !DirectX::XMVector3IsNaN(value) && !DirectX::XMVector3IsInfinite(value);
 }
 
 [[nodiscard]] std::int8_t AxisToWire(float _axis) noexcept
@@ -51,7 +49,7 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
   {
     return 0;
   }
-  float turns = std::fmod(_yawRadians, TWO_PI) / TWO_PI;
+  float turns = std::fmod(_yawRadians, DirectX::XM_2PI) / DirectX::XM_2PI;
   if (turns < 0.0f)
   {
     turns += 1.0f;
@@ -61,18 +59,18 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
 
 [[nodiscard]] float YawFromWire(std::uint16_t _wire) noexcept
 {
-  return static_cast<float>(_wire) / YAW_STEPS * TWO_PI;
+  return static_cast<float>(_wire) / YAW_STEPS * DirectX::XM_2PI;
 }
 
 [[nodiscard]] std::int16_t PitchToWire(float _pitchRadians) noexcept
 {
-  const float clamped = IsUsable(_pitchRadians) ? std::clamp(_pitchRadians, -HALF_PI, HALF_PI) : 0.0f;
-  return static_cast<std::int16_t>(std::lround(clamped / HALF_PI * PITCH_STEPS));
+  const float clamped = IsUsable(_pitchRadians) ? std::clamp(_pitchRadians, -DirectX::XM_PIDIV2, DirectX::XM_PIDIV2) : 0.0f;
+  return static_cast<std::int16_t>(std::lround(clamped / DirectX::XM_PIDIV2 * PITCH_STEPS));
 }
 
 [[nodiscard]] float PitchFromWire(std::int16_t _wire) noexcept
 {
-  return std::max(static_cast<float>(_wire) / PITCH_STEPS, -1.0f) * HALF_PI;
+  return std::max(static_cast<float>(_wire) / PITCH_STEPS, -1.0f) * DirectX::XM_PIDIV2;
 }
 
 [[nodiscard]] std::uint8_t FractionToWire(float _fraction) noexcept
@@ -103,14 +101,14 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
   return static_cast<std::uint8_t>(std::ceil(clamped));
 }
 
-void WriteVec3(Neuron::ByteWriter& _writer, const Neuron::Vec3& _value)
+void WriteFloat3(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _value)
 {
   _writer.WriteFloat(_value.x);
   _writer.WriteFloat(_value.y);
   _writer.WriteFloat(_value.z);
 }
 
-[[nodiscard]] Neuron::Vec3 ReadVec3(Neuron::ByteReader& _reader) noexcept
+[[nodiscard]] DirectX::XMFLOAT3 ReadFloat3(Neuron::ByteReader& _reader) noexcept
 {
   const float x = _reader.ReadFloat();
   const float y = _reader.ReadFloat();
@@ -280,9 +278,9 @@ void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes)
 
   // The client's own body goes out exact: prediction is corrected against it, and a rounded value would be a correction every tick.
   const MotionState& motion = _message.ownMotion;
-  WriteVec3(writer, motion.feet);
-  WriteVec3(writer, motion.velocity);
-  WriteVec3(writer, motion.dashDirection);
+  WriteFloat3(writer, motion.feet);
+  WriteFloat3(writer, motion.velocity);
+  WriteFloat3(writer, motion.dashDirection);
   writer.WriteFloat(motion.energyPoints);
   writer.WriteU8(motion.dashTicksLeft);
   writer.WriteU8(motion.buttonsLastTick);
@@ -299,7 +297,7 @@ void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes)
   {
     const SoldierView& view = _message.others[index];
     writer.WriteU16(view.id);
-    WriteVec3(writer, view.feet);
+    WriteFloat3(writer, view.feet);
     writer.WriteU16(YawToWire(view.yawRadians));
     writer.WriteI16(PitchToWire(view.pitchRadians));
     writer.WriteU8(PointsToWire(view.shieldPoints));
@@ -320,9 +318,9 @@ bool Decode(std::span<const std::byte> _bytes, SnapshotMessage& _outMessage)
   _outMessage.ownId = reader.ReadU16();
 
   MotionState& motion = _outMessage.ownMotion;
-  motion.feet = ReadVec3(reader);
-  motion.velocity = ReadVec3(reader);
-  motion.dashDirection = ReadVec3(reader);
+  motion.feet = ReadFloat3(reader);
+  motion.velocity = ReadFloat3(reader);
+  motion.dashDirection = ReadFloat3(reader);
   motion.energyPoints = reader.ReadFloat();
   motion.dashTicksLeft = reader.ReadU8();
   motion.buttonsLastTick = reader.ReadU8();
@@ -349,7 +347,7 @@ bool Decode(std::span<const std::byte> _bytes, SnapshotMessage& _outMessage)
   {
     SoldierView view;
     view.id = reader.ReadU16();
-    view.feet = ReadVec3(reader);
+    view.feet = ReadFloat3(reader);
     view.yawRadians = YawFromWire(reader.ReadU16());
     view.pitchRadians = PitchFromWire(reader.ReadI16());
     view.shieldPoints = static_cast<float>(reader.ReadU8());
@@ -379,8 +377,8 @@ void Encode(const EventsMessage& _message, std::vector<std::byte>& _outBytes)
     writer.WriteU16(event.source);
     writer.WriteU16(event.target);
     writer.WriteU8(static_cast<std::uint8_t>(event.weapon));
-    WriteVec3(writer, event.position);
-    WriteVec3(writer, event.direction);
+    WriteFloat3(writer, event.position);
+    WriteFloat3(writer, event.direction);
     writer.WriteU8(event.toHead ? 1 : 0);
   }
 }
@@ -407,8 +405,8 @@ bool Decode(std::span<const std::byte> _bytes, EventsMessage& _outMessage)
     event.source = reader.ReadU16();
     event.target = reader.ReadU16();
     const bool weaponKnown = ReadWeapon(reader, event.weapon);
-    event.position = ReadVec3(reader);
-    event.direction = ReadVec3(reader);
+    event.position = ReadFloat3(reader);
+    event.direction = ReadFloat3(reader);
     event.toHead = reader.ReadU8() != 0;
     if (kind > static_cast<std::uint8_t>(CombatEventKind::Killed) || !weaponKnown || !IsUsable(event.position) ||
         !IsUsable(event.direction))

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Vec3.h"
+#include <DirectXMath.h>
 
 #include <cstdint>
 #include <optional>
@@ -52,8 +52,8 @@ public:
 
   /// The distance along a ray at which it goes under the surface, if it does so within `_maxMeters`.
   /// `_direction` has length one.
-  [[nodiscard]] std::optional<float> RayMeters(const Neuron::Vec3& _origin, const Neuron::Vec3& _direction,
-                                               float _maxMeters) const noexcept;
+  [[nodiscard]] std::optional<float> XM_CALLCONV RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
+                                                           float _maxMeters) const noexcept;
 
 private:
   Desc m_desc;

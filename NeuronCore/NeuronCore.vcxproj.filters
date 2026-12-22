@@ -4,9 +4,6 @@
     <Filter Include="Precompiled">
       <UniqueIdentifier>{ce6ca44f-20e2-5db3-8b7e-59bf97cadc72}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Math">
-      <UniqueIdentifier>{812ad6bf-2d7a-5540-8c6b-129d2af96b82}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Network">
       <UniqueIdentifier>{44db9bd7-de30-5360-95f9-d7c915dac3dd}</UniqueIdentifier>
     </Filter>
@@ -21,9 +18,6 @@
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
     </ClCompile>
-    <ClInclude Include="Vec3.h">
-      <Filter>Math</Filter>
-    </ClInclude>
     <ClInclude Include="ByteReader.h">
       <Filter>Network</Filter>
     </ClInclude>

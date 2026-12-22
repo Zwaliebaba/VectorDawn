@@ -206,20 +206,21 @@ public:
       const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
       const Game::SoldierId target = simulation.Spawn(90.0f, 130.0f, 0.0f);
       simulation.Command(target, {.move = {.right = 1.0f}});
-      std::vector<Neuron::Vec3> seen;
+      std::vector<DirectX::XMFLOAT3> seen;
       for (int tick = 0; tick < 30; ++tick)
       {
         simulation.Step();
         seen.push_back(simulation.Find(target)->motion.feet);
       }
       // Where the target will have been, six and a half ticks before the step the shot is fired in.
-      const Neuron::Vec3 older = seen[seen.size() - 7];
-      const Neuron::Vec3 newer = seen[seen.size() - 6];
-      const Neuron::Vec3 aimAt = older + (newer - older) * 0.5f + Neuron::Vec3{0.0f, 1.0f, 0.0f};
-      const Neuron::Vec3 from = Game::ShotOriginOf(*simulation.Find(shooter));
-      const Neuron::Vec3 toward = Neuron::Normalize(aimAt - from);
-      Game::SoldierCommand command = Firing(Game::WeaponKind::Autorifle, std::asin(toward.y));
-      command.move.yawRadians = std::atan2(toward.x, toward.z);
+      const DirectX::XMVECTOR older = DirectX::XMLoadFloat3(&seen[seen.size() - 7]);
+      const DirectX::XMVECTOR newer = DirectX::XMLoadFloat3(&seen[seen.size() - 6]);
+      const DirectX::XMVECTOR aimAt =
+        DirectX::XMVectorAdd(DirectX::XMVectorLerp(older, newer, 0.5f), DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+      const DirectX::XMVECTOR from = Game::ShotOriginOf(*simulation.Find(shooter));
+      const DirectX::XMVECTOR toward = DirectX::XMVector3Normalize(DirectX::XMVectorSubtract(aimAt, from));
+      Game::SoldierCommand command = Firing(Game::WeaponKind::Autorifle, std::asin(DirectX::XMVectorGetY(toward)));
+      command.move.yawRadians = std::atan2(DirectX::XMVectorGetX(toward), DirectX::XMVectorGetZ(toward));
       command.seenTicksAgo = rewound ? SEEN_TICKS_AGO : 0.0f;
       simulation.Command(shooter, command);
       simulation.Step();
@@ -311,7 +312,7 @@ public:
     Assert::AreEqual(100.0f, placed->motion.feet.z, 1.0e-4f);
     Assert::AreEqual(0.0f, placed->motion.feet.y, 1.0e-4f); // on the floor, though it was in the air
     Assert::IsTrue(placed->motion.grounded);
-    Assert::AreEqual(0.0f, Neuron::Length(placed->motion.velocity), 0.0f);
+    Assert::AreEqual(0.0f, DirectX::XMVectorGetX(DirectX::XMVector3Length(DirectX::XMLoadFloat3(&placed->motion.velocity))), 0.0f);
     Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, placed->vitals.shieldPoints, 0.0f);
 
     Game::SoldierCommand command = Firing(Game::WeaponKind::Autorifle);

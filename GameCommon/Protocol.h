@@ -1,5 +1,7 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "CombatEvent.h"
 #include "Motion.h"
 #include "Vitals.h"
@@ -78,7 +80,7 @@ struct InputMessage
 struct SoldierView
 {
   SoldierId id = 0;
-  Neuron::Vec3 feet;
+  DirectX::XMFLOAT3 feet{};
   float yawRadians = 0.0f;
   float pitchRadians = 0.0f;
   float shieldPoints = 0.0f;  // sent as whole points, rounded up, so a soldier at 0.2 does not read as broken

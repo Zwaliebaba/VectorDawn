@@ -1,7 +1,8 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "Tuning.h"
-#include "Vec3.h"
 
 #include <cstdint>
 
@@ -32,9 +33,9 @@ struct MoveInput
 /// The moving state of one character. The client predicts it and the server owns it, through the same `StepMotion`.
 struct MotionState
 {
-  Neuron::Vec3 feet;
-  Neuron::Vec3 velocity;
-  Neuron::Vec3 dashDirection;
+  DirectX::XMFLOAT3 feet{};
+  DirectX::XMFLOAT3 velocity{};
+  DirectX::XMFLOAT3 dashDirection{};
   float energyPoints = LIGHT_ENERGY_POINTS;
   std::uint8_t dashTicksLeft = 0;
   std::uint8_t buttonsLastTick = 0;
@@ -42,10 +43,16 @@ struct MotionState
 };
 
 /// The level direction a yaw faces.
-[[nodiscard]] Neuron::Vec3 FacingOf(float _yawRadians) noexcept;
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV FacingOf(float _yawRadians) noexcept;
+
+/// The level direction to the right of a level one.
+[[nodiscard]] inline DirectX::XMVECTOR XM_CALLCONV AcrossOf(DirectX::FXMVECTOR _facing) noexcept
+{
+  return DirectX::XMVector3Cross(DirectX::g_XMIdentityR1, _facing);
+}
 
 /// The direction a yaw and a pitch aim along.
-[[nodiscard]] Neuron::Vec3 AimOf(float _yawRadians, float _pitchRadians) noexcept;
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV AimOf(float _yawRadians, float _pitchRadians) noexcept;
 
 /// Advance one character by one tick. It reads nothing but its arguments, so the same input on the same
 /// state gives the same result on the server and in the client's prediction.

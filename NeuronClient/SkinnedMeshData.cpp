@@ -12,7 +12,7 @@ namespace
 
 constexpr std::size_t MAX_INDEXED_VERTICES = std::size_t{std::numeric_limits<std::uint16_t>::max()} + 1;
 
-[[nodiscard]] Vec3 ColorOf(const std::array<float, 4>& _color) noexcept
+[[nodiscard]] DirectX::XMFLOAT3 ColorOf(const std::array<float, 4>& _color) noexcept
 {
   return {_color[0], _color[1], _color[2]};
 }

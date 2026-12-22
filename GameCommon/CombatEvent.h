@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Vec3.h"
+#include <DirectXMath.h>
+
 #include "Weapon.h"
 
 #include <cstdint>
@@ -26,8 +27,8 @@ struct CombatEvent
   SoldierId source = 0; // who fired
   SoldierId target = 0; // who was hit; the source again for `Fired`
   WeaponKind weapon = WeaponKind::PulseRifle;
-  Neuron::Vec3 position;  // where the shot left from for `Fired`, the point of impact otherwise
-  Neuron::Vec3 direction; // the way the shot travels
+  DirectX::XMFLOAT3 position{};  // where the shot left from for `Fired`, the point of impact otherwise
+  DirectX::XMFLOAT3 direction{}; // the way the shot travels
   bool toHead = false;
 };
 

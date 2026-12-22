@@ -1,10 +1,9 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "BonePose.h"
 #include "SoldierRig.h"
-#include "Vec3.h"
-
-#include <DirectXMath.h>
 
 #include <cstdint>
 #include <vector>
@@ -56,7 +55,7 @@ enum class SoldierGait : std::uint8_t
 /// Where a soldier is and where it looks, for one update. Angles follow ADR-007.
 struct SoldierStance
 {
-  Neuron::Vec3 feet;
+  DirectX::XMFLOAT3 feet{};
   float yawRadians = 0.0f;
   float pitchRadians = 0.0f;
   bool aiming = false; // hold the rifle at the shoulder even when no shot was fired lately
@@ -70,7 +69,7 @@ struct SoldierStance
 [[nodiscard]] SoldierClip FallClipOf(float _right, float _forward) noexcept;
 
 /// The matrix that stands the soldier model in the world: turned to its yaw, with its feet at a point.
-[[nodiscard]] DirectX::XMFLOAT4X4 SoldierWorld(const Neuron::Vec3& _feet, float _yawRadians) noexcept;
+[[nodiscard]] DirectX::XMMATRIX XM_CALLCONV SoldierWorld(DirectX::FXMVECTOR _feet, float _yawRadians) noexcept;
 
 /// One soldier's body over time (ADR-020). It is told where the soldier is each frame and what happened
 /// to it, and gives the pose to draw: legs that follow the ground covered, the rifle brought up and
@@ -92,7 +91,7 @@ public:
   /// The soldier changes magazine. Nothing in the MVP calls for it yet: the simulation has no magazine.
   void Reload() noexcept;
   /// The soldier died of a shot travelling in a world direction. It falls the way the shot was going, once.
-  void Kill(const Neuron::Vec3& _shotDirection);
+  void XM_CALLCONV Kill(DirectX::FXMVECTOR _shotDirection);
   /// The soldier is alive again, standing, wherever the next update puts it.
   void Revive();
 
@@ -128,11 +127,11 @@ public:
 
   /// The palettes the skinned pipeline draws the soldier and its rifle with, for a soldier stood in the
   /// world by `_modelToWorld`.
-  void SoldierPalette(const DirectX::XMFLOAT4X4& _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const;
-  void RiflePalette(const DirectX::XMFLOAT4X4& _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const;
+  void XM_CALLCONV SoldierPalette(DirectX::FXMMATRIX _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const;
+  void XM_CALLCONV RiflePalette(DirectX::FXMMATRIX _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette) const;
 
   /// The tip of the rifle's barrel in the soldier model, for a flash or the start of a bolt.
-  [[nodiscard]] Neuron::Vec3 MuzzleInModel() const noexcept;
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV MuzzleInModel() const noexcept;
 
 private:
   void SampleGait(Neuron::BonePose& _outPose) const;
@@ -152,8 +151,8 @@ private:
   Neuron::BonePose m_riflePose;
   std::vector<DirectX::XMFLOAT4X4> m_boneToModel;
   std::vector<DirectX::XMFLOAT4X4> m_rifleBoneToModel;
-  Neuron::Vec3 m_feet;
-  Neuron::Vec3 m_velocity; // level, smoothed
+  DirectX::XMFLOAT3 m_feet{};
+  DirectX::XMFLOAT3 m_velocity{}; // level, smoothed
   float m_yawRadians = 0.0f;
   float m_pitchRadians = 0.0f;
   float m_idleSeconds = 0.0f;

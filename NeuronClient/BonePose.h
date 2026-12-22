@@ -1,9 +1,9 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "BoneTransform.h"
 #include "CmoModel.h"
-
-#include <DirectXMath.h>
 
 #include <vector>
 
@@ -29,7 +29,7 @@ void ComputeBoneMatrices(const CmoMesh& _mesh, const BonePose& _pose, std::vecto
 
 /// What the vertex shader blends by: for every bone, the matrix that takes a vertex from where the mesh
 /// was made to where the pose puts it, and then through `_modelToWorld`.
-void ComputeSkinPalette(const CmoMesh& _mesh, const std::vector<DirectX::XMFLOAT4X4>& _boneToModel,
-                        const DirectX::XMFLOAT4X4& _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette);
+void XM_CALLCONV ComputeSkinPalette(const CmoMesh& _mesh, const std::vector<DirectX::XMFLOAT4X4>& _boneToModel,
+                                    DirectX::FXMMATRIX _modelToWorld, std::vector<DirectX::XMFLOAT4X4>& _outPalette);
 
 } // namespace Neuron

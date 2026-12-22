@@ -29,7 +29,7 @@ namespace
   return std::move(model.meshes.front());
 }
 
-[[nodiscard]] Neuron::Vec3 BonePosition(const Neuron::CmoMesh& _mesh, const wchar_t* _bone)
+[[nodiscard]] DirectX::XMFLOAT3 BonePosition(const Neuron::CmoMesh& _mesh, const wchar_t* _bone)
 {
   Neuron::BonePose pose;
   std::vector<DirectX::XMFLOAT4X4> boneToModel;
@@ -37,7 +37,8 @@ namespace
   Neuron::ComputeBoneMatrices(_mesh, pose, boneToModel);
   const std::int32_t bone = Neuron::FindBone(_mesh, _bone);
   Assert::IsTrue(bone >= 0);
-  return Neuron::TransformPoint({}, boneToModel[static_cast<std::size_t>(bone)]);
+  const DirectX::XMFLOAT4X4& matrix = boneToModel[static_cast<std::size_t>(bone)];
+  return {matrix._41, matrix._42, matrix._43}; // where a bone is in the model is the fourth row of its matrix
 }
 
 } // namespace
@@ -101,8 +102,12 @@ public:
         const Neuron::SkinnedVertex& b = data.vertices[data.indices[first + 1]];
         const Neuron::SkinnedVertex& c = data.vertices[data.indices[first + 2]];
         // Clockwise seen from the front, in a left-handed world: the same rule the arena's meshes are held to.
-        const Neuron::Vec3 facing = Neuron::Cross(b.position - a.position, c.position - a.position);
-        if (!(Neuron::Dot(facing, a.normal + b.normal + c.normal) > 0.0f))
+        const DirectX::XMVECTOR corner = DirectX::XMLoadFloat3(&a.position);
+        const DirectX::XMVECTOR facing = DirectX::XMVector3Cross(DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&b.position), corner),
+                                                                 DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&c.position), corner));
+        const DirectX::XMVECTOR normals = DirectX::XMVectorAdd(
+          DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&a.normal), DirectX::XMLoadFloat3(&b.normal)), DirectX::XMLoadFloat3(&c.normal));
+        if (!(DirectX::XMVectorGetX(DirectX::XMVector3Dot(facing, normals)) > 0.0f))
         {
           ++inward;
         }
@@ -127,7 +132,7 @@ public:
           total += vertex.weights[slot];
         }
         Assert::AreEqual(1.0f, total, 1.0e-4f);
-        Assert::AreEqual(1.0f, Neuron::Length(vertex.normal), 1.0e-3f);
+        Assert::AreEqual(1.0f, DirectX::XMVectorGetX(DirectX::XMVector3Length(DirectX::XMLoadFloat3(&vertex.normal))), 1.0e-3f);
       }
     }
   }

@@ -17,41 +17,40 @@ namespace Game
 namespace
 {
 
-constexpr float PI = 3.14159265358979f;
-constexpr float TWO_PI = 2.0f * PI;
 // Closer than this to where the shots start, a point gives no direction worth having.
 constexpr float NEAREST_AIM_METERS = 1.0f;
+constexpr DirectX::XMVECTORF32 PIVOT_FROM_FEET = {{{0.0f, CHASE_PIVOT_HEIGHT_METERS, 0.0f, 0.0f}}};
 
 } // namespace
 
-ChaseView PlaceChaseCamera(const Arena& _arena, const Neuron::Vec3& _feet, float _yawRadians, float _pitchRadians) noexcept
+ChaseView XM_CALLCONV PlaceChaseCamera(const Arena& _arena, DirectX::FXMVECTOR _feet, float _yawRadians, float _pitchRadians) noexcept
 {
-  const Neuron::Vec3 forward = FacingOf(_yawRadians);
-  const Neuron::Vec3 right{forward.z, 0.0f, -forward.x};
-  const Neuron::Vec3 look = AimOf(_yawRadians, _pitchRadians);
+  const DirectX::XMVECTOR right = AcrossOf(FacingOf(_yawRadians));
+  const DirectX::XMVECTOR pivot =
+    DirectX::XMVectorAdd(DirectX::XMVectorAdd(_feet, PIVOT_FROM_FEET), DirectX::XMVectorScale(right, CHASE_SHOULDER_METERS));
 
-  ChaseView view;
-  view.yawRadians = _yawRadians;
-  view.pitchRadians = _pitchRadians;
-  view.pivotMeters = _feet + Neuron::Vec3{0.0f, CHASE_PIVOT_HEIGHT_METERS, 0.0f} + right * CHASE_SHOULDER_METERS;
-
-  const Neuron::Vec3 back = look * -1.0f;
+  const DirectX::XMVECTOR back = DirectX::XMVectorNegate(AimOf(_yawRadians, _pitchRadians));
   float distanceMeters = CHASE_DISTANCE_METERS;
-  const std::optional<float> blocked = _arena.RayMeters(view.pivotMeters, back, CHASE_DISTANCE_METERS + CHASE_CLEARANCE_METERS);
+  const std::optional<float> blocked = _arena.RayMeters(pivot, back, CHASE_DISTANCE_METERS + CHASE_CLEARANCE_METERS);
   if (blocked.has_value())
   {
     distanceMeters = std::clamp(blocked.value_or(0.0f) - CHASE_CLEARANCE_METERS, CHASE_NEAREST_METERS, CHASE_DISTANCE_METERS);
   }
-  view.eyeMeters = view.pivotMeters + back * distanceMeters;
+
+  ChaseView view;
+  view.yawRadians = _yawRadians;
+  view.pitchRadians = _pitchRadians;
+  DirectX::XMStoreFloat3(&view.pivotMeters, pivot);
+  DirectX::XMStoreFloat3(&view.eyeMeters, DirectX::XMVectorAdd(pivot, DirectX::XMVectorScale(back, distanceMeters)));
   return view;
 }
 
-CrosshairAim AimThroughCrosshair(const Arena& _arena, const ChaseView& _view, const Neuron::Vec3& _feet,
-                                 std::span<const SoldierView> _others) noexcept
+CrosshairAim XM_CALLCONV AimThroughCrosshair(const Arena& _arena, const ChaseView& _view, DirectX::FXMVECTOR _feet,
+                                             std::span<const SoldierView> _others) noexcept
 {
-  const Neuron::Vec3 look = AimOf(_view.yawRadians, _view.pitchRadians);
+  const DirectX::XMVECTOR look = AimOf(_view.yawRadians, _view.pitchRadians);
   // The line starts beside the soldier's head, so that what stands between the camera and the soldier is not aimed at.
-  const Neuron::Vec3 from = _view.pivotMeters;
+  const DirectX::XMVECTOR from = DirectX::XMLoadFloat3(&_view.pivotMeters);
 
   CrosshairAim aim;
   float meters = _arena.RayMeters(from, look, AIM_FAR_METERS).value_or(AIM_FAR_METERS);
@@ -61,7 +60,8 @@ CrosshairAim AimThroughCrosshair(const Arena& _arena, const ChaseView& _view, co
     {
       continue;
     }
-    for (const Box& box : {HeadAt(other.feet), BodyAt(other.feet)})
+    const DirectX::XMVECTOR otherFeet = DirectX::XMLoadFloat3(&other.feet);
+    for (const Box& box : {HeadAt(otherFeet), BodyAt(otherFeet)})
     {
       const std::optional<float> hit = RayBoxMeters(from, look, meters, box);
       if (hit.has_value())
@@ -71,26 +71,28 @@ CrosshairAim AimThroughCrosshair(const Arena& _arena, const ChaseView& _view, co
       }
     }
   }
-  aim.pointMeters = from + look * meters;
+  const DirectX::XMVECTOR point = DirectX::XMVectorAdd(from, DirectX::XMVectorScale(look, meters));
+  DirectX::XMStoreFloat3(&aim.pointMeters, point);
 
-  const Neuron::Vec3 toPoint = aim.pointMeters - ShotOriginAt(_feet);
-  if (Neuron::Length(toPoint) < NEAREST_AIM_METERS)
+  const DirectX::XMVECTOR toPoint = DirectX::XMVectorSubtract(point, ShotOriginAt(_feet));
+  if (DirectX::XMVectorGetX(DirectX::XMVector3Length(toPoint)) < NEAREST_AIM_METERS)
   {
     return aim;
   }
-  const Neuron::Vec3 toward = Neuron::Normalize(toPoint);
-  float yawOffsetRadians = std::fmod(std::atan2(toward.x, toward.z) - _view.yawRadians, TWO_PI);
-  if (yawOffsetRadians > PI)
+  const DirectX::XMVECTOR toward = DirectX::XMVector3Normalize(toPoint);
+  float yawOffsetRadians =
+    std::fmod(std::atan2(DirectX::XMVectorGetX(toward), DirectX::XMVectorGetZ(toward)) - _view.yawRadians, DirectX::XM_2PI);
+  if (yawOffsetRadians > DirectX::XM_PI)
   {
-    yawOffsetRadians -= TWO_PI;
+    yawOffsetRadians -= DirectX::XM_2PI;
   }
-  else if (yawOffsetRadians < -PI)
+  else if (yawOffsetRadians < -DirectX::XM_PI)
   {
-    yawOffsetRadians += TWO_PI;
+    yawOffsetRadians += DirectX::XM_2PI;
   }
   aim.yawOffsetRadians = std::clamp(yawOffsetRadians, -MAX_AIM_OFFSET_RADIANS, MAX_AIM_OFFSET_RADIANS);
-  aim.pitchOffsetRadians =
-    std::clamp(std::asin(std::clamp(toward.y, -1.0f, 1.0f)) - _view.pitchRadians, -MAX_AIM_OFFSET_RADIANS, MAX_AIM_OFFSET_RADIANS);
+  aim.pitchOffsetRadians = std::clamp(std::asin(std::clamp(DirectX::XMVectorGetY(toward), -1.0f, 1.0f)) - _view.pitchRadians,
+                                      -MAX_AIM_OFFSET_RADIANS, MAX_AIM_OFFSET_RADIANS);
   return aim;
 }
 

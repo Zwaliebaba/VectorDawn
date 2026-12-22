@@ -8,15 +8,16 @@
 namespace Neuron
 {
 
-Vec3 Forward(const Camera& _camera) noexcept
+DirectX::XMVECTOR XM_CALLCONV Forward(const Camera& _camera) noexcept
 {
   const float level = std::cos(_camera.pitchRadians);
-  return {std::sin(_camera.yawRadians) * level, std::sin(_camera.pitchRadians), std::cos(_camera.yawRadians) * level};
+  return DirectX::XMVectorSet(std::sin(_camera.yawRadians) * level, std::sin(_camera.pitchRadians), std::cos(_camera.yawRadians) * level,
+                              0.0f);
 }
 
-Vec3 Right(const Camera& _camera) noexcept
+DirectX::XMVECTOR XM_CALLCONV Right(const Camera& _camera) noexcept
 {
-  return {std::cos(_camera.yawRadians), 0.0f, -std::sin(_camera.yawRadians)};
+  return DirectX::XMVectorSet(std::cos(_camera.yawRadians), 0.0f, -std::sin(_camera.yawRadians), 0.0f);
 }
 
 void MoveFreeCamera(Camera& _camera, const FreeCameraInput& _input, float _seconds) noexcept
@@ -25,23 +26,20 @@ void MoveFreeCamera(Camera& _camera, const FreeCameraInput& _input, float _secon
   _camera.pitchRadians = std::clamp(_camera.pitchRadians + _input.pitchRadians, -CAMERA_PITCH_LIMIT_RADIANS, CAMERA_PITCH_LIMIT_RADIANS);
 
   const float meters = FREE_CAMERA_METERS_PER_SECOND * (_input.fast ? FREE_CAMERA_FAST_SCALE : 1.0f) * _seconds;
-  const Vec3 up{0.0f, 1.0f, 0.0f};
-  _camera.positionMeters =
-    _camera.positionMeters + (Forward(_camera) * _input.forward + Right(_camera) * _input.right + up * _input.up) * meters;
+  const DirectX::XMVECTOR asked = DirectX::XMVectorAdd(
+    DirectX::XMVectorAdd(DirectX::XMVectorScale(Forward(_camera), _input.forward), DirectX::XMVectorScale(Right(_camera), _input.right)),
+    DirectX::XMVectorScale(DirectX::g_XMIdentityR1, _input.up));
+  DirectX::XMStoreFloat3(&_camera.positionMeters,
+                         DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&_camera.positionMeters), DirectX::XMVectorScale(asked, meters)));
 }
 
-DirectX::XMFLOAT4X4 ViewProjection(const Camera& _camera, float _aspect) noexcept
+DirectX::XMMATRIX XM_CALLCONV ViewProjection(const Camera& _camera, float _aspect) noexcept
 {
-  const Vec3 forward = Forward(_camera);
   const DirectX::XMMATRIX view =
-    DirectX::XMMatrixLookToLH(DirectX::XMVectorSet(_camera.positionMeters.x, _camera.positionMeters.y, _camera.positionMeters.z, 1.0f),
-                              DirectX::XMVectorSet(forward.x, forward.y, forward.z, 0.0f), DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+    DirectX::XMMatrixLookToLH(DirectX::XMLoadFloat3(&_camera.positionMeters), Forward(_camera), DirectX::g_XMIdentityR1);
   const DirectX::XMMATRIX projection =
     DirectX::XMMatrixPerspectiveFovLH(_camera.verticalFovRadians, _aspect, _camera.nearMeters, _camera.farMeters);
-
-  DirectX::XMFLOAT4X4 viewProjection{};
-  DirectX::XMStoreFloat4x4(&viewProjection, DirectX::XMMatrixMultiply(view, projection));
-  return viewProjection;
+  return DirectX::XMMatrixMultiply(view, projection);
 }
 
 } // namespace Neuron

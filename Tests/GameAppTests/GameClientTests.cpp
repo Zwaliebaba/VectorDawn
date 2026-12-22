@@ -214,7 +214,8 @@ public:
     }
     Assert::IsTrue(table.client.Corrections() == 0U);
     // The server is behind by the trip, and its picture of the soldier with it.
-    Assert::IsTrue(Neuron::Length(table.server.motion.feet - alone.feet) > 0.3f);
+    Assert::IsTrue(DirectX::XMVectorGetX(DirectX::XMVector3Length(DirectX::XMVectorSubtract(
+                     DirectX::XMLoadFloat3(&table.server.motion.feet), DirectX::XMLoadFloat3(&alone.feet)))) > 0.3f);
   }
 
   TEST_METHOD(WhatTheServerSawDifferentlyIsPutRight)
@@ -337,7 +338,7 @@ public:
       table.Step({});
     }
     Assert::IsFalse(Game::IsAlive(table.client.OwnVitals()));
-    const Neuron::Vec3 fellAt = table.client.OwnMotion().feet;
+    const DirectX::XMFLOAT3 fellAt = table.client.OwnMotion().feet;
     for (int tick = 0; tick < 30; ++tick)
     {
       table.Step({.forward = 1.0f});
@@ -380,12 +381,12 @@ public:
     {
       table.Step({.forward = 1.0f});
     }
-    const Neuron::Vec3 before = table.client.OwnFeet(0.0f);
-    const Neuron::Vec3 halfway = table.client.OwnFeet(0.5f);
-    const Neuron::Vec3 after = table.client.OwnFeet(1.0f);
-    Assert::AreEqual(table.client.OwnMotion().feet.z, after.z, 0.0f);
-    Assert::IsTrue(before.z < halfway.z && halfway.z < after.z);
-    Assert::AreEqual((before.z + after.z) * 0.5f, halfway.z, 1.0e-4f);
+    const float before = DirectX::XMVectorGetZ(table.client.OwnFeet(0.0f));
+    const float halfway = DirectX::XMVectorGetZ(table.client.OwnFeet(0.5f));
+    const float after = DirectX::XMVectorGetZ(table.client.OwnFeet(1.0f));
+    Assert::AreEqual(table.client.OwnMotion().feet.z, after, 0.0f);
+    Assert::IsTrue(before < halfway && halfway < after);
+    Assert::AreEqual((before + after) * 0.5f, halfway, 1.0e-4f);
   }
 };
 
