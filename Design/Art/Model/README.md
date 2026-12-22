@@ -2,7 +2,7 @@
 
 | File | Contents |
 |---|---|
-| `soldier.cmo` | 1 skinned mesh, 10320 vertices, 5436 triangles, 6 materials, 20 bones, 16 clips |
+| `soldier.cmo` | 1 skinned mesh, 8944 vertices, 4696 triangles, 6 materials, 20 bones, 16 clips |
 | `rifle.cmo` | 1 static mesh, 4368 vertices, 2356 triangles, 4 materials, no skeleton |
 | `rifle_animated.cmo` | Optional skinned version of the same rifle, 2 bones and a synchronized Reload clip |
 | `autorifle.cmo` | The autorifle, 1 skinned mesh, 4608 vertices, 2480 triangles, 3 materials, 2 bones and the same Reload clip. See [the autorifle](#the-autorifle) |
@@ -121,9 +121,8 @@ foot lies up to 11 mm below flat ground, because that clip was set down on the p
 | RunBackward | 0.4667 s | 57 per bone (120 Hz) | 2.567 m per cycle at 5.5 m/s, backward. The left boot lands at 0 s, as in the other gaits |
 | Jump | 0.9 s | 55 per bone (60 Hz) | In place, does not loop, holds the last frame. The game lifts the soldier; the top is at 0.46 s |
 
-The game does not play RunBackward and Jump yet, and `VectorDawn/Assets/Models/soldier.cmo` does not hold them. Copy this file there
-together with the code that uses them: a test counts the clips of that file. It is the one model that the build does not copy by itself
-([ADR-052](../../ADR/ADR-052-models-follow-design-art.md)), because the game's soldier also has a newer mesh than this one.
+The game does not play RunBackward and Jump yet. The build copies the models of this directory to `VectorDawn/Assets/Models`
+([ADR-052](../../ADR/ADR-052-models-follow-design-art.md)).
 
 ### Moving fire
 
@@ -226,13 +225,16 @@ wstr = uint32 count of UTF-16LE code units including the terminating zero, then 
 
 ```
 cd tools
-python3 build.py ..            # regenerates the soldier and both rifle variants (needs numpy)
+python3 build.py ..            # regenerates the rifles (needs numpy)
 python3 preview.py ..          # regenerates ../preview.png (needs numpy and Pillow)
 g++ -std=c++17 -O2 test_reader.cpp -o test_reader && ./test_reader ..
 g++ -std=c++17 -O2 CheckSoldierPose.cpp -o check_pose && ./check_pose ..
 ```
 
 Proportions, colours, bone positions and the pose functions are all in `rig.py`.
+
+`soldier.cmo` is no longer what `rig.py` makes: its mesh and the stance in Idle and HitReaction were revised in the file on 2026-12-22.
+`build.py` therefore leaves it alone. `build.py <directory> --soldier` writes the old soldier, with the old stance.
 
 ## The runner
 

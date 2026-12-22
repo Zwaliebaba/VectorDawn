@@ -116,9 +116,6 @@ PACKAGE_CONTENT_SUBDIRECTORIES = {
 # the application copies it (the target SyncModels) and this check fails a copy left behind.
 ART_DIRECTORY = "Design/Art/"
 MODEL_EXTENSION = ".cmo"
-# Two different models under one name, until one of them is chosen. VectorDawn.vcxproj leaves the
-# same file out of SyncModels: a name taken out here is taken out there.
-HELD_BACK_MODELS = {"soldier.cmo"}
 
 _PASCAL_CASE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _SHADER_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*(VS|PS)\.hlsl$")
@@ -957,7 +954,7 @@ def check_model_copies(root: Path, files: list[str], project_directories: set[st
     sources = originals.get(model, [])
     if len(sources) > 1:
       findings.append((name, 0, "ADR-052", f"has more than one original: {', '.join(sources)}"))
-    elif sources and model not in HELD_BACK_MODELS and (root / name).read_bytes() != (root / sources[0]).read_bytes():
+    elif sources and (root / name).read_bytes() != (root / sources[0]).read_bytes():
       findings.append(
         (name, 0, "ADR-052", f"differs from {sources[0]}; change the model there and copy it here, or build {project}")
       )

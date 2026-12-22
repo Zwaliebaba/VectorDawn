@@ -49,10 +49,11 @@ TEST_CLASS(SoldierRigTests)
 public:
   TEST_METHOD(TheModelsAreWhatTheDesignSaysTheyAre)
   {
-    // Design/Art/Model/README.md: 20 bones and 14 clips, six materials; a rifle of two bones and four materials.
+    // Design/Art/Model/README.md: 20 bones and 16 clips, six materials; a rifle of two bones and four materials.
+    // The game plays 14 of the clips, and not yet RunBackward and Jump.
     const Game::SoldierRig& rig = TestRig();
     Assert::IsTrue(rig.Soldier().bones.size() == 20);
-    Assert::IsTrue(rig.Soldier().clips.size() == Game::SOLDIER_CLIP_COUNT);
+    Assert::IsTrue(rig.Soldier().clips.size() == 16);
     Assert::IsTrue(rig.Soldier().materials.size() == 6);
     Assert::IsTrue(rig.Soldier().vertexBuffers.size() == 1 && rig.Soldier().vertexBuffers[0].size() == 8944);
     Assert::IsTrue(rig.Rifle().bones.size() == 2);

@@ -527,13 +527,11 @@
     Assets/Models or Assets/Sites already has a file of that name and the one in Design/Art is newer.
     It runs before the build and not after it, so that the package of this same build has the new
     model. A post-build event would not run at all when no code changed.
-
-    soldier.cmo is held back: the two are different models. Build/CheckProjectFiles.py has the same
-    exception in HELD_BACK_MODELS, and fails when any other pair differs.
+    Build/CheckProjectFiles.py fails when a copy differs from its original.
   -->
   <Target Name="FindModels">
     <ItemGroup>
-      <ArtModel Include="$(ProjectDir)..\Design\Art\**\*.cmo" Exclude="$(ProjectDir)..\Design\Art\Model\soldier.cmo" />
+      <ArtModel Include="$(ProjectDir)..\Design\Art\**\*.cmo" />
       <ArtModel>
         <GameCopy Condition="Exists('$(ProjectDir)Assets\Models\%(Filename).cmo')">$(ProjectDir)Assets\Models\%(Filename).cmo</GameCopy>
         <GameCopy Condition="Exists('$(ProjectDir)Assets\Sites\%(Filename).cmo')">$(ProjectDir)Assets\Sites\%(Filename).cmo</GameCopy>
