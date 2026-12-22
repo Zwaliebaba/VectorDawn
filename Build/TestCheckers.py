@@ -484,6 +484,22 @@ class NamesAndPlaces(CheckerTest):
     tree.write("Engine/Assets/Dark/StoreLogo.png", "not really a picture\n")
     self.assert_finding(tree, "§2", "Engine/Assets/Dark/StoreLogo.png", "a project folder is flat")
 
+  def test_package_content_has_a_folder_for_each_kind(self) -> None:
+    tree = self.tree()
+    tree.write("Engine/Assets/Models/soldier.cmo", "not really a model\n")
+    tree.write("Engine/Assets/Effects/glow.dds", "not really a texture\n")
+    self.assert_clean(tree)
+
+  def test_a_content_folder_holds_its_own_kind_only(self) -> None:
+    tree = self.tree()
+    tree.write("Engine/Assets/Models/glow.dds", "not really a texture\n")
+    self.assert_finding(tree, "§2", "Engine/Assets/Models/glow.dds", "a project folder is flat")
+
+  def test_a_content_folder_holds_no_header(self) -> None:
+    tree = self.tree()
+    tree.write("Engine/Assets/Models/Rig.h", "#pragma once\n")
+    self.assert_finding(tree, "§2", "Engine/Assets/Models/Rig.h", "linted by nothing")
+
   def test_a_filter_by_kind_of_file(self) -> None:
     tree = self.tree()
     placement = dict(ENGINE_FILTERS)

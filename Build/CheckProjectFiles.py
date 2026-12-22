@@ -100,6 +100,9 @@ BUILD_OUTPUT_DIRECTORIES = {"x64", ".vs", *GENERATED_SUBDIRECTORIES}
 # header in there would be linted by nothing, exactly as in any other subdirectory.
 PACKAGE_ASSET_SUBDIRECTORY = "Assets"
 PACKAGE_ASSET_EXTENSIONS = {".png", ".jpg"}
+# What the game loads when it runs travels in the package beside the logos, one folder for each kind
+# and nothing but that kind in it: the application's project lists each file as deployed content.
+PACKAGE_CONTENT_SUBDIRECTORIES = {"Models": {".cmo"}, "Effects": {".dds"}}
 
 _PASCAL_CASE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _SHADER_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*(VS|PS)\.hlsl$")
@@ -793,6 +796,8 @@ def check_places_and_names(files: list[str], project_directories: set[str]) -> l
         continue  # build output, at any depth: the tracked-output check is the one that speaks about it
       if rest[0] == PACKAGE_ASSET_SUBDIRECTORY and len(rest) == 2 and suffix in PACKAGE_ASSET_EXTENSIONS:
         continue
+      if rest[0] == PACKAGE_ASSET_SUBDIRECTORY and len(rest) == 3 and suffix in PACKAGE_CONTENT_SUBDIRECTORIES.get(rest[1], ()):
+        continue
       if rest[0] not in SANCTIONED_SUBDIRECTORIES or len(rest) > 2:
         what = "a header here is linted by nothing" if suffix == ".h" else "a project folder is flat"
         findings.append(
@@ -801,7 +806,7 @@ def check_places_and_names(files: list[str], project_directories: set[str]) -> l
             0,
             "§2",
             f"is in a subdirectory of {directory}/; {what}. Only Shader/, CompiledShader/ and the package "
-            "images in Assets/ are sanctioned",
+            "images and content in Assets/ are sanctioned",
           )
         )
         continue
