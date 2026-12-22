@@ -115,6 +115,9 @@
     <None Include="Assets\Sites\RelayHouse.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
+    <None Include="Assets\Models\runner.cmo">
+      <Filter>Assets\Models</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
