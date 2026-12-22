@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <string>
+#include <string_view>
 
 namespace Game
 {
@@ -18,13 +20,65 @@ using Neuron::OverlayVertex;
 constexpr float DESIGN_HEIGHT_PIXELS = 1080.0f;
 constexpr float SMALLEST_SCALE = 0.5f;
 
-constexpr float BAR_WIDTH_PIXELS = 360.0f;
-constexpr float WIDEST_BAR_SHARE = 0.8f; // of the picture's width
-constexpr float SHIELD_BAR_HEIGHT_PIXELS = 10.0f;
-constexpr float PLATING_BAR_HEIGHT_PIXELS = 14.0f;
-constexpr float BAR_GAP_PIXELS = 8.0f;
-constexpr float BAR_BOTTOM_MARGIN_PIXELS = 56.0f;
-constexpr float BAR_BORDER_PIXELS = 3.0f;
+// A picture narrower than this for its height shrinks the HUD, so that its top corners keep clear of the order between them.
+constexpr float DESIGN_LEAST_WIDTH_PIXELS = 1500.0f;
+constexpr float WIDEST_CORNERS = 16.0f / 9.0f;
+
+// The soldier at the top left: the portrait, and a plate with three rows to the right of it. All from the HUD's left corner.
+constexpr float PORTRAIT_X_PIXELS = 82.0f;
+constexpr float PORTRAIT_Y_PIXELS = 76.0f;
+constexpr float PORTRAIT_REACH_PIXELS = 62.0f;
+constexpr float PORTRAIT_ICON_PIXELS = 110.0f;
+constexpr HudRect VITALS_PLATE{.left = 114.0f, .top = 24.0f, .right = 500.0f, .bottom = 128.0f};
+constexpr float VITALS_CUT_PIXELS = 20.0f;
+constexpr float ROW_ICON_X_PIXELS = 161.0f;
+constexpr float ROW_ICON_PIXELS = 22.0f;
+constexpr float BAR_LEFT_PIXELS = 180.0f;
+constexpr float BAR_WIDTH_PIXELS = 260.0f;
+constexpr float BAR_HEIGHT_PIXELS = 16.0f;
+constexpr float SHIELD_BAR_TOP_PIXELS = 38.0f;
+constexpr float PLATING_BAR_TOP_PIXELS = 67.0f;
+constexpr float ENERGY_BAR_TOP_PIXELS = 99.0f;
+constexpr float ENERGY_BAR_HEIGHT_PIXELS = 10.0f;
+constexpr float ENERGY_PIECE_GAP_PIXELS = 4.0f;
+constexpr float NUMBER_RIGHT_PIXELS = 490.0f;
+constexpr float NUMBER_CELL_PIXELS = 2.0f;
+constexpr float FLASH_BORDER_PIXELS = 3.0f;
+// The energy bar is in as many pieces as there are dashes in it: a bright piece is a dash there is energy for.
+constexpr std::uint32_t ENERGY_PIECES = static_cast<std::uint32_t>(LIGHT_ENERGY_POINTS / DASH_ENERGY_POINTS);
+constexpr float FILLING_OPACITY = 0.45f;
+constexpr std::uint32_t PORTRAIT_ARMOR_COLOR = Neuron::PackColor(156, 232, 88, 255);
+constexpr std::uint32_t PORTRAIT_VISOR_COLOR = Neuron::PackColor(255, 200, 80, 255);
+
+// The slots at the bottom: the two weapons, a gap, and the three modules.
+constexpr std::uint32_t WEAPON_SLOTS = 2;
+constexpr std::uint32_t MODULE_SLOTS = 3;
+constexpr float SLOT_PITCH_PIXELS = 100.0f;
+constexpr float SLOT_WIDTH_PIXELS = 96.0f;
+constexpr float SLOT_GAP_PIXELS = 8.0f; // more between a weapon and a module
+constexpr float SLOTS_WIDTH_PIXELS = 508.0f;
+constexpr float SLOT_HEIGHT_PIXELS = 84.0f;
+constexpr float SLOT_IN_HAND_HEIGHT_PIXELS = 96.0f;
+constexpr float SLOT_CUT_PIXELS = 14.0f;
+constexpr float SLOT_ICON_PIXELS = 58.0f;
+constexpr float GOOD_AGAINST_ICON_PIXELS = 20.0f;
+constexpr float NOT_IN_HAND_OPACITY = 0.5f;
+constexpr float NOT_READY_OPACITY = 0.3f;
+
+// Where a hit came from: an arrowhead of two halves this far around the crosshair.
+constexpr float WEDGE_TIP_PIXELS = 150.0f;
+constexpr float WEDGE_NOTCH_PIXELS = 130.0f;
+constexpr float WEDGE_WING_OUTER_PIXELS = 128.0f;
+constexpr float WEDGE_WING_INNER_PIXELS = 114.0f;
+constexpr float WEDGE_WING_RADIANS = 0.2618f;
+constexpr float WEDGE_SHADED_HALF = 0.75f; // the half turned from the light
+
+// What is left of whoever was hit last.
+constexpr float TARGET_BELOW_CENTER_PIXELS = 44.0f;
+constexpr float TARGET_WIDTH_PIXELS = 100.0f;
+constexpr float TARGET_BAR_PIXELS = 6.0f;
+constexpr float TARGET_BAR_GAP_PIXELS = 2.0f;
+constexpr float TARGET_BORDER_PIXELS = 3.0f;
 
 constexpr float OUTLINE_PIXELS = 1.0f;
 constexpr float CROSSHAIR_THICKNESS_PIXELS = 2.0f;
@@ -64,23 +118,8 @@ constexpr float DEATH_ONE_REACH_PIXELS = 5.0f;
 constexpr float DEATH_FIVE_REACH_PIXELS = 9.0f;
 constexpr float DEATH_THICKNESS_PIXELS = 2.5f;
 
-constexpr std::uint32_t COLOR_WITHOUT_ALPHA = 0x00FFFFFFU;
-
-// `_color` at `_share` of full strength, from 0 to 1.
-[[nodiscard]] std::uint32_t Faded(std::uint32_t _color, float _share) noexcept
-{
-  const long alpha = std::lround(std::clamp(_share, 0.0f, 1.0f) * 255.0f);
-  return (_color & COLOR_WITHOUT_ALPHA) | (static_cast<std::uint32_t>(alpha) << 24U);
-}
-
-struct Point
-{
-  float x;
-  float y;
-};
-
 // Two triangles over four corners given in order around the shape.
-void AddQuad(std::vector<OverlayVertex>& _vertices, const Point& _a, const Point& _b, const Point& _c, const Point& _d,
+void AddQuad(std::vector<OverlayVertex>& _vertices, const HudPoint& _a, const HudPoint& _b, const HudPoint& _c, const HudPoint& _d,
              std::uint32_t _color)
 {
   _vertices.push_back({_a.x, _a.y, _color});
@@ -91,22 +130,14 @@ void AddQuad(std::vector<OverlayVertex>& _vertices, const Point& _a, const Point
   _vertices.push_back({_d.x, _d.y, _color});
 }
 
-void AddRect(std::vector<OverlayVertex>& _vertices, const HudRect& _rect, std::uint32_t _color)
-{
-  if (!(_rect.right > _rect.left) || !(_rect.bottom > _rect.top))
-  {
-    return;
-  }
-  AddQuad(_vertices, {_rect.left, _rect.top}, {_rect.right, _rect.top}, {_rect.right, _rect.bottom}, {_rect.left, _rect.bottom}, _color);
-}
-
 [[nodiscard]] HudRect Grown(const HudRect& _rect, float _pixels) noexcept
 {
   return {_rect.left - _pixels, _rect.top - _pixels, _rect.right + _pixels, _rect.bottom + _pixels};
 }
 
 // A stroke from one point to another.
-void AddStroke(std::vector<OverlayVertex>& _vertices, const Point& _from, const Point& _to, float _thicknessPixels, std::uint32_t _color)
+void AddStroke(std::vector<OverlayVertex>& _vertices, const HudPoint& _from, const HudPoint& _to, float _thicknessPixels,
+               std::uint32_t _color)
 {
   const float alongX = _to.x - _from.x;
   const float alongY = _to.y - _from.y;
@@ -130,14 +161,14 @@ void AddCrosshair(std::vector<OverlayVertex>& _vertices, const HudLayout& _layou
   const float outer = inner + _shape.lengthPixels * _layout.scale;
   const float x = _layout.centerX;
   const float y = _layout.centerY;
-  AddRect(_vertices, Grown({x - outer, y - half, x - inner, y + half}, _grownPixels), _color);
-  AddRect(_vertices, Grown({x + inner, y - half, x + outer, y + half}, _grownPixels), _color);
-  AddRect(_vertices, Grown({x - half, y - outer, x + half, y - inner}, _grownPixels), _color);
-  AddRect(_vertices, Grown({x - half, y + inner, x + half, y + outer}, _grownPixels), _color);
+  AddOverlayRect(_vertices, Grown({x - outer, y - half, x - inner, y + half}, _grownPixels), _color);
+  AddOverlayRect(_vertices, Grown({x + inner, y - half, x + outer, y + half}, _grownPixels), _color);
+  AddOverlayRect(_vertices, Grown({x - half, y - outer, x + half, y - inner}, _grownPixels), _color);
+  AddOverlayRect(_vertices, Grown({x - half, y + inner, x + half, y + outer}, _grownPixels), _color);
   if (_shape.dot)
   {
     const float dot = CROSSHAIR_DOT_PIXELS * 0.5f * _layout.scale;
-    AddRect(_vertices, Grown({x - dot, y - dot, x + dot, y + dot}, _grownPixels), _color);
+    AddOverlayRect(_vertices, Grown({x - dot, y - dot, x + dot, y + dot}, _grownPixels), _color);
   }
 }
 
@@ -146,25 +177,18 @@ void AddMarker(std::vector<OverlayVertex>& _vertices, const HudLayout& _layout, 
   const float inner = MARKER_INNER_PIXELS * _layout.scale * DIAGONAL;
   const float outer = _outerPixels * _layout.scale * DIAGONAL;
   const float thickness = MARKER_THICKNESS_PIXELS * _layout.scale;
-  for (const Point& toward : {Point{1.0f, 1.0f}, Point{-1.0f, 1.0f}, Point{-1.0f, -1.0f}, Point{1.0f, -1.0f}})
+  for (const HudPoint& toward : {HudPoint{1.0f, 1.0f}, HudPoint{-1.0f, 1.0f}, HudPoint{-1.0f, -1.0f}, HudPoint{1.0f, -1.0f}})
   {
     AddStroke(_vertices, {_layout.centerX + toward.x * inner, _layout.centerY + toward.y * inner},
               {_layout.centerX + toward.x * outer, _layout.centerY + toward.y * outer}, thickness, _color);
   }
 }
 
-// A bar: a dark back a little larger than the bar, and over it the part that is left, from the left.
-void AddBar(std::vector<OverlayVertex>& _vertices, const HudLayout& _layout, const HudRect& _bar, float _fraction, std::uint32_t _color)
-{
-  AddRect(_vertices, Grown(_bar, BAR_BORDER_PIXELS * _layout.scale), HUD_BAR_BACK_COLOR);
-  AddRect(_vertices, {_bar.left, _bar.top, _bar.left + (_bar.right - _bar.left) * _fraction, _bar.bottom}, _color);
-}
-
 // The dark plate a row of marks lies on, so that it reads against the sky.
 void AddRowBack(std::vector<OverlayVertex>& _vertices, const HudLayout& _layout, float _left, float _right, float _rowY, float _reachPixels)
 {
   const float reach = _reachPixels * _layout.scale;
-  AddRect(_vertices, Grown({_left, _rowY - reach, _right, _rowY + reach}, ROW_BORDER_PIXELS * _layout.scale), HUD_BAR_BACK_COLOR);
+  AddOverlayRect(_vertices, Grown({_left, _rowY - reach, _right, _rowY + reach}, ROW_BORDER_PIXELS * _layout.scale), HUD_BAR_BACK_COLOR);
 }
 
 // The wave as a tally in the middle of the top: blocks for fives, then bars for ones.
@@ -186,7 +210,7 @@ void AddWave(std::vector<OverlayVertex>& _vertices, const HudLayout& _layout, st
   for (std::uint32_t mark = 0; mark < marks; ++mark)
   {
     const float markWidth = mark < tally.fives ? five : one;
-    AddRect(_vertices, {left, _layout.waveRowY - half, left + markWidth, _layout.waveRowY + half}, HUD_WAVE_COLOR);
+    AddOverlayRect(_vertices, {left, _layout.waveRowY - half, left + markWidth, _layout.waveRowY + half}, HUD_WAVE_COLOR);
     left += markWidth + gap;
   }
 }
@@ -318,24 +342,28 @@ HudLayout LayOutHud(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noe
   const float height = static_cast<float>(_heightPixels);
 
   HudLayout layout;
-  layout.scale = std::max(height / DESIGN_HEIGHT_PIXELS, SMALLEST_SCALE);
+  layout.scale = std::max(std::min(height / DESIGN_HEIGHT_PIXELS, width / DESIGN_LEAST_WIDTH_PIXELS), SMALLEST_SCALE);
   // On a whole pixel, so that the crosshair's edges are sharp.
   layout.centerX = std::floor(width * 0.5f);
   layout.centerY = std::floor(height * 0.5f);
+  const float halfWidth = std::floor(std::min(width, height * WIDEST_CORNERS) * 0.5f);
+  layout.left = layout.centerX - halfWidth;
+  layout.right = layout.centerX + halfWidth;
+  layout.bottom = height;
 
-  const float barWidth = std::min(BAR_WIDTH_PIXELS * layout.scale, width * WIDEST_BAR_SHARE);
-  const float left = std::floor((width - barWidth) * 0.5f);
-  const float platingBottom = height - BAR_BOTTOM_MARGIN_PIXELS * layout.scale;
-  const float platingTop = platingBottom - PLATING_BAR_HEIGHT_PIXELS * layout.scale;
-  const float shieldBottom = platingTop - BAR_GAP_PIXELS * layout.scale;
-  const float shieldTop = shieldBottom - SHIELD_BAR_HEIGHT_PIXELS * layout.scale;
-  layout.shieldBar = {left, shieldTop, left + barWidth, shieldBottom};
-  layout.platingBar = {left, platingTop, left + barWidth, platingBottom};
+  const auto barAt = [&layout](float _topPixels)
+  {
+    const float left = std::round(layout.left + BAR_LEFT_PIXELS * layout.scale);
+    const float top = std::round(_topPixels * layout.scale);
+    return HudRect{left, top, left + std::round(BAR_WIDTH_PIXELS * layout.scale), top + std::round(BAR_HEIGHT_PIXELS * layout.scale)};
+  };
+  layout.shieldBar = barAt(SHIELD_BAR_TOP_PIXELS);
+  layout.platingBar = barAt(PLATING_BAR_TOP_PIXELS);
 
   layout.waveRowY = std::floor(STANDING_TOP_MARGIN_PIXELS * layout.scale);
   layout.soldierRowY = layout.waveRowY + std::floor(STANDING_ROW_GAP_PIXELS * layout.scale);
   layout.deathRowY = layout.waveRowY;
-  layout.deathRowRight = std::floor(width - STANDING_SIDE_MARGIN_PIXELS * layout.scale);
+  layout.deathRowRight = std::floor(layout.right - STANDING_SIDE_MARGIN_PIXELS * layout.scale);
   return layout;
 }
 
@@ -344,6 +372,7 @@ void Hud::Step(const Vitals& _ownVitals, std::span<const CombatEvent> _events, S
   // The MVP has the light frame and no other, so a full bar is the light frame's.
   m_shieldFraction = FractionOf(_ownVitals.shieldPoints, LIGHT_SHIELD_POINTS);
   m_platingFraction = FractionOf(_ownVitals.platingPoints, LIGHT_PLATING_POINTS);
+  m_vitals = _ownVitals;
   m_weapon = _weapon;
 
   if (m_markerTicksLeft > 0)
@@ -358,6 +387,17 @@ void Hud::Step(const Vitals& _ownVitals, std::span<const CombatEvent> _events, S
   {
     --m_shieldFlashTicksLeft;
   }
+  if (m_targetTicksLeft > 0)
+  {
+    --m_targetTicksLeft;
+  }
+  for (Wedge& wedge : m_wedges)
+  {
+    if (wedge.ticksLeft > 0)
+    {
+      --wedge.ticksLeft;
+    }
+  }
 
   // One shot can hit, break a shield and kill in the same step: the mark is the most that happened.
   HitMarker most = HitMarker::None;
@@ -368,6 +408,19 @@ void Hud::Step(const Vitals& _ownVitals, std::span<const CombatEvent> _events, S
     {
       m_shieldFlashTicksLeft = SHIELD_FLASH_TICKS;
     }
+    if (event.kind == CombatEventKind::Hit && event.target == _own && event.source != _own)
+    {
+      PointAt(event);
+    }
+    if (event.kind == CombatEventKind::Hit && event.source == _own && event.target != _own)
+    {
+      if (event.target != m_target)
+      {
+        m_targetLeft = {}; // nothing is known of it until FollowTarget finds it
+      }
+      m_target = event.target;
+      m_targetTicksLeft = TARGET_TICKS;
+    }
   }
   // A new mark takes the place of the one showing, whatever that was: it is the newer news.
   if (most != HitMarker::None)
@@ -377,7 +430,264 @@ void Hud::Step(const Vitals& _ownVitals, std::span<const CombatEvent> _events, S
   }
 }
 
-void Hud::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _stepFraction,
+void Hud::PointAt(const CombatEvent& _hit) noexcept
+{
+  // Whoever is pointed at already is pointed at anew. Otherwise the wedge that has been there longest makes room.
+  Wedge* place = &m_wedges.front();
+  for (Wedge& wedge : m_wedges)
+  {
+    if (wedge.ticksLeft > 0 && wedge.source == _hit.source)
+    {
+      place = &wedge;
+      break;
+    }
+    if (wedge.ticksLeft < place->ticksLeft)
+    {
+      place = &wedge;
+    }
+  }
+  // The shot travels away from whoever fired it.
+  *place = {.source = _hit.source,
+            .ticksLeft = WEDGE_TICKS,
+            .onShield = _hit.onShield,
+            .bearingRadians = std::atan2(-_hit.direction.x, -_hit.direction.z)};
+}
+
+void Hud::FollowTarget(std::span<const SoldierView> _others)
+{
+  for (const SoldierView& other : _others)
+  {
+    const auto seen = std::ranges::find(m_seen, other.id, &SeenSoldier::id);
+    if (other.platingPoints <= 0.0f)
+    {
+      // Dead. The body may stand again as a stronger or a weaker one, so what it was is forgotten.
+      if (seen != m_seen.end())
+      {
+        m_seen.erase(seen);
+      }
+      if (other.id == m_target)
+      {
+        m_targetLeft.shieldFraction = 0.0f;
+        m_targetLeft.platingFraction = 0.0f;
+      }
+      continue;
+    }
+    SeenSoldier& full = seen != m_seen.end() ? *seen : m_seen.emplace_back(SeenSoldier{.id = other.id});
+    full.fullShieldPoints = std::max(full.fullShieldPoints, other.shieldPoints);
+    full.fullPlatingPoints = std::max(full.fullPlatingPoints, other.platingPoints);
+    if (other.id == m_target)
+    {
+      m_targetLeft = {.shieldFraction = full.fullShieldPoints > 0.0f ? other.shieldPoints / full.fullShieldPoints : 0.0f,
+                      .platingFraction = other.platingPoints / full.fullPlatingPoints,
+                      .hasShield = full.fullShieldPoints > 0.0f};
+    }
+  }
+}
+
+std::size_t Hud::WedgesShown() const noexcept
+{
+  return static_cast<std::size_t>(std::ranges::count_if(m_wedges, [](const Wedge& _wedge) { return _wedge.ticksLeft > 0; }));
+}
+
+std::optional<Hud::TargetLeft> Hud::Target() const noexcept
+{
+  return m_targetTicksLeft > 0 ? std::optional<TargetLeft>(m_targetLeft) : std::nullopt;
+}
+
+void Hud::AddVitals(HudPainter& _painter, const HudLayout& _layout, float _stepFraction) const
+{
+  const float scale = _layout.scale;
+  const auto x = [&_layout](float _pixels) { return std::round(_layout.left + _pixels * _layout.scale); };
+  const auto y = [scale](float _pixels) { return std::round(_pixels * scale); };
+
+  const HudRect plate{x(VITALS_PLATE.left), y(VITALS_PLATE.top), x(VITALS_PLATE.right), y(VITALS_PLATE.bottom)};
+  const float cut = VITALS_CUT_PIXELS * scale;
+  const std::array<HudPoint, 5> corners{{{plate.left, plate.top},
+                                         {plate.right - cut, plate.top},
+                                         {plate.right, plate.top + cut},
+                                         {plate.right, plate.bottom},
+                                         {plate.left, plate.bottom}}};
+  _painter.Plate(corners, {.opacity = 0.88f});
+
+  const auto addRow = [&](HudIcon _icon, const HudRect& _bar, float _fraction, float _points, std::uint32_t _color)
+  {
+    const float middle = (_bar.top + _bar.bottom) * 0.5f;
+    _painter.Icon(_icon, {x(ROW_ICON_X_PIXELS), middle}, ROW_ICON_PIXELS * scale, _color);
+    _painter.Rect(_bar, HUD_BAR_BACK_COLOR);
+    _painter.Rect({_bar.left, _bar.top, _bar.left + (_bar.right - _bar.left) * _fraction, _bar.bottom}, _color);
+    // Rounded up, so that zero means none.
+    _painter.RightText(std::to_string(std::lround(std::ceil(std::max(_points, 0.0f)))), x(NUMBER_RIGHT_PIXELS), middle - 7.0f * scale,
+                       NUMBER_CELL_PIXELS, HUD_PALE_COLOR);
+  };
+  addRow(HudIcon::Shield, _layout.shieldBar, m_shieldFraction, m_vitals.shieldPoints, HUD_SHIELD_COLOR);
+  const float flash = ShareLeft(m_shieldFlashTicksLeft, SHIELD_FLASH_TICKS, _stepFraction);
+  if (flash > 0.0f)
+  {
+    _painter.Rect(Grown(_layout.shieldBar, std::round(FLASH_BORDER_PIXELS * scale)), WithAlpha(HUD_SHIELD_FLASH_COLOR, flash));
+  }
+  addRow(HudIcon::Plating, _layout.platingBar, m_platingFraction, m_vitals.platingPoints, HUD_PLATING_COLOR);
+
+  const float energyTop = y(ENERGY_BAR_TOP_PIXELS);
+  const float energyBottom = energyTop + std::round(ENERGY_BAR_HEIGHT_PIXELS * scale);
+  _painter.Icon(HudIcon::Energy, {x(ROW_ICON_X_PIXELS), (energyTop + energyBottom) * 0.5f}, ROW_ICON_PIXELS * scale, HUD_PALE_COLOR);
+  const float gap = std::round(ENERGY_PIECE_GAP_PIXELS * scale);
+  const float left = _layout.shieldBar.left;
+  const float pieceWidth =
+    (_layout.shieldBar.right - left - gap * static_cast<float>(ENERGY_PIECES - 1)) / static_cast<float>(ENERGY_PIECES);
+  for (std::uint32_t piece = 0; piece < ENERGY_PIECES; ++piece)
+  {
+    const float pieceLeft = left + static_cast<float>(piece) * (pieceWidth + gap);
+    const float fill = std::clamp(m_energyPoints / DASH_ENERGY_POINTS - static_cast<float>(piece), 0.0f, 1.0f);
+    _painter.Rect({pieceLeft, energyTop, pieceLeft + pieceWidth, energyBottom}, WithAlpha(HUD_INK_COLOR, 0.75f));
+    _painter.Rect({pieceLeft, energyTop, pieceLeft + pieceWidth * fill, energyBottom},
+                  WithAlpha(HUD_PALE_COLOR, fill >= 1.0f ? 1.0f : FILLING_OPACITY));
+  }
+  // Rounded down, so that 40 means a dash.
+  _painter.RightText(std::to_string(std::lround(std::floor(std::max(m_energyPoints, 0.0f)))), x(NUMBER_RIGHT_PIXELS),
+                     (energyTop + energyBottom) * 0.5f - 7.0f * scale, NUMBER_CELL_PIXELS, HUD_PALE_COLOR);
+
+  const HudPoint face{x(PORTRAIT_X_PIXELS), y(PORTRAIT_Y_PIXELS)};
+  _painter.Octagon(face, PORTRAIT_REACH_PIXELS * scale, WithAlpha(HUD_INK_COLOR, 0.8f));
+  _painter.Octagon(face, (PORTRAIT_REACH_PIXELS - 2.0f) * scale, HUD_LIT_COLOR);
+  _painter.Octagon(face, (PORTRAIT_REACH_PIXELS - 5.0f) * scale, HUD_DEEP_COLOR);
+  _painter.Icon(HudIcon::PortraitArmor, face, PORTRAIT_ICON_PIXELS * scale, PORTRAIT_ARMOR_COLOR);
+  _painter.Icon(HudIcon::PortraitVisor, face, PORTRAIT_ICON_PIXELS * scale, PORTRAIT_VISOR_COLOR);
+}
+
+void Hud::AddSlots(HudPainter& _painter, const HudLayout& _layout) const
+{
+  // What is in a module's slot, and how much of what it needs is there: it can be used at one.
+  struct ModuleSlot
+  {
+    HudIcon icon;
+    std::string_view key;
+    float ready;
+  };
+  std::array<ModuleSlot, MODULE_SLOTS> owned{};
+  std::uint32_t ownedCount = 0;
+  owned[ownedCount++] = {.icon = HudIcon::Dash, .key = "Q", .ready = m_energyPoints / DASH_ENERGY_POINTS};
+  if (Owns(m_modules, ModuleKind::Overcharge))
+  {
+    owned[ownedCount++] = {.icon = HudIcon::Overcharge,
+                           .key = "R",
+                           .ready =
+                             1.0f - static_cast<float>(m_vitals.overchargeTicksLeft) / static_cast<float>(OVERCHARGE_COOLDOWN_TICKS)};
+  }
+  if (Owns(m_modules, ModuleKind::JumpJet))
+  {
+    owned[ownedCount++] = {.icon = HudIcon::JumpJet, .key = "F", .ready = m_energyPoints / JUMP_JET_ENERGY_POINTS};
+  }
+
+  const float scale = _layout.scale;
+  // The outline of the plates ends where the picture does.
+  const float bottom = _layout.bottom - PlateOutlinePixels(scale);
+  for (std::uint32_t slot = 0; slot < WEAPON_SLOTS + MODULE_SLOTS; ++slot)
+  {
+    const bool isWeapon = slot < WEAPON_SLOTS;
+    const auto weapon = slot == 0 ? WeaponKind::PulseRifle : WeaponKind::Autorifle;
+    const bool isInHand = isWeapon && weapon == m_weapon;
+    const bool isEmpty = !isWeapon && slot - WEAPON_SLOTS >= ownedCount;
+    const float leftPixels = static_cast<float>(slot) * SLOT_PITCH_PIXELS + (isWeapon ? 0.0f : SLOT_GAP_PIXELS) - SLOTS_WIDTH_PIXELS * 0.5f;
+    const float left = std::round(_layout.centerX + leftPixels * scale);
+    const float right = left + std::round(SLOT_WIDTH_PIXELS * scale);
+    const float top = bottom - std::round((isInHand ? SLOT_IN_HAND_HEIGHT_PIXELS : SLOT_HEIGHT_PIXELS) * scale);
+    // Only the outer corners of the row are cut.
+    const float cut = SLOT_CUT_PIXELS * scale;
+    const float leftCut = slot == 0 ? cut : 0.0f;
+    const float rightCut = slot == WEAPON_SLOTS + MODULE_SLOTS - 1 ? cut : 0.0f;
+    const std::array<HudPoint, 6> corners{
+      {{left + leftCut, top}, {right - rightCut, top}, {right, top + rightCut}, {right, bottom}, {left, bottom}, {left, top + leftCut}}};
+    _painter.Plate(corners, {.opacity = isInHand ? 0.88f : (isEmpty ? 0.42f : 0.74f),
+                             .edgeColor = isInHand ? HUD_PALE_COLOR : HUD_LIT_COLOR,
+                             .edgePixels = isInHand ? 4.0f : 2.0f});
+    if (isEmpty)
+    {
+      continue;
+    }
+    const float iconY = top + 50.0f * scale;
+    const float textTop = top + 12.0f * scale;
+    if (isWeapon)
+    {
+      const float opacity = isInHand ? 1.0f : NOT_IN_HAND_OPACITY;
+      const bool isPulse = weapon == WeaponKind::PulseRifle;
+      _painter.Icon(isPulse ? HudIcon::PulseRifle : HudIcon::Autorifle, {left + 44.0f * scale, iconY}, SLOT_ICON_PIXELS * scale,
+                    WithAlpha(HUD_PALE_COLOR, opacity));
+      _painter.RightText(isPulse ? "1" : "2", left + 84.0f * scale, textTop, NUMBER_CELL_PIXELS, WithAlpha(HUD_PALE_COLOR, opacity));
+      // What it is good against.
+      _painter.Icon(isPulse ? HudIcon::Shield : HudIcon::Plating, {left + 80.0f * scale, top + 58.0f * scale},
+                    GOOD_AGAINST_ICON_PIXELS * scale, WithAlpha(isPulse ? HUD_SHIELD_COLOR : HUD_PLATING_COLOR, opacity));
+      continue;
+    }
+    const ModuleSlot& module = owned[slot - WEAPON_SLOTS];
+    const bool isReady = module.ready >= 1.0f;
+    _painter.Icon(module.icon, {(left + right) * 0.5f, iconY}, SLOT_ICON_PIXELS * scale,
+                  WithAlpha(HUD_PALE_COLOR, isReady ? 1.0f : NOT_READY_OPACITY));
+    _painter.Text(module.key, left + 8.0f * scale, textTop, NUMBER_CELL_PIXELS, HUD_PALE_COLOR);
+    if (!isReady)
+    {
+      const float lineLeft = left + std::round(4.0f * scale);
+      const float lineRight = right - std::round(4.0f * scale);
+      const float lineBottom = bottom - std::round(2.0f * scale);
+      _painter.Rect({lineLeft, lineBottom - std::max(std::round(4.0f * scale), 1.0f),
+                     lineLeft + (lineRight - lineLeft) * std::clamp(module.ready, 0.0f, 1.0f), lineBottom},
+                    HUD_PALE_COLOR);
+    }
+  }
+}
+
+void Hud::AddWedges(HudPainter& _painter, const HudLayout& _layout, float _stepFraction, float _viewYawRadians) const
+{
+  for (const Wedge& wedge : m_wedges)
+  {
+    const float left = ShareLeft(wedge.ticksLeft, WEDGE_TICKS, _stepFraction);
+    if (left <= 0.0f)
+    {
+      continue;
+    }
+    // Up is ahead, and to the right is a turn to the right.
+    const float angle = wedge.bearingRadians - _viewYawRadians;
+    const auto at = [&](float _pixels, float _turnRadians)
+    {
+      return HudPoint{_layout.centerX + std::sin(angle + _turnRadians) * _pixels * _layout.scale,
+                      _layout.centerY - std::cos(angle + _turnRadians) * _pixels * _layout.scale};
+    };
+    for (const float side : {-1.0f, 1.0f})
+    {
+      const auto addHalf = [&](float _grownPixels, std::uint32_t _color)
+      {
+        const float wing = side * (WEDGE_WING_RADIANS + _grownPixels * 0.007f);
+        const std::array<HudPoint, 4> corners{
+          {at(WEDGE_TIP_PIXELS + _grownPixels * 1.5f, 0.0f), at(WEDGE_WING_OUTER_PIXELS - _grownPixels, wing),
+           at(WEDGE_WING_INNER_PIXELS - _grownPixels, wing), at(WEDGE_NOTCH_PIXELS - _grownPixels, 0.0f)}};
+        _painter.Polygon(corners, _color);
+      };
+      addHalf(2.0f, WithAlpha(HUD_INK_COLOR, 0.55f * left));
+      addHalf(0.0f, WithAlpha(wedge.onShield ? HUD_SHIELD_COLOR : HUD_PLATING_COLOR, left * (side < 0.0f ? 1.0f : WEDGE_SHADED_HALF)));
+    }
+  }
+}
+
+void Hud::AddTarget(HudPainter& _painter, const HudLayout& _layout) const
+{
+  if (m_targetTicksLeft == 0)
+  {
+    return;
+  }
+  const float scale = _layout.scale;
+  const float width = std::round(TARGET_WIDTH_PIXELS * scale);
+  const float height = std::max(std::round(TARGET_BAR_PIXELS * scale), 1.0f);
+  const float gap = std::max(std::round(TARGET_BAR_GAP_PIXELS * scale), 1.0f);
+  const float left = std::floor(_layout.centerX - width * 0.5f);
+  const float top = _layout.centerY + std::round(TARGET_BELOW_CENTER_PIXELS * scale);
+  const float platingTop = top + height + gap;
+  _painter.Rect(
+    Grown({left, m_targetLeft.hasShield ? top : platingTop, left + width, platingTop + height}, std::round(TARGET_BORDER_PIXELS * scale)),
+    WithAlpha(HUD_INK_COLOR, 0.6f));
+  _painter.Rect({left, top, left + width * m_targetLeft.shieldFraction, top + height}, HUD_SHIELD_COLOR);
+  _painter.Rect({left, platingTop, left + width * m_targetLeft.platingFraction, platingTop + height}, HUD_PLATING_COLOR);
+}
+
+void Hud::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _stepFraction, float _viewYawRadians,
                 std::vector<Neuron::OverlayVertex>& _outVertices) const
 {
   _outVertices.clear();
@@ -386,24 +696,23 @@ void Hud::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _
     return;
   }
   const HudLayout layout = LayOutHud(_widthPixels, _heightPixels);
+  HudPainter painter(_outVertices, layout.scale, m_hasIcons);
 
-  AddBar(_outVertices, layout, layout.shieldBar, m_shieldFraction, HUD_SHIELD_COLOR);
-  const float flash = ShareLeft(m_shieldFlashTicksLeft, SHIELD_FLASH_TICKS, _stepFraction);
-  if (flash > 0.0f)
-  {
-    AddRect(_outVertices, Grown(layout.shieldBar, BAR_BORDER_PIXELS * layout.scale), Faded(HUD_SHIELD_FLASH_COLOR, flash));
-  }
-  AddBar(_outVertices, layout, layout.platingBar, m_platingFraction, HUD_PLATING_COLOR);
+  AddVitals(painter, layout, _stepFraction);
+  AddSlots(painter, layout);
 
   AddWave(_outVertices, layout, m_standing.wave);
   AddSoldiers(_outVertices, layout, m_standing.soldiers);
   AddDeaths(_outVertices, layout, m_standing.playerDeaths);
 
-  // A dead soldier aims at nothing. The bars stay, empty, until the player is back.
+  // A dead soldier aims at nothing. The corners stay, with the bars empty, until the player is back.
   if (m_platingFraction <= 0.0f)
   {
     return;
   }
+  AddWedges(painter, layout, _stepFraction, _viewYawRadians);
+  AddTarget(painter, layout);
+
   const CrosshairShape& shape = m_weapon == WeaponKind::PulseRifle ? PULSE_RIFLE_CROSSHAIR : AUTORIFLE_CROSSHAIR;
   AddCrosshair(_outVertices, layout, shape, OUTLINE_PIXELS * layout.scale, HUD_OUTLINE_COLOR);
   AddCrosshair(_outVertices, layout, shape, 0.0f, m_isAimBlocked ? HUD_CROSSHAIR_BLOCKED_COLOR : HUD_CROSSHAIR_COLOR);
@@ -412,7 +721,7 @@ void Hud::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _
   if (marker > 0.0f)
   {
     const float outerPixels = m_marker == HitMarker::Kill ? KILL_MARKER_OUTER_PIXELS : MARKER_OUTER_PIXELS;
-    AddMarker(_outVertices, layout, outerPixels, Faded(ColorOf(m_marker), marker));
+    AddMarker(_outVertices, layout, outerPixels, WithAlpha(ColorOf(m_marker), marker));
   }
 }
 

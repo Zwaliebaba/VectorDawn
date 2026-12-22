@@ -23,26 +23,36 @@ namespace
 
 } // namespace
 
-TextureLayers::TextureLayers(GraphicsDevice& _graphics, std::span<const DdsImage> _images)
+TextureLayers::TextureLayers(GraphicsDevice& _graphics, std::initializer_list<std::span<const DdsImage>> _sets)
 {
-  const DdsImage full = FullEverywhere();
-  const std::span<const DdsImage> images = _images.empty() ? std::span<const DdsImage>(&full, 1) : _images;
-  m_texture = _graphics.CreateStaticTextureArray(images);
-
-  const D3D12_DESCRIPTOR_HEAP_DESC heapDesc{
-    .Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, .NumDescriptors = 1, .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, .NodeMask = 0};
+  const D3D12_DESCRIPTOR_HEAP_DESC heapDesc{.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+                                            .NumDescriptors = static_cast<UINT>(_sets.size()),
+                                            .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
+                                            .NodeMask = 0};
   RequireSuccess(_graphics.Device()->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_heap)), "A texture view heap could not be created.");
-  D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc{};
-  viewDesc.Format = GraphicsDevice::FormatOf(images.front().format);
-  viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
-  viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-  viewDesc.Texture2DArray.MostDetailedMip = 0;
-  viewDesc.Texture2DArray.MipLevels = images.front().mipCount;
-  viewDesc.Texture2DArray.FirstArraySlice = 0;
-  viewDesc.Texture2DArray.ArraySize = static_cast<UINT>(images.size());
-  viewDesc.Texture2DArray.PlaneSlice = 0;
-  viewDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
-  _graphics.Device()->CreateShaderResourceView(m_texture.Get(), &viewDesc, m_heap->GetCPUDescriptorHandleForHeapStart());
+  const UINT viewBytes = _graphics.Device()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+  D3D12_CPU_DESCRIPTOR_HANDLE view = m_heap->GetCPUDescriptorHandleForHeapStart();
+
+  const DdsImage full = FullEverywhere();
+  m_textures.reserve(_sets.size());
+  for (const std::span<const DdsImage>& set : _sets)
+  {
+    const std::span<const DdsImage> images = set.empty() ? std::span<const DdsImage>(&full, 1) : set;
+    m_textures.push_back(_graphics.CreateStaticTextureArray(images));
+
+    D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc{};
+    viewDesc.Format = GraphicsDevice::FormatOf(images.front().format);
+    viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+    viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    viewDesc.Texture2DArray.MostDetailedMip = 0;
+    viewDesc.Texture2DArray.MipLevels = images.front().mipCount;
+    viewDesc.Texture2DArray.FirstArraySlice = 0;
+    viewDesc.Texture2DArray.ArraySize = static_cast<UINT>(images.size());
+    viewDesc.Texture2DArray.PlaneSlice = 0;
+    viewDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
+    _graphics.Device()->CreateShaderResourceView(m_textures.back().Get(), &viewDesc, view);
+    view.ptr += viewBytes;
+  }
 }
 
 void TextureLayers::Bind(ID3D12GraphicsCommandList* _commandList, UINT _rootParameter) const

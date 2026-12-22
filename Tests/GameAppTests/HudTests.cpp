@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <optional>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -27,6 +29,12 @@ constexpr std::uint32_t COLOR_WITHOUT_ALPHA = 0x00FFFFFFU;
   return {.kind = _kind, .source = _source, .target = _target, .toHead = _toHead};
 }
 
+// A hit whose shot travels toward (`_x`, `_z`).
+[[nodiscard]] Game::CombatEvent HitToward(Game::SoldierId _source, Game::SoldierId _target, float _x, float _z, bool _onShield)
+{
+  return {.kind = Game::CombatEventKind::Hit, .source = _source, .target = _target, .direction = {_x, 0.0f, _z}, .onShield = _onShield};
+}
+
 [[nodiscard]] Game::Vitals VitalsOf(float _shieldPoints, float _platingPoints)
 {
   return {.shieldPoints = _shieldPoints, .platingPoints = _platingPoints};
@@ -43,7 +51,7 @@ void StepWith(Game::Hud& _hud, const std::vector<Game::CombatEvent>& _events)
                                                        std::uint32_t _heightPixels = HEIGHT_PIXELS)
 {
   std::vector<Neuron::OverlayVertex> vertices;
-  _hud.Build(_widthPixels, _heightPixels, _stepFraction, vertices);
+  _hud.Build(_widthPixels, _heightPixels, _stepFraction, 0.0f, vertices);
   return vertices;
 }
 
@@ -81,6 +89,27 @@ struct Extent
   return extent;
 }
 
+// The same of the vertices around the crosshair only, where the bars of the target and the wedges are.
+[[nodiscard]] Extent NearCrosshair(const std::vector<Neuron::OverlayVertex>& _vertices, std::uint32_t _color)
+{
+  std::vector<Neuron::OverlayVertex> around;
+  std::ranges::copy_if(_vertices, std::back_inserter(around), [](const Neuron::OverlayVertex& _vertex)
+                       { return std::hypot(_vertex.xPixels - 960.0f, _vertex.yPixels - 540.0f) < 200.0f; });
+  return ExtentOf(around, _color);
+}
+
+[[nodiscard]] std::size_t IconCount(const std::vector<Neuron::OverlayVertex>& _vertices, Game::HudIcon _icon)
+{
+  return static_cast<std::size_t>(std::ranges::count(_vertices, Game::LayerOf(_icon), &Neuron::OverlayVertex::iconLayer)) / 6;
+}
+
+// How opaque an icon is that is there once.
+[[nodiscard]] std::uint32_t IconAlpha(const std::vector<Neuron::OverlayVertex>& _vertices, Game::HudIcon _icon)
+{
+  const auto found = std::ranges::find(_vertices, Game::LayerOf(_icon), &Neuron::OverlayVertex::iconLayer);
+  return found != _vertices.end() ? found->colorSrgb >> 24U : 0;
+}
+
 } // namespace
 
 TEST_CLASS(HudTests)
@@ -89,11 +118,27 @@ public:
   TEST_METHOD(TheColorsTellThePartsApart)
   {
     // The other tests find a part of the HUD by its color, and so could a later reader of a frame.
-    const std::uint32_t colors[] = {Game::HUD_CROSSHAIR_BLOCKED_COLOR, Game::HUD_OUTLINE_COLOR, Game::HUD_CROSSHAIR_COLOR,
-                                    Game::HUD_BAR_BACK_COLOR,          Game::HUD_SHIELD_COLOR,  Game::HUD_PLATING_COLOR,
-                                    Game::HUD_SHIELD_FLASH_COLOR,      Game::HUD_HIT_COLOR,     Game::HUD_HEAD_HIT_COLOR,
-                                    Game::HUD_SHIELD_BROKE_COLOR,      Game::HUD_KILL_COLOR,    Game::HUD_WAVE_COLOR,
-                                    Game::HUD_SOLDIER_COLOR,           Game::HUD_DEATH_COLOR};
+    const std::uint32_t colors[] = {Game::HUD_CROSSHAIR_BLOCKED_COLOR,
+                                    Game::HUD_OUTLINE_COLOR,
+                                    Game::HUD_CROSSHAIR_COLOR,
+                                    Game::HUD_BAR_BACK_COLOR,
+                                    Game::HUD_SHIELD_COLOR,
+                                    Game::HUD_PLATING_COLOR,
+                                    Game::HUD_SHIELD_FLASH_COLOR,
+                                    Game::HUD_HIT_COLOR,
+                                    Game::HUD_HEAD_HIT_COLOR,
+                                    Game::HUD_SHIELD_BROKE_COLOR,
+                                    Game::HUD_KILL_COLOR,
+                                    Game::HUD_WAVE_COLOR,
+                                    Game::HUD_SOLDIER_COLOR,
+                                    Game::HUD_DEATH_COLOR,
+                                    Game::HUD_INK_COLOR,
+                                    Game::HUD_DEEP_COLOR,
+                                    Game::HUD_SLATE_COLOR,
+                                    Game::HUD_LIT_COLOR,
+                                    Game::HUD_PALE_COLOR,
+                                    Game::HUD_LIME_COLOR,
+                                    Game::HUD_RED_COLOR};
     for (std::size_t first = 0; first < std::size(colors); ++first)
     {
       for (std::size_t second = first + 1; second < std::size(colors); ++second)
@@ -103,21 +148,20 @@ public:
     }
   }
 
-  TEST_METHOD(TheLayoutPutsTheCrosshairInTheMiddleAndTheBarsAtTheBottom)
+  TEST_METHOD(TheLayoutPutsTheCrosshairInTheMiddleAndTheBarsAtTheTopLeft)
   {
     const Game::HudLayout layout = Game::LayOutHud(WIDTH_PIXELS, HEIGHT_PIXELS);
     Assert::AreEqual(1.0f, layout.scale, 0.0f);
     Assert::AreEqual(960.0f, layout.centerX, 0.0f);
     Assert::AreEqual(540.0f, layout.centerY, 0.0f);
-    // The bars are centered, the shield above the plating, both in the bottom quarter and inside the picture.
-    Assert::AreEqual(layout.centerX, (layout.shieldBar.left + layout.shieldBar.right) * 0.5f, 1.0f);
+    // The shield above the plating, both in the top left corner.
     Assert::AreEqual(layout.shieldBar.left, layout.platingBar.left, 0.0f);
     Assert::AreEqual(layout.shieldBar.right, layout.platingBar.right, 0.0f);
-    Assert::IsTrue(layout.shieldBar.top > 0.75f * static_cast<float>(HEIGHT_PIXELS));
+    Assert::IsTrue(layout.shieldBar.left > 0.0f && layout.shieldBar.right < 0.3f * static_cast<float>(WIDTH_PIXELS));
     Assert::IsTrue(layout.shieldBar.top < layout.shieldBar.bottom);
     Assert::IsTrue(layout.shieldBar.bottom < layout.platingBar.top);
     Assert::IsTrue(layout.platingBar.top < layout.platingBar.bottom);
-    Assert::IsTrue(layout.platingBar.bottom < static_cast<float>(HEIGHT_PIXELS));
+    Assert::IsTrue(layout.platingBar.bottom < 0.15f * static_cast<float>(HEIGHT_PIXELS));
   }
 
   TEST_METHOD(TheHudGrowsWithThePicture)
@@ -127,6 +171,16 @@ public:
     Assert::AreEqual(2.0f, large.scale, 0.0f);
     Assert::IsTrue(little.scale < 1.0f);
     Assert::IsTrue(large.shieldBar.right - large.shieldBar.left > little.shieldBar.right - little.shieldBar.left);
+  }
+
+  TEST_METHOD(OnAWiderScreenTheCornersAreThoseOfAPictureInTheMiddle)
+  {
+    const Game::HudLayout usual = Game::LayOutHud(2560, 1440);
+    const Game::HudLayout wide = Game::LayOutHud(3440, 1440);
+    Assert::AreEqual(usual.scale, wide.scale, 0.0f);
+    Assert::AreEqual(usual.centerX - usual.shieldBar.left, wide.centerX - wide.shieldBar.left, 1.0f);
+    Assert::AreEqual(usual.right - usual.centerX, wide.right - wide.centerX, 1.0f);
+    Assert::IsTrue(wide.left > 400.0f && wide.right < 3040.0f);
   }
 
   TEST_METHOD(EverythingIsWholeTrianglesInsideThePicture)
@@ -159,11 +213,11 @@ public:
   {
     const Game::Hud hud;
     std::vector<Neuron::OverlayVertex> vertices(5);
-    hud.Build(0, 1080, 0.0f, vertices);
+    hud.Build(0, 1080, 0.0f, 0.0f, vertices);
     Assert::IsTrue(vertices.empty());
-    hud.Build(1920, 1080, 0.0f, vertices);
+    hud.Build(1920, 1080, 0.0f, 0.0f, vertices);
     const std::size_t once = vertices.size();
-    hud.Build(1920, 1080, 0.0f, vertices);
+    hud.Build(1920, 1080, 0.0f, 0.0f, vertices);
     Assert::IsTrue(vertices.size() == once);
   }
 
@@ -178,7 +232,7 @@ public:
 
   TEST_METHOD(ABarIsAsFullAsWhatItShows)
   {
-    Game::Hud hud;
+    Game::Hud hud(false);
     hud.Step(VitalsOf(Game::LIGHT_SHIELD_POINTS * 0.5f, Game::LIGHT_PLATING_POINTS * 0.25f), {}, PLAYER, Game::WeaponKind::PulseRifle);
     Assert::AreEqual(0.5f, hud.ShieldFraction(), 1.0e-6f);
     Assert::AreEqual(0.25f, hud.PlatingFraction(), 1.0e-6f);
@@ -200,7 +254,7 @@ public:
 
   TEST_METHOD(AFullBarFillsItsPlaceAndABackLiesBehindBothBars)
   {
-    Game::Hud hud;
+    Game::Hud hud(false);
     StepWith(hud, {});
     const Game::HudLayout layout = Game::LayOutHud(WIDTH_PIXELS, HEIGHT_PIXELS);
     const std::vector<Neuron::OverlayVertex> vertices = Built(hud);
@@ -209,15 +263,17 @@ public:
 
     const Extent back = ExtentOf(vertices, Game::HUD_BAR_BACK_COLOR);
     Assert::IsTrue(back.count == 12);
-    Assert::IsTrue(back.left < layout.shieldBar.left && back.right > layout.shieldBar.right);
-    Assert::IsTrue(back.top < layout.shieldBar.top && back.bottom > layout.platingBar.bottom);
+    Assert::AreEqual(layout.shieldBar.left, back.left, 0.0f);
+    Assert::AreEqual(layout.platingBar.bottom, back.bottom, 0.0f);
     // The back is drawn before what it lies behind.
-    Assert::IsTrue((vertices.front().colorSrgb & COLOR_WITHOUT_ALPHA) == (Game::HUD_BAR_BACK_COLOR & COLOR_WITHOUT_ALPHA));
+    const auto at = [&vertices](std::uint32_t _color)
+    { return std::ranges::find(vertices, _color, &Neuron::OverlayVertex::colorSrgb) - vertices.begin(); };
+    Assert::IsTrue(at(Game::HUD_BAR_BACK_COLOR) < at(Game::HUD_SHIELD_COLOR));
   }
 
   TEST_METHOD(AnEmptyBarShowsOnlyItsBack)
   {
-    Game::Hud hud;
+    Game::Hud hud(false);
     hud.Step(VitalsOf(0.0f, 50.0f), {}, PLAYER, Game::WeaponKind::PulseRifle);
     const std::vector<Neuron::OverlayVertex> vertices = Built(hud);
     Assert::IsTrue(ExtentOf(vertices, Game::HUD_SHIELD_COLOR).count == 0);
@@ -285,7 +341,7 @@ public:
 
   TEST_METHOD(ADeadPlayerHasNoCrosshairAndKeepsTheBars)
   {
-    Game::Hud hud;
+    Game::Hud hud(false);
     const std::vector<Game::CombatEvent> events{EventOf(Game::CombatEventKind::Hit, PLAYER, FOE)};
     hud.Step(VitalsOf(0.0f, 0.0f), events, PLAYER, Game::WeaponKind::PulseRifle);
     const std::vector<Neuron::OverlayVertex> vertices = Built(hud);
@@ -569,6 +625,159 @@ public:
         Assert::IsTrue(deaths.left > wave.right);
       }
     }
+  }
+
+  TEST_METHOD(TheEnergyIsInAPieceForEachDash)
+  {
+    Game::Hud hud(false);
+    StepWith(hud, {});
+    const std::uint32_t whole = Game::WithAlpha(Game::HUD_PALE_COLOR, 1.0f);
+    // The pieces lie between the rows of the numbers, so they are told by where they are.
+    const auto piecesOf = [&hud, whole](float _energyPoints)
+    {
+      hud.SetModules(_energyPoints, 0);
+      const Game::HudLayout layout = Game::LayOutHud(WIDTH_PIXELS, HEIGHT_PIXELS);
+      std::size_t bright = 0;
+      for (const Neuron::OverlayVertex& vertex : Built(hud))
+      {
+        const bool isOnBar = vertex.xPixels >= layout.shieldBar.left && vertex.xPixels <= layout.shieldBar.right &&
+                             vertex.yPixels > layout.platingBar.bottom && vertex.yPixels < 130.0f;
+        bright += isOnBar && vertex.colorSrgb == whole ? 1U : 0U;
+      }
+      return bright / 6;
+    };
+    Assert::IsTrue(piecesOf(120.0f) == 3);
+    Assert::IsTrue(piecesOf(119.0f) == 2);
+    Assert::IsTrue(piecesOf(40.0f) == 1);
+    Assert::IsTrue(piecesOf(39.0f) == 0);
+    Assert::IsTrue(piecesOf(0.0f) == 0);
+  }
+
+  TEST_METHOD(ASlotShowsWhatIsOwnedAndWhetherItWouldFire)
+  {
+    Game::Hud hud;
+    StepWith(hud, {});
+    hud.SetModules(Game::LIGHT_ENERGY_POINTS, 0);
+    std::vector<Neuron::OverlayVertex> vertices = Built(hud);
+    Assert::IsTrue(IconCount(vertices, Game::HudIcon::PulseRifle) == 1 && IconCount(vertices, Game::HudIcon::Autorifle) == 1);
+    Assert::IsTrue(IconCount(vertices, Game::HudIcon::Dash) == 1);
+    Assert::IsTrue(IconCount(vertices, Game::HudIcon::Overcharge) == 0 && IconCount(vertices, Game::HudIcon::JumpJet) == 0);
+    // The rifle in hand is brighter than the other.
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::PulseRifle) > IconAlpha(vertices, Game::HudIcon::Autorifle));
+
+    hud.SetModules(Game::LIGHT_ENERGY_POINTS, Game::EVERY_MODULE);
+    vertices = Built(hud);
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::Dash) == 255);
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::Overcharge) == 255);
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::JumpJet) == 255);
+
+    // Energy for a dash and not for the jet, and an overcharge that is not ready.
+    Game::Vitals spent;
+    spent.overchargeTicksLeft = 1;
+    hud.Step(spent, {}, PLAYER, Game::WeaponKind::Autorifle);
+    hud.SetModules(Game::JUMP_JET_ENERGY_POINTS - 1.0f, Game::EVERY_MODULE);
+    vertices = Built(hud);
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::Dash) == 255);
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::Overcharge) < 128);
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::JumpJet) < 128);
+    Assert::IsTrue(IconAlpha(vertices, Game::HudIcon::PulseRifle) < IconAlpha(vertices, Game::HudIcon::Autorifle));
+  }
+
+  TEST_METHOD(WithoutTheIconsNoLayerIsNamed)
+  {
+    Game::Hud hud(false);
+    StepWith(hud, {EventOf(Game::CombatEventKind::Hit, PLAYER, FOE)});
+    hud.SetModules(0.0f, Game::EVERY_MODULE);
+    Assert::IsTrue(
+      std::ranges::all_of(Built(hud), [](const Neuron::OverlayVertex& _vertex) { return _vertex.iconLayer == Neuron::NO_OVERLAY_LAYER; }));
+  }
+
+  TEST_METHOD(AWedgePointsAtWhoeverHitThePlayer)
+  {
+    Game::Hud hud;
+    // The shot travels west, so it came from the east, and the player looks north: the wedge is to the right.
+    StepWith(hud, {HitToward(FOE, PLAYER, -1.0f, 0.0f, true)});
+    Assert::IsTrue(hud.WedgesShown() == 1);
+    const Extent right = NearCrosshair(Built(hud), Game::HUD_SHIELD_COLOR);
+    Assert::IsTrue(right.count == 12);
+    Assert::IsTrue(right.left > 1060.0f && right.right < 1120.0f);
+    Assert::AreEqual(540.0f, (right.top + right.bottom) * 0.5f, 0.1f);
+
+    // The player turns to the east: it is ahead now.
+    std::vector<Neuron::OverlayVertex> vertices;
+    hud.Build(WIDTH_PIXELS, HEIGHT_PIXELS, 0.0f, 1.57079633f, vertices);
+    const Extent ahead = NearCrosshair(vertices, Game::HUD_SHIELD_COLOR);
+    Assert::AreEqual(960.0f, (ahead.left + ahead.right) * 0.5f, 0.1f);
+    Assert::IsTrue(ahead.bottom < 440.0f);
+
+    // The next one meets the plating: the same wedge, in the plating's color.
+    StepWith(hud, {HitToward(FOE, PLAYER, -1.0f, 0.0f, false)});
+    Assert::IsTrue(hud.WedgesShown() == 1);
+    Assert::IsTrue(NearCrosshair(Built(hud), Game::HUD_SHIELD_COLOR).count == 0);
+    Assert::IsTrue(NearCrosshair(Built(hud), Game::HUD_PLATING_COLOR).count == 12);
+
+    for (std::uint8_t tick = 0; tick < Game::WEDGE_TICKS; ++tick)
+    {
+      Assert::IsTrue(hud.WedgesShown() == 1);
+      StepWith(hud, {});
+    }
+    Assert::IsTrue(hud.WedgesShown() == 0);
+  }
+
+  TEST_METHOD(ManyShootersAreManyWedgesAndTheOldestMakesRoom)
+  {
+    Game::Hud hud;
+    for (std::size_t shooter = 0; shooter <= Game::MAX_WEDGES; ++shooter)
+    {
+      StepWith(hud, {HitToward(static_cast<Game::SoldierId>(FOE + shooter), PLAYER, shooter == 0 ? -1.0f : 1.0f, 0.0f, true)});
+      Assert::IsTrue(hud.WedgesShown() == std::min(shooter + 1, Game::MAX_WEDGES));
+    }
+    // The first came from the east and the others from the west: nothing is left on the right.
+    Assert::IsTrue(NearCrosshair(Built(hud), Game::HUD_SHIELD_COLOR).right < 960.0f);
+  }
+
+  TEST_METHOD(TheTargetsBarsSayWhatIsLeftOfIt)
+  {
+    Game::Hud hud;
+    // Half as strong as the player, which is what its bars are full at.
+    Game::SoldierView foe{.id = FOE, .shieldPoints = 45.0f, .platingPoints = 55.0f};
+    StepWith(hud, {});
+    hud.FollowTarget(std::vector<Game::SoldierView>{foe});
+    Assert::IsFalse(hud.Target().has_value());
+
+    foe.shieldPoints = 0.0f;
+    foe.platingPoints = 11.0f;
+    StepWith(hud, {EventOf(Game::CombatEventKind::Hit, PLAYER, FOE)});
+    hud.FollowTarget(std::vector<Game::SoldierView>{foe});
+    Game::Hud::TargetLeft left = hud.Target().value_or(Game::Hud::TargetLeft{});
+    Assert::IsTrue(left.hasShield);
+    Assert::AreEqual(0.0f, left.shieldFraction, 0.0f);
+    Assert::AreEqual(0.2f, left.platingFraction, 1.0e-6f);
+    const Extent plating = NearCrosshair(Built(hud), Game::HUD_PLATING_COLOR);
+    Assert::IsTrue(plating.count == 6);
+    Assert::AreEqual(910.0f, plating.left, 0.0f);
+    Assert::AreEqual(930.0f, plating.right, 1.0e-3f);
+    Assert::IsTrue(plating.top > 580.0f);
+
+    // It dies, and the bars are empty until they go.
+    foe.platingPoints = 0.0f;
+    for (std::uint8_t tick = 0; tick < Game::TARGET_TICKS; ++tick)
+    {
+      Assert::IsTrue(hud.Target().has_value());
+      StepWith(hud, {});
+      hud.FollowTarget(std::vector<Game::SoldierView>{foe});
+      left = hud.Target().value_or(Game::Hud::TargetLeft{});
+      Assert::AreEqual(0.0f, left.platingFraction, 0.0f);
+    }
+    Assert::IsFalse(hud.Target().has_value());
+
+    // The body stands again and is weaker. What it was before is forgotten, so its bar is full.
+    foe.platingPoints = 22.0f;
+    StepWith(hud, {EventOf(Game::CombatEventKind::Hit, PLAYER, FOE)});
+    hud.FollowTarget(std::vector<Game::SoldierView>{foe});
+    left = hud.Target().value_or(Game::Hud::TargetLeft{});
+    Assert::AreEqual(1.0f, left.platingFraction, 0.0f);
+    Assert::IsFalse(left.hasShield);
   }
 };
 

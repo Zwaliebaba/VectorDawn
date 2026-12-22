@@ -8,6 +8,7 @@
 #include "ChaseCamera.h"
 #include "CombatAudio.h"
 #include "CombatEffects.h"
+#include "DdsImage.h"
 #include "DelayedTransport.h"
 #include "EffectPipeline.h"
 #include "FightTally.h"
@@ -15,6 +16,7 @@
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
+#include "GroundRelief.h"
 #include "HaloPipeline.h"
 #include "Hud.h"
 #include "HudIcon.h"
@@ -413,7 +415,7 @@ enum class RunEnd : std::uint8_t
     runners.emplace(graphics, runnerRig);
   }
 
-  // What tells the player how the fight stands: sounds, and a HUD without text (ADR-021, ADR-022). The sounds
+  // What tells the player how the fight stands: sounds, and a HUD (ADR-021, ADR-051). The sounds
   // are the files that sounds.json names, read from deployed Assets (ADR-038); one that is missing is made in code.
   Neuron::SoundDevice sound;
   std::vector<std::string> soundProblems;
@@ -421,11 +423,18 @@ enum class RunEnd : std::uint8_t
   Game::CombatAudio audio(sound, arena, Game::LoadSoundTable(soundDirectory, soundProblems), soundDirectory);
   soundProblems.insert(soundProblems.end(), audio.Problems().begin(), audio.Problems().end());
   // The icons of the HUD, read from deployed Assets (ADR-050).
-  Neuron::OverlayPipeline overlay(graphics, Game::LoadHudIcons(Game::FindHudIconDirectory(ExecutableDirectory())));
-  Game::Hud hud;
+  const std::vector<Neuron::DdsImage> hudIcons = Game::LoadHudIcons(Game::FindHudIconDirectory(ExecutableDirectory()));
+  // The ground from above, which is what the minimap shows (ADR-051). Ground without a hub has no minimap.
+  std::vector<Neuron::DdsImage> relief;
+  if (arena.Hub().has_value())
+  {
+    relief.push_back(Game::MakeGroundRelief(arena.Ground()));
+  }
+  Neuron::OverlayPipeline overlay(graphics, hudIcons, relief);
+  Game::Hud hud(!hudIcons.empty());
   std::vector<Neuron::OverlayVertex> hudVertices;
   // What is said about orders, and the panel of the hub's terminal (ADR-037). Both say nothing on ground without a hub.
-  Game::OrderGuide guide;
+  Game::OrderGuide guide(!hudIcons.empty());
   Game::OrderPanel panel;
   // The textures of the fight's lights, read from deployed Assets (ADR-027). Without them the lights are
   // drawn as the plain shapes they were before there were textures.
@@ -652,7 +661,13 @@ enum class RunEnd : std::uint8_t
         audio.Play(client.Events(), client.Own());
         tally.Count(client.Events(), client.Own());
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
-        hud.SetStanding(client.FightStanding());
+        hud.FollowTarget(client.NewestOthers());
+        hud.SetModules(client.OwnMotion().energyPoints, client.Board().modules);
+        // Where orders are fought the line at the top says who still stands, and dying fails the order.
+        if (!arena.Hub().has_value())
+        {
+          hud.SetStanding(client.FightStanding());
+        }
         guide.Step(client.Board());
         if (cast.has_value())
         {
@@ -807,15 +822,14 @@ enum class RunEnd : std::uint8_t
     halo.Compose(commandList);
     if (client.IsPlaying())
     {
-      hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, hudVertices);
+      hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, controls.yawRadians, hudVertices);
       // Over the HUD: what the order asks and where it is, and over that the terminal's panel when it is open.
       guide.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena,
                   {.viewProjection = frame.viewProjection,
                    .ownFeet = ownFeet,
+                   .yawRadians = controls.yawRadians,
                    .standing = client.FightStanding().soldiers,
-                   .showsPrompt = atTerminal && !panel.IsOpen(),
-                   .energyPoints = client.OwnMotion().energyPoints,
-                   .overchargeTicksLeft = client.OwnVitals().overchargeTicksLeft},
+                   .showsPrompt = atTerminal && !panel.IsOpen()},
                   hudVertices);
       panel.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena, hudVertices);
       overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);

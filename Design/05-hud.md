@@ -2,7 +2,7 @@
 
 What the player sees over the picture: where it is, what it means, and how it is built. Asked for by the owner on 2026-12-22, with Earthrise's HUD as the example for how one can work, icons as DDS textures (*Decided*) and the art in line with the [mood board](Art/Style/MoodBoard.jpg) (*Decided*).
 
-It uses the statuses of the [design foundation](00-foundation.md). Everything here is *Proposed* unless marked otherwise, and every size is a first guess to be tuned on a screen. Nothing of it is built. The pictures are mockups, drawn over the game's own land and models; how they were made is in [Art/Hud](Art/Hud/README.md).
+It uses the statuses of the [design foundation](00-foundation.md). Everything here is *Proposed* unless marked otherwise, and every size is a first guess to be tuned on a screen. It is built, and nobody has played with it yet ([ADR-050](ADR/ADR-050-hud-icons.md), [ADR-051](ADR/ADR-051-the-hud-as-designed.md)). The pictures are the mockups it was built from, drawn over the game's own land and models; how they were made is in [Art/Hud](Art/Hud/README.md).
 
 ![A fight at an outpost](Art/Hud/fight.png)
 
@@ -39,7 +39,7 @@ Sizes are pixels in a picture 1,080 lines high.
 - **Shield, plating, energy.** An icon, a bar and a number each. The shield is cyan and the plating amber, as the bars are now. Energy is pale and cut in three, because a dash costs 40 of 120: **a bright piece is a dash you have**, a gray one is still filling.
 - **Credits** below it, always. They count up when an order pays, as now.
 
-When the shield breaks, its bar flashes white. It flashes red today, and red is the Apocrypha's (style guide, section 5).
+When the shield breaks, its bar flashes white. It used to flash red, and red is the Apocrypha's (style guide, section 5).
 
 ### Bottom middle: the slots
 
@@ -68,7 +68,7 @@ The crosshair and the hit marks stay as they are ([ADR-022](ADR/ADR-022-hud-over
 
 ### Top middle: the order
 
-The order's mark, its name, and one red mark for each enemy still standing. The marks replace "4 STANDING" and the separate row above it. Without an order the line is not there; "NO ORDER" goes. Once the site is cleared it shows the emblem and RETURN TO THE HUB.
+The order's mark, its name, and one red mark for each enemy still standing. More than ten are one mark and a number. The marks replace "4 STANDING" and the separate row above it. Without an order the line is not there; "NO ORDER" goes. Once the site is cleared it shows the emblem and RETURN TO THE HUB.
 
 ![On the way to a site](Art/Hud/way.png)
 
@@ -128,7 +128,9 @@ Icons are DDS textures. *Decided.* The thirteen for this design exist, in [Art/H
 - **They go in `VectorDawn/Assets/Hud/`,** a new folder for `.dds`. The project rules allow `.dds` in `Assets/Effects` only, so this takes a line in `AGENTS.md`, one in `Build/CheckProjectFiles.py` and a test. Putting them in `Assets/Effects` needs no rule, but the effects have to share one size and the icons have another.
 - **If they cannot be read,** the slots show their keys and the bars their colors. The game stays playable.
 
-## 7. What it costs to build
+## 7. How it was built
+
+All five steps are done. Step 1 is ADR-050, and the others are ADR-051.
 
 | Step | What | Size |
 |---|---|---|
@@ -138,7 +140,7 @@ Icons are DDS textures. *Decided.* The thirteen for this design exist, in [Art/H
 | 4 | The mark over the site, the banner and the prompt | As step 2 |
 | 5 | The wedge and the target's bars | As step 2: the hit event already carries its direction and its layer, and the snapshot already carries every soldier's shield and plating |
 
-The busiest picture here is about 2,500 vertices of the 24,576 there are. Each step can be played on its own. Step 1 gets the decision record. Step 2 starts after the modules are merged, because both change the same files.
+The busiest picture here is about 2,500 vertices of the 24,576 there are. Each step can be played on its own. Step 2 waited for the modules, because both change the same files.
 
 **The font stays the block font.** It fits the facets, and it is what the pictures show. A real font would be one more DDS texture through step 1's path, and the letters would cost 6 vertices each and not 57. It is worth it when the game has sentences to show, such as chat or descriptions. A font under a license needs the owner's approval (`AGENTS.md`, R14).
 

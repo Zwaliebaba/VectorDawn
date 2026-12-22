@@ -115,6 +115,8 @@
     <ClCompile Include="EffectShapeTests.cpp" />
     <ClCompile Include="EffectTextureTests.cpp" />
     <ClCompile Include="HudIconTests.cpp" />
+    <ClCompile Include="MinimapTests.cpp" />
+    <ClCompile Include="GroundReliefTests.cpp" />
     <ClCompile Include="SoldierLookTests.cpp" />
   </ItemGroup>
   <ItemGroup>
