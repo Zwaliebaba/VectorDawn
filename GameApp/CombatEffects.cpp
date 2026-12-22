@@ -18,15 +18,17 @@ namespace Game
 namespace
 {
 
-// The colors of the fight's lights, in linear light. The player's own are cold and everyone else's are
-// hot, so a bolt says at a glance whether it is one to get out of the way of. A shield answers in its
-// own color whoever's it is, and plating throws sparks of hot metal.
-constexpr XMVECTORF32 OWN_LIGHT = {{{0.20f, 0.75f, 1.0f, 1.0f}}};
-constexpr XMVECTORF32 HOSTILE_LIGHT = {{{1.0f, 0.22f, 0.08f, 1.0f}}};
+// The colors of the fight's lights, in linear light, taken from the concept art
+// (Design/Art/EnvironmentConcept01.png). The player's own are the lime green its side glows in and
+// everyone else's are the red of the towers on the far hill, so a bolt says at a glance whether it is
+// one to get out of the way of. A shield answers in the cyan of the hologram, whoever's it is, and
+// plating throws sparks in the amber of the ground lamps.
+constexpr XMVECTORF32 OWN_LIGHT = {{{0.45f, 1.0f, 0.12f, 1.0f}}};
+constexpr XMVECTORF32 HOSTILE_LIGHT = {{{1.0f, 0.12f, 0.08f, 1.0f}}};
 constexpr XMVECTORF32 CORE_LIGHT = {{{1.0f, 0.95f, 0.9f, 1.0f}}};
 constexpr XMVECTORF32 SLUG_LIGHT = {{{1.0f, 0.8f, 0.45f, 1.0f}}};
-constexpr XMVECTORF32 SHIELD_LIGHT = {{{0.35f, 0.6f, 1.0f, 1.0f}}};
-constexpr XMVECTORF32 PLATING_LIGHT = {{{1.0f, 0.55f, 0.15f, 1.0f}}};
+constexpr XMVECTORF32 SHIELD_LIGHT = {{{0.25f, 0.85f, 1.0f, 1.0f}}};
+constexpr XMVECTORF32 PLATING_LIGHT = {{{1.0f, 0.7f, 0.25f, 1.0f}}};
 
 // How bright each light is, and how much of what is behind it it covers. A bolt covers nearly all, so
 // that it is its own color against a bright sky and not the sky's with a tint; a streak covers little.
