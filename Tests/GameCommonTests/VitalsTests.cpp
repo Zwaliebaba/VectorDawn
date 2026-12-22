@@ -101,6 +101,46 @@ public:
     // The frame itself is the strength of one.
     Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, Game::VitalsOf(1.0f).shieldPoints, 0.0f);
   }
+
+  TEST_METHOD(AnOverchargeGivesHalfTheShieldBackAtOnceAndIsReadyAfterTwentySeconds)
+  {
+    Game::Vitals vitals = Game::VitalsOf(1.0f);
+    (void)Game::ApplyDamage(vitals, Game::DamageType::Energy, 80.0f, false);
+    const float left = vitals.shieldPoints;
+    Assert::IsTrue(Game::Overcharge(vitals));
+    Assert::AreEqual(left + Game::LIGHT_SHIELD_POINTS * Game::OVERCHARGE_SHIELD_PART, vitals.shieldPoints, 1.0e-3f);
+    Assert::IsTrue(vitals.overchargeTicksLeft == Game::OVERCHARGE_COOLDOWN_TICKS);
+    // It is not the refill: the wait after a hit goes on as it was.
+    Assert::IsTrue(vitals.ticksSinceHit == 0);
+
+    (void)Game::ApplyDamage(vitals, Game::DamageType::Energy, 30.0f, false);
+    const float after = vitals.shieldPoints;
+    Assert::IsFalse(Game::Overcharge(vitals));
+    Assert::AreEqual(after, vitals.shieldPoints, 0.0f);
+    for (int tick = 0; tick < Game::OVERCHARGE_COOLDOWN_TICKS - 1; ++tick)
+    {
+      Game::StepVitals(vitals);
+      (void)Game::ApplyDamage(vitals, Game::DamageType::Energy, 0.01f, false); // kept from refilling by itself
+    }
+    Assert::IsFalse(Game::Overcharge(vitals));
+    Game::StepVitals(vitals);
+    Assert::IsTrue(Game::Overcharge(vitals));
+  }
+
+  TEST_METHOD(AnOverchargeStopsAtAFullShieldAndIsNotSpentOnOneOrOnTheDead)
+  {
+    Game::Vitals vitals = Game::VitalsOf(1.0f);
+    Assert::IsFalse(Game::Overcharge(vitals));
+    Assert::IsTrue(vitals.overchargeTicksLeft == 0);
+
+    (void)Game::ApplyDamage(vitals, Game::DamageType::Energy, 10.0f, false);
+    Assert::IsTrue(Game::Overcharge(vitals));
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, vitals.shieldPoints, 0.0f);
+
+    Game::Vitals dead = Game::VitalsOf(0.0f);
+    Assert::IsFalse(Game::Overcharge(dead));
+    Assert::IsTrue(dead.overchargeTicksLeft == 0);
+  }
 };
 
 } // namespace GameCommonTests

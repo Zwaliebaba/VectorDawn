@@ -150,6 +150,16 @@ void GameClient::TakeOrder(std::size_t _offer)
   m_server->Send(Neuron::Delivery::Reliable, m_bytes);
 }
 
+void GameClient::BuyModule(ModuleKind _module)
+{
+  if (m_server == nullptr || !m_server->IsOpen())
+  {
+    return;
+  }
+  Encode(BuyModuleMessage{.module = _module}, m_bytes);
+  m_server->Send(Neuron::Delivery::Reliable, m_bytes);
+}
+
 void GameClient::TakeSnapshot(SnapshotMessage& _snapshot)
 {
   // Datagrams overtake each other. One older than the newest held says nothing new.

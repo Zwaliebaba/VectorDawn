@@ -15,6 +15,13 @@ namespace
 
 constexpr std::string_view FIRST_LINE = "VectorDawn save 1";
 constexpr std::string_view MONEY_WORD = "money ";
+constexpr std::string_view MODULE_WORD = "module ";
+
+// A module by the name it has in a save. The names are part of the format: they do not change.
+[[nodiscard]] constexpr std::string_view NameOf(ModuleKind _kind) noexcept
+{
+  return _kind == ModuleKind::Overcharge ? "overcharge" : "jumpjet";
+}
 // A save is a few lines. A file larger than this is not one, and is not read.
 constexpr std::uintmax_t LARGEST_SAVE_BYTES = 4096;
 
@@ -40,6 +47,15 @@ std::string WriteSaveText(const Save& _save)
   text += MONEY_WORD;
   text += std::to_string(_save.money);
   text += '\n';
+  for (const ModuleKind kind : MODULES_FOR_SALE)
+  {
+    if (Owns(_save.modules, kind))
+    {
+      text += MODULE_WORD;
+      text += NameOf(kind);
+      text += '\n';
+    }
+  }
   return text;
 }
 
@@ -61,6 +77,17 @@ Save ParseSave(std::string_view _text) noexcept
       if (result.ec == std::errc() && result.ptr == number.data() + number.size())
       {
         save.money = money;
+      }
+    }
+    else if (line.starts_with(MODULE_WORD))
+    {
+      // A module this build does not know is passed over, as an unknown line is.
+      for (const ModuleKind kind : MODULES_FOR_SALE)
+      {
+        if (line.substr(MODULE_WORD.size()) == NameOf(kind))
+        {
+          save.modules = static_cast<ModuleSet>(save.modules | ModuleBit(kind));
+        }
       }
     }
   }

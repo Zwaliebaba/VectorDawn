@@ -46,11 +46,26 @@ DamageResult ApplyDamage(Vitals& _vitals, DamageType _type, float _points, bool 
   return result;
 }
 
+bool Overcharge(Vitals& _vitals) noexcept
+{
+  if (!IsAlive(_vitals) || _vitals.overchargeTicksLeft > 0 || _vitals.shieldPoints >= _vitals.fullShieldPoints)
+  {
+    return false;
+  }
+  _vitals.shieldPoints = std::min(_vitals.shieldPoints + _vitals.fullShieldPoints * OVERCHARGE_SHIELD_PART, _vitals.fullShieldPoints);
+  _vitals.overchargeTicksLeft = OVERCHARGE_COOLDOWN_TICKS;
+  return true;
+}
+
 void StepVitals(Vitals& _vitals) noexcept
 {
   if (!IsAlive(_vitals))
   {
     return;
+  }
+  if (_vitals.overchargeTicksLeft > 0)
+  {
+    --_vitals.overchargeTicksLeft;
   }
   if (_vitals.ticksSinceHit < SHIELD_REFILL_DELAY_TICKS)
   {

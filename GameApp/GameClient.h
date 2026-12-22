@@ -109,6 +109,8 @@ public:
   /// Ask the server for the offer at `_offer` of the board, as it shows here. Whether it is given
   /// shows on the board that comes back: the server decides, and it does not say no.
   void TakeOrder(std::size_t _offer);
+  /// Ask the server to sell a module. Whether it did shows on the board that comes back.
+  void BuyModule(ModuleKind _module);
 
   /// The moment of the server's fight the others are drawn at, in server ticks, as of the last step.
   [[nodiscard]] double ViewTicks() const noexcept

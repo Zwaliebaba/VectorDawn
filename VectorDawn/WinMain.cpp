@@ -161,7 +161,8 @@ void TurnView(PlayerControls& _controls, const Neuron::Window& _window, const Ne
                        .pitchRadians = _controls.pitchRadians};
   move.buttons = static_cast<std::uint8_t>(
     (_window.IsKeyDown(VK_SHIFT) ? Game::Button::SPRINT : 0) | (_window.IsKeyDown(VK_SPACE) ? Game::Button::JUMP : 0) |
-    (_window.IsKeyDown('Q') ? Game::Button::DASH : 0) | (_window.IsKeyDown(VK_LBUTTON) ? Game::Button::FIRE : 0));
+    (_window.IsKeyDown('Q') ? Game::Button::DASH : 0) | (_window.IsKeyDown(VK_LBUTTON) ? Game::Button::FIRE : 0) |
+    (_window.IsKeyDown('F') ? Game::Button::JET : 0) | (_window.IsKeyDown('R') ? Game::Button::OVERCHARGE : 0));
   return move;
 }
 
@@ -270,6 +271,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
     const Game::OrderBoard& board = _client.Board();
     out << "orders brought home: " << board.completed << ", failed: " << board.failed << '\n';
     out << "money: " << board.money << ", the last order paid " << board.lastPay << '\n';
+    out << "modules: overcharge " << (Game::Owns(board.modules, Game::ModuleKind::Overcharge) ? "owned" : "not owned") << ", jump jet "
+        << (Game::Owns(board.modules, Game::ModuleKind::JumpJet) ? "owned" : "not owned") << '\n';
   }
   else
   {
@@ -537,6 +540,12 @@ enum class RunEnd : std::uint8_t
           client.TakeOrder(*offer);
           panel.Close();
         }
+        else if (const std::optional<Game::ModuleKind> module =
+                   panel.PointedModule(window.WidthPixels(), window.HeightPixels(), client.Board()))
+        {
+          // Likewise, and the panel stays open: the board that comes back shows the module owned.
+          client.BuyModule(*module);
+        }
       }
     }
     else
@@ -706,7 +715,9 @@ enum class RunEnd : std::uint8_t
                   {.viewProjection = frame.viewProjection,
                    .ownFeet = ownFeet,
                    .standing = client.FightStanding().soldiers,
-                   .showsPrompt = atTerminal && !panel.IsOpen()},
+                   .showsPrompt = atTerminal && !panel.IsOpen(),
+                   .energyPoints = client.OwnMotion().energyPoints,
+                   .overchargeTicksLeft = client.OwnVitals().overchargeTicksLeft},
                   hudVertices);
       panel.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena, hudVertices);
       overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);

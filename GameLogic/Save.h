@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Module.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -9,10 +11,11 @@ namespace Game
 {
 
 /// What a player keeps from one run of the server to the next (ADR-042; Design/04-first-outing.md,
-/// section 6): money, and the modules it buys once there are any.
+/// section 6): money, and the modules it has bought (ADR-045).
 struct Save
 {
   std::uint32_t money = 0;
+  ModuleSet modules = 0;
 
   [[nodiscard]] friend bool operator==(const Save&, const Save&) = default;
 };

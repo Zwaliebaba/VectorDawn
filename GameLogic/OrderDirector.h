@@ -81,6 +81,16 @@ public:
     return m_board.money;
   }
 
+  /// The modules the player has, as they were kept from an earlier run. The player's body is fitted with them.
+  void SetModules(ModuleSet _modules, Simulation& _simulation);
+  [[nodiscard]] ModuleSet Modules() const noexcept
+  {
+    return m_board.modules;
+  }
+  /// The player asks to buy a module (ADR-045). It is sold when the player is alive and within reach
+  /// of the terminal, does not own it and has its price, whether an order is out or not.
+  [[nodiscard]] bool Buy(ModuleKind _module, Simulation& _simulation);
+
   /// Hand over the ways of this arena, worked out beforehand. Making them takes tens of milliseconds
   /// in a build without optimization, which is a step that is felt when it falls in a fight.
   void GiveWays(WayField&& _ways);

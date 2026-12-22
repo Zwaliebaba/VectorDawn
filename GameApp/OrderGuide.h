@@ -78,10 +78,12 @@ public:
 
   struct ViewDesc
   {
-    DirectX::XMFLOAT4X4 viewProjection{}; // of the frame
-    DirectX::XMFLOAT3 ownFeet{};          // the player's own soldier, as drawn
-    std::uint32_t standing = 0;           // how many of the garrison still stand
-    bool showsPrompt = false;             // the player is at the terminal and it is not open
+    DirectX::XMFLOAT4X4 viewProjection{};  // of the frame
+    DirectX::XMFLOAT3 ownFeet{};           // the player's own soldier, as drawn
+    std::uint32_t standing = 0;            // how many of the garrison still stand
+    bool showsPrompt = false;              // the player is at the terminal and it is not open
+    float energyPoints = 0.0f;             // the player's energy, which the jump jet spends
+    std::uint16_t overchargeTicksLeft = 0; // until the overcharge is ready again
   };
 
   /// Add the guide to an overlay for a picture of this size.
