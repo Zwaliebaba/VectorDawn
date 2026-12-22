@@ -43,6 +43,7 @@
 #include <optional>
 #include <stdexcept>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 using namespace DirectX;
@@ -56,6 +57,8 @@ constexpr XMFLOAT3 SUN_COLOR{1.0f, 0.93f, 0.8f};
 constexpr XMFLOAT3 SKY_LIGHT_COLOR{0.2f, 0.27f, 0.36f};
 constexpr XMFLOAT3 GROUND_LIGHT_COLOR{0.1f, 0.09f, 0.08f};
 constexpr float FOG_PER_METER = 0.0025f;
+// The sculpted land is twice as wide, and its towers have to show from the hub: about half fog at 500 meters.
+constexpr float LANDSCAPE_FOG_PER_METER = 0.0012f;
 
 // A count of the mouse turns the view by this much. A setting, the day there are settings.
 constexpr float LOOK_RADIANS_PER_COUNT = 0.0022f;
@@ -222,8 +225,11 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
 
 void Run()
 {
-  // The same arena the server computes (ADR-008), turned into triangles.
-  const Game::Arena arena = Game::MakeMvpArena();
+  // The sculpted land when it is deployed (ADR-033), and the MVP's computed arena when it is not (ADR-008).
+  // The server and the client are each handed a copy of what is drawn here.
+  std::optional<Game::Arena> landscape = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(ExecutableDirectory()));
+  const bool sculpted = landscape.has_value();
+  const Game::Arena arena = landscape.has_value() ? std::move(*landscape) : Game::MakeMvpArena();
 
   Neuron::Window window({.title = L"Vector:Dawn"});
   // What the window shows until the first frame is presented over it (ADR-032). Without the picture it is empty until then.
@@ -274,7 +280,7 @@ void Run()
   {
     throw std::runtime_error("MsQuic could not be opened.");
   }
-  const std::unique_ptr<Game::ServerHost> server = Game::ServerHost::Start(quic, Game::MakeMvpArena(), 0);
+  const std::unique_ptr<Game::ServerHost> server = Game::ServerHost::Start(quic, arena, 0);
   if (server == nullptr)
   {
     throw std::runtime_error("The server could not be started.");
@@ -288,7 +294,7 @@ void Run()
   }
   Neuron::DelayedTransport link(*connection, PRETEND_LINK_SEED);
   link.SetConditions(PRETEND_LINK);
-  Game::GameClient client(Game::MakeMvpArena());
+  Game::GameClient client(arena);
   client.Attach(link);
 
   Neuron::FlatPipeline::FrameDesc frame;
@@ -297,7 +303,7 @@ void Run()
   frame.skyColor = SKY_LIGHT_COLOR;
   frame.groundColor = GROUND_LIGHT_COLOR;
   frame.fogColor = SKY_COLOR;
-  frame.fogPerMeter = FOG_PER_METER;
+  frame.fogPerMeter = sculpted ? LANDSCAPE_FOG_PER_METER : FOG_PER_METER;
 
   window.SetMouseGrab(true);
   PlayerControls controls;

@@ -37,6 +37,30 @@ constexpr float EMBLEM_UP_METERS = 0.8f;
 // The way the front of a piece faces after each quarter turn.
 constexpr Spot FRONTS[] = {{0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, -1.0f}, {-1.0f, 0.0f}};
 
+// The paving first, so that what stands on it is listed after it.
+constexpr SiteKitPiece HUB[] = {{Plaza, 0.0f, 0.0f, 0},   {PrintHall, 0.0f, -21.0f, 0}, {Workshop, 26.0f, 2.0f, 3},
+                                {Pylon, -9.0f, 27.0f, 0}, {Pylon, 9.0f, 27.0f, 0},      {Terminal, -10.0f, -5.0f, 1}};
+
+// A piece of a layout as it stands when the layout is turned about its middle and put somewhere.
+[[nodiscard]] SitePlacement Placed(const SiteKitPiece& _piece, float _xMeters, float _padMeters, float _zMeters,
+                                   std::uint8_t _quarterTurns) noexcept
+{
+  // A quarter turn to the right takes what was north of the middle to the east of it.
+  float xMeters = _piece.xMeters;
+  float zMeters = _piece.zMeters;
+  for (std::uint8_t turn = 0; turn < _quarterTurns % 4U; ++turn)
+  {
+    const float wasX = xMeters;
+    xMeters = zMeters;
+    zMeters = -wasX;
+  }
+  return {.kind = _piece.kind,
+          .xMeters = _xMeters + xMeters,
+          .baseMeters = _padMeters,
+          .zMeters = _zMeters + zMeters,
+          .quarterTurns = static_cast<std::uint8_t>((_piece.quarterTurns + _quarterTurns) % 4U)};
+}
+
 } // namespace
 
 std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept
@@ -53,30 +77,38 @@ std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept
   return {};
 }
 
-std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, float _xMeters, float _padMeters, float _zMeters)
+std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns)
 {
   std::vector<SitePlacement> placements;
   for (const SiteKitPiece& piece : PiecesOf(_kit))
   {
-    const float xMeters = _xMeters + piece.xMeters;
-    const float zMeters = _zMeters + piece.zMeters;
-    placements.push_back(
-      {.kind = piece.kind, .xMeters = xMeters, .baseMeters = _padMeters, .zMeters = zMeters, .quarterTurns = piece.quarterTurns});
+    const SitePlacement placed = Placed(piece, _xMeters, _padMeters, _zMeters, _quarterTurns);
+    placements.push_back(placed);
     if (piece.kind == LightTower)
     {
       for (std::uint8_t turns = 0; turns < 4; ++turns)
       {
         placements.push_back({.kind = Emblem,
-                              .xMeters = xMeters + FRONTS[turns].xMeters * EMBLEM_OUT_METERS,
+                              .xMeters = placed.xMeters + FRONTS[turns].xMeters * EMBLEM_OUT_METERS,
                               .baseMeters = _padMeters + EMBLEM_UP_METERS,
-                              .zMeters = zMeters + FRONTS[turns].zMeters * EMBLEM_OUT_METERS,
+                              .zMeters = placed.zMeters + FRONTS[turns].zMeters * EMBLEM_OUT_METERS,
                               .quarterTurns = turns});
       }
     }
   }
   const Spot& caseAt = CASES[static_cast<std::size_t>(_kit)];
   placements.push_back(
-    {.kind = Case, .xMeters = _xMeters + caseAt.xMeters, .baseMeters = _padMeters, .zMeters = _zMeters + caseAt.zMeters});
+    Placed({.kind = Case, .xMeters = caseAt.xMeters, .zMeters = caseAt.zMeters}, _xMeters, _padMeters, _zMeters, _quarterTurns));
+  return placements;
+}
+
+std::vector<SitePlacement> PlaceHub(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns)
+{
+  std::vector<SitePlacement> placements;
+  for (const SiteKitPiece& piece : HUB)
+  {
+    placements.push_back(Placed(piece, _xMeters, _padMeters, _zMeters, _quarterTurns));
+  }
   return placements;
 }
 

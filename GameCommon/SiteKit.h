@@ -33,7 +33,15 @@ struct SiteKitPiece
 [[nodiscard]] std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept;
 
 /// Everything of a kit as it stands on a level pad whose middle is at (`_xMeters`, `_zMeters`): its pieces,
-/// the case at its place, and the emblem of who holds it on each side of every tower's foot.
-[[nodiscard]] std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, float _xMeters, float _padMeters, float _zMeters);
+/// the case at its place, and the emblem of who holds it on each side of every tower's foot. The whole
+/// kit is turned to the right about the middle of the pad by `_quarterTurns`.
+[[nodiscard]] std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, float _xMeters, float _padMeters, float _zMeters,
+                                                  std::uint8_t _quarterTurns = 0);
+
+/// The hub stays inside this distance of its middle, and its paving is that wide.
+inline constexpr float HUB_RADIUS_METERS = 34.0f;
+
+/// The hub as it stands on its level ground: the paving, the print hall, the workshop, two pylons and the terminal.
+[[nodiscard]] std::vector<SitePlacement> PlaceHub(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns = 0);
 
 } // namespace Game
