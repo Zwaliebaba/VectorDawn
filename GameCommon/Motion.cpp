@@ -123,6 +123,14 @@ void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _aren
       // In the air a character cannot change direction: only gravity acts.
       velocity = XMVectorSetY(velocity, XMVectorGetY(velocity) - GRAVITY_METERS_PER_SECOND_SQUARED * TICK_SECONDS);
     }
+    // The jump jet: a burst straight up, from the ground or in the air, that keeps the level speed it
+    // is fired at. It is what gets a character onto a ridge or a roof, since flying over steep ground is free.
+    if ((pressed & Button::JET) != 0 && Owns(_state.modules, ModuleKind::JumpJet) && _state.energyPoints >= JUMP_JET_ENERGY_POINTS)
+    {
+      _state.energyPoints -= JUMP_JET_ENERGY_POINTS;
+      velocity = XMVectorSetY(velocity, JUMP_JET_METERS_PER_SECOND);
+      _state.grounded = false;
+    }
     feet = XMVectorAdd(feet, XMVectorScale(velocity, TICK_SECONDS));
   }
 

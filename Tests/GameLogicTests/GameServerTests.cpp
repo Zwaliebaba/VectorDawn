@@ -61,6 +61,29 @@ struct Table
     wire.second->Send(_delivery, bytes);
   }
 
+  // Walk at the terminal until within reach of it, as a client would: by input alone.
+  void WalkToTerminal()
+  {
+    const Game::Arena::HubDesc hub = server.Fight().World().Hub().value_or(Game::Arena::HubDesc{});
+    for (int tick = 0; tick < 300; ++tick)
+    {
+      const float towardX = hub.terminalXMeters - snapshot.ownMotion.feet.x;
+      const float towardZ = hub.terminalZMeters - snapshot.ownMotion.feet.z;
+      if (std::hypot(towardX, towardZ) < Game::TERMINAL_REACH_METERS - 0.5f)
+      {
+        break;
+      }
+      Game::InputMessage input;
+      input.clientTick = ++clientTick;
+      input.frames.push_back({.move = Game::Quantized({.forward = 1.0f, .yawRadians = std::atan2(towardX, towardZ)})});
+      Send(Neuron::Delivery::Datagram, input);
+      server.Step();
+      Take();
+    }
+    Assert::IsTrue(std::hypot(hub.terminalXMeters - snapshot.ownMotion.feet.x, hub.terminalZMeters - snapshot.ownMotion.feet.z) <
+                   Game::TERMINAL_REACH_METERS);
+  }
+
   void SayHello()
   {
     Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
@@ -114,6 +137,7 @@ struct Table
   int boards = 0;
   int welcomes = 0;
   int snapshots = 0;
+  std::uint32_t clientTick = 0;
 };
 
 // The input a client would play on a tick: a run that turns, with a jump and a dash along the way.
@@ -474,27 +498,7 @@ public:
   {
     Table table(Table::OrderLand());
     table.SayHello();
-    const Game::Arena::HubDesc hub = table.server.Fight().World().Hub().value_or(Game::Arena::HubDesc{});
-
-    // Walk at the terminal until within reach of it, as a client would: by input alone.
-    std::uint32_t clientTick = 0;
-    for (int tick = 0; tick < 300; ++tick)
-    {
-      const float towardX = hub.terminalXMeters - table.snapshot.ownMotion.feet.x;
-      const float towardZ = hub.terminalZMeters - table.snapshot.ownMotion.feet.z;
-      if (std::hypot(towardX, towardZ) < Game::TERMINAL_REACH_METERS - 0.5f)
-      {
-        break;
-      }
-      Game::InputMessage input;
-      input.clientTick = ++clientTick;
-      input.frames.push_back({.move = Game::Quantized({.forward = 1.0f, .yawRadians = std::atan2(towardX, towardZ)})});
-      table.Send(Neuron::Delivery::Datagram, input);
-      table.server.Step();
-      table.Take();
-    }
-    Assert::IsTrue(std::hypot(hub.terminalXMeters - table.snapshot.ownMotion.feet.x,
-                              hub.terminalZMeters - table.snapshot.ownMotion.feet.z) < Game::TERMINAL_REACH_METERS);
+    table.WalkToTerminal();
 
     const Game::OrderOffer wanted = table.board.board.offers[2];
     table.Send(Neuron::Delivery::Reliable, Game::TakeOrderMessage{.offer = 2, .seen = wanted});
@@ -533,6 +537,55 @@ public:
     Table table(Table::OrderLand());
     table.SayHello();
     Assert::IsTrue(table.board.board.money == 0);
+  }
+
+  TEST_METHOD(AModuleIsBoughtByAskingAtTheTerminalAndIsKeptWithTheMoney)
+  {
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "VectorDawnTests" / "GameServerModules.save";
+    Assert::IsTrue(Game::WriteSave(path, {.money = 1000}));
+    {
+      Table table(Table::OrderLand(), {}, path);
+      table.SayHello();
+      // Asked for from the middle of the hub: not sold.
+      table.Send(Neuron::Delivery::Reliable, Game::BuyModuleMessage{.module = Game::ModuleKind::JumpJet});
+      table.server.Step();
+      table.Take();
+      Assert::IsTrue(table.boards == 1 && table.board.board.modules == 0);
+
+      table.WalkToTerminal();
+      table.Send(Neuron::Delivery::Reliable, Game::BuyModuleMessage{.module = Game::ModuleKind::JumpJet});
+      table.server.Step();
+      table.Take();
+      Assert::IsTrue(table.boards == 2);
+      Assert::IsTrue(table.board.board.money == 1000 - Game::JUMP_JET_PRICE);
+      Assert::IsTrue(table.board.board.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
+      // The client's own body says so too, which is what its prediction goes by.
+      Assert::IsTrue(table.snapshot.ownMotion.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
+      // It is in the file at once, not when the server ends.
+      Assert::IsTrue(Game::ReadSave(path) ==
+                     Game::Save{.money = 1000 - Game::JUMP_JET_PRICE, .modules = Game::ModuleBit(Game::ModuleKind::JumpJet)});
+
+      // And it works: the jet lifts the player off the ground.
+      Game::InputMessage input;
+      input.clientTick = ++table.clientTick;
+      input.frames.push_back({.move = Game::Quantized({.buttons = Game::Button::JET})});
+      table.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+      table.Take();
+      Assert::IsFalse(table.snapshot.ownMotion.grounded);
+      Assert::IsTrue(table.snapshot.ownMotion.velocity.y > 9.0f);
+    }
+    {
+      // The next run starts with it fitted.
+      Table table(Table::OrderLand(), {}, path);
+      table.SayHello();
+      Assert::IsTrue(table.board.board.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
+      table.server.Step();
+      table.Take();
+      Assert::IsTrue(table.snapshot.ownMotion.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
+    }
+    std::error_code failed;
+    std::filesystem::remove(path, failed);
   }
 };
 

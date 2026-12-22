@@ -2,9 +2,10 @@
 
 #include "EffectTexture.h"
 
+#include "TextureFiles.h"
+
 #include <array>
 #include <string_view>
-#include <system_error>
 
 namespace Game
 {
@@ -28,45 +29,12 @@ const wchar_t* FileOf(EffectTexture _texture) noexcept
 
 std::filesystem::path FindEffectTextureDirectory(const std::filesystem::path& _start)
 {
-  std::error_code ignored;
-  std::filesystem::path at = std::filesystem::absolute(_start, ignored);
-  while (!at.empty())
-  {
-    const std::filesystem::path candidate = at / TEXTURE_DIRECTORY;
-    if (std::filesystem::is_regular_file(candidate / FILES.front(), ignored))
-    {
-      return candidate;
-    }
-    const std::filesystem::path above = at.parent_path();
-    if (above == at)
-    {
-      break;
-    }
-    at = above;
-  }
-  return {};
+  return FindTextureDirectory(_start, TEXTURE_DIRECTORY, FILES.front());
 }
 
 std::vector<Neuron::DdsImage> LoadEffectTextures(const std::filesystem::path& _directory)
 {
-  std::vector<Neuron::DdsImage> textures;
-  if (_directory.empty())
-  {
-    return textures;
-  }
-  textures.reserve(FILES.size());
-  for (const wchar_t* const file : FILES)
-  {
-    if (Neuron::LoadDds(_directory / file, textures.emplace_back()) != Neuron::DdsFault::None)
-    {
-      return {};
-    }
-  }
-  if (!Neuron::SameShape(textures))
-  {
-    return {};
-  }
-  return textures;
+  return LoadTextureFiles(_directory, FILES);
 }
 
 } // namespace Game

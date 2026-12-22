@@ -48,6 +48,9 @@
     <ClInclude Include="Tuning.h">
       <Filter>Combat</Filter>
     </ClInclude>
+    <ClInclude Include="Module.h">
+      <Filter>Combat</Filter>
+    </ClInclude>
     <ClInclude Include="Order.h">
       <Filter>Protocol</Filter>
     </ClInclude>

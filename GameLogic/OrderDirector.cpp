@@ -133,6 +133,30 @@ void OrderDirector::SetMoney(std::uint32_t _money) noexcept
   ++m_revision;
 }
 
+void OrderDirector::SetModules(ModuleSet _modules, Simulation& _simulation)
+{
+  m_board.modules = static_cast<ModuleSet>(_modules & EVERY_MODULE);
+  _simulation.SetModules(m_player, m_board.modules);
+  ++m_revision;
+}
+
+bool OrderDirector::Buy(ModuleKind _module, Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  if (player == nullptr || !IsAlive(player->vitals) || Owns(m_board.modules, _module) || m_board.money < PriceOf(_module))
+  {
+    return false;
+  }
+  // As for an order: the server decides whether the player is at the terminal.
+  if (FlatMeters(XMLoadFloat3(&player->motion.feet), m_hub.terminalXMeters, m_hub.terminalZMeters) > TERMINAL_REACH_METERS)
+  {
+    return false;
+  }
+  m_board.money -= PriceOf(_module);
+  SetModules(static_cast<ModuleSet>(m_board.modules | ModuleBit(_module)), _simulation);
+  return true;
+}
+
 void OrderDirector::GiveWays(WayField&& _ways)
 {
   m_ways.emplace(std::move(_ways));

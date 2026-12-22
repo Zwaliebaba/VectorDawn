@@ -2,12 +2,14 @@
 
 #include "OrderPanel.h"
 
+#include "BlockText.h"
 #include "GroundFile.h"
 #include "OrderGuide.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -73,6 +75,14 @@ public:
         Assert::IsTrue(row.left > layout.panel.left && row.right < layout.panel.right);
         Assert::IsTrue(row.top > above && row.bottom > row.top && row.bottom < layout.panel.bottom);
         above = row.bottom;
+      }
+      // The modules are below the offers, side by side and apart.
+      float rightOfLast = layout.panel.left;
+      for (const Game::HudRect& module : layout.modules)
+      {
+        Assert::IsTrue(module.left > rightOfLast && module.right > module.left && module.right < layout.panel.right);
+        Assert::IsTrue(module.top > above && module.bottom > module.top && module.bottom < layout.panel.bottom);
+        rightOfLast = module.right;
       }
     }
   }
@@ -196,6 +206,80 @@ public:
     // The names of the offers are no longer in the bright color.
     Assert::IsTrue(CountOf(out, Game::ORDER_TEXT_COLOR) < CountOf(away, Game::ORDER_TEXT_COLOR));
     Assert::IsTrue(CountOf(out, Game::ORDER_DIM_COLOR) > CountOf(away, Game::ORDER_DIM_COLOR));
+  }
+
+  TEST_METHOD(ThePointerPicksAModuleThatCanBeBoughtAndNoOther)
+  {
+    const Game::OrderPanelLayout layout = Game::LayOutOrderPanel(WIDTH_PIXELS, HEIGHT_PIXELS);
+    Game::OrderBoard board = FullBoard();
+    board.money = Game::OVERCHARGE_PRICE;
+    Game::OrderPanel panel;
+    panel.Open(WIDTH_PIXELS, HEIGHT_PIXELS);
+    const auto pointAtModule = [&](std::size_t _index)
+    {
+      const Game::HudRect& box = layout.modules[_index];
+      PointAt(panel, (box.left + box.right) * 0.5f, (box.top + box.bottom) * 0.5f);
+    };
+    pointAtModule(0);
+    Assert::IsTrue(panel.PointedModule(WIDTH_PIXELS, HEIGHT_PIXELS, board) == Game::ModuleKind::Overcharge);
+    Assert::IsFalse(panel.Pointed(WIDTH_PIXELS, HEIGHT_PIXELS, board).has_value());
+    // An order that is out does not stand in the way of buying.
+    board.stage = Game::OrderStage::Out;
+    Assert::IsTrue(panel.PointedModule(WIDTH_PIXELS, HEIGHT_PIXELS, board) == Game::ModuleKind::Overcharge);
+    board.stage = Game::OrderStage::None;
+
+    // The jet costs more than there is, and what is owned is not sold again.
+    pointAtModule(1);
+    Assert::IsFalse(panel.PointedModule(WIDTH_PIXELS, HEIGHT_PIXELS, board).has_value());
+    board.money = Game::JUMP_JET_PRICE;
+    Assert::IsTrue(panel.PointedModule(WIDTH_PIXELS, HEIGHT_PIXELS, board) == Game::ModuleKind::JumpJet);
+    board.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
+    Assert::IsFalse(panel.PointedModule(WIDTH_PIXELS, HEIGHT_PIXELS, board).has_value());
+
+    board.modules = 0;
+    PointAt(panel, (layout.rows[0].left + layout.rows[0].right) * 0.5f, layout.rows[0].top + 10.0f);
+    Assert::IsFalse(panel.PointedModule(WIDTH_PIXELS, HEIGHT_PIXELS, board).has_value());
+    pointAtModule(1);
+    panel.Close();
+    Assert::IsFalse(panel.PointedModule(WIDTH_PIXELS, HEIGHT_PIXELS, board).has_value());
+  }
+
+  TEST_METHOD(AModuleSaysItsPriceOrWhatIsMissingOrThatItIsOwned)
+  {
+    const Game::Arena arena = OrderLand();
+    Game::OrderBoard board = FullBoard();
+    board.offerCount = 0; // nothing but the modules says anything in lime below the title
+    Game::OrderPanel panel;
+    panel.Open(WIDTH_PIXELS, HEIGHT_PIXELS);
+    const auto limeOf = [&]
+    {
+      std::vector<Neuron::OverlayVertex> vertices;
+      panel.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, vertices);
+      return CountOf(vertices, Game::ORDER_COLOR);
+    };
+    const auto verticesOf = [](const std::string& _text)
+    {
+      std::vector<Neuron::OverlayVertex> vertices;
+      Game::AddText(vertices, _text, 0.0f, 0.0f, 1.0f, 0);
+      return vertices.size();
+    };
+    const std::size_t poor = limeOf();
+    board.money = Game::OVERCHARGE_PRICE;
+    Assert::IsTrue(limeOf() == poor + verticesOf("BUY 400"));
+    board.money = 0;
+    board.modules = Game::ModuleBit(Game::ModuleKind::Overcharge);
+    Assert::IsTrue(limeOf() == poor + verticesOf("OWNED"));
+
+    // What is missing is said dim.
+    std::vector<Neuron::OverlayVertex> before;
+    board.modules = 0;
+    board.money = 0;
+    panel.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, before);
+    std::vector<Neuron::OverlayVertex> after;
+    board.money = 350;
+    panel.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, after);
+    Assert::IsTrue(CountOf(after, Game::ORDER_DIM_COLOR) + verticesOf("NEED 400 MORE") + verticesOf("NEED 800 MORE") ==
+                   CountOf(before, Game::ORDER_DIM_COLOR) + verticesOf("NEED 50 MORE") + verticesOf("NEED 450 MORE"));
   }
 };
 

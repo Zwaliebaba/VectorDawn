@@ -117,6 +117,25 @@ public:
     }
   }
 
+  TEST_METHOD(ThePictureIsMadeOfTheRaysThatTheSkyIsSeenAlong)
+  {
+    // The sky is drawn along these rays and the world through the matrix. A point on a ray has to land where
+    // in the picture the ray is, or the sky slides over the hills when the camera turns.
+    constexpr float ASPECT = 16.0f / 9.0f;
+    const Neuron::Camera camera{.positionMeters = {3.0f, 20.0f, -7.0f}, .yawRadians = 2.1f, .pitchRadians = 0.35f};
+    const Neuron::ViewRays rays = Neuron::ViewRaysOf(camera, ASPECT);
+    const XMMATRIX viewProjection = Neuron::ViewProjection(camera, ASPECT);
+    for (const XMFLOAT2 at : {XMFLOAT2{0.0f, 0.0f}, XMFLOAT2{1.0f, 1.0f}, XMFLOAT2{-1.0f, 0.4f}, XMFLOAT2{0.3f, -1.0f}})
+    {
+      const XMVECTOR ray = XMVectorAdd(XMVectorAdd(XMLoadFloat3(&rays.forward), XMVectorScale(XMLoadFloat3(&rays.right), at.x)),
+                                       XMVectorScale(XMLoadFloat3(&rays.up), at.y));
+      const XMVECTOR point = XMVectorAdd(XMLoadFloat3(&camera.positionMeters), XMVectorScale(ray, 40.0f));
+      const XMVECTOR landed = XMVector3TransformCoord(point, viewProjection);
+      Assert::AreEqual(at.x, XMVectorGetX(landed), 1.0e-3f);
+      Assert::AreEqual(at.y, XMVectorGetY(landed), 1.0e-3f);
+    }
+  }
+
   TEST_METHOD(AFreeCameraFliesWhereItLooks)
   {
     Neuron::Camera camera;

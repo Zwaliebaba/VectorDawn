@@ -1,7 +1,9 @@
 #pragma once
 
+#include "DdsImage.h"
 #include "GraphicsDevice.h"
 #include "OverlayVertex.h"
+#include "TextureLayers.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -11,11 +13,17 @@ namespace Neuron
 {
 
 /// The look of what lies over the picture (ADR-022): flat triangles in the picture's own pixels, blended over whatever the
-/// frame already holds, with no depth, no light and no texture. A crosshair and two bars are made of it.
+/// frame already holds, with no depth and no light. A crosshair and two bars are made of it.
+///
+/// A triangle may show one layer of the pipeline's icons (ADR-050): a texel says how much of the triangle's
+/// color there is at that point. What each layer shows is the caller's business.
 class OverlayPipeline
 {
 public:
-  explicit OverlayPipeline(GraphicsDevice& _graphics);
+  /// `_icons` are the images a vertex names by their place in this list. They must have one shape
+  /// (`SameShape`), or the pipeline cannot be made. With none, every triangle that names a layer is its own
+  /// color all over, as one that names none is.
+  explicit OverlayPipeline(GraphicsDevice& _graphics, std::span<const DdsImage> _icons = {});
 
   /// Draw `_vertices` over the frame, which is `_widthPixels` by `_heightPixels`. Once per frame, after
   /// everything it is to lie over: a second call in the same frame would overwrite vertices the first
@@ -26,6 +34,7 @@ public:
 private:
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipelineState;
+  TextureLayers m_icons;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_vertices;
   std::byte* m_verticesMapped = nullptr; // stays mapped for as long as the buffer lives
 };

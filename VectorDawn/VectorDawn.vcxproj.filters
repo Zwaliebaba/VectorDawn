@@ -52,6 +52,45 @@
     <Image Include="Assets\Effects\sparks.dds">
       <Filter>Assets\Effects</Filter>
     </Image>
+    <Image Include="Assets\Hud\autorifle.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\credits.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\dash.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\energy.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\hub.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\jump_jet.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\order_clear.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\overcharge.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\plating.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\portrait_armor.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\portrait_visor.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\pulse_rifle.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
+    <Image Include="Assets\Hud\shield.dds">
+      <Filter>Assets\Hud</Filter>
+    </Image>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Assets">
@@ -62,6 +101,9 @@
     </Filter>
     <Filter Include="Assets\Effects">
       <UniqueIdentifier>{4b0c1a27-3fff-4901-9b13-e895329f8ee8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Hud">
+      <UniqueIdentifier>{e1b68425-ec35-4705-ae84-df27e20d6220}</UniqueIdentifier>
     </Filter>
     <Filter Include="Assets\Landscape">
       <UniqueIdentifier>{ccca80df-4354-41c6-8c3a-21646344e13e}</UniqueIdentifier>

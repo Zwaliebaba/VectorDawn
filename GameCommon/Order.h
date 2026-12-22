@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Module.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -63,6 +65,7 @@ struct OrderBoard
   std::uint16_t failed = 0;
   std::uint32_t money = 0;   // what the player has (ADR-042)
   std::uint16_t lastPay = 0; // what the last order paid: nothing when it failed
+  ModuleSet modules = 0;     // the modules the player has bought (ADR-045)
 
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
 };

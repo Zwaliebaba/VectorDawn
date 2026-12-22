@@ -321,6 +321,37 @@ public:
     guide.Step(board);
     Assert::IsTrue(guide.ShownMoney(board) == 400);
   }
+
+  TEST_METHOD(TheModulesThatAreOwnedAreListedWithWhetherTheyWouldFire)
+  {
+    const Game::Arena arena = OrderLand();
+    Game::OrderGuide guide;
+    Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, 0.0f), 60.0f, 60.0f);
+    view.energyPoints = Game::LIGHT_ENERGY_POINTS;
+    Game::OrderBoard board;
+    guide.Step(board);
+    const auto build = [&]
+    {
+      std::vector<Neuron::OverlayVertex> vertices;
+      guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, vertices);
+      return vertices;
+    };
+    const std::vector<Neuron::OverlayVertex> none = build();
+
+    board.modules = Game::EVERY_MODULE;
+    const std::vector<Neuron::OverlayVertex> ready = build();
+    Assert::IsTrue(CountOf(ready, Game::ORDER_COLOR) ==
+                   CountOf(none, Game::ORDER_COLOR) + VerticesOf("R OVERCHARGE") + VerticesOf("F JUMP JET"));
+    Assert::IsTrue(CountOf(ready, Game::ORDER_DIM_COLOR) == CountOf(none, Game::ORDER_DIM_COLOR));
+
+    // Spent: the overcharge counts its seconds down, rounded up, and the jet waits for energy.
+    view.overchargeTicksLeft = 13 * Game::TICKS_PER_SECOND + 1;
+    view.energyPoints = Game::JUMP_JET_ENERGY_POINTS - 1.0f;
+    const std::vector<Neuron::OverlayVertex> spent = build();
+    Assert::IsTrue(CountOf(spent, Game::ORDER_COLOR) == CountOf(none, Game::ORDER_COLOR));
+    Assert::IsTrue(CountOf(spent, Game::ORDER_DIM_COLOR) ==
+                   CountOf(none, Game::ORDER_DIM_COLOR) + VerticesOf("R OVERCHARGE 14") + VerticesOf("F JUMP JET"));
+  }
 };
 
 } // namespace GameAppTests

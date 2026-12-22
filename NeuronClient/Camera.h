@@ -47,4 +47,15 @@ void MoveFreeCamera(Camera& _camera, const FreeCameraInput& _input, float _secon
 /// The matrix that takes a world position, as a row vector, to clip space. `_aspect` is width over height.
 [[nodiscard]] DirectX::XMMATRIX XM_CALLCONV ViewProjection(const Camera& _camera, float _aspect) noexcept;
 
+/// The directions a picture is made of. The point of the picture at (x, y), each from -1 to 1 and up being
+/// positive, is seen along `forward + right * x + up * y`.
+struct ViewRays
+{
+  DirectX::XMFLOAT3 forward{}; // length one
+  DirectX::XMFLOAT3 right{};   // to the right edge of the picture, one meter ahead
+  DirectX::XMFLOAT3 up{};      // and to its upper edge
+};
+
+[[nodiscard]] ViewRays ViewRaysOf(const Camera& _camera, float _aspect) noexcept;
+
 } // namespace Neuron

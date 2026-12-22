@@ -614,6 +614,55 @@ public:
     Assert::IsTrue(simulation.Find(soldier)->motion.feet.x >= 100.0f + Game::CHARACTER_RADIUS_METERS - 1.0e-3f);
     Assert::AreEqual(0.0f, simulation.Find(soldier)->motion.feet.y, 1.0e-4f);
   }
+
+  TEST_METHOD(TheOverchargeFiresOnThePressForWhoeverOwnsOne)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId rifleman = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId owner = simulation.Spawn(100.0f, 130.0f, 0.0f);
+    const Game::SoldierId other = simulation.Spawn(103.0f, 130.0f, 0.0f);
+    simulation.SetModules(owner, Game::ModuleBit(Game::ModuleKind::Overcharge));
+    // Both are shot at until the shield of each is well down.
+    for (const Game::SoldierId target : {owner, other})
+    {
+      Game::SoldierCommand fire = Firing(Game::WeaponKind::Autorifle);
+      fire.move.yawRadians = target == owner ? 0.0f : std::atan2(3.0f, 30.0f);
+      simulation.Command(rifleman, fire);
+      for (int step = 0; step < 600 && simulation.Find(target)->vitals.shieldPoints > 30.0f; ++step)
+      {
+        simulation.Step();
+      }
+      Assert::IsTrue(simulation.Find(target)->vitals.shieldPoints <= 30.0f);
+    }
+    simulation.Command(rifleman, {});
+    for (int step = 0; step < 60; ++step)
+    {
+      simulation.Step(); // what is in flight lands
+    }
+
+    Game::SoldierCommand press;
+    press.move.buttons = Game::Button::OVERCHARGE;
+    const float ownerBefore = simulation.Find(owner)->vitals.shieldPoints;
+    const float otherBefore = simulation.Find(other)->vitals.shieldPoints;
+    simulation.Command(owner, press);
+    simulation.Command(other, press);
+    simulation.Step();
+    Assert::AreEqual(ownerBefore + Game::LIGHT_SHIELD_POINTS * Game::OVERCHARGE_SHIELD_PART, simulation.Find(owner)->vitals.shieldPoints,
+                     1.0e-3f);
+    Assert::AreEqual(otherBefore, simulation.Find(other)->vitals.shieldPoints, 0.0f);
+    Assert::IsTrue(simulation.Find(owner)->vitals.overchargeTicksLeft == Game::OVERCHARGE_COOLDOWN_TICKS - 1);
+  }
+
+  TEST_METHOD(ABodyKeepsItsModulesWhenItIsRestoredOrPlaced)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId owner = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    simulation.SetModules(owner, 0xFF);
+    Assert::IsTrue(simulation.Find(owner)->motion.modules == Game::EVERY_MODULE);
+    simulation.Restore(owner);
+    simulation.Place(owner, 120.0f, 120.0f);
+    Assert::IsTrue(simulation.Find(owner)->motion.modules == Game::EVERY_MODULE);
+  }
 };
 
 } // namespace GameLogicTests

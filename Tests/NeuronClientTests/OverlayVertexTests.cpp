@@ -22,6 +22,14 @@ public:
     Assert::IsTrue(Neuron::PackColor(200, 100, 50, 255) == Neuron::PackColor(200, 100, 50));
   }
 
+  TEST_METHOD(AVertexStartsWithNoIcon)
+  {
+    // Everything drawn before there were icons names a place and a color, and stays as it was.
+    const Neuron::OverlayVertex vertex{.xPixels = 1.0f, .yPixels = 2.0f, .colorSrgb = Neuron::PackColor(1, 2, 3, 4)};
+    Assert::AreEqual(Neuron::NO_OVERLAY_LAYER, vertex.iconLayer, 0.0f);
+    Assert::IsTrue(vertex.iconLayer < 0.0f);
+  }
+
   TEST_METHOD(OnlyWholeTrianglesAreDrawn)
   {
     Assert::IsTrue(Neuron::DrawnOverlayVertices(0) == 0);
