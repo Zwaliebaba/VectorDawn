@@ -134,7 +134,7 @@ This replaces the MVP's computed ground. [ADR-008](ADR/ADR-008-computed-terrain.
 
 - **The editor is Blender,** with an export script. The mesh being sculpted is the game's own grid, one vertex for each height, so what is sculpted is what is walked on. The script refuses a vertex that was pushed sideways, because a heightfield cannot hold an overhang.
 - **The file is a grid of heights,** 257 by 257, as 16-bit steps of 2 millimeters, which covers 131 meters from lowest to highest. That is 132 KB for a piece of land. It names its size and spacing, and nothing in it depends on Blender, so another editor can take over later.
-- **Places are marked in the same scene.** The hub and the pads are named markers, exported to a small table next to the heights.
+- **Places are marked in the same scene.** The hub, the pads and three abandoned fabricators, where misprints come from, are named markers, exported to a small table next to the heights.
 - **The server and the client each load the file,** and the server sends its checksum when a client joins. A client with other ground is refused. Computed ground could not differ between the two; loaded ground can.
 - **One key reloads the ground** in a development build and starts the session again. Sculpting without walking it at once produces land that looks good from above and plays badly.
 - **A script checks every export:** each pad can be reached on foot, how long the run takes, and which towers are seen from the hub. The sketch below already does this for its own ground, and once caught a pad that nobody could walk to.
@@ -159,7 +159,7 @@ The map and the view are drawn by [a sketch in code](Art/Landscape/tools/preview
 
 ### What stands on a pad
 
-A site is a **kit**: a table of boxes with places for a garrison, a case and cover. The system turns a kit by quarter turns and mirrors it, which gives eight versions of each and keeps every box on the axes, so the collision the MVP has is enough. Three kits make 24 sites. Their boxes get real models later, one shape at a time.
+A site is a **kit**: a table of boxes with places for a garrison, a case and cover. The system turns a kit by quarter turns and mirrors it, which gives eight versions of each and keeps every box on the axes, so the collision the MVP has is enough. Three kits make 24 sites: a relay, a depot and an outpost. Their boxes get real models later, one shape at a time. **Every piece to be modeled, with its size, is in [the art brief](Art/ArtBrief.md).**
 
 A kit marks its own cover: each low wall names the places behind it. The soldiers use those marks and nothing works cover out from the terrain. There are no interiors, because the camera, the collision and the soldiers would each need work for them.
 

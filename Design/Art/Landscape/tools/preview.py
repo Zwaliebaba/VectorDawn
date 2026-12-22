@@ -16,6 +16,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from kits import HUB as HUB_PIECES
+from kits import KITS, PIECES, footprint
+
 CELLS = 256
 SPACING = 2.0
 HALF = CELLS * SPACING / 2
@@ -124,16 +127,14 @@ def surface(x, z):
 
 
 def site_boxes(px, pz, rng):
-    """One of three layouts, turned by quarter turns and mirrored, so that every box stays on the axes."""
-    layouts = [
-        [(0, 9, 2, 2, TOWER_METERS), (-9, 2, 4, 0.6, 1.3), (7, 1, 0.6, 4, 1.3), (-4, -8, 3, 0.6, 1.3), (9, -9, 2, 2, 2.6), (-13, 9, 2, 3, 3.5), (13, 9, 3, 2, 3.5)],
-        [(-9, 9, 2, 2, TOWER_METERS), (3, 9, 6, 1, 3.5), (12, 1, 1, 5, 3.5), (-3, -1, 3, 0.6, 1.3), (4, -8, 0.6, 3, 1.3), (-12, -6, 2, 2, 2.6)],
-        [(0, 0, 2, 2, TOWER_METERS), (-9, 8, 3, 0.6, 1.3), (9, 8, 0.6, 3, 1.3), (-9, -8, 0.6, 3, 1.3), (9, -8, 3, 0.6, 1.3), (0, 14, 4, 1.5, 3.5), (0, -14, 1.5, 1.5, 2.6)],
-    ]
+    """One of the kits, turned by quarter turns and mirrored, so that every piece stays on the axes."""
     turn, mirror = int(rng.integers(4)), bool(rng.integers(2))
     ground = float(surface(np.array([px]), np.array([pz]))[0][0])
+    placements, _ = list(KITS.values())[int(rng.integers(len(KITS)))]
     boxes = []
-    for bx, bz, hw, hd, tall in layouts[int(rng.integers(len(layouts)))]:
+    for name, bx, bz, turns in placements:
+        width, depth, tall = PIECES[name]
+        hw, hd = (depth / 2, width / 2) if turns % 2 else (width / 2, depth / 2)
         if mirror:
             bx = -bx
         for _ in range(turn):
@@ -306,9 +307,11 @@ def main():
     draw_map(out / "map.png", chosen, open_cells)
     red, lime = np.array([255, 62, 44.0]), np.array([150, 255, 50.0])
     boxes = [(*box, red) for site in chosen.values() for box in site]
-    for bx, bz, hw, hd, tall in [(-27, -168, 3, 3, 9), (27, -168, 3, 3, 9), (-32, -190, 4, 6, 5), (32, -190, 4, 6, 5)]:
-        boxes.append((bx, bz, hw, hd, hub_level - 0.5, hub_level + tall, lime))
-    draw_view(out / "view.png", boxes, (-6, hub_level + 5.0, -206), (24, hub_level + 11.0, 0))
+    for name, bx, bz, turns in HUB_PIECES:
+        x0, z0, x1, z1 = footprint(name, HUB[0] + bx, HUB[1] + bz, turns)
+        middle, half = ((x0 + x1) / 2, (z0 + z1) / 2), ((x1 - x0) / 2, (z1 - z0) / 2)
+        boxes.append((*middle, *half, hub_level - 0.5, hub_level + PIECES[name][2], lime))
+    draw_view(out / "view.png", boxes, (-4, hub_level + 5.0, -196), (24, hub_level + 11.0, 0))
 
 
 if __name__ == "__main__":
