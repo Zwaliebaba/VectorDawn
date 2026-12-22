@@ -487,6 +487,9 @@ class NamesAndPlaces(CheckerTest):
   def test_package_content_has_a_folder_for_each_kind(self) -> None:
     tree = self.tree()
     tree.write("Engine/Assets/Models/soldier.cmo", "not really a model\n")
+    tree.write("Engine/Assets/Sites/GuardHut.cmo", "not really a building\n")
+    tree.write("Engine/Assets/Landscape/Landscape.ground", "not really a ground\n")
+    tree.write("Engine/Assets/Landscape/Landscape.places", "not really a list\n")
     tree.write("Engine/Assets/Effects/glow.dds", "not really a texture\n")
     self.assert_clean(tree)
 
