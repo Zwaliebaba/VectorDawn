@@ -22,6 +22,10 @@ namespace
 
 constexpr DXGI_FORMAT BACK_BUFFER_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
 constexpr D3D_FEATURE_LEVEL FEATURE_LEVEL = D3D_FEATURE_LEVEL_12_0;
+// What NeuronClient.vcxproj compiles every shader to (ADR-044).
+constexpr D3D_SHADER_MODEL SHADER_MODEL = D3D_SHADER_MODEL_6_7;
+constexpr const char* SHADER_MODEL_MISSING =
+  "This PC's graphics do not support shader model 6.7, which Vector:Dawn needs. Update Windows and the graphics driver, and try again.";
 // Depth is reversed (ADR-040): nothing is farther than zero.
 constexpr float FAR_DEPTH = 0.0f;
 
@@ -59,6 +63,14 @@ constexpr float FAR_DEPTH = 0.0f;
   barrier.Transition.StateBefore = _before;
   barrier.Transition.StateAfter = _after;
   return barrier;
+}
+
+[[nodiscard]] bool RunsOurShaders(ID3D12Device* _device) noexcept
+{
+  // The call fails when Windows itself is too old to know the model, and lowers the value when the driver is.
+  D3D12_FEATURE_DATA_SHADER_MODEL highest{.HighestShaderModel = SHADER_MODEL};
+  return SUCCEEDED(_device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &highest, sizeof(highest))) &&
+         highest.HighestShaderModel >= SHADER_MODEL;
 }
 
 } // namespace
@@ -140,8 +152,9 @@ void GraphicsDevice::CreateDevice()
 #endif
   RequireSuccess(CreateDXGIFactory2(factoryFlags, IID_PPV_ARGS(&m_factory)), "The DXGI factory could not be created.");
 
-  // The fastest hardware adapter that runs Direct3D 12, as the system orders them.
+  // The fastest hardware adapter that runs Direct3D 12 and our shaders, as the system orders them.
   ComPtr<IDXGIAdapter1> adapter;
+  bool shaderModelMissing = false;
   for (UINT index = 0;
        m_factory->EnumAdapterByGpuPreference(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&adapter)) != DXGI_ERROR_NOT_FOUND;
        ++index)
@@ -150,13 +163,27 @@ void GraphicsDevice::CreateDevice()
     if (SUCCEEDED(adapter->GetDesc1(&adapterDesc)) && (adapterDesc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 &&
         SUCCEEDED(D3D12CreateDevice(adapter.Get(), FEATURE_LEVEL, IID_PPV_ARGS(&m_device))))
     {
-      return;
+      if (RunsOurShaders(m_device.Get()))
+      {
+        return;
+      }
+      m_device.Reset();
+      shaderModelMissing = true;
     }
+  }
+  // A graphics card that lacks only the shader model is a driver to update, not a reason to draw slowly without a word.
+  if (shaderModelMissing)
+  {
+    throw GraphicsFault(SHADER_MODEL_MISSING, DXGI_ERROR_UNSUPPORTED);
   }
 
   // No hardware adapter: the software rasterizer draws the same picture, slowly. It keeps a virtual machine usable.
   RequireSuccess(m_factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter)), "No Direct3D 12 adapter was found.");
   RequireSuccess(D3D12CreateDevice(adapter.Get(), FEATURE_LEVEL, IID_PPV_ARGS(&m_device)), "The Direct3D 12 device could not be created.");
+  if (!RunsOurShaders(m_device.Get()))
+  {
+    throw GraphicsFault(SHADER_MODEL_MISSING, DXGI_ERROR_UNSUPPORTED);
+  }
 }
 
 void GraphicsDevice::CreateSwapChain(HWND _window)

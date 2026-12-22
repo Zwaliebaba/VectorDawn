@@ -32,7 +32,7 @@ This is the smallest shape that draws that, written down so that the next thing 
 - A mesh is a triangle list without an index buffer, and every vertex carries the normal of its own face. That is what makes the shading faceted, and it is a property of the data that a test can check.
 - Vertices are `Neuron::MeshVertex`: position, normal and an sRGB color. There are no textures and so no descriptor heap for them. (The effect pipeline has had both since [ADR-027](ADR-027-effect-textures.md).)
 - **One pipeline per look, each with its own pair of shaders.** The first is `Neuron::FlatPipeline`: a sun, a sky-and-ground ambient term and distance fog. It takes the frame's constants as a constant buffer and the object's world matrix as root constants. The skinned soldier brings a second pipeline, and does not bend this one.
-- Shaders are compiled by `FXCompile` to shader model 5.1 bytecode in generated headers, as `AGENTS.md` §2 already requires.
+- Shaders are compiled by `FXCompile` to shader model 5.1 bytecode in generated headers, as `AGENTS.md` §2 already requires. (Shader model 6.7 since [ADR-044](ADR-044-shader-model-6-7.md), which also makes it a condition for picking an adapter.)
 
 **The layers**
 

@@ -113,6 +113,7 @@ PACKAGE_CONTENT_SUBDIRECTORIES = {
 _PASCAL_CASE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _SHADER_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*(VS|PS)\.hlsl$")
 SHADER_TYPES = {"VS": "Vertex", "PS": "Pixel"}
+SHADER_MODEL = "6.7"  # ADR-044
 
 # Filters that group by what kind of file something is. The first three are the Visual Studio
 # defaults that AGENTS.md §2 says are deleted when a project is created and never come back.
@@ -661,6 +662,8 @@ def check_shaders(project: Project) -> list[Finding]:
         problems.append(
           f"ShaderType is {_shown(settings.get('ShaderType'))}; a {stage} file is '{SHADER_TYPES[stage]}'"
         )
+      if settings.get("ShaderModel") != SHADER_MODEL:
+        problems.append(f"ShaderModel is {_shown(settings.get('ShaderModel'))}; it must be '{SHADER_MODEL}'")
       header = settings.get("HeaderFileOutput", "").replace("/", "\\")
       if header.removeprefix("$(ProjectDir)") not in (f"CompiledShader\\{stem}.h", "CompiledShader\\%(Filename).h"):
         problems.append(

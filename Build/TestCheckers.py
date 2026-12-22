@@ -129,6 +129,7 @@ def _definition_group(configuration: str, includes: str) -> str:
       <AdditionalIncludeDirectories>{includes}%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <FXCompile>
+      <ShaderModel>6.7</ShaderModel>
       <HeaderFileOutput>$(ProjectDir)CompiledShader\\%(Filename).h</HeaderFileOutput>
       <VariableName>g_%(Filename)</VariableName>
       <ObjectFileOutput />
@@ -449,6 +450,16 @@ class NamesAndPlaces(CheckerTest):
     tree = self.tree()
     tree.edit("Engine/Engine.vcxproj", "      <ObjectFileOutput />\n", "", count=2)
     self.assert_finding(tree, "§2", "Shader/SceneVS.hlsl", "ObjectFileOutput must be stated and empty")
+
+  def test_a_shader_of_another_shader_model(self) -> None:
+    tree = self.tree()
+    tree.edit("Engine/Engine.vcxproj", "<ShaderModel>6.7</ShaderModel>", "<ShaderModel>5.1</ShaderModel>", count=2)
+    self.assert_finding(tree, "§2", "Shader/SceneVS.hlsl", "ShaderModel is '5.1'; it must be '6.7'")
+
+  def test_a_shader_without_a_shader_model(self) -> None:
+    tree = self.tree()
+    tree.edit("Engine/Engine.vcxproj", "      <ShaderModel>6.7</ShaderModel>\n", "", count=2)
+    self.assert_finding(tree, "§2", "Shader/ScenePS.hlsl", "ShaderModel is not set")
 
   def test_a_shader_of_the_wrong_type(self) -> None:
     tree = self.tree()
