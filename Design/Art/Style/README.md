@@ -161,7 +161,7 @@ There are no surface textures. The model materials are in the game; reuse one be
 
 **The Canon and the Apocrypha build from one kit.** *Decided.* The Canon's buildings are complete and symmetrical. The Apocrypha's use the same parts, asymmetrical and patched from mismatched ones: a buttress on one side only, a crown that stops early, slabs that do not line up. The parts themselves are unchanged, so no second set is modeled.
 
-**The Canon's emblem** is the stepped lozenge on the headquarters wall, on a grid of 8 by 11 squares: [`Emblem.svg`](Emblem.svg). It also replaces the plain cross on the soldier's chest (*Decided*; the model still has the cross). A cross in the `Glow` material is red on a red soldier, and a red cross is a protected emblem. Never reduce the lozenge to one. The Apocrypha's could be the same lozenge with squares missing or shifted.
+**The Canon's emblem** is the stepped lozenge on the headquarters wall, on a grid of 8 by 11 squares: [`Emblem.svg`](Emblem.svg). The soldier wears the same lozenge on the chest, where it replaced a plain cross (*Decided*). A cross in the `Glow` material is red on a red soldier, and a red cross is a protected emblem. Never reduce the lozenge to one. The Apocrypha's could be the same lozenge with squares missing or shifted.
 
 ## 8. Characters and weapons
 
@@ -236,7 +236,7 @@ The soldier and rifle are counted; the other budgets are guesses in proportion t
 
 | Asset | Triangles | Materials |
 |---|---|---|
-| Soldier, in the game | 5,340 | 6 |
+| Soldier, in the game | 5,436 | 6 |
 | Rifle, in the game | 2,356 | 4 |
 | Runner | Up to 5,000 | Up to 6 |
 | Landmark building | 6,000–10,000 | Up to 5 |

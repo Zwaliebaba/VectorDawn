@@ -2,7 +2,7 @@
 
 | File | Contents |
 |---|---|
-| `soldier.cmo` | 1 skinned mesh, 10248 vertices, 5400 triangles, 6 materials, 20 bones, 14 clips |
+| `soldier.cmo` | 1 skinned mesh, 10320 vertices, 5436 triangles, 6 materials, 20 bones, 14 clips |
 | `rifle.cmo` | 1 static mesh, 4368 vertices, 2356 triangles, 4 materials, no skeleton |
 | `rifle_animated.cmo` | Optional skinned version of the same rifle, 2 bones and a synchronized Reload clip |
 | `CmoReader.h` | Header-only C++17 reader: parsing, clip sampling, skin palette, handedness conversion |
@@ -26,7 +26,7 @@
 - The preview uses a warm key, cool fill, shadows, a simulated horizon reflection, tone mapping and 2x supersampling.
   These lighting effects belong to the preview and must be supplied by the game renderer at runtime.
 - Skinning: at most two influences per vertex, weights sum to 1. Blends sit at the waist, neck, elbows, wrists,
-  knees and ankles (696 of 10248 vertices); everything else has weight 1.0 on `boneIndex[0]`. Unused slots are index 0, weight 0.
+  knees and ankles (696 of 10320 vertices); everything else has weight 1.0 on `boneIndex[0]`. Unused slots are index 0, weight 0.
   Plain linear blend skinning is assumed, so elbows and knees thin slightly at deep bends.
 - `MeshExtents` describes the bind pose. For the soldier with rifle across all fourteen raw clips, use padded local culling
   bounds of x -1.70..1.70, y -0.02..1.90, z -1.70..1.76 (sampled at 240 Hz, before mirroring).
