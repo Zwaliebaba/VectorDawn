@@ -23,9 +23,9 @@ x64/
 # NuGet restores into packages/ beside the solution (AGENTS.md R14). Restored, never committed.
 /packages/
 
-# Generated MSIX artifacts for this solution.
-VectorDawn/AppPackages/
-VectorDawn/VectorDawn/AppPackages/
+# The MSIX package, its symbols and the install scripts, written by "Create App Packages" at the
+# root or in the application's folder (AGENTS.md §2).
+AppPackages/
 
 # MSVC and MSBuild files that can land outside those folders.
 *.obj
