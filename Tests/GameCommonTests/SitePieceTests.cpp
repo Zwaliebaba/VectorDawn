@@ -199,7 +199,7 @@ public:
     const XMVECTOR north = XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f);
     // At chest height the foot is four meters wide, and a shot 1.6 meters off the middle hits it.
     Assert::AreEqual(18.0f, arena.RayMeters(XMVectorSet(41.6f, 1.2f, 20.0f, 0.0f), north, 60.0f).value_or(-1.0f), 1.0e-3f);
-    // At five meters up the shaft is 2.4 wide, and the same line passes it.
+    // At five meters up the shaft is three wide, and the same line passes it.
     Assert::IsFalse(arena.RayMeters(XMVectorSet(41.6f, 5.0f, 20.0f, 0.0f), north, 60.0f).has_value());
     // Nobody walks through the foot.
     const XMVECTOR pushed = arena.KeepClear(XMVectorSet(40.0f, 0.0f, 38.1f, 0.0f));

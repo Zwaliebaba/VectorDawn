@@ -266,28 +266,52 @@ def building(name, half_x, half_y, top_x, top_y, height, roof="SlabLight"):
     return loft(name, rings, ["SlabDeep", "Slab", "SlabLight"], roof), lean
 
 
+def heavy_edge(half_x, half_y, low, high, side=FRONT, thick=0.12):
+    """One heavy edge along the top of a leaning wall, standing out over it, with a line of light in it if it has a thickness."""
+    along = Matrix.Rotation(side * math.pi / 2, 4, "Z") @ Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    front = -half_y - 0.03
+    edge = prism("Edge", [(front + 0.75, low), (front + 0.75, high), (front + 0.3, high), (front, high - 0.32), (front, low)], -half_x, half_x,
+                 along, sides=["Slab", "SlabLight", "SlabLight", "Slab", "SlabDeep"])
+    if thick:
+        line(edge, wall(side, half_y + 0.03), 0.2 - half_x, half_x - 0.2, low + (high - 0.32 - low) / 2, thick, 0.2)
+
+
 def guard_hut():
     body, lean = building("Hut", 3, 2, 2.7, 1.7, 4.0)
     door(body, FRONT, 2, 0, 1.8, 3.4)
-    line(body, wall(FRONT, 2, 2.5, lean), -2.35, 2.35, 1.13)
-    line(body, wall(RIGHT, 3, 2.5, lean), -1.55, -0.55, 1.13)
-    line(body, wall(LEFT, 3, 2.5, lean), 0.55, 1.55, 1.13)
+    heavy_edge(2.78, 2, 3.42, 3.96)
+    heavy_edge(2.78, 2, 3.42, 3.96, BACK)
     panes(body, wall(FRONT, 2), 1.95, 1.4, 2)
+    vents(body, wall(FRONT, 2), -1.95, 0.7, 1.2, 5)
     panes(body, wall(BACK, 2), 0, 1.4, 2)
-    joints(body, wall(BACK, 2, 2.5, lean), (-1.4, 1.4), 0.1, 1.3)
-    vents(body, wall(LEFT, 3), 0, 0.7, 1.6, 4)
-    vents(body, wall(RIGHT, 3), 0, 0.7, 1.6, 4)
+    joints(body, wall(BACK, 2), (-1.4, 1.4), -0.7, 2.4)
+    for side in (LEFT, RIGHT):
+        vents(body, wall(side, 3), 0, 0.5, 1.6, 3)
+        panes(body, wall(side, 3), 0, 1.65, 2, 0.5, 0.15, high=0.4, light="Glow")
+        joints(body, wall(side, 3, 2.5, lean), (-0.9, 0.9), 0.1, 1.3)
 
 
 def light_tower():
-    rings = [(2, 2, -0.5), (2, 2, 2.42), (1.92, 1.92, 2.5), (1.45, 1.45, 2.5), (0.95, 0.95, 16.3), (2.05, 2.05, 17.0), (2.3, 2.3, 17.8),
-             *capped(2.3, 2.3, 20.4), (0.55, 0.55, 20.4), (0.3, 0.3, 21.3), (0.12, 0.12, 21.3), (0.12, 0.12, 22.0)]
-    deep = ["SlabDeep"] * 3
-    body = loft("Tower", rings, [*deep, "Slab", "SlabDeep", "Slab", "Slab", "Slab", "Slab", "SlabDeep", "SlabDeep", "SlabDeep"], "SlabDeep", "Slab")
+    """A foot, a shaft that spreads towards it, and a wide head with two pairs of panes on every side."""
+    rings = [(2, 2, -0.5), (2, 2, 2.42), (1.92, 1.92, 2.5), (1.85, 1.85, 2.5), (1.15, 1.15, 9.0), (0.95, 0.95, 16.0), (2.05, 2.05, 17.0),
+             (2.3, 2.3, 17.5), (2.3, 2.3, 20.28), (2.18, 2.18, 20.4), (0.8, 0.8, 20.4), (0.6, 0.6, 21.3), (0.2, 0.2, 21.3), (0.13, 0.13, 26.0)]
+    deep = "SlabDeep"
+    body = loft("Tower", rings, [deep, deep, deep, "Slab", "Slab", deep, "Slab", "Slab", "Glow", deep, deep, deep, deep], deep, "Slab")
     for side in range(4):
-        line(body, wall(side, 2.3), -1.75, 1.75, 19.0, TOWER_STRIP)
-        shaft = wall(side, 1.45, 2.5, 0.5 / 13.8)
-        joints(body, shaft, (0.0,), 0.8, 12.9, 0.35, 0.12)
+        head = wall(side, 2.3)
+        cut(body, head, rect(-2.0, 2.0, 17.95, 19.75), 0.15)
+        for x in (-1.4, -0.5, 0.5, 1.4):
+            cut(body, head, rect(x - 0.36, x + 0.36, 18.3, 19.4), RECESS, "Glow")
+        foot = wall(side, 1.85, 2.5, 0.7 / 6.5)
+        cut(body, foot, rect(-0.9, 0.9, 0.5, 3.0), 0.15)
+        vents(body, foot, 0, 0.8, 1.2, 5, 0.3)
+        shaft = wall(side, 1.15, 9.0, 0.2 / 7.0)
+        joints(body, shaft, (0.0,), -2.2, 6.0, 0.6, 0.12)
+        for z in (-1.6, 1.4, 4.4):
+            cut(body, shaft, rect(-0.18, 0.18, z, z + 0.8), 0.26, "Glow")
+    for z, reach in ((22.6, 0.55), (24.2, 0.35)):
+        box("Mast bar", (-reach, -0.12, z), (reach, 0.12, z + 0.24), "Glow")
+        box("Mast bar", (-0.12, -reach, z), (0.12, reach, z + 0.24), "Glow")
 
 
 def relay_house():
@@ -295,12 +319,15 @@ def relay_house():
     door(body, FRONT, 4, 0, 2.4, 3.4)
     for side in range(4):
         place = wall(side, 4, 2.5, lean)
-        line(body, place, -3.3, 3.3, 1.15)
+        line(body, place, -3.3, 3.3, 1.15, 0.12)
         joints(body, place, (-2.1, 2.1), 1.6, 3.35)
+        panes(body, place, 0, 2.0, 4, 0.7, 0.2, high=0.55, light="Glow")
         if side != FRONT:
             panes(body, place, 0, 0.12, 4, 0.6)
             cut(body, wall(side, 4), rect(-2.6, 2.6, 0.5, 1.9), 0.08)
-    loft("Pedestal", [(0.6, 0.6, 6.0), (0.6, 0.6, 6.5), (0.4, 0.4, 8.0)], ["SlabDeep", "SlabDeep"], "SlabDeep", "SlabDeep")
+            vents(body, wall(side, 4), 0, 0.65, 3.0, 4)
+    loft("Pedestal", [(0.9, 0.9, 5.95), (0.9, 0.9, 6.3), (0.75, 0.75, 6.3), (0.7, 0.7, 6.55), (0.62, 0.62, 6.55), (0.4, 0.4, 8.0)],
+         ["SlabDeep", "SlabDeep", "Glow", "SlabDeep", "SlabDeep"], "SlabDeep", "SlabDeep")
     dish()
 
 
@@ -337,12 +364,15 @@ def depot_hall():
         for n in range(4):
             left = x - 1.6 + n * 0.82
             cut(body, place, rect(left, left + 0.74, 2.6, 3.2), RECESS + 0.02, "Lamp")
-        line(body, wall(FRONT, 3, 2.5, lean), x - 1.65, x + 1.65, 1.2)
-        vents(body, wall(BACK, 3), -x, 0.7, 2.4, 5)
+        vents(body, wall(BACK, 3), -x, 0.4, 2.4, 3)
+        panes(body, wall(BACK, 3), -x, 1.6, 3, 0.6, 0.18, high=0.36, light="Glow")
+    heavy_edge(6.72, 3, 3.45, 4.42)
+    heavy_edge(6.72, 3, 3.45, 4.42, BACK, 0)
     joints(body, wall(BACK, 3), (-2.3, 2.3), -0.7, 2.5, 0.3)
-    joints(body, wall(BACK, 3, 2.5, lean), (-2.3, 2.3), 0.0, 1.8, 0.3)
+    joints(body, wall(BACK, 3, 2.5, lean), (-2.3, 2.3), 0.0, 0.9, 0.3)
     for side in (LEFT, RIGHT):
         cut(body, wall(side, 7), rect(-1.8, 1.8, 0.5, 1.9), 0.08)
+        panes(body, wall(side, 7), 0, 0.95, 3, 0.8, 0.2, high=0.5, light="Glow")
     for x in (-4.4, 0.0, 4.4):
         loft("Hatch", [(1.1, 0.9, 4.5, x, 0), *capped(1.1, 0.9, 4.6, x, 0, chamfer=0.05)], ["Slab", "SlabLight"], "Slab", chamfer=0.1)
 

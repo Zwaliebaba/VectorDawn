@@ -157,7 +157,7 @@ There are no surface textures. The model materials are in the game; reuse one be
 | Windows | Bands of 2–6 equal panes | Pane 0.6–1.2 m |
 | Bridge | Flat slab, one lit rail | 4 m wide |
 | Mast | One or two per building | Up to a third of the height |
-| Watchtower | Narrow waist, wide head, light on four sides | 22 m, as in [the first outing](../../04-first-outing.md); strip 0.7 m (*Decided*), so that it reads from the hub at 350 m |
+| Watchtower | Narrow waist, wide head, light on four sides | 22 m, as in [the first outing](../../04-first-outing.md); mast to 26 m; light at least 0.7 m high (*Decided*), now panes of 1.1 m, so that it reads from the hub at 350 m |
 
 - **Sites are turned by quarter turns and mirrored,** so no lettering and nothing that is wrong when flipped.
 - **What a player can touch matches a collision box** within about 10 cm. A step of up to 0.3 m can be walked up; anything higher has to look like a wall.

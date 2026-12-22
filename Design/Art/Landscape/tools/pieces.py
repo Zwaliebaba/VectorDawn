@@ -17,7 +17,7 @@ PIECES = {
 # A part that starts above the ground may lean, and its size is the one halfway up. The style guide keeps the bottom 2.5 m upright.
 SOLIDS = {
     "GuardHut": [(6.0, 4.0, 0.0, 2.5, 0, 0), (5.7, 3.7, 2.5, 4.0, 0, 0)],
-    "LightTower": [(4.0, 4.0, 0.0, 2.5, 0, 0), (2.4, 2.4, 2.5, 17.0, 0, 0), (4.6, 4.6, 17.0, 20.4, 0, 0)],
+    "LightTower": [(4.0, 4.0, 0.0, 2.5, 0, 0), (3.0, 3.0, 2.5, 9.0, 0, 0), (2.1, 2.1, 9.0, 17.0, 0, 0), (4.6, 4.6, 17.0, 20.4, 0, 0)],
     "RelayHouse": [(8.0, 8.0, 0.0, 2.5, 0, 0), (7.4, 7.4, 2.5, 6.0, 0, 0)],
     "DepotHall": [(14.0, 6.0, 0.0, 2.5, 0, 0), (13.6, 5.6, 2.5, 4.5, 0, 0)],
     "Fabricator": [(8.0, 6.0, 0.0, 2.5, 0, 0), (7.6, 5.6, 2.5, 4.4, 0, 0), (2.0, 5.1, 4.4, 5.0, 2.5, 0)],
@@ -44,7 +44,7 @@ SPACES = {
 }
 
 # The highest point, where something that stops nothing stands on the solid: a dish, a mast, a chimney.
-HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 11.2, "LightTower": 22.0, "PrintHall": 34.0}
+HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 11.2, "LightTower": 26.0, "PrintHall": 34.0}
 
 TRIANGLES = {
     "LowWall": 300, "HighBlock": 400, "GuardHut": 2000, "LightTower": 1500, "RelayHouse": 4000, "DepotHall": 4000, "Fabricator": 4000,
