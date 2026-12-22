@@ -12,7 +12,7 @@
 | `runner.cmo` | The runner, a failed print of the soldier: 1 skinned mesh, 5928 vertices, 3124 triangles, 5 materials, 18 bones, 5 clips. See [the runner](#the-runner) |
 | `runner_preview.png` | The same views of the runner, by `tools/runner.py` |
 | `preview.png` | Studio views rendered directly from the CMOs with `tools/preview.py` |
-| `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`, and `runner.py` for the runner) and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
+| `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`, `runner.py` for the runner and `citizens.py` for [the citizens](../Citizen/README.md)) and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
 
 ## Conventions
 
