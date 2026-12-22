@@ -104,13 +104,17 @@ XMVECTOR XM_CALLCONV Arena::KeepClear(FXMVECTOR _feet) const noexcept
     }
   }
 
-  // Inside the field, at whatever height.
-  const float feetMeters = XMVectorGetY(feet);
+  return KeepInside(feet);
+}
+
+XMVECTOR XM_CALLCONV Arena::KeepInside(FXMVECTOR _feet) const noexcept
+{
+  const float feetMeters = XMVectorGetY(_feet);
   const XMVECTOR fieldMin =
     XMVectorSet(m_ground.MinXMeters() + EDGE_MARGIN_METERS, feetMeters, m_ground.MinZMeters() + EDGE_MARGIN_METERS, 0.0f);
   const XMVECTOR fieldMax =
     XMVectorSet(m_ground.MaxXMeters() - EDGE_MARGIN_METERS, feetMeters, m_ground.MaxZMeters() - EDGE_MARGIN_METERS, 0.0f);
-  return XMVectorClamp(XMVectorSetW(feet, 0.0f), fieldMin, fieldMax);
+  return XMVectorClamp(XMVectorSetW(_feet, 0.0f), fieldMin, fieldMax);
 }
 
 std::optional<float> XM_CALLCONV Arena::RayMeters(FXMVECTOR _origin, FXMVECTOR _direction, float _maxMeters) const noexcept

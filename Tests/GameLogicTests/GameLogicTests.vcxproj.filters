@@ -36,6 +36,12 @@
     <ClCompile Include="WaveDirectorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="RunnerAiTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="RunnerMotionTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <None Include="packages.config" />
   </ItemGroup>
 </Project>

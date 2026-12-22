@@ -2,6 +2,7 @@
 
 #include "CombatEffects.h"
 
+#include "BodyKind.h"
 #include "EffectShape.h"
 #include "SoldierShape.h"
 #include "Tuning.h"
@@ -384,6 +385,10 @@ void CombatEffects::Play(std::span<const CombatEvent> _events, const Scene& _sce
 
 void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
 {
+  if (_event.weapon == WeaponKind::Strike)
+  {
+    return; // a blow is the body's to show. It has no muzzle, and nothing flies
+  }
   const XMVECTOR origin = XMLoadFloat3(&_event.position);
   const XMVECTOR aim = XMLoadFloat3(&_event.direction);
   if (XMVectorGetX(XMVector3Length(aim)) < SHORTEST_METERS)
@@ -548,7 +553,8 @@ void CombatEffects::AdvanceBolts(float _deltaSeconds, std::span<const SoldierVie
           continue;
         }
         const XMVECTOR feet = XMLoadFloat3(&soldier.feet);
-        for (const Box& box : {BodyAt(feet), HeadAt(feet)})
+        const Box body = BodyOf(soldier.kind, feet);
+        for (const Box& box : {body, HeadOf(soldier.kind, feet).value_or(body)})
         {
           if (const std::optional<float> meters = RayBoxMeters(from, direction, stepMeters, box); meters.has_value())
           {

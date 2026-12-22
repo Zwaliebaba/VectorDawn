@@ -2,6 +2,7 @@
 
 #include <DirectXMath.h>
 
+#include "BodyKind.h"
 #include "CombatEvent.h"
 #include "Motion.h"
 #include "Vitals.h"
@@ -18,7 +19,7 @@ namespace Game
 // The wire protocol of the MVP (ADR-009). Every message starts with one byte that says what it is.
 // Decoding trusts nothing: a message that is cut short, too long, or out of range is refused whole.
 
-inline constexpr std::uint8_t PROTOCOL_VERSION = 4;
+inline constexpr std::uint8_t PROTOCOL_VERSION = 5;
 
 enum class MessageKind : std::uint8_t
 {
@@ -49,7 +50,7 @@ struct WelcomeMessage
 struct InputFrame
 {
   MoveInput move;
-  WeaponKind weapon = WeaponKind::PulseRifle;
+  WeaponKind weapon = WeaponKind::PulseRifle; // one a player carries: an input that names another is refused
   // The moment of the server's fight that the client was drawing the other soldiers at during this tick:
   // a server tick, and how far past it toward the next one, from 0 up to 1 in steps of 1/256. The server
   // tests an instant shot against where its targets were at that moment (ADR-015).
@@ -87,6 +88,10 @@ struct SoldierView
   float platingPoints = 0.0f; // likewise, so zero means dead
   WeaponKind weapon = WeaponKind::PulseRifle;
   bool dashing = false;
+  BodyKind kind = BodyKind::Soldier;
+  // How far a runner is into the wind-up of a blow: 0 while it is not striking, rising to 1 as the blow
+  // lands, in steps of 1/256. It is what lets a player see a blow coming and dash away from it.
+  float windUp = 0.0f;
 };
 
 /// The most soldiers one snapshot carries besides the client's own. It keeps the datagram under `Neuron::MAX_DATAGRAM_BYTES`.

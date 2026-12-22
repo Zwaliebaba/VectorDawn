@@ -324,6 +324,7 @@ public:
     waves.ticksBetweenWaves = 1;
     waves.firstWaveSoldiers = 8;
     waves.mostSoldiers = 8;
+    waves.mixesRunners = false;
     Table table(waves);
     table.SayHello();
     Game::StepRecord record;
@@ -347,6 +348,7 @@ public:
     Game::WaveTuning waves;
     waves.ticksBetweenWaves = 1;
     waves.mostSoldiers = 1;
+    waves.mixesRunners = false;
     waves.soldier = Game::SoldierTuningFor(4); // one that keeps walking
     waves.soldier.aimErrorRadians = 0.0f;
     int shots[2] = {0, 0};

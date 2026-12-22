@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Random.h"
+#include "RunnerAi.h"
 #include "Simulation.h"
 #include "SoldierAi.h"
 #include "Tuning.h"
@@ -30,6 +31,20 @@ struct WaveTuning
   // A soldier that is new to the fight arrives this far from the player.
   float arriveMeters = 45.0f;
   SoldierAiTuning soldier;
+  // Runners come with the soldiers (Design/04-first-outing.md, section 8, step 1). Switched off, a wave is
+  // soldiers alone, as the MVP had it, so that the two can be played one after the other and compared.
+  // A change counts from the next wave.
+  bool mixesRunners = true;
+  // A wave's pack grows as its soldiers do, one wave out of step with them: with the soldiers at
+  // 1, 1, 2, 2, 3 the packs are 1, 2, 2, 3, 3, so that every wave is one body more than the last.
+  std::uint32_t firstWaveRunners = 1;
+  std::uint32_t runnersAddedPerWave = 1;
+  std::uint32_t mostRunners = 5;
+  // A pack arrives together, this far from the player, its runners this far apart. Unlike the soldiers
+  // it arrives there every wave: a runner that stood up where it fell would be on the player at once.
+  float packArrivesMeters = 45.0f;
+  float packSpacingMeters = 2.5f;
+  RunnerAiTuning runner;
   std::uint64_t seed = 0x5645435444574EULL;
 };
 
@@ -46,6 +61,13 @@ public:
 
   /// Give every soldier, those standing and those to come, other numbers to fight by.
   void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept;
+  /// The same for the runners.
+  void SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept;
+  /// Send runners with the soldiers, or soldiers alone, from the next wave on.
+  void SetMixesRunners(bool _mixesRunners) noexcept
+  {
+    m_tuning.mixesRunners = _mixesRunners;
+  }
 
   /// The wave being fought, counted from one, or the one that was last fought while it is quiet. Zero before the first.
   [[nodiscard]] std::uint32_t Wave() const noexcept
@@ -54,7 +76,9 @@ public:
   }
   /// How many soldiers a wave holds.
   [[nodiscard]] std::uint32_t SoldiersIn(std::uint32_t _wave) const noexcept;
-  /// How many of the current wave still stand.
+  /// How many runners a wave holds, as the waves are set now.
+  [[nodiscard]] std::uint32_t RunnersIn(std::uint32_t _wave) const noexcept;
+  /// How many of the current wave still stand, soldiers and runners together.
   [[nodiscard]] std::uint32_t Standing() const noexcept
   {
     return m_standing;
@@ -69,16 +93,24 @@ public:
   {
     return m_soldiers;
   }
+  /// The runners, in the order they first arrived. Those of them that stand are of the current wave.
+  [[nodiscard]] const std::vector<SoldierId>& Runners() const noexcept
+  {
+    return m_runners;
+  }
 
 private:
   void StepPlayer(Simulation& _simulation);
   void StartWave(Simulation& _simulation);
+  void SendPack(Simulation& _simulation);
 
   WaveTuning m_tuning;
   Random m_random;
   SoldierId m_player;
   std::vector<SoldierId> m_soldiers;
   std::vector<SoldierAi> m_minds; // one for each of `m_soldiers`
+  std::vector<SoldierId> m_runners;
+  std::vector<RunnerAi> m_runnerMinds; // one for each of `m_runners`
   std::uint32_t m_wave = 0;
   std::uint32_t m_standing = 0;
   std::uint32_t m_quietTicks = 0;

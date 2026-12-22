@@ -167,7 +167,9 @@ void GameServer::SendSnapshot()
                                  .shieldPoints = soldier.vitals.shieldPoints,
                                  .platingPoints = soldier.vitals.platingPoints,
                                  .weapon = soldier.command.weapon,
-                                 .dashing = soldier.motion.dashTicksLeft > 0});
+                                 .dashing = soldier.motion.dashTicksLeft > 0,
+                                 .kind = soldier.kind,
+                                 .windUp = IsAlive(soldier.vitals) ? soldier.command.windUp : 0.0f});
     }
   }
   Encode(snapshot, m_bytes);

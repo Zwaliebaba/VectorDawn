@@ -21,6 +21,10 @@ struct FightTally
   std::uint32_t playerKills = 0; // soldiers the player felled
   std::uint32_t enemyShots = 0;
   std::uint32_t enemyHits = 0; // of the soldiers' shots, on the player
+  // The runners' blows are counted apart from the soldiers' shots: how many of them land says whether
+  // the player got out of the way, which is another thing than how well a soldier aims.
+  std::uint32_t enemyBlows = 0;
+  std::uint32_t enemyBlowsLanded = 0; // on the player
 
   /// Count one step's events. `_events` is `GameClient::Events()`, and `_own` is the player's soldier.
   constexpr void Count(std::span<const CombatEvent> _events, SoldierId _own) noexcept
@@ -29,10 +33,11 @@ struct FightTally
     {
       const bool byPlayer = event.source == _own;
       const std::uint32_t bolt = byPlayer && event.weapon == WeaponKind::PulseRifle ? 1U : 0U;
+      const bool blow = event.weapon == WeaponKind::Strike;
       switch (event.kind)
       {
       case CombatEventKind::Fired:
-        ++(byPlayer ? playerShots : enemyShots);
+        ++(byPlayer ? playerShots : (blow ? enemyBlows : enemyShots));
         playerBoltShots += bolt;
         break;
       case CombatEventKind::Hit:
@@ -43,7 +48,7 @@ struct FightTally
         }
         else if (event.target == _own)
         {
-          ++enemyHits;
+          ++(blow ? enemyBlowsLanded : enemyHits);
         }
         break;
       case CombatEventKind::Killed:

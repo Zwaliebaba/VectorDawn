@@ -109,11 +109,16 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
 
 std::vector<MeshVertex> MakeCoverVertices(std::span<const Box> _cover)
 {
-  const std::uint32_t color = Neuron::PackColor(COVER_COLOR.red, COVER_COLOR.green, COVER_COLOR.blue);
+  return MakeBoxVertices(_cover, Neuron::PackColor(COVER_COLOR.red, COVER_COLOR.green, COVER_COLOR.blue));
+}
+
+std::vector<MeshVertex> MakeBoxVertices(std::span<const Box> _boxes, std::uint32_t _colorSrgb)
+{
+  const std::uint32_t color = _colorSrgb;
 
   std::vector<MeshVertex> vertices;
-  vertices.reserve(_cover.size() * 36);
-  for (const Box& box : _cover)
+  vertices.reserve(_boxes.size() * 36);
+  for (const Box& box : _boxes)
   {
     // The eight corners, named by which end of each axis they are at: x, then y, then z.
     const XMVECTOR lowLowLow = XMVectorSet(box.min.x, box.min.y, box.min.z, 0.0f);
