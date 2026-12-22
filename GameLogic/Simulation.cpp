@@ -285,7 +285,12 @@ void XM_CALLCONV Simulation::Damage(SoldierId _source, Soldier& _target, WeaponK
                                     FXMVECTOR _position, FXMVECTOR _direction)
 {
   const DamageResult result = ApplyDamage(_target.vitals, SpecOf(_weapon).type, _points, _toHead);
-  CombatEvent event{.kind = CombatEventKind::Hit, .source = _source, .target = _target.id, .weapon = _weapon, .toHead = _toHead};
+  CombatEvent event{.kind = CombatEventKind::Hit,
+                    .source = _source,
+                    .target = _target.id,
+                    .weapon = _weapon,
+                    .toHead = _toHead,
+                    .onShield = result.shieldPoints > 0.0f};
   XMStoreFloat3(&event.position, _position);
   XMStoreFloat3(&event.direction, _direction);
   m_events.push_back(event);

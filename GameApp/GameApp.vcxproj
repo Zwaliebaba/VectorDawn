@@ -100,6 +100,8 @@
     <ClInclude Include="OrderPanel.h" />
     <ClInclude Include="SoundCue.h" />
     <ClInclude Include="BoltSound.h" />
+    <ClInclude Include="SoundTable.h" />
+    <ClInclude Include="BodySound.h" />
     <ClInclude Include="SoundOcclusion.h" />
     <ClInclude Include="CombatEffects.h" />
     <ClInclude Include="EffectShape.h" />
@@ -118,6 +120,8 @@
     <ClCompile Include="OrderPanel.cpp" />
     <ClCompile Include="SoundCue.cpp" />
     <ClCompile Include="BoltSound.cpp" />
+    <ClCompile Include="SoundTable.cpp" />
+    <ClCompile Include="BodySound.cpp" />
     <ClCompile Include="SoundOcclusion.cpp" />
     <ClCompile Include="ArenaMesh.cpp" />
     <ClCompile Include="SiteMesh.cpp" />

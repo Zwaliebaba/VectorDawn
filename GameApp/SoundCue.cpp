@@ -15,21 +15,35 @@ namespace Game
 namespace
 {
 
-[[nodiscard]] SoundCue FlatCue(CombatSound _sound, float _volume, float _pitch = 1.0f) noexcept
+// What one step's cues are made with.
+struct Maker
 {
-  return {.sound = _sound, .placed = false, .flat = {.volume = _volume, .pitch = _pitch}};
-}
+  const SoundTable* table;
+  std::vector<SoundCue>* cues;
 
-[[nodiscard]] SoundCue PlacedCue(CombatSound _sound, const XMFLOAT3& _position, float _volume, const Neuron::SoundFalloff& _falloff,
-                                 std::uint8_t _priority) noexcept
-{
-  return {.sound = _sound,
-          .placed = true,
-          .emitter = {.positionMeters = _position, .volume = _volume, .falloff = _falloff, .priority = _priority}};
-}
+  void Flat(SoundUse _use, float _volume, float _pitch = 1.0f) const
+  {
+    const SoundSetting& setting = table->Of(_use);
+    cues->push_back(
+      {.sound = _use, .placed = false, .flat = {.volume = _volume * setting.volume, .pitch = _pitch * setting.pitch}, .emitter = {}});
+  }
+
+  void Placed(SoundUse _use, const XMFLOAT3& _position, float _volume, std::uint8_t _priority) const
+  {
+    const SoundSetting& setting = table->Of(_use);
+    cues->push_back({.sound = _use,
+                     .placed = true,
+                     .flat = {},
+                     .emitter = {.positionMeters = _position,
+                                 .volume = _volume * setting.volume,
+                                 .pitch = setting.pitch,
+                                 .falloff = setting.falloff,
+                                 .priority = _priority}});
+  }
+};
 
 // What one event sounds like to this player. Most events are one sound; a few are two.
-void AddCuesOf(const CombatEvent& _event, SoldierId _own, std::vector<SoundCue>& _outCues)
+void AddCuesOf(const CombatEvent& _event, SoldierId _own, const Maker& _make)
 {
   const bool byOwn = _event.source == _own;
   const bool onOwn = _event.target == _own;
@@ -39,40 +53,52 @@ void AddCuesOf(const CombatEvent& _event, SoldierId _own, std::vector<SoundCue>&
   {
     if (_event.weapon == WeaponKind::Strike)
     {
-      return; // a blow has no report: the one that lands is heard as the hit it is
+      // A blow is heard from where it is struck, also by the one it is meant for: it comes from outside.
+      _make.Placed(SoundUse::RunnerStrike, _event.position, RUNNER_STRIKE_VOLUME, SHOT_PRIORITY);
+      return;
     }
-    const CombatSound shot = _event.weapon == WeaponKind::PulseRifle ? CombatSound::PulseRifleShot : CombatSound::AutorifleShot;
-    _outCues.push_back(byOwn ? FlatCue(shot, OWN_SHOT_VOLUME)
-                             : PlacedCue(shot, _event.position, OTHER_SHOT_VOLUME, SHOT_FALLOFF, SHOT_PRIORITY));
-    return;
-  }
-  case CombatEventKind::Hit:
-    if (onOwn)
+    const SoundUse shot = _event.weapon == WeaponKind::PulseRifle ? SoundUse::PulseRifleShot : SoundUse::AutorifleShot;
+    if (byOwn)
     {
-      _outCues.push_back(FlatCue(CombatSound::Hit, HIT_TAKEN_VOLUME, HIT_TAKEN_PITCH));
-    }
-    else if (byOwn)
-    {
-      _outCues.push_back(FlatCue(CombatSound::Hit, HIT_CONFIRMED_VOLUME, _event.toHead ? HEAD_HIT_PITCH : 1.0f));
+      _make.Flat(shot, OWN_SHOT_VOLUME);
     }
     else
     {
-      _outCues.push_back(PlacedCue(CombatSound::Hit, _event.position, OTHER_HIT_VOLUME, HIT_FALLOFF, HIT_PRIORITY));
+      _make.Placed(shot, _event.position, OTHER_SHOT_VOLUME, SHOT_PRIORITY);
     }
     return;
+  }
+  case CombatEventKind::Hit:
+  {
+    // Which layer the shot met is heard: a shield rings, plating clanks.
+    const SoundUse hit = _event.onShield ? SoundUse::HitShield : SoundUse::HitPlating;
+    if (onOwn)
+    {
+      _make.Flat(hit, HIT_TAKEN_VOLUME, HIT_TAKEN_PITCH);
+    }
+    else if (byOwn)
+    {
+      _make.Flat(hit, HIT_CONFIRMED_VOLUME, _event.toHead ? HEAD_HIT_PITCH : 1.0f);
+    }
+    else
+    {
+      _make.Placed(hit, _event.position, OTHER_HIT_VOLUME, HIT_PRIORITY);
+    }
+    return;
+  }
   case CombatEventKind::ShieldBroke:
   case CombatEventKind::Killed:
   {
-    const CombatSound fall = _event.kind == CombatEventKind::ShieldBroke ? CombatSound::ShieldBreak : CombatSound::Death;
+    const SoundUse fall = _event.kind == CombatEventKind::ShieldBroke ? SoundUse::ShieldBreak : SoundUse::Death;
     if (onOwn)
     {
-      _outCues.push_back(FlatCue(fall, FALL_VOLUME));
+      _make.Flat(fall, FALL_VOLUME);
       return;
     }
-    _outCues.push_back(PlacedCue(fall, _event.position, FALL_VOLUME, FALL_FALLOFF, FALL_PRIORITY));
+    _make.Placed(fall, _event.position, FALL_VOLUME, FALL_PRIORITY);
     if (byOwn)
     {
-      _outCues.push_back(FlatCue(fall, OWN_DOING_VOLUME));
+      _make.Flat(fall, OWN_DOING_VOLUME);
     }
     return;
   }
@@ -123,12 +149,14 @@ XMFLOAT3 CircleStopAt(const Neuron::SoundListener& _listener, std::size_t _stop)
   return place;
 }
 
-void CuesOf(std::span<const CombatEvent> _events, SoldierId _own, const Neuron::SoundListener& _listener, std::vector<SoundCue>& _outCues)
+void CuesOf(std::span<const CombatEvent> _events, SoldierId _own, const Neuron::SoundListener& _listener, const SoundTable& _table,
+            std::vector<SoundCue>& _outCues)
 {
   _outCues.clear();
+  const Maker make{.table = &_table, .cues = &_outCues};
   for (const CombatEvent& event : _events)
   {
-    AddCuesOf(event, _own, _outCues);
+    AddCuesOf(event, _own, make);
   }
   // A placed sound too far off to be heard is not worth a place in the step.
   std::erase_if(_outCues,

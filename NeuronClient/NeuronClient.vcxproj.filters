@@ -99,6 +99,12 @@
     <ClCompile Include="SoundDevice.cpp">
       <Filter>Audio</Filter>
     </ClCompile>
+    <ClInclude Include="WavFile.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="WavFile.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
     <ClInclude Include="SoundSpace.h">
       <Filter>Audio</Filter>
     </ClInclude>

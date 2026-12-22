@@ -298,7 +298,7 @@ void SoundDevice::NoteWhoIsBusy() noexcept
 
 void SoundDevice::Play(std::size_t _clip, const SoundPlay& _play) noexcept
 {
-  if (m_flat.empty() || _clip >= m_clips.size() || m_clips[_clip].samples.empty())
+  if (m_flat.empty() || _clip >= m_clips.size() || m_clips[_clip].samples.empty() || m_clips[_clip].channels != 1)
   {
     return;
   }
@@ -345,8 +345,8 @@ void SoundDevice::Play(std::size_t _clip, const SoundPlay& _play) noexcept
 void SoundDevice::PlayAt(std::size_t _clip, const SoundEmitter& _emitter)
 {
   // A place that is not a number would silence more than this one sound once it reached the mixer.
-  if (m_placed.empty() || _clip >= m_clips.size() || m_clips[_clip].samples.empty() || !IsANumber(_emitter.positionMeters) ||
-      !IsANumber(_emitter.velocityMetersPerSecond))
+  if (m_placed.empty() || _clip >= m_clips.size() || m_clips[_clip].samples.empty() || m_clips[_clip].channels != 1 ||
+      !IsANumber(_emitter.positionMeters) || !IsANumber(_emitter.velocityMetersPerSecond))
   {
     return;
   }
@@ -372,8 +372,8 @@ void SoundDevice::PlayAt(std::size_t _clip, const SoundEmitter& _emitter)
 
 SoundHandle SoundDevice::PlayLoopAt(std::size_t _clip, const SoundEmitter& _emitter)
 {
-  if (m_placed.empty() || _clip >= m_clips.size() || m_clips[_clip].samples.empty() || !IsANumber(_emitter.positionMeters) ||
-      !IsANumber(_emitter.velocityMetersPerSecond))
+  if (m_placed.empty() || _clip >= m_clips.size() || m_clips[_clip].samples.empty() || m_clips[_clip].channels != 1 ||
+      !IsANumber(_emitter.positionMeters) || !IsANumber(_emitter.velocityMetersPerSecond))
   {
     return {};
   }
@@ -561,6 +561,46 @@ void SoundDevice::Update(float _secondsPassed)
     }
   }
   static_cast<void>(m_engine->CommitChanges(FRAME_CHANGES));
+}
+
+void SoundDevice::PlayMusic(std::size_t _clip) noexcept
+{
+  if (m_flat.empty() || m_music != nullptr || _clip >= m_clips.size())
+  {
+    return;
+  }
+  const SoundClip& clip = m_clips[_clip];
+  if (clip.samples.empty() || (clip.channels != 1 && clip.channels != 2))
+  {
+    return;
+  }
+  const WAVEFORMATEX format{.wFormatTag = WAVE_FORMAT_IEEE_FLOAT,
+                            .nChannels = static_cast<WORD>(clip.channels),
+                            .nSamplesPerSec = SOUND_SAMPLES_PER_SECOND,
+                            .nAvgBytesPerSec = SOUND_SAMPLES_PER_SECOND * BYTES_PER_SAMPLE * clip.channels,
+                            .nBlockAlign = static_cast<WORD>(BYTES_PER_SAMPLE * clip.channels),
+                            .wBitsPerSample = BITS_PER_SAMPLE,
+                            .cbSize = 0};
+  IXAudio2SourceVoice* voice = nullptr;
+  if (FAILED(m_engine->CreateSourceVoice(&voice, &format, XAUDIO2_VOICE_NOPITCH)))
+  {
+    return;
+  }
+  m_music.reset(voice);
+  const XAUDIO2_BUFFER buffer = WholeOf(clip, true);
+  static_cast<void>(m_music->SetVolume(0.0f, XAUDIO2_COMMIT_NOW));
+  if (FAILED(m_music->SubmitSourceBuffer(&buffer, nullptr)) || FAILED(m_music->Start(0, XAUDIO2_COMMIT_NOW)))
+  {
+    m_music.reset();
+  }
+}
+
+void SoundDevice::SetMusicVolume(float _volume) noexcept
+{
+  if (m_music != nullptr)
+  {
+    static_cast<void>(m_music->SetVolume(std::clamp(_volume, 0.0f, 1.0f), XAUDIO2_COMMIT_NOW));
+  }
 }
 
 void SoundDevice::SetVolume(float _volume) noexcept

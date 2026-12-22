@@ -33,6 +33,7 @@
 #include "SoldierRig.h"
 #include "SoldierShape.h"
 #include "SoundDevice.h"
+#include "SoundTable.h"
 #include "SplashPicture.h"
 #include "Tuning.h"
 #include "Weapon.h"
@@ -49,7 +50,9 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -208,7 +211,7 @@ constexpr float RUNNER_REAR_UP_SCALE = 0.8f;
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
                     const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, bool _hasMixedWaves,
-                    bool _hasOrders)
+                    bool _hasOrders, std::span<const std::string> _soundProblems)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -266,6 +269,12 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "the runners' blows: " << _tally.enemyBlows << " struck, " << _tally.enemyBlowsLanded << " landed on the player\n";
   out << "camera as it was left, meters: height " << _rig.pivotHeightMeters << ", to the right " << _rig.shoulderMeters << ", behind "
       << _rig.distanceMeters << '\n';
+  // What was wrong with sounds.json and the files it names (ADR-038). Each such sound was made in code instead.
+  out << "\nsounds: " << (_soundProblems.empty() ? "the table and every file it names were read" : "not everything was read") << '\n';
+  for (const std::string& problem : _soundProblems)
+  {
+    out << "  " << problem << '\n';
+  }
 }
 
 // Which ground a session is played on. The sculpted land is the game's; the MVP's computed arena stays
@@ -338,9 +347,13 @@ enum class RunEnd : std::uint8_t
     runners.emplace(graphics, runnerRig);
   }
 
-  // What tells the player how the fight stands: sounds made in code, and a HUD without text (ADR-021, ADR-022).
+  // What tells the player how the fight stands: sounds, and a HUD without text (ADR-021, ADR-022). The sounds
+  // are the files that sounds.json names, read from deployed Assets (ADR-038); one that is missing is made in code.
   Neuron::SoundDevice sound;
-  Game::CombatAudio audio(sound, arena);
+  std::vector<std::string> soundProblems;
+  const std::filesystem::path soundDirectory = Game::FindSoundDirectory(ExecutableDirectory());
+  Game::CombatAudio audio(sound, arena, Game::LoadSoundTable(soundDirectory, soundProblems), soundDirectory);
+  soundProblems.insert(soundProblems.end(), audio.Problems().begin(), audio.Problems().end());
   Neuron::OverlayPipeline overlay(graphics);
   Game::Hud hud;
   std::vector<Neuron::OverlayVertex> hudVertices;
@@ -655,6 +668,7 @@ enum class RunEnd : std::uint8_t
       effects.Advance(frameSeconds, others, client.Own());
       // Each bolt of another soldier hums where it is drawn (ADR-029).
       audio.FollowBolts(effects.Bolts(), client.Own());
+      audio.FollowBodies(others, client.Own());
       if (effectTextures.empty())
       {
         effects.Build(effectVertices);
@@ -679,7 +693,7 @@ enum class RunEnd : std::uint8_t
   }
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), server->HasMixedWaves(),
-                 arena.Hub().has_value() && !arena.Sites().empty());
+                 arena.Hub().has_value() && !arena.Sites().empty(), soundProblems);
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.
   graphics.WaitForGpu();
   return end;

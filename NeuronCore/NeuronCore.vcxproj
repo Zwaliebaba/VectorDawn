@@ -89,6 +89,7 @@
     <ClInclude Include="QuicConnection.h" />
     <ClInclude Include="QuicInternal.h" />
     <ClInclude Include="PreciseTimer.h" />
+    <ClInclude Include="Json.h" />
     <ClInclude Include="WindowsHeaders.h" />
   </ItemGroup>
   <ItemGroup>
@@ -100,6 +101,7 @@
     <ClCompile Include="QuicApi.cpp" />
     <ClCompile Include="QuicConnection.cpp" />
     <ClCompile Include="PreciseTimer.cpp" />
+    <ClCompile Include="Json.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

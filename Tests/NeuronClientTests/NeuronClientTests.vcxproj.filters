@@ -24,6 +24,9 @@
     <ClCompile Include="SoundClipTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="WavFileTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoundSpaceTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

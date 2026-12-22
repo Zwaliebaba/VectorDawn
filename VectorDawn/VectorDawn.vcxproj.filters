@@ -112,6 +112,24 @@
     <None Include="Assets\Sounds\AutorifleShot3.wav">
       <Filter>Assets\Sounds</Filter>
     </None>
+    <None Include="Assets\Sounds\RunnerStep1.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\RunnerStep2.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\RunnerStep3.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\RunnerStrike.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\RunnerWindUp.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\sounds.json">
+      <Filter>Assets\Sounds</Filter>
+    </None>
     <None Include="Assets\Sounds\BoltHum.wav">
       <Filter>Assets\Sounds</Filter>
     </None>
