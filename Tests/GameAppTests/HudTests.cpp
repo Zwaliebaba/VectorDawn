@@ -89,11 +89,11 @@ public:
   TEST_METHOD(TheColorsTellThePartsApart)
   {
     // The other tests find a part of the HUD by its color, and so could a later reader of a frame.
-    const std::uint32_t colors[] = {Game::HUD_OUTLINE_COLOR, Game::HUD_CROSSHAIR_COLOR, Game::HUD_BAR_BACK_COLOR,
-                                    Game::HUD_SHIELD_COLOR,  Game::HUD_PLATING_COLOR,   Game::HUD_SHIELD_FLASH_COLOR,
-                                    Game::HUD_HIT_COLOR,     Game::HUD_HEAD_HIT_COLOR,  Game::HUD_SHIELD_BROKE_COLOR,
-                                    Game::HUD_KILL_COLOR,    Game::HUD_WAVE_COLOR,      Game::HUD_SOLDIER_COLOR,
-                                    Game::HUD_DEATH_COLOR};
+    const std::uint32_t colors[] = {Game::HUD_CROSSHAIR_BLOCKED_COLOR, Game::HUD_OUTLINE_COLOR, Game::HUD_CROSSHAIR_COLOR,
+                                    Game::HUD_BAR_BACK_COLOR,          Game::HUD_SHIELD_COLOR,  Game::HUD_PLATING_COLOR,
+                                    Game::HUD_SHIELD_FLASH_COLOR,      Game::HUD_HIT_COLOR,     Game::HUD_HEAD_HIT_COLOR,
+                                    Game::HUD_SHIELD_BROKE_COLOR,      Game::HUD_KILL_COLOR,    Game::HUD_WAVE_COLOR,
+                                    Game::HUD_SOLDIER_COLOR,           Game::HUD_DEATH_COLOR};
     for (std::size_t first = 0; first < std::size(colors); ++first)
     {
       for (std::size_t second = first + 1; second < std::size(colors); ++second)
@@ -264,6 +264,23 @@ public:
     Assert::IsTrue(pulse.count == 30);
     Assert::IsTrue(slug.count == 24);
     Assert::IsTrue(slug.right - slug.left > pulse.right - pulse.left);
+  }
+
+  TEST_METHOD(TheCrosshairGoesDimWhenCoverWouldStopTheShot)
+  {
+    Game::Hud hud;
+    StepWith(hud, {});
+    const Extent clear = ExtentOf(Built(hud), Game::HUD_CROSSHAIR_COLOR);
+    hud.SetAimBlocked(true);
+    const std::vector<Neuron::OverlayVertex> vertices = Built(hud);
+    const Extent dim = ExtentOf(vertices, Game::HUD_CROSSHAIR_BLOCKED_COLOR);
+    // The same shape in the same place, in the other color.
+    Assert::IsTrue(ExtentOf(vertices, Game::HUD_CROSSHAIR_COLOR).count == 0);
+    Assert::IsTrue(dim.count == clear.count);
+    Assert::AreEqual(clear.left, dim.left, 0.0f);
+    Assert::AreEqual(clear.bottom, dim.bottom, 0.0f);
+    hud.SetAimBlocked(false);
+    Assert::IsTrue(ExtentOf(Built(hud), Game::HUD_CROSSHAIR_BLOCKED_COLOR).count == 0);
   }
 
   TEST_METHOD(ADeadPlayerHasNoCrosshairAndKeepsTheBars)
