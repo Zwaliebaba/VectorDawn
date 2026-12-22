@@ -1,0 +1,272 @@
+# Art style guide
+
+The visual rules for everyone who makes an asset for Tessel. They are read from the committed art direction, [`EnvironmentConcept01.png`](../EnvironmentConcept01.png), and checked against what the game does today.
+
+It uses the statuses of the [design foundation](../../00-foundation.md): **Decided**, **Proposed** and **Open**. Everything here is *Proposed* unless marked otherwise. **In the game** means that the value is in the code or the model files now; it is a fact and not a decision.
+
+![First environment concept](../EnvironmentConcept01.png)
+
+## 1. Five principles
+
+1. **Printed, not built.** Everything on Tessel came out of a fabricator, and the facets are the resolution it prints at (*Decided*, in the foundation). If a shape needs a smooth curve or a texture to read, redesign the shape.
+2. **Dark mass, lit edge.** Heavy slate volumes with thin lines of light on their edges. The mass gives weight and the line gives identity.
+3. **Light is information.** Every glowing surface tells the player something. Light is never decoration.
+4. **Outline first.** A player decides at 40 meters, in a fight. An asset is known by its outline in flat black before its color.
+5. **Bright day, wrong underneath.** Blue sky, clean ground, perfect order. The unease comes from how orderly it is, not from grime or gloom.
+
+## 2. Mood board
+
+![Mood board](MoodBoard.jpg)
+
+Would it look right standing on that plaza at noon? If it needs night, rain or smoke to look good, it is the wrong asset.
+
+## 3. Shape language
+
+![Shape language](ShapeLanguage.jpg)
+
+| Move | Rule |
+|---|---|
+| Leaning wall | 8–15° inward. The bottom 2.5 m is vertical |
+| Buttress | A diagonal slab at 40–50°, in pairs beside an entrance |
+| Stepped crown | Two or three setbacks, small blocks on the roof edges |
+| Recess | Doors, windows and light sit 0.3–0.6 m deep in a frame |
+| Single chamfer | One flat 45° cut on outer edges. Never rounded, never two segments |
+| Faceted ground | Large irregular triangles, one tone each |
+
+The angles are read from a picture in perspective and are approximate.
+
+**Why the foot of a wall is vertical.** Collision is upright boxes ([ADR-008](../../ADR/ADR-008-computed-terrain.md)). A 15° lean over 10 meters puts the visible wall 2.7 meters away from the one that stops a shot.
+
+- **Detail in three sizes.** About 70% of the outline is one mass, 25% secondary blocks, 5% small parts. At least half of every face stays empty.
+- **Exaggerate thin things.** Antennas, railings and barrels are 1.5–2 times thicker than real ones.
+- **Round things are prisms** of 8–16 sides, and the sides show.
+
+## 4. Color and value
+
+The world is slate, stone and sky. Saturated color belongs to light.
+
+**World colors.** Enter the sRGB value as the surface color. The other columns are what the game's sun and sky make of it, calculated from the constants in `WinMain.cpp` and `FlatPS.hlsl` without fog. Never paint shade into an asset.
+
+| Name | Surface | Roof in sun | Wall in sun | Wall in shade | Use |
+|---|---|---|---|---|---|
+| Slate light | `#758187` | `#768388` | `#5C666A` | `#2E3842` | Chamfers, roofs, buttress faces |
+| Slate | `#4A5560` | `#485560` | `#38414A` | `#19222C` | Main walls |
+| Slate deep | `#2B343E` | `#27313C` | `#1C252D` | `#0A1119` | Recesses, plinths, machinery |
+| Paving | `#56606C` | `#55606C` | `#424B53` | `#1F2833` | Plaza, roads, pads |
+| Rock cool | `#8F8C88` | `#908E89` | `#726F6A` | `#3A3E42` | Mountains, far ground |
+| Rock warm | `#A9826C` | `#AA846C` | `#876753` | `#463933` | Near hills, contested land |
+
+**Each faction has its own color, and everyone sees the same one.** *Decided.* The Canon is green and the Apocrypha is red, *Decided*; violet for the independents is *Proposed*. A new character is a print of the Canon, so the green base and soldier in the concept are the Canon's.
+
+**Signal colors** are reserved for light. No paint, cloth or rock comes near them.
+
+| Name | Color | Source |
+|---|---|---|
+| Canon | `#8CFF1F` | In the game: emissive of the `Glow` material, today for the player's own soldier |
+| Apocrypha | `#FF1F14` | In the game: the tint in `SoldierLook.cpp`, today for every other soldier |
+| Independents | `#B06BFF` | Proposed |
+| Archive and shields | `#46C8FF` | In the game: the shield bar in `Hud.h` |
+| People and work | `#F0B040` | In the game: the plating bar in `Hud.h` |
+| Misprint | `#E8ECF0`, weak and flickering | Proposed |
+
+**How much light.** Bright green covers 1.4% of the concept and bright amber 1.9%. The headquarters, its most lit object, is 5% bright green, measured on the pixels. So a landmark glows on at most 5% of what is seen, an ordinary building on 1–3%, a prop on 5% in one place, a character or weapon on less than 2%, and terrain not at all.
+
+**Squint test.** In grayscale the asset still reads beside its neighbors: dark buildings, mid-tone ground, bright sky.
+
+## 5. Light is information
+
+| Light | Means | Shape and place | Never |
+|---|---|---|---|
+| Green | The Canon holds it | Thin lines on edges, the emblem, window bands | On neutral objects, plants or liquids |
+| Red | The Apocrypha holds it | The same places on the same models | Warning lamps on another faction's masts, or a general sign for danger |
+| Violet | Independents hold it | The same places on the same models | On neutral objects |
+| Cyan | Archive energy and shields | Volumes, wireframes, rings, hexagons | Edge lines or windows |
+| Amber | People, work, something to use | Solid rectangles below about 4 m. Chimney rims are the one exception | A line that could pass for ownership |
+| White | A misprint | Broken, flickering slivers in the wrong place | Any working machine |
+
+**Color alone is not enough.**
+
+![The concept in simulated green-blind vision](GreenBlind.jpg)
+
+In simulated deuteranopia the difference between green and amber falls from 81 to 17, and between green and red from 147 to 31 (CIE76, Machado's 2009 matrices at full severity). What survives between green and red is brightness. Violet keeps its distance from both (142 and 128), but comes close to cyan (26). So:
+
+- **Ownership is a line. Work is a block,** low to the ground.
+- **Red stays dark.** Never brighten it towards orange or pink.
+- **Cyan is a volume, never a line,** which also keeps it apart from violet.
+
+**How wide a strip must be.** There is no antialiasing ([ADR-012](../../ADR/ADR-012-renderer-shape.md)), so a line under two pixels breaks up. At 1080 lines and the default view angle:
+
+| Has to read from | Strip at least |
+|---|---|
+| 25 m | 0.05 m |
+| 50 m | 0.10 m |
+| 125 m | 0.25 m |
+| 250 m | 0.50 m |
+
+**Color does not say friend or foe.** Two players of one faction can be enemies, and friendly fire is always on. That needs a marker of its own (section 13).
+
+**Never bake the faction into a model.** Everything that shows ownership is one material named `Glow`, which the game recolors. Amber and cyan parts get materials of their own. Look at every asset in green, red and violet. Color-blind players get another set of faction colors as a setting (*Decided*), which only works if this rule is kept.
+
+## 6. Materials and daylight
+
+There are no surface textures. The model materials are in the game; reuse one before adding one.
+
+| Material | Diffuse | Specular power | Use |
+|---|---|---|---|
+| `ArmorGreen` | `#458016`, red `#801A14` | 42 | Armor shell |
+| `ArmorDark` | `#11230C`, red `#240A0A` | 34 | Trim and collars |
+| `Undersuit` | `#06090C` | 10 | Cloth between plates |
+| `Black` | `#030506` | 26 | Buckles, boots, dark parts |
+| `Gunmetal` | `#161C27` | 56 | Weapon bodies |
+| `Polymer` | `#05070A` | 20 | Grips, stocks, magazines |
+| `Visor`, `Lens` | `#AD4706` | 96 | Gold glass, the shiniest thing in the game |
+| `Glow` | `#6ED914`, emissive `#8CFF1F` | — | Ownership light |
+
+**What the concept shows and what the game draws today.** An asset has to hold up without the missing effects.
+
+| In the concept | In the game now | For the artist |
+|---|---|---|
+| Flat facets, sun and sky | Yes | Rely on it |
+| Soft shifts across a face | Possible by vertex color | Subtle, on buildings and terrain |
+| Glow on characters and weapons | Yes | It does not light its surroundings |
+| Glow on buildings | No, the flat pipeline has no emissive | Model the strips as a separate `Glow` part |
+| Halo around lights | Only on combat effects | Do not fake it with geometry |
+| Cast shadows | No, and first in line | Until then, give recesses a darker color inside |
+| Wet reflections | No | Paving has to work as a matte surface |
+| Holograms, light beams | The effect pipeline could; none is built | Deliver as separate meshes |
+
+**Cast shadows are the first of these the engine gets.** *Decided.* Until buildings can glow as well, ownership light on them is only paint, so a held place also needs its emblem.
+
+**Age and damage.** Damage is a missing corner, a coarser facet or a shifted slab, always cut clean. No rust, dirt, moss, scratches or decals.
+
+## 7. Architecture
+
+| Part | Rule | Size |
+|---|---|---|
+| Plinth | Vertical, slate deep | 2.5 m high |
+| Body | Leaning, one main slate, large slabs | Steps of 2 m |
+| Buttress | In pairs beside an entrance | 40–50° |
+| Crown | Two or three setbacks | Top fifth of the height |
+| Door | Deep frame, amber inside | About 3.4 m high, scaled from the soldiers in the concept |
+| Windows | Bands of 2–6 equal panes | Pane 0.6–1.2 m |
+| Bridge | Flat slab, one lit rail | 4 m wide |
+| Mast | One or two per building | Up to a third of the height |
+| Watchtower | Narrow waist, wide head, light on four sides | 22 m, as in [the first outing](../../04-first-outing.md); strip 0.5 m |
+
+- **Sites are turned by quarter turns and mirrored,** so no lettering and nothing that is wrong when flipped.
+- **What a player can touch matches a collision box** within about 10 cm. A step of up to 0.3 m can be walked up; anything higher has to look like a wall.
+- **No interiors.** A doorway is a lit recess that ends in a wall.
+- **Rank shows in the outline.** Landmark: three setbacks, emblem, masts. Main block: one or two setbacks and a roof object. Work building: long and low, more amber than green. Outpost: one mass and one tower.
+- **Cover is honest.** Low cover is 1.0–1.2 m, high cover at least 2 m, nothing in between. Flat top, no holes, no ownership light.
+
+**The Canon and the Apocrypha build from one kit.** *Decided.* The Canon's buildings are complete and symmetrical. The Apocrypha's use the same parts, asymmetrical and patched from mismatched ones: a buttress on one side only, a crown that stops early, slabs that do not line up. The parts themselves are unchanged, so no second set is modeled.
+
+**The Canon's emblem** is the stepped lozenge on the headquarters wall, on a grid of 8 by 11 squares: [`Emblem.svg`](Emblem.svg). It also replaces the plain cross on the soldier's chest (*Decided*; the model still has the cross). A cross in the `Glow` material is red on a red soldier, and a red cross is a protected emblem. Never reduce the lozenge to one. The Apocrypha's could be the same lozenge with squares missing or shifted.
+
+## 8. Characters and weapons
+
+The [soldier and rifle](../Model/README.md) in the game are the standard, not the rougher figure in the concept.
+
+- Hard plates over a near-black suit. The dark gaps make the pose readable.
+- Head and boots slightly oversized, waist narrow, shoulders wide.
+- One gold visor and no visible face.
+- Large flat plates. No pouches, straps, cables or camouflage.
+- Few, small glow strips. The armor's color carries the faction at a distance.
+
+**Fair to shoot at.** The body is hit in a box 0.70 m wide up to 1.5 m, and the head in one 0.32 m wide above it (`SoldierShape.h`). Armor outside them looks hittable and is not, so keep it within about 10 cm.
+
+**Light and heavy frame** differ in black outline. Light: narrow, gaps between plates. Heavy: block shoulders, thick lower legs, collar up to the chin. Same height and skeleton.
+
+**Misprints** look like failed prints, and not like insects (*Decided*, in the first outing). Every error is a printing error: repeated, stretched, mirrored or missing.
+
+| Weapon | Outline | Tell |
+|---|---|---|
+| Pulse rifle | Medium, thick shroud, no magazine | Faction-colored heat vents |
+| Scatter caster | Short, wide square muzzle | Widest at the front |
+| Autorifle | Medium, thin barrel | Magazine hangs below |
+| Marksman rifle | Long, thin, large optic | Clearly the longest |
+
+Energy weapons have vents and no magazine. Kinetic weapons have a magazine and no vents.
+
+## 9. Terrain, props and aircraft
+
+- **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Warm rock near and on contested hills, cool rock far away. Slopes over 40° are walls and look like it. Ridgelines stay calm. No plants in the first set.
+- **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m.
+- **Abandoned districts** use the same kit, unfinished: missing slabs, repeated walls, no light.
+- **Ground lamp:** a dark box about 0.5 m high with one or two amber panes. It never blocks a shot.
+- **Monument:** one prism on a low basin with a lit rim and dark water. One per plaza at most.
+- **Aircraft** are scenery and transport, never flown by players at launch. Stubby hull, short wings, pale white trails.
+- **Every prop answers three questions:** what is it, can I hide behind it, can I use it? Only what can be used carries light.
+- **Reuse before new.** Aim for a kit of about twenty pieces before the first special one.
+
+## 10. Effects and interface
+
+The [effect textures](../Effect/README.md) set the style: shards, spindles, rings and hexagons around a near-white core. No smoke, fire or dust clouds.
+
+| Effect | How long | Color | Shape |
+|---|---|---|---|
+| Muzzle flash | 0.06 s, in the game | Faction color, pale gold for slugs | Uneven star |
+| Bolt | 120 m/s, in the game | Faction color | Spindle 2.4 m long, 0.3 m wide |
+| Slug tracer | 0.07 s, in the game | Pale gold with a faction tint | Thin streak |
+| Dash | 0.3 s, in the game | Faction color | Ring and fading streak |
+| Fabricator, spawn | 1–2 s | Cyan | Horizontal slices from the ground up |
+| Hologram | Constant, slow turn | Cyan | Wireframe in a beam, no writing |
+
+- A shield answers in cyan, plating in amber, at the target and on the bar.
+- Nothing covers the crosshair or a target for longer than a blink.
+- Check effects against bright sky and dark ground.
+- The interface is flat fills, straight edges and 45° cuts with a dark outline. Marks before words. Signal colors are never used for buttons or highlights.
+
+## 11. What not to copy from the concept
+
+| In the picture | Why not | Instead |
+|---|---|---|
+| An emblem that is almost a cross | Simplified, it is a medical cross, or a red one in the Apocrypha's color | Keep all its steps |
+| Glowing amber people in the bays | Light spill | Only a soldier's strips glow |
+| Red tips on green masts | Red is another faction's | The holder's color, or nothing |
+| Scribble inside the hologram | Not a language | A clean wireframe |
+| Cyan engine trails | Cyan is the Archive and shields | Pale white |
+| Glowing green liquid | Looks toxic or usable | Light the rim only |
+| Brush texture on faces | There are no textures | One tone, or a very soft shift |
+| Mirror-wet paving | The game has no reflections | Judge on matte ground |
+
+## 12. Specification and checklist
+
+The soldier and rifle are counted; the other budgets are guesses in proportion to them, and are revised once a full scene has been timed.
+
+| Asset | Triangles | Materials |
+|---|---|---|
+| Soldier, in the game | 5,340 | 6 |
+| Rifle, in the game | 2,356 | 4 |
+| Runner | Up to 5,000 | Up to 6 |
+| Landmark building | 6,000–10,000 | Up to 5 |
+| Ordinary building | 2,000–4,000 | Up to 4 |
+| Watchtower | 800–1,500 | 3 |
+| Kit part | 50–600 | Up to 3 |
+| Prop | 50–400 | Up to 3 |
+| Aircraft | 1,500–2,500 | 4 |
+
+**Delivery.** Meters, right-handed, +Y up, front to +Z, counter-clockwise faces; the game mirrors X at load ([ADR-007](../../ADR/ADR-007-world-conventions.md)). Origin at ground level. Flat normals; on characters, smooth only across edges under 32°. sRGB material or vertex color, no texture maps. At most 65,535 vertices in a mesh. A list of upright collision boxes comes with the model. Licensed content needs the owner's approval and its license text (`AGENTS.md` R14).
+
+**Before handing over**
+
+- [ ] I can name it from a black outline at 5% of the screen's height.
+- [ ] It uses the six shape moves and no smooth curves.
+- [ ] At least half of each main face is empty.
+- [ ] It works mirrored and turned by a quarter.
+- [ ] Its colors come from the palette, without baked shade.
+- [ ] Every light has one of the six meanings and strips are wide enough for their distance.
+- [ ] I looked at it in green, red and violet, in grayscale and in green-blind simulation.
+- [ ] It stands next to a 1.84 m soldier and the scale is right.
+- [ ] What a player can touch matches the collision boxes within 10 cm.
+- [ ] It holds up without halo, shadow or reflection, at 25, 50 and 150 m.
+
+## 13. Open questions
+
+**How does a player tell friend from foe?** *Open.* Faction color does not say it. The game colors the player green and everyone else red, which works while the player is the Canon's and every enemy is the Apocrypha's, and stops working when players meet. *Proposed:* a small interface mark over allies, and nothing over enemies. It is needed before the first build with more than one player.
+
+The owner answered the others on 2026-12-22, and each is marked *Decided* where it applies: one color for each faction (section 4), Canon green and Apocrypha red (section 4), a color setting for color-blind players (section 5), cast shadows first (section 6), one building kit for both factions and the stepped emblem on the soldier's chest (section 7).
+
+## What was and was not checked
+
+The game's values were read from the code and the model generator. The share of light and the color-blind figures were computed from the concept's pixels and the hex values above. No building, prop or terrain asset has been made to this guide yet, and nothing here was looked at in the running game.
