@@ -21,7 +21,7 @@ struct RunnerStance
 /// The matrix that stands a runner's model at its feet, facing its yaw.
 [[nodiscard]] DirectX::XMMATRIX XM_CALLCONV RunnerWorld(DirectX::FXMVECTOR _feet, float _yawRadians) noexcept;
 
-/// What one runner's body is doing (ADR-032). Unlike a soldier's, a runner's clips each move the whole
+/// What one runner's body is doing (ADR-036). Unlike a soldier's, a runner's clips each move the whole
 /// body, so they are blended whole: Idle and Run by how fast the feet go, Strike over both while a blow
 /// is wound up and for as long as the arm takes to come back, Flinch over all of it for a moment, and
 /// Death in place of everything.

@@ -31,6 +31,18 @@ inline constexpr DirectX::XMVECTORF32 RUNNER_MAX_FROM_FEET = {
   {{RUNNER_HALF_WIDTH_METERS, RUNNER_HEIGHT_METERS, RUNNER_HALF_WIDTH_METERS, 0.0f}}};
 inline constexpr DirectX::XMVECTORF32 RUNNER_STRIKE_FROM_FEET = {{{0.0f, RUNNER_STRIKE_HEIGHT_METERS, 0.0f, 0.0f}}};
 
+/// How much room a body of this kind takes among other bodies: a circle of this radius around its feet,
+/// as high as `BodyHeightMeters`. Two bodies whose circles meet are in each other's way (ADR-035).
+[[nodiscard]] constexpr float BodyRadiusMeters(BodyKind _kind) noexcept
+{
+  return _kind == BodyKind::Soldier ? CHARACTER_RADIUS_METERS : RUNNER_HALF_WIDTH_METERS;
+}
+
+[[nodiscard]] constexpr float BodyHeightMeters(BodyKind _kind) noexcept
+{
+  return _kind == BodyKind::Soldier ? CHARACTER_HEIGHT_METERS : RUNNER_HEIGHT_METERS;
+}
+
 /// The volume a hit on the body of this kind lands in, standing at a point.
 [[nodiscard]] inline Box XM_CALLCONV BodyOf(BodyKind _kind, DirectX::FXMVECTOR _feet) noexcept
 {
