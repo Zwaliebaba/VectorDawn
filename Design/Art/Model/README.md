@@ -3,22 +3,20 @@
 | File | Contents |
 |---|---|
 | `soldier.cmo` | 1 skinned mesh, 8944 vertices, 4696 triangles, 6 materials, 20 bones, 16 clips |
-| `rifle.cmo` | 1 static mesh, 4368 vertices, 2356 triangles, 4 materials, no skeleton |
-| `rifle_animated.cmo` | Optional skinned version of the same rifle, 2 bones and a synchronized Reload clip |
+| `rifle_animated.cmo` | The rifle, 1 skinned mesh, 4368 vertices, 2356 triangles, 4 materials, 2 bones and a synchronized Reload clip |
 | `autorifle.cmo` | The autorifle, 1 skinned mesh, 4608 vertices, 2480 triangles, 3 materials, 2 bones and the same Reload clip. See [the autorifle](#the-autorifle) |
 | `autorifle_preview.png` | The autorifle alone and in the soldier's hands |
 | `CmoReader.h` | Header-only C++17 reader: parsing, clip sampling, skin palette, handedness conversion |
-| `SoldierPose.h` | CPU reference for locomotion, sighted upper body, hit reactions and directional falls |
 | `runner.cmo` | The runner, a failed print of the soldier: 1 skinned mesh, 5928 vertices, 3124 triangles, 4 materials, 18 bones, 5 clips. See [the runner](#the-runner) |
 | `runner_preview.png` | The same views of the runner, by `tools/runner.py` |
 | `preview.png` | Studio views rendered directly from the CMOs with `tools/preview.py` |
-| `tools/` | Python: `runner.py` makes the runner, `citizens.py` [the citizens](../Citizen/README.md), both from `rig.py` and `cmo_io.py`; `render.py` and `preview.py` draw the previews; and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
+| `tools/` | Python: `runner.py` makes the runner, `citizens.py` [the citizens](../Citizen/README.md), both from `rig.py` and `cmo_io.py`; `render.py` and `preview.py` draw the previews; and a C++ test (`test_reader.cpp`) |
 
 ## Conventions
 
 - Right-handed, +Y up, metres. The soldier faces +Z, stands on y = 0 and is 1.838 m tall. His left is +X.
 - Front faces are counter-clockwise. With right-handed view/projection matrices set `FrontCounterClockwise = TRUE`.
-- For a left-handed engine call `cmo::ConvertHandedness(mesh, cmo::MirrorAxis::X)` on the soldier and the selected rifle after loading.
+- For a left-handed engine call `cmo::ConvertHandedness(mesh, cmo::MirrorAxis::X)` on the soldier and the rifle after loading.
   The data is then left-handed with clockwise front faces (D3D default rasteriser state) and the soldier still faces +Z.
   `MirrorAxis::Z` is the conventional flip; the soldier then faces -Z.
 - Matrices are `XMFLOAT4X4` as stored by Visual Studio: row-major, row-vector (`v' = v * M`, translation in `_41.._43`).
@@ -80,23 +78,15 @@ The left hand stays on the support grip except during Reload. Attach the rifle o
 - `Reload` draws the rifle across the chest. The left hand leaves the foregrip at 0.15 s, takes the magazine
   at 0.45 s, moves to the belt, seats it at 1.35 s and returns to the foregrip at 1.69 s.
   The exchange uses one magazine mesh throughout. There is no dropped prop.
-- `rifle.cmo` remains static. For magazine movement use `rifle_animated.cmo` in its place, attached to the same socket.
-  During Reload sample the weapon's Reload clip with the same elapsed time and playback speed as the soldier.
+- During Reload sample the weapon's Reload clip with the same elapsed time and playback speed as the soldier.
   For every other action use the weapon bind pose. Apply the weapon skin palette in rifle space before
   applying the socket transform. The complete rifle stays attached to the right hand during the exchange.
-
-```cpp
-const auto* weaponClip = layers.sinceReload >= 0.f && layers.sinceReload < 2.f ? cmo::FindClip(weapon, L"Reload") : nullptr;
-cmo::SamplePose(weapon, weaponClip, layers.sinceReload, false, weaponLocal);
-cmo::ComputeGlobals(weapon, weaponLocal, weaponGlobal);
-cmo::ComputeSkinPalette(weapon, weaponGlobal, weaponPalette);
-```
 
 ### The autorifle
 
 `autorifle.cmo` takes the place of `rifle_animated.cmo` and is attached, mirrored and animated in the same way, with the same grips,
 muzzle tip (0, 0.10, 0.56) and butt. Every clip of the soldier fits it. It has no Lens, because it has no optic, and only a
-small Glow mark on each side. There is no second file without a skeleton: its bind pose is the whole weapon.
+small Glow mark on each side.
 
 The box magazine hangs to 0.22 m below the origin, 0.14 m lower than that of the pulse rifle. In the last pose of DeathForward its
 foot lies up to 11 mm below flat ground, because that clip was set down on the pulse rifle.
@@ -124,40 +114,10 @@ foot lies up to 11 mm below flat ground, because that clip was set down on the p
 The game does not play RunBackward and Jump yet. The build copies the models of this directory to `VectorDawn/Assets/Models`
 ([ADR-052](../../ADR/ADR-052-models-follow-design-art.md)).
 
-### Moving fire
+### In the game
 
-Construct one `Game::SoldierPose` per instance after mirroring X. Keep the mesh alive and stationary in memory.
-The CMOs contain full poses for standalone preview. Use the sampler to combine them before computing globals.
-An unlayered travel clip carries the weapon across the body. The sighted layer uses Aim's first sample and
-rebases Spine against the moving hips. A hit adds local rotations relative to Idle. The chest compensates
-while sighted so the barrel retains the direction of Aim or the active recoil. Both hands and sockets follow.
-
-```cpp
-Game::SoldierPose pose(soldier); // construct once
-Game::SoldierLayers layers;
-layers.aiming = true;
-layers.pitchRadians = pitchRadians;
-layers.sinceShot = shotAgeSeconds;
-layers.sinceHit = hitAgeSeconds;
-layers.sinceReload = reloadAgeSeconds;
-pose.Sample(L"Run", distanceMeters / 5.5f, layers, local);
-cmo::ComputeGlobals(soldier, local, global);
-cmo::ComputeSkinPalette(soldier, global, palette);
-```
-
-- Accumulate horizontal distance along the active gait. Divide by its authored speed to get base seconds.
-  Use the same rule for lateral sprints. At 7.5 m/s the strafe clock advances at 7.5 / 5.5.
-  In the source +X is left. After MirrorAxis::X, +X is right and the clip names stay unchanged.
-- Action ages are real seconds since each event, negative while inactive. Keep aiming true between shots.
-  Restart recoil on Fired. The 100 ms action fits both the three-tick and five-tick intervals at 30 Hz.
-  Hit does not reset the shot or locomotion timer. Reload takes precedence over recoil.
-- On Killed use `Game::FallClip(right, forward)` with the shot travel direction projected onto the victim's
-  game-world right and forward axes. Pass the resulting base name and seconds since death to Sample.
-  It overrides all layers and clamps at the final key. Zero horizontal direction falls backward.
-- All movement is in place. The root stays fixed. Only Hips translates on the soldier.
-  Keep the rifle attached to the right socket and use the same reload age for both models.
-- Direct CMO playback uses `Game::IsLoop(name)` for the loop flag. The layer mask and gameplay event times
-  live in the sampler and caller. The CMO format stores only the clips.
+`Game::SoldierAnimator` plays the clips and layers them ([ADR-020](../../ADR/ADR-020-soldier-animation.md)). All movement is in place:
+the root stays fixed and only Hips translates.
 
 ## File layout (little-endian, packed)
 
@@ -208,14 +168,14 @@ wstr = uint32 count of UTF-16LE code units including the terminating zero, then 
 
 ## What was and was not checked
 
-- The C++ test loaded all three models, checked bind pose skinning (maximum error 2.4e-7), loop closure on the seven looping clips, one-shot clamping,
-  X and Z mirroring, winding and rejection of four truncated inputs. The Python reader consumed all three files
+- The C++ test loaded the soldier and the rifle, checked bind pose skinning (maximum error 2.4e-7), loop closure on the seven looping clips, one-shot clamping,
+  X and Z mirroring, winding and rejection of four truncated inputs. The Python reader consumed both files
   to the last byte. All vertex normals face out relative to their triangles. The support socket and foregrip
   differ by less than 0.001 mm at authored foregrip keys. With the C++ sampler at 240 Hz the maximum distance
   between the magazine grip and left socket during the exchange was 0.45 mm.
 - At 240 Hz with and without X mirroring, maximum absolute ankle drift per axis over a contact was
-  0.13 mm walking, 1.18 mm running, 1.92 mm sprinting and 0.70 mm strafing. The test also checks
-  both fire intervals with overlapping hits, pitch, unchanged leg transforms and four held fall poses.
+  0.13 mm walking, 1.18 mm running, 1.92 mm sprinting and 0.70 mm strafing. The test that
+  measured this belonged to the old pose code and is gone.
 - Not checked: the files were never loaded in a D3D12 renderer or by DirectXTK. The layout was written against
   `ModelLoadCMO.cpp` / `CMO.h` from DirectXTK12, but `pixelShaderName` ("Phong.dgsl") is a guess at what Visual Studio writes.
 - The model is a hand-built approximation of one front view. The back, the backpack and the rifle details are invented.
@@ -227,7 +187,6 @@ wstr = uint32 count of UTF-16LE code units including the terminating zero, then 
 cd tools
 python3 preview.py ..          # regenerates ../preview.png (needs numpy and Pillow)
 g++ -std=c++17 -O2 test_reader.cpp -o test_reader && ./test_reader ..
-g++ -std=c++17 -O2 CheckSoldierPose.cpp -o check_pose && ./check_pose ..
 ```
 
 The soldier and the rifles have no generator any more. Their `.cmo` files are the originals: change those. The script that first

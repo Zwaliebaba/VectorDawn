@@ -56,7 +56,7 @@ There is no `Glow`: light means something in this game, and a citizen has nothin
   has to be listed in `VectorDawn.vcxproj` and its `.filters`.
 - **Drawing.** `SkinnedPipeline` draws them as they are, and each citizen is one draw. It makes at most 128 draws a frame, and a soldier with a
   rifle takes two, so a crowd shares that number with the fight.
-- **Clips.** `Game::SoldierPose` and the soldier's animator expect the soldier's clips and hand sockets, so a citizen needs a simpler player:
+- **Clips.** The soldier's animator, `Game::SoldierAnimator`, expects the soldier's clips and hand sockets, so a citizen needs a simpler player:
   one looping clip, and a blend of about 0.2 s between Idle and Walk.
 - **Being shot at.** A citizen stops shots and is not hurt (*Decided*). The server therefore holds each one's place and tests shots against
   the two blocks of [the brief](../ArtBrief.md), and the client shows them where the server says. If the game scales a figure, the

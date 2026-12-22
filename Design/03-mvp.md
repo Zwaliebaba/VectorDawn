@@ -67,7 +67,7 @@ Terrain is in the MVP for two reasons. A flat floor flatters a gunfight, because
 
 ## 6. The soldier and the rifle
 
-The player and AI share the [soldier and rifle](Art/Model/README.md). The soldier has 20 bones and 14 clips. Green shell plates, a reflective gold visor and a stepped helmet distinguish the frame. The lime lights mark faction ownership in the preview. The rifle attaches to the right hand. The optional animated rifle moves the magazine in sync with the left hand.
+The player and AI share the [soldier and rifle](Art/Model/README.md). The soldier has 20 bones and 14 clips. Green shell plates, a reflective gold visor and a stepped helmet distinguish the frame. The lime lights mark faction ownership in the preview. The rifle attaches to the right hand. The rifle moves its magazine in sync with the left hand.
 
 | Purpose | Clips | Playback |
 |---|---|---|
@@ -76,7 +76,7 @@ The player and AI share the [soldier and rifle](Art/Model/README.md). The soldie
 | Weapon and damage | Shoot, HitReaction, Reload | Independent upper-body actions lasting 0.10, 0.10 and 2.0 seconds |
 | Falling | Death, DeathLeft, DeathRight, DeathForward | Full body, hold the last pose. Death falls backward |
 
-**Client playback.** *Proposed.* [SoldierPose.h](Art/Model/SoldierPose.h) implements a CPU reference. Mirror X at load as specified by [ADR-007](ADR/ADR-007-world-conventions.md). Drive locomotion from distance travelled. Use the speed in [Tuning.h](../GameCommon/Tuning.h) and keep combat timers independent of the gait. At a sideways sprint, advance a strafe at 7.5 / 5.5 times its authored rate.
+**Client playback.** *Proposed.* Mirror X at load as specified by [ADR-007](ADR/ADR-007-world-conventions.md). Drive locomotion from distance travelled. Use the speed in [Tuning.h](../GameCommon/Tuning.h) and keep combat timers independent of the gait. At a sideways sprint, advance a strafe at 7.5 / 5.5 times its authored rate.
 
 - Aim and pitch the upper body while keeping the moving pelvis and legs. Each Fired event starts recoil. A Hit event adds a flinch without restarting the stride or cancelling recoil. At 30 Hz the autorifle fires every three ticks and the pulse rifle every five. The shorter interval accommodates the entire recoil.
 - On Killed, project the shot direction onto the victim's right and forward axes. Choose the dominant direction and play the corresponding fall once. Death overrides the upper-body actions.

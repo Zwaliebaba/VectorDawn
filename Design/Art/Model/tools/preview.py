@@ -105,11 +105,7 @@ def studio(groups, materials, yaw, pitch, width, height, scale, center, aa=2):
 
 class Models:
     def __init__(self, path):
-        self.body, self.weapon = [read_cmo(Path(path) / (name + ".cmo"))[0] for name in ("soldier", "rifle")]
-
-        animated = Path(path) / "rifle_animated.cmo"
-        if animated.exists():
-            self.weapon = read_cmo(animated)[0]
+        self.body, self.weapon = [read_cmo(Path(path) / (name + ".cmo"))[0] for name in ("soldier", "rifle_animated")]
 
     def pose(self, clip, key, yaw, pitch, width, height, scale, center=(0, .93, 0)):
         groups = scene(self.body, self.weapon, clip, key, clip is not None)

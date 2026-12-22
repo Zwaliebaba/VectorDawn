@@ -30,6 +30,17 @@ namespace
   return std::move(model.meshes.front());
 }
 
+// The game's rifle as one rigid piece, without its skeleton.
+[[nodiscard]] Neuron::CmoMesh RigidRifle()
+{
+  Neuron::CmoMesh rifle = LoadRaw(L"rifle_animated.cmo");
+  rifle.skinning.clear();
+  rifle.bones.clear();
+  rifle.boneOrder.clear();
+  rifle.clips.clear();
+  return rifle;
+}
+
 [[nodiscard]] XMFLOAT3 BonePosition(const Neuron::CmoMesh& _mesh, const wchar_t* _bone)
 {
   Neuron::BonePose pose;
@@ -170,16 +181,16 @@ public:
     Assert::IsFalse(Game::SoldierRig::Create(std::move(noSprint), LoadRaw(L"rifle_animated.cmo"), rig));
 
     // The rifle for the soldier, which has no skeleton to animate.
-    Assert::IsFalse(Game::SoldierRig::Create(LoadRaw(L"rifle.cmo"), LoadRaw(L"rifle_animated.cmo"), rig));
+    Assert::IsFalse(Game::SoldierRig::Create(RigidRifle(), LoadRaw(L"rifle_animated.cmo"), rig));
 
     Assert::IsFalse(Game::SoldierRig::Load("no-such-directory", rig));
   }
 
   TEST_METHOD(TheRifleWithoutBonesServesToo)
   {
-    // rifle.cmo is the same rifle as one rigid piece. It hangs from the hand as a palette of one.
+    // It hangs from the hand as a palette of one.
     Game::SoldierRig rig;
-    Assert::IsTrue(Game::SoldierRig::Create(LoadRaw(L"soldier.cmo"), LoadRaw(L"rifle.cmo"), rig));
+    Assert::IsTrue(Game::SoldierRig::Create(LoadRaw(L"soldier.cmo"), RigidRifle(), rig));
     Assert::IsTrue(rig.Rifle().bones.empty());
     Assert::IsNull(rig.RifleReload());
   }

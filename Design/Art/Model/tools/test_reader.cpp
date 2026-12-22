@@ -1,8 +1,15 @@
-// Loads soldier.cmo + rifle.cmo with CmoReader.h, samples clips, CPU-skins and writes
+// Loads soldier.cmo + rifle_animated.cmo with CmoReader.h, samples clips, CPU-skins and writes
 // (a) numeric checks for comparison with the authoring rig and (b) triangle dumps for rendering.
-#include "../SoldierPose.h"
+#include "../CmoReader.h"
 #include <cstdio>
 using namespace cmo;
+
+static bool IsLoop(const std::wstring& name)
+{
+    for (const wchar_t* once : {L"Death", L"DeathLeft", L"DeathRight", L"DeathForward", L"Shoot", L"HitReaction", L"Reload", L"Jump"})
+        if (name == once) return false;
+    return true;
+}
 
 static std::string narrow(const std::wstring& w)
 {
@@ -52,7 +59,7 @@ static void DumpTris(FILE* f, const Mesh& m, const std::vector<float>& pos, cons
 int main(int argc, char** argv)
 {
     const std::string dir = argc > 1 ? argv[1] : "out";
-    Model sm = Load(dir + "/soldier.cmo"), rm = Load(dir + "/rifle.cmo");
+    Model sm = Load(dir + "/soldier.cmo"), rm = Load(dir + "/rifle_animated.cmo");
     Mesh& S = sm.meshes[0]; Mesh& R = rm.meshes[0];
     printf("soldier mesh=%s mats=%zu subs=%zu verts=%zu idx=%zu bones=%zu clips=%zu skeleton=%d\n", narrow(S.name).c_str(),
         S.materials.size(), S.subMeshes.size(), S.vertexBuffers[0].size(), S.indexBuffers[0].size(), S.bones.size(), S.clips.size(), int(S.hasSkeleton));
@@ -72,7 +79,7 @@ int main(int argc, char** argv)
     // numeric samples: clip, time -> sum of skinned positions, bbox, socket origin
     for (const Clip& c : S.clips)
     {
-        const bool loop = Game::IsLoop(c.name);
+        const bool loop = IsLoop(c.name);
         const int N = 8;
         for (int i = 0; i <= N; ++i)
         {
@@ -119,8 +126,7 @@ int main(int argc, char** argv)
                         if (std::fabs(loc[i].m[r][k] - ready[i].m[r][k]) > 1e-5f) return 1;
         }
     }
-    const auto animated = Load(dir + "/rifle_animated.cmo");
-    const auto& weapon = animated.meshes.at(0);
+    const auto& weapon = R;
     const auto* exchange = FindClip(weapon, L"Reload");
     const int magazine = FindBone(weapon, L"Magazine");
     const int left = FindBone(S, L"L_HandSocket");

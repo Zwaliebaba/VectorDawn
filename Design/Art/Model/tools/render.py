@@ -102,12 +102,7 @@ def sheet(cells, labels, cols, path, W=420, H=560):
 
 if __name__ == "__main__":
     d = sys.argv[1]; mode = sys.argv[2]
-    S = read_cmo(f"{d}/soldier.cmo")[0]; R = read_cmo(f"{d}/rifle.cmo")[0]
-    if mode == "Reload":
-        from pathlib import Path
-        animated = Path(d) / "rifle_animated.cmo"
-        if animated.exists():
-            R = read_cmo(animated)[0]
+    S = read_cmo(f"{d}/soldier.cmo")[0]; R = read_cmo(f"{d}/rifle_animated.cmo")[0]
     D = math.radians
     if mode == "bind":
         views = [("front", 0, 8), ("3/4", 35, 12), ("side", 90, 5), ("back", 180, 8)]
