@@ -412,6 +412,8 @@ void Run()
     {
       // The lights of the fight go over everything solid and under the HUD.
       effects.Advance(frameSeconds, others, client.Own());
+      // Each bolt of another soldier hums where it is drawn (ADR-029).
+      audio.FollowBolts(effects.Bolts(), client.Own());
       if (effectTextures.empty())
       {
         effects.Build(effectVertices);

@@ -162,6 +162,41 @@ public:
     }
   }
 
+  TEST_METHOD(ABoltStrikeIsShortAndNotTheHit)
+  {
+    const std::vector<float> strike = SamplesOf(Game::CombatSound::BoltStrike);
+    Assert::IsTrue(SecondsOf(strike) <= 0.15f);
+    Assert::IsFalse(strike == SamplesOf(Game::CombatSound::Hit));
+  }
+
+  TEST_METHOD(TheHumOfABoltRunsRoundWithoutAStep)
+  {
+    const std::vector<float> hum = Game::MakeBoltHum().samples;
+    Assert::IsTrue(SecondsOf(hum) >= 0.2f);
+    Assert::AreEqual(0.8f, LoudestOf(hum), 0.001f);
+    // From the last sample back to the first is no larger a step than between any two neighbors.
+    float largestStep = 0.0f;
+    for (std::size_t index = 1; index < hum.size(); ++index)
+    {
+      largestStep = std::max(largestStep, std::abs(hum[index] - hum[index - 1]));
+    }
+    Assert::IsTrue(std::abs(hum.front() - hum.back()) <= largestStep);
+    Assert::IsTrue(largestStep < 0.15f);
+  }
+
+  TEST_METHOD(TheHumOfABoltPushesTheSpeakerNeitherWayAndIsTheSameEveryTime)
+  {
+    const std::vector<float> hum = Game::MakeBoltHum().samples;
+    float sum = 0.0f;
+    for (const float sample : hum)
+    {
+      Assert::IsTrue(std::isfinite(sample));
+      sum += sample;
+    }
+    Assert::AreEqual(0.0f, sum / static_cast<float>(hum.size()), 0.001f);
+    Assert::IsTrue(hum == Game::MakeBoltHum().samples);
+  }
+
   TEST_METHOD(ThePulseRifleFallsInPitch)
   {
     // The bolt's sound is a falling tone: it crosses zero far more often at its front than at its back.

@@ -60,10 +60,16 @@
     <ClInclude Include="SoundCue.h">
       <Filter>Audio</Filter>
     </ClInclude>
+    <ClInclude Include="BoltSound.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
     <ClInclude Include="SoundOcclusion.h">
       <Filter>Audio</Filter>
     </ClInclude>
     <ClCompile Include="SoundCue.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="BoltSound.cpp">
       <Filter>Audio</Filter>
     </ClCompile>
     <ClCompile Include="SoundOcclusion.cpp">

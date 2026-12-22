@@ -54,7 +54,7 @@ constexpr float PROBE_SECONDS = 1.0f / 30.0f;
 // The changes of one frame take hold together.
 constexpr UINT32 FRAME_CHANGES = 1;
 
-[[nodiscard]] XAUDIO2_BUFFER WholeOf(const SoundClip& _clip) noexcept
+[[nodiscard]] XAUDIO2_BUFFER WholeOf(const SoundClip& _clip, bool _looped = false) noexcept
 {
   return {.Flags = XAUDIO2_END_OF_STREAM,
           .AudioBytes = static_cast<UINT32>(_clip.samples.size() * BYTES_PER_SAMPLE),
@@ -63,7 +63,7 @@ constexpr UINT32 FRAME_CHANGES = 1;
           .PlayLength = 0,
           .LoopBegin = 0,
           .LoopLength = 0,
-          .LoopCount = 0,
+          .LoopCount = _looped ? static_cast<UINT32>(XAUDIO2_LOOP_INFINITE) : 0U,
           .pContext = nullptr};
 }
 
@@ -359,7 +359,7 @@ void SoundDevice::PlayAt(std::size_t _clip, const SoundEmitter& _emitter)
   if (delaySeconds < SOONEST_DELAY_SECONDS)
   {
     NoteWhoIsBusy();
-    StartPlaced(_clip, _emitter, loudness);
+    static_cast<void>(StartPlaced(_clip, _emitter, loudness, false));
     static_cast<void>(m_engine->CommitChanges(FRAME_CHANGES));
     return;
   }
@@ -370,14 +370,62 @@ void SoundDevice::PlayAt(std::size_t _clip, const SoundEmitter& _emitter)
   }
 }
 
-void SoundDevice::StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness)
+SoundHandle SoundDevice::PlayLoopAt(std::size_t _clip, const SoundEmitter& _emitter)
+{
+  if (m_placed.empty() || _clip >= m_clips.size() || m_clips[_clip].samples.empty() || !IsANumber(_emitter.positionMeters) ||
+      !IsANumber(_emitter.velocityMetersPerSecond))
+  {
+    return {};
+  }
+  const float loudness = LoudnessOf(m_listener, _emitter);
+  if (!(loudness > 0.0f))
+  {
+    return {};
+  }
+  NoteWhoIsBusy();
+  const std::optional<std::size_t> voice = StartPlaced(_clip, _emitter, loudness, true);
+  static_cast<void>(m_engine->CommitChanges(FRAME_CHANGES));
+  if (!voice.has_value())
+  {
+    return {};
+  }
+  return {.voice = static_cast<std::uint32_t>(*voice), .order = m_placedUse[*voice].order};
+}
+
+bool SoundDevice::IsSounding(SoundHandle _sound) const noexcept
+{
+  return _sound.order != 0 && _sound.voice < m_placed.size() && m_placedUse[_sound.voice].order == _sound.order;
+}
+
+void SoundDevice::Move(SoundHandle _sound, const SoundEmitter& _emitter) noexcept
+{
+  if (IsSounding(_sound) && IsANumber(_emitter.positionMeters) && IsANumber(_emitter.velocityMetersPerSecond))
+  {
+    m_placed[_sound.voice].emitter = _emitter;
+  }
+}
+
+void SoundDevice::Stop(SoundHandle _sound) noexcept
+{
+  if (!IsSounding(_sound))
+  {
+    return;
+  }
+  IXAudio2SourceVoice& voice = *m_placed[_sound.voice].voice;
+  static_cast<void>(voice.Stop(0, XAUDIO2_COMMIT_NOW));
+  static_cast<void>(voice.FlushSourceBuffers());
+  m_placedUse[_sound.voice] = {};
+}
+
+std::optional<std::size_t> SoundDevice::StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness, bool _looped)
 {
   const std::optional<std::size_t> chosen =
     ChooseVoice(std::span<const VoiceUse>(m_placedUse.data(), m_placed.size()), _emitter.priority, _loudness);
   if (!chosen.has_value())
   {
-    ++m_counts.soundsRefused;
-    return;
+    // A looping sound is asked for again every frame until it has a voice, and is counted as refused never.
+    m_counts.soundsRefused += _looped ? 0U : 1U;
+    return std::nullopt;
   }
   PlacedVoice& placed = m_placed[*chosen];
   if (m_placedUse[*chosen].busy)
@@ -392,11 +440,12 @@ void SoundDevice::StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, f
   placed.occlusionTarget = OcclusionOf(_emitter);
   placed.occlusion = placed.occlusionTarget;
   Place(placed);
-  const XAUDIO2_BUFFER buffer = WholeOf(m_clips[_clip]);
+  const XAUDIO2_BUFFER buffer = WholeOf(m_clips[_clip], _looped);
   if (SUCCEEDED(placed.voice->SubmitSourceBuffer(&buffer, nullptr)))
   {
     static_cast<void>(placed.voice->Start(0, FRAME_CHANGES));
   }
+  return chosen;
 }
 
 float SoundDevice::OcclusionOf(const SoundEmitter& _emitter) const
@@ -508,7 +557,7 @@ void SoundDevice::Update(float _secondsPassed)
     const float loudness = LoudnessOf(m_listener, due.emitter);
     if (loudness > 0.0f)
     {
-      StartPlaced(due.clip, due.emitter, loudness);
+      static_cast<void>(StartPlaced(due.clip, due.emitter, loudness, false));
     }
   }
   static_cast<void>(m_engine->CommitChanges(FRAME_CHANGES));

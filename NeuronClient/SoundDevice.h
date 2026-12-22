@@ -18,6 +18,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -76,6 +77,16 @@ public:
 
   /// Make a sound in the world. It starts when it has had time to reach the ears from where it was made.
   void PlayAt(std::size_t _clip, const SoundEmitter& _emitter);
+
+  /// Start a clip in the world that plays round and round until it is stopped. It starts at once: a sound
+  /// that is moved every frame is where it is now, not where it was when its sound set out. What comes back
+  /// is no sound at all when there was no voice for it, and asking again a frame later is the thing to do.
+  [[nodiscard]] SoundHandle PlayLoopAt(std::size_t _clip, const SoundEmitter& _emitter);
+
+  /// Where a looping sound is now. Nothing happens for a sound that has stopped or lost its voice.
+  void Move(SoundHandle _sound, const SoundEmitter& _emitter) noexcept;
+  void Stop(SoundHandle _sound) noexcept;
+  [[nodiscard]] bool IsSounding(SoundHandle _sound) const noexcept;
 
   /// Once a frame: start the sounds that have arrived, and put every placed sound where it now is for the ears.
   void Update(float _secondsPassed);
@@ -144,7 +155,7 @@ private:
   [[nodiscard]] bool TryStart();
   [[nodiscard]] bool TryAddPlacedVoice();
   void TryAddReverb(std::uint32_t _samplesPerSecond);
-  void StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness);
+  [[nodiscard]] std::optional<std::size_t> StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness, bool _looped);
   [[nodiscard]] float OcclusionOf(const SoundEmitter& _emitter) const;
   void Place(PlacedVoice& _placed) noexcept;
   void NoteWhoIsBusy() noexcept;
