@@ -1,4 +1,4 @@
-ADR-041 — An order pays at the hub, and the money is kept in a file
+ADR-042 — An order pays at the hub, and the money is kept in a file
 
 Accepted on 2026-12-22, with the code that implements it. Stefan played the first order ([ADR-037](ADR-037-orders-and-the-terminal.md)) and wrote: "The terminal works, the assignment works. I only do not have an HUD to see if I actually got the money." The panel said PAYS and nothing paid. [Design/04-first-outing.md](../04-first-outing.md), section 6, says what pay is; this record says how the first of it is built. Buying the two modules is the step after and is not here.
 

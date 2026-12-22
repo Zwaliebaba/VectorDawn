@@ -207,7 +207,7 @@ constexpr float RUNNER_REAR_UP_SCALE = 0.8f;
   return std::filesystem::path(path.data()).parent_path();
 }
 
-// The file the player's money is kept in from one run to the next (ADR-041): in the folder Windows
+// The file the player's money is kept in from one run to the next (ADR-042): in the folder Windows
 // gives each user for what an application keeps on this machine, which a packaged application may
 // write to as well. Where Windows names no such folder, nothing is kept.
 [[nodiscard]] std::filesystem::path SavePath()

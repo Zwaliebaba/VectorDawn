@@ -61,7 +61,7 @@ struct OrderBoard
   OrderEnding lastEnding = OrderEnding::None;
   std::uint16_t completed = 0; // how many orders the player brought home
   std::uint16_t failed = 0;
-  std::uint32_t money = 0;   // what the player has (ADR-041)
+  std::uint32_t money = 0;   // what the player has (ADR-042)
   std::uint16_t lastPay = 0; // what the last order paid: nothing when it failed
 
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;

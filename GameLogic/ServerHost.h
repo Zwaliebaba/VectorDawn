@@ -34,7 +34,7 @@ class ServerHost
 public:
   /// Make the certificate, start listening and start stepping the fight thirty times a second. A port of
   /// zero lets Windows choose; `Port` says which. Null when the certificate or the listener could not be had.
-  /// `_save` is the file the player's money is kept in (ADR-041); without one nothing is kept.
+  /// `_save` is the file the player's money is kept in (ADR-042); without one nothing is kept.
   [[nodiscard]] static std::unique_ptr<ServerHost> Start(const Neuron::QuicApi& _api, Arena _arena, std::uint16_t _port,
                                                          const WaveTuning& _waves = {}, const std::filesystem::path& _save = {});
 

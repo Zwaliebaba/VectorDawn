@@ -30,7 +30,7 @@ inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
 class GameServer
 {
 public:
-  /// `_save` is the file the player's money is kept in from one run to the next (ADR-041). It is read
+  /// `_save` is the file the player's money is kept in from one run to the next (ADR-042). It is read
   /// here and written whenever the money changes. Without one nothing is kept.
   explicit GameServer(Arena _arena, const WaveTuning& _waves = {}, std::filesystem::path _save = {});
 

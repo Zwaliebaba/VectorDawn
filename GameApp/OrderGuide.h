@@ -60,7 +60,7 @@ void AddOverlayRect(std::vector<Neuron::OverlayVertex>& _vertices, const HudRect
 
 /// What the player is told about the order outside the terminal (ADR-037): a line at the top of the
 /// picture that says what is asked, a mark over where to go with the distance to it, how the last
-/// order ended and what it paid, the money at the top left (ADR-041), and at the terminal the key that opens it. Like the HUD it makes triangles and draws nothing.
+/// order ended and what it paid, the money at the top left (ADR-042), and at the terminal the key that opens it. Like the HUD it makes triangles and draws nothing.
 class OrderGuide
 {
 public:

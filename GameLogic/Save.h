@@ -8,7 +8,7 @@
 namespace Game
 {
 
-/// What a player keeps from one run of the server to the next (ADR-041; Design/04-first-outing.md,
+/// What a player keeps from one run of the server to the next (ADR-042; Design/04-first-outing.md,
 /// section 6): money, and the modules it buys once there are any.
 struct Save
 {
