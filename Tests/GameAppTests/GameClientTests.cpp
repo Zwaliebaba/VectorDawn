@@ -218,6 +218,22 @@ public:
                      DirectX::XMLoadFloat3(&table.server.motion.feet), DirectX::XMLoadFloat3(&alone.feet)))) > 0.3f);
   }
 
+  TEST_METHOD(TheLeadIsTheTripThereAndBack)
+  {
+    // What is drawn against the player's own soldier has to know how far ahead of the server it is played.
+    Table near;
+    Table far(HUNDRED_MILLISECONDS_ROUND_TRIP);
+    for (int tick = 1; tick <= 120; ++tick)
+    {
+      near.Step(InputOf(tick));
+      far.Step(InputOf(tick));
+    }
+    // With nothing between them only the input of this tick is still on its way.
+    Assert::IsTrue(near.client.LeadTicks() == 1U);
+    // Fifty milliseconds each way is two ticks each way, as each side only looks once a tick: four more.
+    Assert::IsTrue(far.client.LeadTicks() == near.client.LeadTicks() + 4U);
+  }
+
   TEST_METHOD(WhatTheServerSawDifferentlyIsPutRight)
   {
     Table table(HUNDRED_MILLISECONDS_ROUND_TRIP);

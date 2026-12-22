@@ -312,6 +312,7 @@ void Run()
           Game::PlaceChaseCamera(arena, DirectX::XMLoadFloat3(&client.OwnMotion().feet), controls.yawRadians, controls.pitchRadians);
         audio.Play(client.Events(), {.own = client.Own(), .positionMeters = ears.eyeMeters, .yawRadians = ears.yawRadians});
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
+        hud.SetStanding(client.FightStanding());
         if (cast.has_value())
         {
           cast->Play(client.Events());

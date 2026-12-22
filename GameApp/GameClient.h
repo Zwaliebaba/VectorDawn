@@ -105,6 +105,13 @@ public:
   {
     return m_viewTicks;
   }
+  /// How many ticks the player's own soldier is played ahead of what the server has shown of it: the inputs
+  /// sent and not yet seen played in a snapshot, so the trip there and back. Times `TICK_SECONDS` it is the
+  /// time by which whatever the server reports is already old to this player.
+  [[nodiscard]] std::uint32_t LeadTicks() const noexcept
+  {
+    return static_cast<std::uint32_t>(m_unconfirmed.size());
+  }
   /// How often a snapshot disagreed with what was predicted. A measure of the network and of the code, for tuning.
   [[nodiscard]] std::uint32_t Corrections() const noexcept
   {
