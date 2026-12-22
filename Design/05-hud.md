@@ -132,7 +132,7 @@ Icons are DDS textures. *Decided.* The thirteen for this design exist, in [Art/H
 
 | Step | What | Size |
 |---|---|---|
-| 1 | Icons in the overlay pipeline: a texture array, a place in it and a layer on each vertex, both shaders, the loader, the new folder | New GPU code. A vertex grows from 12 to 20 bytes, a frame's buffer from 295 to 492 KB. Still one draw |
+| 1 | Icons in the overlay pipeline: a texture array, a place in it and a layer on each vertex, both shaders, the loader, the new folder | New GPU code. A vertex grows from 12 to 24 bytes, a frame's buffer from 295 to 590 KB. Still one draw |
 | 2 | The bars with the portrait, the credits, the slots and the order line | Mostly `Hud.cpp` and `OrderGuide.cpp`. Nothing new from the server: energy, owned modules and the recharge are there once the modules are merged |
 | 3 | The minimap | A second texture for the overlay, 512 × 512 texels of one byte, made from the heights when the land loads |
 | 4 | The mark over the site, the banner and the prompt | As step 2 |
