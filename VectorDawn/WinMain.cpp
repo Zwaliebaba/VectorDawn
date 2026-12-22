@@ -24,11 +24,13 @@
 #include "RunnerRenderer.h"
 #include "RunnerRig.h"
 #include "ServerHost.h"
+#include "SiteMesh.h"
 #include "SoldierCast.h"
 #include "SoldierRenderer.h"
 #include "SoldierRig.h"
 #include "SoldierShape.h"
 #include "SoundDevice.h"
+#include "SplashPicture.h"
 #include "Tuning.h"
 #include "Weapon.h"
 #include "Window.h"
@@ -256,10 +258,21 @@ void Run()
   const Game::Arena arena = Game::MakeMvpArena();
 
   Neuron::Window window({.title = L"Vector:Dawn"});
+  // What the window shows until the first frame is presented over it (ADR-032). Without the picture it is empty until then.
+  Neuron::SplashPicture splash;
+  if (Neuron::LoadSplash(ExecutableDirectory() / "Assets" / "SplashScreen.scale-200.png", window.WidthPixels(), window.HeightPixels(),
+                         splash))
+  {
+    Neuron::DrawSplash(window.Handle(), splash);
+  }
   Neuron::GraphicsDevice graphics(window.Handle(), window.WidthPixels(), window.HeightPixels());
   Neuron::FlatPipeline pipeline(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
-  const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.Cover()));
+  const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.LooseCover()));
+  // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
+  // blocks that stop a shot, so the fight is never against something unseen.
+  const Neuron::Mesh site(
+    graphics, Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces()));
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -480,6 +493,7 @@ void Run()
     pipeline.Begin(commandList, graphics.FrameIndex(), frame);
     pipeline.Draw(commandList, ground, IDENTITY);
     pipeline.Draw(commandList, cover, IDENTITY);
+    pipeline.Draw(commandList, site, IDENTITY);
     if (client.IsPlaying())
     {
       // Everyone to draw: the others as the client shows them, and the player's own soldier as predicted.

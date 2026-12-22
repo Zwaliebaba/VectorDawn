@@ -106,6 +106,7 @@ PACKAGE_CONTENT_SUBDIRECTORIES = {
   "Models": {".cmo"},
   "Sites": {".cmo"},
   "Effects": {".dds"},
+  "Sounds": {".wav"},
   "Landscape": {".ground", ".places"},
 }
 

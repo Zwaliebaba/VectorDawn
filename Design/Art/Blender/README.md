@@ -13,7 +13,7 @@ In Blender, choose Edit > Preferences > Add-ons, open the menu at the top right,
 3. Model inside the wire. Use as many objects and modifiers as you like. Hide an object to leave it out.
 4. Press **Check and export piece**. It writes `LowWall.cmo` beside the file, puts the same file in the game's `VectorDawn/Assets/Sites`, or `Assets/Models` for a weapon, and lists in the panel what differs from the brief. The list does not stop the export, so a rough shape can be tried early. A piece the game did not have before also has to be added to `VectorDawn.vcxproj`, and the list says so.
 
-The checks are the solid size, the height, the half meter below ground, the number of triangles, and the names of the materials. The export stops for a face without a material, or more than 65,535 vertices.
+The checks are the solid size, the height, the half meter below ground, the number of triangles, triangles that face inward, and the names of the materials. The export stops for a face without a material, or more than 65,535 vertices.
 
 **To change a size,** edit it in [pieces.py](../Landscape/tools/pieces.py) and press Set up piece again. The site plans and the size sheet use the same numbers: run `kits.py` in that folder to draw them again, which also checks that a site still fits its pad.
 

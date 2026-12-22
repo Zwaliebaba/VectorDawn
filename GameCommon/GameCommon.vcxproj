@@ -82,6 +82,8 @@
     <ClInclude Include="BodyKind.h" />
     <ClInclude Include="Box.h" />
     <ClInclude Include="Heightfield.h" />
+    <ClInclude Include="SiteKit.h" />
+    <ClInclude Include="SitePiece.h" />
     <ClInclude Include="Motion.h" />
     <ClInclude Include="SoldierShape.h" />
     <ClInclude Include="Tuning.h" />
@@ -96,6 +98,8 @@
     </ClCompile>
     <ClCompile Include="Arena.cpp" />
     <ClCompile Include="Heightfield.cpp" />
+    <ClCompile Include="SiteKit.cpp" />
+    <ClCompile Include="SitePiece.cpp" />
     <ClCompile Include="Motion.cpp" />
     <ClCompile Include="Vitals.cpp" />
     <ClCompile Include="Protocol.cpp" />

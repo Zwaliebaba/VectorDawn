@@ -33,6 +33,12 @@
     <ClInclude Include="Heightfield.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="SiteKit.h">
+      <Filter>World</Filter>
+    </ClInclude>
+    <ClInclude Include="SitePiece.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="Motion.h">
       <Filter>Movement</Filter>
     </ClInclude>
@@ -55,6 +61,12 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Heightfield.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="SiteKit.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="SitePiece.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Motion.cpp">

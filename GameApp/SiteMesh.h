@@ -1,0 +1,40 @@
+#pragma once
+
+#include "CmoModel.h"
+#include "MeshVertex.h"
+#include "SitePiece.h"
+
+#include <array>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace Game
+{
+
+/// The models of the site pieces, read from deployed Assets/Sites and turned into the world's axes (ADR-030).
+class SiteModels
+{
+public:
+  /// Read every model that is there. A kind whose file is missing or refused has no model, and is
+  /// drawn as its blocks. An empty `_directory` reads nothing.
+  [[nodiscard]] static SiteModels Load(const std::filesystem::path& _directory);
+
+  /// The model of a kind, or null.
+  [[nodiscard]] const Neuron::CmoMesh* Find(SitePieceKind _kind) const noexcept;
+
+private:
+  std::array<std::optional<Neuron::CmoMesh>, SITE_PIECE_KIND_COUNT> m_meshes;
+};
+
+/// The directory the site models are in: `Assets/Sites` under `_start` or under the nearest directory
+/// above it that has one. Empty when none is found.
+[[nodiscard]] std::filesystem::path FindSiteModelDirectory(const std::filesystem::path& _start);
+
+/// Everything that stands in the world as one list of triangles in the world's space, three vertices to
+/// a triangle, clockwise seen from the front. A face takes the color of its material, and a material
+/// that glows becomes a light of its own. A piece without a model is drawn as the blocks that stop a shot.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<const SitePlacement> _pieces);
+
+} // namespace Game

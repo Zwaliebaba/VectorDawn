@@ -21,7 +21,7 @@ import numpy as np
 from mathutils import Matrix
 
 bl_info = {
-    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 2, 0), "blender": (4, 1, 0),
+    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 2, 1), "blender": (4, 1, 0),
     "location": "3D View > Sidebar > Vector:Dawn", "description": "Set up, check and export the game's art", "category": "Import-Export",
 }
 
@@ -313,6 +313,20 @@ def section(triangles, height):
     return None if len(points) == 0 else (*points.min(0), *points.max(0))
 
 
+def inside_out(mesh):
+    """Triangles that wind against their normal. Blender makes one now and then when it splits a face with many corners."""
+    corners = mesh.idx.reshape(-1, 3)
+    points = mesh.pos[corners]
+    across = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
+    longest = np.linalg.norm(points - np.roll(points, 1, axis=1), axis=2).max(axis=1)
+    thick = np.linalg.norm(across, axis=1) > 0.001 * longest  # a sliver of less than a millimeter is not seen
+    wrong = points[thick & ((across * mesh.nor[corners].sum(axis=1)).sum(axis=1) < 0)]
+    if len(wrong) == 0:
+        return []
+    x, y, z = wrong[0].mean(axis=0)
+    return [f"{len(wrong)} triangles face inward, one near ({x:.2f}, {-z:.2f}, {y:.2f}). Split the large face there by hand"]
+
+
 def remarks(name, triangles, mesh, pieces):
     """Where the model is not what the brief asks for. None of it keeps the file from being written."""
     found = []
@@ -324,6 +338,7 @@ def remarks(name, triangles, mesh, pieces):
         found.append(f"materials the brief does not know: {', '.join(unknown)}")
     if len(mesh.materials) > pieces.MOST_MATERIALS[name]:
         found.append(f"{len(mesh.materials)} materials, and the style guide allows {pieces.MOST_MATERIALS[name]}")
+    found += inside_out(mesh)
     solids = pieces.solids(name)
     if not solids:
         least, most = pieces.SPACES[name]

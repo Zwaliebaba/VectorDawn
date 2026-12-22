@@ -2,6 +2,7 @@
 
 #include "Arena.h"
 
+#include "SiteKit.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -26,12 +27,34 @@ constexpr float EDGE_MARGIN_METERS = 1.0f;
   return _feetMeters + STEP_HEIGHT_METERS >= _box.max.y;
 }
 
+// The outpost stands north of the boxes, straight ahead of where the player starts and clear of all of them.
+constexpr float OUTPOST_X_METERS = 0.0f;
+constexpr float OUTPOST_Z_METERS = 86.0f;
+// How far outside the pad the ground takes to come back to its own height.
+constexpr float PAD_SHOULDER_METERS = 12.0f;
+
+// Three waves of different length and heading: rolling ground with sightlines that open and close,
+// a few meters from crest to hollow, and gentle enough to run on everywhere.
+[[nodiscard]] float RollingMeters(float _xMeters, float _zMeters) noexcept
+{
+  const float broad = 2.2f * std::sin(_xMeters * 0.035f) * std::cos(_zMeters * 0.028f);
+  const float cross = 1.1f * std::sin((_xMeters + _zMeters) * 0.061f + 1.3f);
+  const float fine = 0.4f * std::cos(_xMeters * 0.13f - _zMeters * 0.11f);
+  return broad + cross + fine;
+}
+
 } // namespace
 
-Arena::Arena(Heightfield _ground, std::vector<Box> _cover)
+Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlacement> _pieces)
   : m_ground(std::move(_ground)),
-    m_cover(std::move(_cover))
+    m_cover(std::move(_cover)),
+    m_pieces(std::move(_pieces)),
+    m_looseCoverCount(m_cover.size())
 {
+  for (const SitePlacement& piece : m_pieces)
+  {
+    AppendSolids(piece, m_cover);
+  }
 }
 
 float XM_CALLCONV Arena::FloorMeters(FXMVECTOR _feet) const noexcept
@@ -140,8 +163,8 @@ Arena MakeMvpArena()
   const Heightfield::Desc desc{
     .cellsX = CELLS, .cellsZ = CELLS, .spacingMeters = SPACING_METERS, .originXMeters = -HALF_METERS, .originZMeters = -HALF_METERS};
 
-  // Three waves of different length and heading: rolling ground with sightlines that open and close,
-  // a few meters from crest to hollow, and gentle enough to run on everywhere.
+  // The pad takes the height the rolling ground has at its middle.
+  const float padMeters = RollingMeters(OUTPOST_X_METERS, OUTPOST_Z_METERS);
   std::vector<float> heightsMeters;
   heightsMeters.reserve((static_cast<std::size_t>(CELLS) + 1) * (static_cast<std::size_t>(CELLS) + 1));
   for (std::uint32_t sampleZ = 0; sampleZ <= CELLS; ++sampleZ)
@@ -150,10 +173,12 @@ Arena MakeMvpArena()
     {
       const float xMeters = desc.originXMeters + static_cast<float>(sampleX) * SPACING_METERS;
       const float zMeters = desc.originZMeters + static_cast<float>(sampleZ) * SPACING_METERS;
-      const float broad = 2.2f * std::sin(xMeters * 0.035f) * std::cos(zMeters * 0.028f);
-      const float cross = 1.1f * std::sin((xMeters + zMeters) * 0.061f + 1.3f);
-      const float fine = 0.4f * std::cos(xMeters * 0.13f - zMeters * 0.11f);
-      heightsMeters.push_back(broad + cross + fine);
+      const float rollingMeters = RollingMeters(xMeters, zMeters);
+      // The pad is level, and the ground around it comes up or down to meet it.
+      const float fromPadMeters = std::hypot(xMeters - OUTPOST_X_METERS, zMeters - OUTPOST_Z_METERS);
+      const float outside = std::clamp((fromPadMeters - SITE_PAD_RADIUS_METERS) / PAD_SHOULDER_METERS, 0.0f, 1.0f);
+      const float eased = outside * outside * (3.0f - 2.0f * outside);
+      heightsMeters.push_back(padMeters + (rollingMeters - padMeters) * eased);
     }
   }
   Heightfield ground(desc, std::move(heightsMeters));
@@ -188,7 +213,7 @@ Arena MakeMvpArena()
                   placement.zMeters + placement.halfDepthMeters}});
   }
 
-  return {std::move(ground), std::move(cover)};
+  return {std::move(ground), std::move(cover), PlaceKit(SiteKitKind::Outpost, OUTPOST_X_METERS, padMeters, OUTPOST_Z_METERS)};
 }
 
 } // namespace Game
