@@ -169,7 +169,8 @@ const SoldierAi::Sighting& SoldierAi::Recall(std::size_t _ticksAgo) const noexce
   return m_sightings[(m_newestSighting + m_sightings.size() - _ticksAgo) % m_sightings.size()];
 }
 
-SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random) noexcept
+SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random,
+                                const WayField* _ways) noexcept
 {
   SoldierCommand command{.move = {.yawRadians = _self.command.move.yawRadians}, .weapon = m_weapon};
   if (_target == nullptr || !IsAlive(_target->vitals) || !IsAlive(_self.vitals))
@@ -239,7 +240,7 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   Aim(_self, m_weapon, _random, command.move);
 
   // The body moves one way while the weapon points another, so the heading is split along and across the aim.
-  const XMVECTOR heading = Heading(_arena, _self, *_target, _random);
+  const XMVECTOR heading = Heading(_arena, _self, *_target, _random, _ways);
   const XMVECTOR facing = FacingOf(command.move.yawRadians);
   command.move.forward = XMVectorGetX(XMVector3Dot(heading, facing));
   command.move.right = XMVectorGetX(XMVector3Dot(heading, AcrossOf(facing)));
@@ -260,7 +261,8 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   return command;
 }
 
-XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random) noexcept
+XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random,
+                                        const WayField* _ways) noexcept
 {
   // Notice being stopped by cover: a soldier that asked to move last tick and did not is against a box.
   const XMVECTOR selfFeet = XMLoadFloat3(&_self.motion.feet);
@@ -282,10 +284,17 @@ XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _sel
   // Standing on the target, any way out is as good as another.
   const XMVECTOR toward = apartMeters > 1.0e-3f ? XMVectorScale(toTarget, 1.0f / apartMeters) : g_XMIdentityR2;
 
+  // The way on foot to a target it cannot see, when one is known.
+  const XMVECTOR way = m_mode == SoldierAiMode::Advance && _ways != nullptr ? _ways->Toward(selfFeet) : XMVectorZero();
+
   XMVECTOR heading = XMVectorZero();
   if (m_mode == SoldierAiMode::FallBack)
   {
     heading = XMVectorNegate(toward);
+  }
+  else if (LengthOf(way) > 1.0e-3f)
+  {
+    heading = way;
   }
   else if (m_mode == SoldierAiMode::Advance || m_targetBehindCover)
   {

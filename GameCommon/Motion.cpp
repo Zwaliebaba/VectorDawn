@@ -12,6 +12,46 @@ using namespace DirectX;
 namespace Game
 {
 
+namespace
+{
+
+// Ground too steep to climb in the way of a step from `_from`: the part of the step that goes up it is
+// taken out, and the same part of the speed, so that a character slides along the foot of a ridge and never
+// up it, straight, in turns or in hops. Going down or across steep ground is free, and so is flying over it.
+void XM_CALLCONV HoldOffSteepGround(const Heightfield& _ground, FXMVECTOR _from, XMVECTOR& _to, XMVECTOR& _velocity) noexcept
+{
+  constexpr float STEEPEST_SQUARED = STEEPEST_CLIMB_RISE_PER_METER * STEEPEST_CLIMB_RISE_PER_METER;
+  const float fromX = XMVectorGetX(_from);
+  const float fromZ = XMVectorGetZ(_from);
+  // Without its climb the step can end on another steep face: that climb is taken out too, and after that it stays.
+  for (int attempt = 0; attempt < 3; ++attempt)
+  {
+    const float toX = XMVectorGetX(_to);
+    const float toZ = XMVectorGetZ(_to);
+    if (XMVectorGetY(_to) > _ground.HeightMeters(toX, toZ) + STEP_HEIGHT_METERS)
+    {
+      return; // in the air over it
+    }
+    const XMFLOAT2 slope = _ground.SlopeAt(toX, toZ);
+    const float steepSquared = slope.x * slope.x + slope.y * slope.y;
+    const float climb = (toX - fromX) * slope.x + (toZ - fromZ) * slope.y;
+    if (steepSquared <= STEEPEST_SQUARED || climb <= 0.0f)
+    {
+      return;
+    }
+    const XMVECTOR uphill = XMVectorSet(slope.x, 0.0f, slope.y, 0.0f);
+    const float speedUp = XMVectorGetX(XMVector3Dot(_velocity, uphill));
+    if (speedUp > 0.0f)
+    {
+      _velocity = XMVectorSubtract(_velocity, XMVectorScale(uphill, speedUp / steepSquared));
+    }
+    _to =
+      attempt < 2 ? XMVectorSubtract(_to, XMVectorScale(uphill, climb / steepSquared)) : XMVectorSet(fromX, XMVectorGetY(_to), fromZ, 0.0f);
+  }
+}
+
+} // namespace
+
 XMVECTOR XM_CALLCONV FacingOf(float _yawRadians) noexcept
 {
   return XMVectorSet(std::sin(_yawRadians), 0.0f, std::cos(_yawRadians), 0.0f);
@@ -30,7 +70,8 @@ void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _aren
 
   _state.energyPoints = std::min(_state.energyPoints + ENERGY_REFILL_POINTS_PER_SECOND * TICK_SECONDS, LIGHT_ENERGY_POINTS);
 
-  XMVECTOR feet = XMLoadFloat3(&_state.feet);
+  const XMVECTOR feetBefore = XMLoadFloat3(&_state.feet);
+  XMVECTOR feet = feetBefore;
   XMVECTOR velocity = XMLoadFloat3(&_state.velocity);
 
   // The direction the input asks for, level, and no longer than one.
@@ -85,6 +126,7 @@ void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _aren
     feet = XMVectorAdd(feet, XMVectorScale(velocity, TICK_SECONDS));
   }
 
+  HoldOffSteepGround(_arena.Ground(), feetBefore, feet, velocity);
   feet = _arena.KeepClear(feet);
 
   // Land on the floor, or stay on it when it falls away by less than a step, so that running downhill is not a string of small falls.

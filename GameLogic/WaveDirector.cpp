@@ -15,6 +15,18 @@ using namespace DirectX;
 namespace Game
 {
 
+namespace
+{
+
+// How often the ways to the player are worked out again: three times a second. At a sprint the player
+// is under three meters from where they lead, which is about one step of the ground's grid.
+constexpr std::uint32_t WAYS_EVERY_TICKS = 10;
+
+// How many places around the player a new soldier tries before it arrives where it cannot walk from.
+constexpr int ARRIVE_BEARINGS = 16;
+
+} // namespace
+
 WaveDirector::WaveDirector(SoldierId _player, const WaveTuning& _tuning)
   : m_tuning(_tuning),
     m_random(_tuning.seed),
@@ -65,6 +77,7 @@ void WaveDirector::SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
 void WaveDirector::Step(Simulation& _simulation)
 {
   StepPlayer(_simulation);
+  LeadWays(_simulation);
 
   const std::size_t inWave = std::min<std::size_t>(SoldiersIn(m_wave), m_soldiers.size());
   m_standing = 0;
@@ -99,12 +112,13 @@ void WaveDirector::Step(Simulation& _simulation)
   }
 
   const Soldier* player = _simulation.Find(m_player);
+  const WayField* ways = m_ways.has_value() ? &*m_ways : nullptr;
   for (std::size_t index = 0; index < m_soldiers.size(); ++index)
   {
     const Soldier* soldier = _simulation.Find(m_soldiers[index]);
     if (soldier != nullptr && IsAlive(soldier->vitals))
     {
-      _simulation.Command(soldier->id, m_minds[index].Think(_simulation.World(), *soldier, player, m_random));
+      _simulation.Command(soldier->id, m_minds[index].Think(_simulation.World(), *soldier, player, m_random, ways));
     }
   }
   // The design has misprints go for everyone. Here they go for the player alone: a soldier of the waves
@@ -117,6 +131,27 @@ void WaveDirector::Step(Simulation& _simulation)
       _simulation.Command(runner->id, m_runnerMinds[index].Think(*runner, player, m_random));
     }
   }
+}
+
+void WaveDirector::LeadWays(const Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  if (player == nullptr || !IsAlive(player->vitals))
+  {
+    return;
+  }
+  // The ways to the player are a search over the ground, so they follow it a few times a second and not every tick.
+  if (!m_ways.has_value())
+  {
+    m_ways.emplace(_simulation.World());
+    m_ticksUntilWays = 0;
+  }
+  if (m_ticksUntilWays == 0)
+  {
+    m_ways->LeadTo(XMLoadFloat3(&player->motion.feet));
+    m_ticksUntilWays = WAYS_EVERY_TICKS;
+  }
+  --m_ticksUntilWays;
 }
 
 void WaveDirector::StepPlayer(Simulation& _simulation)
@@ -159,8 +194,14 @@ void WaveDirector::StartWave(Simulation& _simulation)
       continue;
     }
     // A soldier new to the fight arrives at a distance, anywhere around the player, facing it.
-    const float bearingRadians = m_random.Unit() * XM_2PI;
-    const XMVECTOR place = XMVectorAdd(center, XMVectorScale(FacingOf(bearingRadians), m_tuning.arriveMeters));
+    float bearingRadians = m_random.Unit() * XM_2PI;
+    XMVECTOR place = XMVectorAdd(center, XMVectorScale(FacingOf(bearingRadians), m_tuning.arriveMeters));
+    // Where nobody can walk from is no place to arrive: look further round the player for one.
+    for (int turn = 1; turn < ARRIVE_BEARINGS && m_ways.has_value() && m_ways->MetersFrom(place) == WayField::NO_WAY; ++turn)
+    {
+      bearingRadians += XM_2PI / static_cast<float>(ARRIVE_BEARINGS);
+      place = XMVectorAdd(center, XMVectorScale(FacingOf(bearingRadians), m_tuning.arriveMeters));
+    }
     m_soldiers.push_back(_simulation.Spawn(XMVectorGetX(place), XMVectorGetZ(place), bearingRadians + XM_PI));
     _simulation.Restore(m_soldiers.back(), m_tuning.soldier.strength);
     m_minds.emplace_back(m_tuning.soldier);

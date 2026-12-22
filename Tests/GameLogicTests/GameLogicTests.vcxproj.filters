@@ -39,6 +39,9 @@
     <ClCompile Include="WaveDirectorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="WayFieldTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="RunnerAiTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

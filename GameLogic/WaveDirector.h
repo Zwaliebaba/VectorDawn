@@ -5,8 +5,10 @@
 #include "Simulation.h"
 #include "SoldierAi.h"
 #include "Tuning.h"
+#include "WayField.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace Game
@@ -101,6 +103,7 @@ public:
 
 private:
   void StepPlayer(Simulation& _simulation);
+  void LeadWays(const Simulation& _simulation);
   void StartWave(Simulation& _simulation);
   void SendPack(Simulation& _simulation);
 
@@ -111,6 +114,8 @@ private:
   std::vector<SoldierAi> m_minds; // one for each of `m_soldiers`
   std::vector<SoldierId> m_runners;
   std::vector<RunnerAi> m_runnerMinds; // one for each of `m_runners`
+  std::optional<WayField> m_ways;      // the ways on foot to the player, made at the first step
+  std::uint32_t m_ticksUntilWays = 0;
   std::uint32_t m_wave = 0;
   std::uint32_t m_standing = 0;
   std::uint32_t m_quietTicks = 0;

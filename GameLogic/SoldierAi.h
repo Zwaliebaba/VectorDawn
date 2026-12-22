@@ -6,6 +6,7 @@
 #include "Random.h"
 #include "Simulation.h"
 #include "Tuning.h"
+#include "WayField.h"
 
 #include <array>
 #include <cstddef>
@@ -94,8 +95,11 @@ public:
     return m_targetBehindCover;
   }
 
-  /// The command for the next step. `_target` is null when there is nobody to fight.
-  [[nodiscard]] SoldierCommand Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random) noexcept;
+  /// The command for the next step. `_target` is null when there is nobody to fight. `_ways` is the ways
+  /// to the target when somebody keeps them: with them a soldier that cannot see its target walks to it
+  /// around buildings and steep ground, and without them it goes around cover on a curve (ADR-034).
+  [[nodiscard]] SoldierCommand Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random,
+                                     const WayField* _ways = nullptr) noexcept;
 
   [[nodiscard]] SoldierAiMode Mode() const noexcept
   {
@@ -116,8 +120,8 @@ private:
   // Whether the finger is on the trigger this tick. Called only on ticks the soldier would fire.
   [[nodiscard]] bool HoldsTrigger(Random& _random) noexcept;
   [[nodiscard]] const Sighting& Recall(std::size_t _ticksAgo) const noexcept;
-  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target,
-                                                      Random& _random) noexcept;
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random,
+                                                      const WayField* _ways) noexcept;
   void Aim(const Soldier& _self, WeaponKind _weapon, Random& _random, MoveInput& _outMove) noexcept;
 
   SoldierAiTuning m_tuning;
