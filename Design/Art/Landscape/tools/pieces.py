@@ -9,7 +9,7 @@ It needs nothing but Python, because Blender loads it too. Lengths are meters: w
 PIECES = {
     "LowWall": (6.0, 1.2, 1.2), "HighBlock": (4.0, 4.0, 2.6), "GuardHut": (6.0, 4.0, 4.0), "LightTower": (4.0, 4.0, 22.0),
     "RelayHouse": (8.0, 8.0, 6.0), "DepotHall": (14.0, 6.0, 4.5), "Fabricator": (8.0, 6.0, 5.0),
-    "PrintHall": (26.0, 16.0, 24.0), "Workshop": (20.0, 8.0, 5.0), "Pylon": (3.0, 3.0, 9.0), "Terminal": (1.2, 0.8, 2.1),
+    "PrintHall": (26.0, 16.0, 34.0), "Workshop": (20.0, 8.0, 5.0), "Pylon": (3.0, 3.0, 9.0), "Terminal": (1.2, 0.8, 2.1),
     "JumpGate": (10.0, 3.0, 8.0),
 }
 
@@ -21,7 +21,8 @@ SOLIDS = {
     "RelayHouse": [(8.0, 8.0, 0.0, 2.5, 0, 0), (7.4, 7.4, 2.5, 6.0, 0, 0)],
     "DepotHall": [(14.0, 6.0, 0.0, 2.5, 0, 0), (13.6, 5.6, 2.5, 4.5, 0, 0)],
     "Fabricator": [(8.0, 6.0, 0.0, 2.5, 0, 0), (7.6, 5.6, 2.5, 4.4, 0, 0), (2.0, 5.1, 4.4, 5.0, 2.5, 0)],
-    "PrintHall": [(26.0, 16.0, 0.0, 4.0, 0, 0), (16.0, 12.0, 4.0, 17.0, 0, 0), (8.0, 8.0, 17.0, 21.0, 0, 0)],
+    "PrintHall": [(26.0, 16.0, 0.0, 4.0, 0, 0), (18.0, 13.2, 4.0, 13.0, 0, -0.6), (1.2, 1.2, 13.0, 19.0, -6.9, 4.1), (1.2, 1.2, 13.0, 19.0, 6.9, 4.1),
+                  (9.5, 9.7, 13.0, 17.0, 0, -0.45), (8.1, 7.2, 17.0, 23.0, 0, 0), (5.6, 5.6, 23.0, 27.0, 0, 0)],
     "Workshop": [(20.0, 8.0, 0.0, 2.5, 0, 0), (19.5, 7.5, 2.5, 5.0, 0, 0)],
     "Pylon": [(3.0, 3.0, 0.0, 2.5, 0, 0), (2.05, 2.05, 2.5, 9.0, 0, 0)],
     # Two piers with a lintel between them. The way through is 4.4 m wide and 4.4 m high.
@@ -42,7 +43,7 @@ SPACES = {
 }
 
 # The highest point, where something that stops nothing stands on the solid: a dish, a mast, a chimney.
-HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 9.0, "LightTower": 22.0, "PrintHall": 24.0}
+HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 9.0, "LightTower": 22.0, "PrintHall": 34.0}
 
 TRIANGLES = {
     "LowWall": 300, "HighBlock": 400, "GuardHut": 2000, "LightTower": 1500, "RelayHouse": 4000, "DepotHall": 4000, "Fabricator": 4000,

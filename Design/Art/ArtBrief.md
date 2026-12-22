@@ -56,7 +56,7 @@ The guide has the rules. These are the ones that decide most about these pieces:
 - **Large flat planes with hard edges.** Every big edge has one flat 45 degree chamfer of 5 to 10 cm. Round things are prisms of 8 to 16 sides.
 - **Walls lean 8 to 15 degrees above 2.5 m, and roofs step.** Section 3 has what the game needs from that.
 - **Dark mass, lit edge.** At least half of every face stays empty. About 70% of the outline is one mass, 25% secondary blocks and 5% small parts.
-- **Glow is a line and shows who holds the place.** It covers at most 5% of what is seen of a landmark, which is PrintHall and LightTower, 1 to 3% of any other building, and 5% of a prop in one place.
+- **Glow is a line and shows who holds the place.** It covers at most 5% of what is seen of a landmark, 1 to 3% of any other building, and 5% of a prop in one place. In the hub it is twice that: 10% of PrintHall and 6% of Workshop.
 - **Lamp is a block and shows people and work.** It is a solid rectangle that ends below 4 m, and never a line. The chimney rims are the one exception.
 - **A strip of light is at least 10 cm high** on a building, which reads from 50 m. The game has no antialiasing, so a thinner one breaks up.
 - **Doors, windows and light sit 0.3 m deep in a frame.** The frame around a strip is wide enough for the strip to be seen from the side. A door is about 3.4 m high with amber inside. Windows are bands of 2 to 6 equal panes of 0.6 to 1.2 m.
@@ -209,19 +209,22 @@ Until buildings can glow, a place that is held also shows an emblem, says the gu
 
 The plaza of the concept, small: one large building with a lit gate behind the player, a workshop on the right, and the way out between two pylons to the north. The hub is never turned. It is fixed, so an emblem can be part of a building here. Lettering is not used anywhere.
 
-### PrintHall — 26 x 16 x 24 m, up to 10,000 triangles
-The large building on the left of the concept, and the place where the player is printed. A stepped pyramid of leaning slabs with a pair of long buttresses at 40 to 50 degrees, a crown of three setbacks and two masts, 1.5 to 2 times thicker than real ones. The buttresses stand on the base and stop no shots.
+### PrintHall — 26 x 16 x 34 m, up to 10,000 triangles
+The large building on the left of the concept, and the place where the player is printed. A low wide mass with buttresses at 45 degrees, a bastion in front of it with the gate and the emblem, and a slim tower that rises out of both, with a crown of two setbacks and two masts, 1.5 to 2 times thicker than real ones. The buttresses stand on the base and stop no shots.
 
-| Part | Solid size | From to |
-|---|---|---|
-| Base | 26 x 16 | 0 to 4 m |
-| Body, narrowing | 16 x 12 | 4 to 17 m |
-| Top, narrowing | 8 x 8 | 17 to 21 m |
-| Masts | None | 21 to 24 m |
+| Part | Solid size | Middle, to the back | From to |
+|---|---|---|---|
+| Base | 26 x 16 | 0 | 0 to 4 m |
+| Low mass with the flank towers, narrowing | 18 x 13.2 | -0.6 | 4 to 13 m |
+| Two stacks, 6.9 m to either side | 1.2 x 1.2 | 4.1 | 13 to 19 m |
+| Foot of the tower with the bastion, narrowing | 9.5 x 9.7 | -0.45 | 13 to 17 m |
+| Tower, narrowing | 8.1 x 7.2 | 0 | 17 to 23 m |
+| Crown | 5.6 x 5.6 | 0 | 23 to 27 m |
+| Masts | None | | 27 to 34 m |
 
-The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Lamp panel at the back that ends below 4 m, and a Glow frame 15 cm wide. Above it is the emblem in a frame of 5.6 by 6 m: the stepped lozenge of the concept, as drawn in [`Emblem.svg`](Style/Emblem.svg), 3.2 m wide and 4.4 m high, in Glow. Never a plain cross. Glow lines 10 cm wide follow the leaning edges. A larger emblem would take the hall over the 5% of light that a landmark may have.
+The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Lamp panel at the back that ends below 4 m, and a Glow frame 18 cm wide. Above it is the emblem in a frame of 5.6 by 6.2 m: the stepped lozenge of the concept, as drawn in [`Emblem.svg`](Style/Emblem.svg), 3.2 m wide and 4.4 m high, in Glow. Never a plain cross.
 
-On the base stand a pair of towers beside the emblem, each with two slits of Glow in one frame, a shoulder between the buttresses of each side, and a stack on each back corner. They stop no shots either, and end below 10.5 m. The base and the crown have bands of Glow panes, the roof corners a block of Glow, and a rib of Glow runs up between two fins from the emblem past the roofs, on the front and the back.
+Glow lines about 25 cm wide follow the leaning edges and the rims of the low mass and the bastion. Beside the emblem stands a pair of towers, each with two slits of Glow in one frame. A rib of Glow runs up between two fins from the bastion past the crown. The base, the tower and the crown have bands of Glow panes, and the corners of the roofs a block of Glow. This is a landmark of the hub, which may be lit up to 10%.
 
 ### Workshop — 20 x 8 x 5 m, up to 4,000 triangles
 The low hall on the right of the concept. Four bays with amber inside along the front, each with a band of four Lamp panes above it that ends below 4 m, and a pair of buttresses beside it that stay inside the solid size, their tops cut at 45 degrees. A Glow line 10 cm high under the roof edge, and two chimneys to 9 m with an amber rim. Vertical to 2.5 m, then leaning in to 19 x 7 m. It is a work building, with more amber than Glow. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
