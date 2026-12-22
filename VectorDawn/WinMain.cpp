@@ -25,6 +25,7 @@
 #include "SoldierRig.h"
 #include "SoldierShape.h"
 #include "SoundDevice.h"
+#include "SplashPicture.h"
 #include "Tuning.h"
 #include "Weapon.h"
 #include "Window.h"
@@ -224,6 +225,13 @@ void Run()
   const Game::Arena arena = Game::MakeMvpArena();
 
   Neuron::Window window({.title = L"Vector:Dawn"});
+  // What the window shows until the first frame is presented over it (ADR-032). Without the picture it is empty until then.
+  Neuron::SplashPicture splash;
+  if (Neuron::LoadSplash(ExecutableDirectory() / "Assets" / "SplashScreen.scale-200.png", window.WidthPixels(), window.HeightPixels(),
+                         splash))
+  {
+    Neuron::DrawSplash(window.Handle(), splash);
+  }
   Neuron::GraphicsDevice graphics(window.Handle(), window.WidthPixels(), window.HeightPixels());
   Neuron::FlatPipeline pipeline(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));

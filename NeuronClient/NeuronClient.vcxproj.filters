@@ -69,6 +69,12 @@
     <ClCompile Include="Window.cpp">
       <Filter>Windowing</Filter>
     </ClCompile>
+    <ClInclude Include="SplashPicture.h">
+      <Filter>Windowing</Filter>
+    </ClInclude>
+    <ClCompile Include="SplashPicture.cpp">
+      <Filter>Windowing</Filter>
+    </ClCompile>
     <ClInclude Include="OverlayPipeline.h">
       <Filter>Rendering</Filter>
     </ClInclude>

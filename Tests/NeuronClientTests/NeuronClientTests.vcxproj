@@ -97,6 +97,7 @@
     <ClCompile Include="DdsImageTests.cpp" />
     <ClCompile Include="SkinnedMeshDataTests.cpp" />
     <ClCompile Include="EffectVertexTests.cpp" />
+    <ClCompile Include="SplashPictureTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\NeuronClient\NeuronClient.vcxproj">
