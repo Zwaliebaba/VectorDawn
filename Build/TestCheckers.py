@@ -123,6 +123,7 @@ def _definition_group(configuration: str, includes: str) -> str:
       <LanguageStandard>stdcpplatest</LanguageStandard>
       <FloatingPointModel>Precise</FloatingPointModel>
       <EnableEnhancedInstructionSet Condition="'$(Platform)'=='x64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+      <EnableEnhancedInstructionSet Condition="'$(Platform)'=='ARM64'">CPUExtensionRequirementsARMv87</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>{includes}%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -737,20 +738,21 @@ class BuildShape(CheckerTest):
   def test_the_instruction_set_on_x64(self) -> None:
     tree = self.tree()
     text = tree.read(self.PROJECT)
-    tree.write(self.PROJECT, re.sub(r"\s*<EnableEnhancedInstructionSet[^<]*</EnableEnhancedInstructionSet>", "", text))
+    tree.write(self.PROJECT, re.sub(r"\s*<EnableEnhancedInstructionSet[^<]*'x64'[^<]*</\w+>", "", text))
     self.assert_finding(tree, "§3", "x64: ClCompile EnableEnhancedInstructionSet is not set")
     self.assertEqual(len(tree.findings()), 1, tree.findings())
 
   def test_the_instruction_set_on_arm64(self) -> None:
-    # Stated without its condition, AVX2 reaches a platform that has no such switch.
     tree = self.tree()
-    tree.edit(
-      self.PROJECT,
-      "<EnableEnhancedInstructionSet Condition=\"'$(Platform)'=='x64'\">",
-      "<EnableEnhancedInstructionSet>",
-      2,
-    )
-    self.assert_finding(tree, "§3", "ARM64: ClCompile EnableEnhancedInstructionSet is 'AdvancedVectorExtensions2'")
+    text = tree.read(self.PROJECT)
+    tree.write(self.PROJECT, re.sub(r"\s*<EnableEnhancedInstructionSet[^<]*'ARM64'[^<]*</\w+>", "", text))
+    self.assert_finding(tree, "§3", "ARM64: ClCompile EnableEnhancedInstructionSet is not set")
+    self.assertEqual(len(tree.findings()), 1, tree.findings())
+
+  def test_another_instruction_set_on_arm64(self) -> None:
+    tree = self.tree()
+    tree.edit(self.PROJECT, "CPUExtensionRequirementsARMv87", "CPUExtensionRequirementsARMv82", 2)
+    self.assert_finding(tree, "§3", "ARM64: ClCompile EnableEnhancedInstructionSet is 'CPUExtensionRequirementsARMv82'")
     self.assertEqual(len(tree.findings()), 1, tree.findings())
 
   def test_the_platforms_disagree(self) -> None:

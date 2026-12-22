@@ -1,6 +1,6 @@
 # ADR-003 — ARM64 is a platform alongside x64
 
-Accepted on 2026-12-21. Decided by the project owner. Amends [ADR-001](ADR-001-server-platform.md) and `AGENTS.md` §3, which named x64 as the only platform.
+Accepted on 2026-12-21. Decided by the project owner. Amends [ADR-001](ADR-001-server-platform.md) and `AGENTS.md` §3, which named x64 as the only platform. Amended by [ADR-041](ADR-041-arm64-instruction-set.md): ARM64 states an instruction set too, and the compiler does have a switch for it.
 
 ## Context
 

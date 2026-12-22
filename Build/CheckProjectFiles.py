@@ -48,10 +48,10 @@ REQUIRED_COMPILE_SETTINGS = {
   "FloatingPointModel": "Precise",
 }
 
-# R16 states the instruction set where there is one to state. ARM64 has no /arch:AVX2, and a
-# project that set it there would be handing the compiler a switch it ignores.
+# R16 states the instruction set, and each platform has its own: /arch:AVX2 on x64 (R16) and
+# /arch:armv8.7 on ARM64 (ADR-041). These are the names MSBuild gives the two switches.
 INSTRUCTION_SET = "EnableEnhancedInstructionSet"
-REQUIRED_INSTRUCTION_SET = {"x64": "AdvancedVectorExtensions2", "ARM64": None}
+REQUIRED_INSTRUCTION_SET = {"x64": "AdvancedVectorExtensions2", "ARM64": "CPUExtensionRequirementsARMv87"}
 
 # ADR-003: the whole of what x64 and ARM64 may disagree on.
 MAY_DIFFER_BY_PLATFORM = {INSTRUCTION_SET}
@@ -570,11 +570,7 @@ def check_build_shape(project: Project, project_names: set[str], packages: set[s
         report.add_for([build], f"ClCompile {name} is {_shown(compile_defaults.get(name))}; it must be '{value}'")
     instruction_set = REQUIRED_INSTRUCTION_SET[platform]
     stated = compile_defaults.get(INSTRUCTION_SET)
-    if instruction_set is None and stated is not None:
-      report.add_for(
-        [build], f"ClCompile {INSTRUCTION_SET} is '{stated}'; {platform} has no such switch, leave it unset"
-      )
-    elif instruction_set is not None and not _same(stated, instruction_set):
+    if not _same(stated, instruction_set):
       report.add_for([build], f"ClCompile {INSTRUCTION_SET} is {_shown(stated)}; it must be '{instruction_set}'")
 
     for item in project.items_of("ClCompile"):
