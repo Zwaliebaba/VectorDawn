@@ -116,10 +116,10 @@ class Models:
         mats = self.body["materials"] + (self.weapon["materials"] if clip else [])
         return studio(groups, mats, yaw, pitch, width, height, scale, center)
 
-    def rifle(self, yaw, pitch, width, height, scale):
+    def rifle(self, yaw, pitch, width, height, scale, center=(0, .07, .125)):
         vb = self.weapon["vbs"][0]
         groups = tris_of(self.weapon, vb["p"].astype(float), vb["n"].astype(float))
-        return studio(groups, self.weapon["materials"], yaw, pitch, width, height, scale, (0, .07, .125))
+        return studio(groups, self.weapon["materials"], yaw, pitch, width, height, scale, center)
 
 def sheet(rows, path):
     width = sum(im.width for _, im in rows[0])
@@ -165,3 +165,11 @@ if __name__ == "__main__":
             ("RELOAD   /   EXCHANGE", pose("Reload", 53, -33)),
             ("RELOAD   /   INSERT", pose("Reload", 75, -33))]],
           d / "preview.png")
+
+    model.weapon = read_cmo(d / "autorifle.cmo")[0]
+    middle = (0, -.005, .125)
+    sheet([[("AUTORIFLE   /   PROFILE", model.rifle(-90, 2, 840, 400, 850, middle)),
+            ("AUTORIFLE   /   THREE-QUARTER", model.rifle(-54, 19, 840, 400, 790, middle))],
+           [("LOW READY", pose("Idle", 0, -22)), ("AIM", pose("Aim", 0, -53)), ("RUN", pose("Run", 21, -74)),
+            ("RELOAD   /   EXCHANGE", pose("Reload", 42, -33))]],
+          d / "autorifle_preview.png")

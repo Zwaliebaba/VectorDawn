@@ -264,11 +264,11 @@ A ring of faceted peaks around the land, as in the concept's distance, so that t
 
 ## 10. Still open for the MVP
 
-These are separate from the outing and were already agreed to follow the MVP's play test. The two clips are made ahead of it; the autorifle waits.
+These are separate from the outing and were already agreed to follow the MVP's play test. All three are made ahead of it.
 
 | Piece | What it needs |
 |---|---|
-| **Autorifle** | A second weapon, so that the two can be told apart. As long as the pulse rifle, with a thin barrel instead of its thick shroud, a large box magazine that hangs below, no vents, no optic and almost no Glow. Muzzle at 0.56 m in front of the origin and 0.10 m above, butt 0.31 m behind, as the present rifle. To reload with the soldier's clip it needs the bones Root and Magazine and the magazine in the same place as `rifle_animated.cmo`. Up to 3,000 triangles |
+| **Autorifle** | *Made,* as [autorifle.cmo](Model/autorifle.cmo), [preview](Model/autorifle_preview.png). A second weapon, so that the two can be told apart. As long as the pulse rifle, with a thin barrel instead of its thick shroud, a large box magazine that hangs below, no vents, no optic and almost no Glow. Muzzle at 0.56 m in front of the origin and 0.10 m above, butt 0.31 m behind, as the present rifle. To reload with the soldier's clip it needs the bones Root and Magazine and the magazine in the same place as `rifle_animated.cmo`. Up to 3,000 triangles |
 | **Jump clip** | *Made,* in [soldier.cmo](Model/soldier.cmo). 0.9 s, does not loop: push off in the first 0.1 s, legs drawn up at the highest point near 0.46 s, legs reaching down at the end. In place, holding the last frame |
 | **RunBackward clip** | *Made,* in [soldier.cmo](Model/soldier.cmo). 0.4667 s, loops, made for 5.5 m/s backward, which is 2.567 m for each cycle. Shorter steps than Run, upright, weight over the heels |
 
@@ -278,7 +278,7 @@ The clips are in the existing file with its bones unchanged, because the game fi
 
 **Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it.
 
-**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner is written by its own script, and the autorifle's animation has to wait.
+**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner, the soldier and the autorifle are written by the scripts in [Model/tools](Model/tools).
 
 **What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
 
