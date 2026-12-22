@@ -26,6 +26,16 @@ constexpr std::uint32_t WAYS_EVERY_TICKS = 10;
 // Riflemen stand in groups of this many.
 constexpr std::size_t GROUP_RIFLEMEN = 2;
 constexpr std::uint16_t MOST_COUNTED = 0xFFFFU;
+// Posts (ADR-043). Cover is something on the ground of the pad that rises at least this far over it, and
+// a building, which hides a runner, at least this far. A rifleman is posted this far off the back of
+// its cover and this far past its side, and its cover stands this far inside the edge of the pad.
+constexpr float LOWEST_COVER_METERS = 1.0f;
+constexpr float LOWEST_BUILDING_METERS = 2.0f;
+constexpr float POST_STAND_OFF_METERS = 1.0f;
+constexpr float POST_STEP_OUT_METERS = 1.2f;
+constexpr float POST_INSIDE_PAD_METERS = 4.0f;
+constexpr float RUNNER_STAND_OFF_METERS = 1.5f;
+constexpr std::size_t RUNNERS_IN_A_ROW = 3;
 constexpr std::uint32_t MOST_MONEY = 0xFFFFFFFFU;
 
 constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> GARRISONS = {
@@ -160,6 +170,45 @@ bool OrderDirector::Take(std::size_t _offer, const OrderOffer& _seen, Simulation
   return true;
 }
 
+std::vector<Box> OrderDirector::CoverOf(const Simulation& _simulation, const Arena::SiteDesc& _site)
+{
+  // What stands on the pad and rises over it far enough to stand behind, with its post still on the pad.
+  std::vector<Box> cover;
+  for (const Box& box : _simulation.World().Cover())
+  {
+    const float middleX = (box.min.x + box.max.x) * 0.5f;
+    const float middleZ = (box.min.z + box.max.z) * 0.5f;
+    const bool isOnThePad = std::hypot(middleX - _site.xMeters, middleZ - _site.zMeters) <= SITE_PAD_RADIUS_METERS - POST_INSIDE_PAD_METERS;
+    const bool standsOnTheGround = box.min.y <= _site.padMeters + 0.5f && box.max.y >= _site.padMeters + LOWEST_COVER_METERS;
+    if (isOnThePad && standsOnTheGround)
+    {
+      cover.push_back(box);
+    }
+  }
+  // Any of it is as good as any other, so which is manned changes from one order to the next.
+  for (std::size_t index = cover.size(); index > 1; --index)
+  {
+    const auto other = std::min(static_cast<std::size_t>(m_random.Unit() * static_cast<float>(index)), index - 1);
+    std::swap(cover[index - 1], cover[other]);
+  }
+  return cover;
+}
+
+void OrderDirector::Stand(Simulation& _simulation, Guard& _guard, std::size_t _group, const Post& _post, float _strength)
+{
+  _guard.group = _group;
+  _guard.postXMeters = _post.xMeters;
+  _guard.postZMeters = _post.zMeters;
+  _simulation.Place(_guard.id, _guard.postXMeters, _guard.postZMeters);
+  _simulation.Restore(_guard.id, _strength);
+  // It looks out, and does nothing else until it is woken.
+  SoldierCommand idle;
+  idle.move.yawRadians = _post.yawRadians;
+  _simulation.Command(_guard.id, idle);
+  const Soldier* body = _simulation.Find(_guard.id);
+  _guard.pointsLastTick = body != nullptr ? PointsOf(*body) : 0.0f;
+}
+
 void OrderDirector::StandGarrison(Simulation& _simulation)
 {
   const Arena::SiteDesc& site = m_sites[m_board.active.site];
@@ -171,27 +220,52 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
   m_runnersOut = garrison.runners;
   m_standing = garrison.riflemen + garrison.runners;
 
-  // The groups stand around the middle of the pad, evenly, the first of them anywhere.
+  const std::vector<Box> cover = CoverOf(_simulation, site);
+  const XMVECTOR siteMiddle = XMVectorSet(site.xMeters, 0.0f, site.zMeters, 0.0f);
   const float firstBearingRadians = m_random.Unit() * XM_2PI;
-  const auto stand = [&](Guard& _guard, std::size_t _group, std::size_t _place, std::size_t _groupSize, float _strength)
+  // The way out of the site past a box, and how far the box reaches along and across that way.
+  struct Side
+  {
+    XMFLOAT3 middle{};
+    XMFLOAT3 outward{};
+    float reachOut = 0.0f;
+    float reachAcross = 0.0f;
+  };
+  const auto sideOf = [](const Box& _box, FXMVECTOR _away)
+  {
+    Side side;
+    const XMVECTOR middle = XMVectorSet((_box.min.x + _box.max.x) * 0.5f, 0.0f, (_box.min.z + _box.max.z) * 0.5f, 0.0f);
+    const XMVECTOR toward = XMVectorSetY(XMVectorSubtract(middle, _away), 0.0f);
+    const float meters = XMVectorGetX(XMVector3Length(toward));
+    // A box in the very middle of the site looks out along +Z, which is as good as any way.
+    const XMVECTOR outward = meters > 0.5f ? XMVectorScale(toward, 1.0f / meters) : g_XMIdentityR2;
+    const XMVECTOR across = AcrossOf(outward);
+    const float halfX = (_box.max.x - _box.min.x) * 0.5f;
+    const float halfZ = (_box.max.z - _box.min.z) * 0.5f;
+    XMStoreFloat3(&side.middle, middle);
+    XMStoreFloat3(&side.outward, outward);
+    side.reachOut = std::fabs(XMVectorGetX(outward)) * halfX + std::fabs(XMVectorGetZ(outward)) * halfZ;
+    side.reachAcross = std::fabs(XMVectorGetX(across)) * halfX + std::fabs(XMVectorGetZ(across)) * halfZ;
+    return side;
+  };
+  const auto postAt = [](const Side& _side, float _outMeters, float _acrossMeters)
+  {
+    const XMVECTOR outward = XMLoadFloat3(&_side.outward);
+    const XMVECTOR place = XMVectorAdd(XMVectorAdd(XMLoadFloat3(&_side.middle), XMVectorScale(outward, _outMeters)),
+                                       XMVectorScale(AcrossOf(outward), _acrossMeters));
+    return Post{.xMeters = XMVectorGetX(place),
+                .zMeters = XMVectorGetZ(place),
+                .yawRadians = std::atan2(XMVectorGetX(outward), XMVectorGetZ(outward))};
+  };
+  // Where a site has no cover, on a ring around its middle as the first garrisons stood.
+  const auto ringPost = [&](std::size_t _group, std::size_t _place, std::size_t _groupSize)
   {
     const float bearingRadians = firstBearingRadians + XM_2PI * static_cast<float>(_group) / static_cast<float>(groups);
     const XMVECTOR outward = FacingOf(bearingRadians);
     const float alongRow = (static_cast<float>(_place) - static_cast<float>(_groupSize - 1) * 0.5f) * m_tuning.spacingMeters;
-    const XMVECTOR post =
-      XMVectorAdd(XMVectorAdd(XMVectorSet(site.xMeters, 0.0f, site.zMeters, 0.0f), XMVectorScale(outward, m_tuning.ringMeters)),
-                  XMVectorScale(AcrossOf(outward), alongRow));
-    _guard.group = _group;
-    _guard.postXMeters = XMVectorGetX(post);
-    _guard.postZMeters = XMVectorGetZ(post);
-    _simulation.Place(_guard.id, _guard.postXMeters, _guard.postZMeters);
-    _simulation.Restore(_guard.id, _strength);
-    // It looks out from the site, and does nothing else until it is woken.
-    SoldierCommand idle;
-    idle.move.yawRadians = bearingRadians;
-    _simulation.Command(_guard.id, idle);
-    const Soldier* body = _simulation.Find(_guard.id);
-    _guard.pointsLastTick = body != nullptr ? PointsOf(*body) : 0.0f;
+    const XMVECTOR place =
+      XMVectorAdd(XMVectorAdd(siteMiddle, XMVectorScale(outward, m_tuning.ringMeters)), XMVectorScale(AcrossOf(outward), alongRow));
+    return Post{.xMeters = XMVectorGetX(place), .zMeters = XMVectorGetZ(place), .yawRadians = bearingRadians};
   };
 
   for (std::size_t index = 0; index < m_riflemenOut; ++index)
@@ -200,13 +274,37 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
     {
       m_riflemen.push_back({.id = _simulation.Spawn(site.xMeters, site.zMeters, 0.0f)});
       m_minds.emplace_back(m_tuning.soldier);
-      // Every other rifleman goes around cover the other way.
-      m_minds.back().SetFlank(m_minds.size() % 2 == 0 ? -1.0f : 1.0f);
     }
+    // The two of a group stand at the two ends of one piece of cover, behind it as the world outside
+    // the site sees it and a step past its side, so that they see out and are one step from its shadow.
+    const float flank = index % GROUP_RIFLEMEN == 0 ? 1.0f : -1.0f;
+    m_minds[index].SetFlank(flank);
+    m_minds[index].LeaveCover();
     m_minds[index].Reset();
     const std::size_t group = index / GROUP_RIFLEMEN;
     const std::size_t groupSize = std::min(GROUP_RIFLEMEN, m_riflemenOut - group * GROUP_RIFLEMEN);
-    stand(m_riflemen[index], group, index % GROUP_RIFLEMEN, groupSize, m_tuning.soldier.strength);
+    Post post = ringPost(group, index % GROUP_RIFLEMEN, groupSize);
+    if (!cover.empty())
+    {
+      const Box& box = cover[group % cover.size()];
+      const Side side = sideOf(box, siteMiddle);
+      post = postAt(side, -(side.reachOut + POST_STAND_OFF_METERS), flank * (side.reachAcross + POST_STEP_OUT_METERS));
+      m_minds[index].HoldCover(box);
+    }
+    Stand(_simulation, m_riflemen[index], group, post, m_tuning.soldier.strength);
+  }
+
+  // The runners wait behind the largest building of the site, on the side the hub does not see.
+  const Box* building = nullptr;
+  float largestSquareMeters = 0.0f;
+  for (const Box& box : cover)
+  {
+    const float squareMeters = (box.max.x - box.min.x) * (box.max.z - box.min.z);
+    if (box.max.y >= site.padMeters + LOWEST_BUILDING_METERS && squareMeters > largestSquareMeters)
+    {
+      building = &box;
+      largestSquareMeters = squareMeters;
+    }
   }
   for (std::size_t index = 0; index < m_runnersOut; ++index)
   {
@@ -216,7 +314,17 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
       m_runnerMinds.emplace_back(m_tuning.runner);
     }
     m_runnerMinds[index].Reset();
-    stand(m_runners[index], rifleGroups, index, m_runnersOut, m_tuning.runner.strength);
+    Post post = ringPost(rifleGroups, index, m_runnersOut);
+    if (building != nullptr)
+    {
+      // Seen from the hub: rows of three behind the building, the first a step and a half off its wall.
+      const Side side = sideOf(*building, XMVectorSet(m_hub.xMeters, 0.0f, m_hub.zMeters, 0.0f));
+      const std::size_t rowOfIt = index / RUNNERS_IN_A_ROW;
+      const float row = static_cast<float>(rowOfIt);
+      const float place = static_cast<float>(index % RUNNERS_IN_A_ROW) - static_cast<float>(RUNNERS_IN_A_ROW - 1) * 0.5f;
+      post = postAt(side, side.reachOut + RUNNER_STAND_OFF_METERS + row * m_tuning.spacingMeters, place * m_tuning.spacingMeters);
+    }
+    Stand(_simulation, m_runners[index], rifleGroups, post, m_tuning.runner.strength);
   }
 }
 
@@ -285,8 +393,8 @@ void OrderDirector::WakeGroups(const Simulation& _simulation, const Soldier* _pl
 {
   const bool playerIsThere = _player != nullptr && IsAlive(_player->vitals);
   const XMVECTOR playerFeet = playerIsThere ? XMLoadFloat3(&_player->motion.feet) : XMVectorZero();
-  bool anyAwake = false;
-  const auto look = [&](std::vector<Guard>& _guards, std::size_t _out)
+  bool riflemanWasHit = false;
+  const auto look = [&](std::vector<Guard>& _guards, std::size_t _out, float _wakeMeters, bool _areRiflemen)
   {
     for (std::size_t index = 0; index < _out; ++index)
     {
@@ -300,20 +408,24 @@ void OrderDirector::WakeGroups(const Simulation& _simulation, const Soldier* _pl
       const bool wasHit = points < guard.pointsLastTick;
       guard.pointsLastTick = points;
       const bool seesPlayer =
-        playerIsThere && IsAlive(body->vitals) && FlatMeters(playerFeet, body->motion.feet.x, body->motion.feet.z) <= m_tuning.wakeMeters;
+        playerIsThere && IsAlive(body->vitals) && FlatMeters(playerFeet, body->motion.feet.x, body->motion.feet.z) <= _wakeMeters;
       if (wasHit || seesPlayer)
       {
         m_groupAwake[guard.group] = true;
       }
-      anyAwake = anyAwake || m_groupAwake[guard.group];
+      riflemanWasHit = riflemanWasHit || (wasHit && _areRiflemen);
     }
   };
-  look(m_riflemen, m_riflemenOut);
-  look(m_runners, m_runnersOut);
-  // The pack is let loose as soon as anyone at the site fights: the riflemen pin and the runners flush out.
-  if (anyAwake && m_runnersOut > 0)
+  look(m_riflemen, m_riflemenOut, m_tuning.wakeMeters, true);
+  look(m_runners, m_runnersOut, m_tuning.runnerWakeMeters, false);
+  // A shot that lands on one rifleman is heard by all of them, however far off it was fired: they
+  // take to their cover and nobody else is caught standing. The runners stay where they wait.
+  if (riflemanWasHit)
   {
-    m_groupAwake[m_runners.front().group] = true;
+    for (std::size_t index = 0; index < m_riflemenOut; ++index)
+    {
+      m_groupAwake[m_riflemen[index].group] = true;
+    }
   }
 }
 

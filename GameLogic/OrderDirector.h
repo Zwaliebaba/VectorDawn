@@ -21,9 +21,14 @@ namespace Game
 /// How orders are run. Every number is a starting value, to be tuned in play.
 struct OrderTuning
 {
-  // A group of the garrison stands still until the player is this close to one of it, or one of it is hit.
+  // A group of riflemen stands still until the player is this close to one of it. A hit on any
+  // rifleman wakes them all.
   float wakeMeters = 30.0f;
-  // The groups stand this far from the middle of the pad, spread around it, and their members this far apart.
+  // The runners wait behind a building until the player is this close to one of them, or one of
+  // them is hit. A runner covers it in under two seconds: from further off a pack is shot before it arrives.
+  float runnerWakeMeters = 14.0f;
+  // Where the site has no cover to post anyone at: the groups stand this far from the middle of the
+  // pad, spread around it. Their members stand this far apart, and so do the runners behind their building.
   float ringMeters = 14.0f;
   float spacingMeters = 2.5f;
   // How long the player stays down before reappearing at the hub.
@@ -53,8 +58,9 @@ struct GarrisonDesc
 /// thinks for those of it that are awake, and decides when the order is done, brought home or failed.
 /// Like the waves it reaches the simulation only through `Spawn`, `Place`, `Restore` and `Command`.
 ///
-/// The garrison is the least that gives an order something to do. It does not guard, return to its
-/// site or use cover: once awake it fights as a wave does.
+/// The garrison defends its site (ADR-043): the riflemen are posted at the cover that stands there
+/// and fight from behind it, and the runners wait out of sight behind a building until the player is
+/// close. Nobody walks out to meet the player.
 class OrderDirector
 {
 public:
@@ -115,6 +121,17 @@ private:
     float postZMeters = 0.0f;
     float pointsLastTick = 0.0f; // its shield and plating together, to tell that it was hit
   };
+  // Where one of the garrison is posted.
+  struct Post
+  {
+    float xMeters = 0.0f;
+    float zMeters = 0.0f;
+    float yawRadians = 0.0f; // the way it looks while nothing happens
+  };
+
+  // The cover that stands on the ground of a site, the most useful to a rifleman first.
+  [[nodiscard]] std::vector<Box> CoverOf(const Simulation& _simulation, const Arena::SiteDesc& _site);
+  void Stand(Simulation& _simulation, Guard& _guard, std::size_t _group, const Post& _post, float _strength);
 
   void StepPlayer(Simulation& _simulation);
   void StandGarrison(Simulation& _simulation);

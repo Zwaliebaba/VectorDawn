@@ -3,6 +3,7 @@
 #include <DirectXMath.h>
 
 #include "Arena.h"
+#include "Box.h"
 #include "Random.h"
 #include "Simulation.h"
 #include "Tuning.h"
@@ -11,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace Game
 {
@@ -89,6 +91,30 @@ public:
   {
     m_flankSign = _sign < 0.0f ? -1.0f : 1.0f;
   }
+  /// Fight from behind this piece of cover from now on (ADR-043): keep it between itself and the
+  /// target, step out past its side only as far as it takes to see the target, and step back behind
+  /// it between bursts and when its shield breaks. It neither closes in nor falls back. It gives the
+  /// cover up by itself when it has stood at the side for a while and a target that is near stays unseen.
+  void HoldCover(const Box& _cover) noexcept
+  {
+    m_cover = _cover;
+    m_ticksUnseenAtCover = 0;
+    m_coverHideTicks = 0;
+  }
+  void LeaveCover() noexcept
+  {
+    m_cover.reset();
+  }
+  [[nodiscard]] bool HoldsCover() const noexcept
+  {
+    return m_cover.has_value();
+  }
+  /// Whether it is behind its cover for a rest between bursts.
+  [[nodiscard]] bool IsResting() const noexcept
+  {
+    return m_coverHideTicks > 0;
+  }
+
   /// Whether cover hides the middle of its target and it shoots at what shows over it.
   [[nodiscard]] bool TargetIsBehindCover() const noexcept
   {
@@ -122,6 +148,9 @@ private:
   [[nodiscard]] const Sighting& Recall(std::size_t _ticksAgo) const noexcept;
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random,
                                                       const WayField* _ways) noexcept;
+  // Which way to walk to fight from behind a piece of cover.
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV CoverHeading(const Arena& _arena, const Soldier& _self, const Soldier& _target,
+                                                           const Box& _cover) const noexcept;
   void Aim(const Soldier& _self, WeaponKind _weapon, Random& _random, MoveInput& _outMove) noexcept;
 
   SoldierAiTuning m_tuning;
@@ -148,7 +177,10 @@ private:
   float m_aimHeightMeters = 1.0f; // the part of the target it last had a line to, from the target's feet
   bool m_targetBehindCover = false;
   bool m_wantedToMove = false;
-  bool m_fellBack = false; // once for each time the shield breaks
+  bool m_fellBack = false;                // once for each time the shield breaks
+  std::optional<Box> m_cover;             // what it fights from behind, when it holds a post
+  std::uint16_t m_ticksUnseenAtCover = 0; // at the side of its cover with a near target out of sight
+  std::uint8_t m_coverHideTicks = 0;      // the rest between bursts, spent behind the cover
 };
 
 } // namespace Game

@@ -217,6 +217,42 @@ public:
     }
     Assert::IsTrue(state.feet.z < 200.0f);
   }
+
+  TEST_METHOD(CoverTooHighToLeapOntoIsAWallToARunner)
+  {
+    // A tower ten meters high: the hardest leap rises under five.
+    const Game::Box tower = BoxAhead(10.0f);
+    const Game::Arena arena = LevelArena({tower});
+    Assert::AreEqual(10.0f, Game::RunnerFloorMeters(arena, 100.0f, 122.0f), 0.0f);
+    Assert::AreEqual(0.0f, Game::RunnerFloorMeters(arena, 100.0f, 122.0f, 0.0f), 0.0f);
+    // From high enough beside it, it is something to land on again.
+    Assert::AreEqual(10.0f, Game::RunnerFloorMeters(arena, 100.0f, 122.0f, 10.0f - Game::RUNNER_HIGHEST_CLIMB_METERS), 0.0f);
+
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    for (int tick = 0; tick < 150; ++tick)
+    {
+      Game::StepRunnerMotion(state, {.forward = 1.0f}, arena);
+      // Never on top of it, and never in it.
+      Assert::IsTrue(state.feet.y < 5.0f);
+      Assert::IsFalse(IsOver(tower, state));
+    }
+    // It is against the near face, where it was stopped.
+    Assert::IsTrue(state.feet.z < 120.0f && state.feet.z > 118.0f);
+  }
+
+  TEST_METHOD(ARunnerComingAtATowerFromTheSideSlidesPastIt)
+  {
+    const Game::Box tower = BoxAhead(10.0f);
+    const Game::Arena arena = LevelArena({tower});
+    // Running north-east at its near face, from the west of its middle: it ends up beyond its east side.
+    Game::MotionState state = StandingAt(92.0f, 110.0f);
+    for (int tick = 0; tick < 150; ++tick)
+    {
+      Game::StepRunnerMotion(state, {.forward = 1.0f, .yawRadians = 0.7f}, arena);
+      Assert::IsFalse(IsOver(tower, state));
+    }
+    Assert::IsTrue(state.feet.x > tower.max.x && state.feet.z > tower.max.z);
+  }
 };
 
 } // namespace GameLogicTests

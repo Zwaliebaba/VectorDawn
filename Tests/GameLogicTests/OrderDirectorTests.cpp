@@ -5,6 +5,7 @@
 #include "GroundFile.h"
 #include "SiteKit.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -224,7 +225,7 @@ public:
     (void)offer;
   }
 
-  TEST_METHOD(AGroupFarFromThePlayerSleepsOnWhileAnotherFights)
+  TEST_METHOD(AGroupWakesWhenThePlayerIsNearItAndTheOthersSleepOn)
   {
     // A strength with more than one group of riflemen: look for it on the board.
     Outing outing;
@@ -237,7 +238,8 @@ public:
       }
     }
     const Game::OrderOffer offer = outing.TakeAtTerminal(index);
-    Assert::IsTrue(Game::GarrisonOf(offer.strength).riflemen >= 3);
+    const Game::GarrisonDesc desc = Game::GarrisonOf(offer.strength);
+    Assert::IsTrue(desc.riflemen >= 3);
     const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
     const Game::Arena::SiteDesc& site = outing.SiteOf(offer);
 
@@ -246,33 +248,77 @@ public:
     const float outX = first->motion.feet.x - site.xMeters;
     const float outZ = first->motion.feet.z - site.zMeters;
     const float out = std::hypot(outX, outZ);
-    outing.simulation.Place(outing.player, first->motion.feet.x + outX / out * 25.0f, first->motion.feet.z + outZ / out * 25.0f);
+    const float playerX = first->motion.feet.x + outX / out * 25.0f;
+    const float playerZ = first->motion.feet.z + outZ / out * 25.0f;
+    outing.simulation.Place(outing.player, playerX, playerZ);
     outing.Run(1);
+
+    // A group of two is awake when either of it is within thirty meters, and not otherwise.
+    const Game::OrderTuning tuning;
+    const auto metersTo = [&](std::size_t _member)
+    {
+      const Game::Soldier* body = outing.simulation.Find(garrison[_member]);
+      return std::hypot(body->motion.feet.x - playerX, body->motion.feet.z - playerZ);
+    };
     Assert::IsTrue(outing.director.IsAwake(garrison[0]));
-    Assert::IsTrue(outing.director.IsAwake(garrison[1]));
-    // The riflemen of the next group stand on another side of the pad, too far to have noticed.
-    Assert::IsFalse(outing.director.IsAwake(garrison[2]));
-    // The pack is let loose with the first group that fights.
-    Assert::IsTrue(outing.director.IsAwake(garrison.back()));
+    for (std::size_t member = 0; member < desc.riflemen; ++member)
+    {
+      const std::size_t firstOfGroup = member / 2 * 2;
+      const std::size_t lastOfGroup = std::min<std::size_t>(firstOfGroup + 1, desc.riflemen - 1);
+      const bool isNear = metersTo(firstOfGroup) <= tuning.wakeMeters || metersTo(lastOfGroup) <= tuning.wakeMeters;
+      Assert::IsTrue(outing.director.IsAwake(garrison[member]) == isNear);
+    }
+    // The pack waits for a player who is closer than that, whoever else fights.
+    for (std::size_t member = desc.riflemen; member < garrison.size(); ++member)
+    {
+      Assert::IsTrue(outing.director.IsAwake(garrison[member]) == (metersTo(member) <= tuning.runnerWakeMeters));
+    }
   }
 
-  TEST_METHOD(AHitWakesAGroupFromFurtherThanItSees)
+  TEST_METHOD(AHitOnOneRiflemanWakesThemAllAndNotTheRunners)
   {
     Outing outing;
-    const Game::OrderOffer offer = outing.TakeAtTerminal();
+    std::size_t index = 0;
+    for (std::size_t offer = 0; offer < Game::BOARD_OFFERS; ++offer)
+    {
+      if (outing.director.Board().offers[offer].strength > outing.director.Board().offers[index].strength)
+      {
+        index = offer;
+      }
+    }
+    const Game::OrderOffer offer = outing.TakeAtTerminal(index);
+    const Game::GarrisonDesc desc = Game::GarrisonOf(offer.strength);
+    Assert::IsTrue(desc.riflemen >= 3 && desc.runners > 0);
     const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
     const Game::Soldier* first = outing.simulation.Find(garrison.front());
-    const Game::Arena::SiteDesc& site = outing.SiteOf(offer);
-    const float outX = first->motion.feet.x - site.xMeters;
-    const float outZ = first->motion.feet.z - site.zMeters;
-    const float out = std::hypot(outX, outZ);
+    const XMVECTOR chest = XMVectorSet(first->motion.feet.x, first->motion.feet.y + 1.0f, first->motion.feet.z, 0.0f);
 
-    // From 45 meters nobody notices the player.
-    const float fromX = first->motion.feet.x + outX / out * 45.0f;
-    const float fromZ = first->motion.feet.z + outZ / out * 45.0f;
+    // A place 45 meters from the first rifleman with a line to it: further than anyone sees.
+    float fromX = 0.0f;
+    float fromZ = 0.0f;
+    bool hasLine = false;
+    for (int turn = 0; turn < 24 && !hasLine; ++turn)
+    {
+      const float bearingRadians = static_cast<float>(turn) * XM_2PI / 24.0f;
+      fromX = first->motion.feet.x + std::sin(bearingRadians) * 45.0f;
+      fromZ = first->motion.feet.z + std::cos(bearingRadians) * 45.0f;
+      const XMVECTOR eye = XMVectorSet(fromX, first->motion.feet.y + 1.4f, fromZ, 0.0f);
+      const XMVECTOR line = XMVectorSubtract(chest, eye);
+      const float meters = XMVectorGetX(XMVector3Length(line));
+      hasLine = !outing.simulation.World().RayMeters(eye, XMVectorScale(line, 1.0f / meters), meters).has_value();
+      for (const Game::SoldierId id : garrison)
+      {
+        const Game::Soldier* body = outing.simulation.Find(id);
+        hasLine = hasLine && std::hypot(body->motion.feet.x - fromX, body->motion.feet.z - fromZ) > 31.0f;
+      }
+    }
+    Assert::IsTrue(hasLine);
     outing.simulation.Place(outing.player, fromX, fromZ);
     outing.Run(30);
-    Assert::IsFalse(outing.director.IsAwake(garrison.front()));
+    for (const Game::SoldierId id : garrison)
+    {
+      Assert::IsFalse(outing.director.IsAwake(id));
+    }
 
     // The player shoots it. A slug is there at once.
     Game::SoldierCommand shoot;
@@ -287,6 +333,88 @@ public:
       woke = outing.director.IsAwake(garrison.front());
     }
     Assert::IsTrue(woke);
+    // Every rifleman heard it, on whatever side of the site, and the pack waits on.
+    for (std::size_t member = 0; member < garrison.size(); ++member)
+    {
+      Assert::IsTrue(outing.director.IsAwake(garrison[member]) == (member < desc.riflemen));
+    }
+  }
+
+  TEST_METHOD(RiflemenArePostedBesideCoverAndRunnersWhereTheHubDoesNotSeeThem)
+  {
+    Outing outing;
+    std::size_t index = 0;
+    for (std::size_t offer = 0; offer < Game::BOARD_OFFERS; ++offer)
+    {
+      if (outing.director.Board().offers[offer].strength > outing.director.Board().offers[index].strength)
+      {
+        index = offer;
+      }
+    }
+    const Game::OrderOffer offer = outing.TakeAtTerminal(index);
+    const Game::GarrisonDesc desc = Game::GarrisonOf(offer.strength);
+    const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
+    const Game::Arena& world = outing.simulation.World();
+    const Game::Arena::HubDesc hub = world.Hub().value_or(Game::Arena::HubDesc{});
+
+    // How far a point is from the nearest face of the nearest cover, on the level.
+    const auto metersToCover = [&world](const XMFLOAT3& _feet)
+    {
+      float nearest = 1.0e9f;
+      for (const Game::Box& box : world.Cover())
+      {
+        const float beyondX = std::max({box.min.x - _feet.x, _feet.x - box.max.x, 0.0f});
+        const float beyondZ = std::max({box.min.z - _feet.z, _feet.z - box.max.z, 0.0f});
+        nearest = std::min(nearest, std::hypot(beyondX, beyondZ));
+      }
+      return nearest;
+    };
+    for (std::size_t member = 0; member < desc.riflemen; ++member)
+    {
+      // Within a step or two of a piece of cover, and not in it.
+      const float meters = metersToCover(outing.simulation.Find(garrison[member])->motion.feet);
+      Assert::IsTrue(meters > 0.2f && meters < 2.5f);
+    }
+    for (std::size_t member = desc.riflemen; member < garrison.size(); ++member)
+    {
+      // No line from the head of somebody in the middle of the hub to the middle of a runner.
+      const Game::Soldier* runner = outing.simulation.Find(garrison[member]);
+      const XMVECTOR eye = XMVectorSet(hub.xMeters, world.Ground().HeightMeters(hub.xMeters, hub.zMeters) + 1.7f, hub.zMeters, 0.0f);
+      const XMVECTOR line =
+        XMVectorSubtract(XMVectorSet(runner->motion.feet.x, runner->motion.feet.y + 0.5f, runner->motion.feet.z, 0.0f), eye);
+      const float meters = XMVectorGetX(XMVector3Length(line));
+      Assert::IsTrue(world.RayMeters(eye, XMVectorScale(line, 1.0f / meters), meters).has_value());
+    }
+  }
+
+  TEST_METHOD(ARiflemanStaysAtItsCoverWhileThePlayerStandsOff)
+  {
+    Outing outing;
+    const Game::OrderOffer offer = outing.TakeAtTerminal();
+    const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
+    const Game::Soldier* first = outing.simulation.Find(garrison.front());
+    const XMFLOAT3 post = first->motion.feet;
+    const Game::Arena::SiteDesc& site = outing.SiteOf(offer);
+    const float outX = post.x - site.xMeters;
+    const float outZ = post.z - site.zMeters;
+    const float out = std::hypot(outX, outZ);
+    // The player comes within sight of it and then stands 50 meters out for twenty seconds. The first
+    // garrisons walked out to their fighting distance of 25 meters; this one goes no further than
+    // round its own piece of cover.
+    outing.simulation.Place(outing.player, post.x + outX / out * 25.0f, post.z + outZ / out * 25.0f);
+    outing.Run(1);
+    outing.simulation.Place(outing.player, post.x + outX / out * 50.0f, post.z + outZ / out * 50.0f);
+    float furthestMeters = 0.0f;
+    for (int tick = 0; tick < 600; ++tick)
+    {
+      outing.Run(1);
+      // The player is not there to be felled: the test is of where the rifleman goes.
+      outing.simulation.Restore(outing.player);
+      first = outing.simulation.Find(garrison.front());
+      furthestMeters = std::max(furthestMeters, std::hypot(first->motion.feet.x - post.x, first->motion.feet.z - post.z));
+    }
+    Assert::IsTrue(outing.director.IsAwake(garrison.front()));
+    Assert::IsTrue(furthestMeters < 12.0f);
   }
 
   TEST_METHOD(AClearedSiteSendsThePlayerHomeAndTheHubCompletesTheOrder)
