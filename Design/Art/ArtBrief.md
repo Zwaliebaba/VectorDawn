@@ -58,7 +58,7 @@ Use these names exactly, on every model. The colors are sRGB hex values, as type
 | SlabDeep | `#161C26` | | Recesses, doorways, joints |
 | Metal | `#161C27` | | Masts, pipes, feet. The rifle's Gunmetal |
 | Pavement | `#3A4656` | | The plaza |
-| Glow | `#6ED914` | `#8CFF1F` | **Whatever shows a side.** The game tints it: lime for the player's side, red for the enemy, white for misprints |
+| Glow | `#6ED914` | `#8CFF1F` | **Whatever shows a side.** The game tints it in the color of the faction that holds the piece, the same for every player: lime for the Canon, red for the Apocrypha, white for misprints. *Decided* for the two factions, see the [style guide](Style/README.md) |
 | Lamp | `#FFC864` | `#FFC864` | Amber lamps and small windows. Never tinted |
 | Warm | `#FFD878` | `#FFD878` | Light from inside a doorway. Never tinted |
 | Screen | `#0B1410` | `#1E3A12` | The terminal's screen, on which the game draws |
@@ -153,7 +153,7 @@ The landmark, as the red towers on the ridge in the concept. It can be recognize
 | Head, wider than the shaft | 4.6 x 4.6 | 17 to 20.4 m |
 | Mast | None | 20.4 to 22 m |
 
-**The head is the light:** a Glow band 1.5 m high on all four sides. A thin Glow line runs down each side of the shaft. When a site is cleared the whole tower goes from red to lime.
+**The head is the light:** a Glow band 1.5 m high on all four sides. A thin Glow line runs down each side of the shaft. When a site is cleared the whole tower changes to the color of the faction that cleared it, so from red to lime when the Canon takes it from the Apocrypha.
 
 ### RelayHouse — 8.0 x 8.0 x 6.0 m, and a dish on top to 13 m, up to 2,500 triangles
 The building with the radar dish in the concept. Vertical walls to 3 m, then leaning in to 6.8 x 6.8 m at the roof. A dark doorway 2.4 m wide in the front, a Glow line all around at 3.3 m, small rows of Lamp windows on the back and sides. On the roof a Metal pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` because it will turn one day.
@@ -185,7 +185,7 @@ The large building on the left of the concept, and the place where the player is
 | Top, narrowing | 8 x 8 | 17 to 21 m |
 | Masts | None | 21 to 24 m |
 
-The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Warm panel at the back and a Glow frame. Above it is a framed emblem 6 m wide and 8.5 m high: the stepped cross of the concept, in Glow. Glow lines follow the leaning edges.
+The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Warm panel at the back and a Glow frame. Above it is a framed emblem 6 m wide and 8.5 m high: the stepped lozenge of the concept, as drawn in [`Emblem.svg`](Style/Emblem.svg), in Glow. Never a plain cross. Glow lines follow the leaning edges.
 
 ### Workshop — 20 x 8 x 5 m, up to 2,500 triangles
 The low hall on the right of the concept. Four bays with Warm light between leaning buttresses along the front, a Glow line under the roof edge, a row of Lamp windows, and two chimneys to 9 m with an amber ring at the top. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
