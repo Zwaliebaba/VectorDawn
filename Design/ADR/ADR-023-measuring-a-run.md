@@ -19,6 +19,10 @@ Accepted on 2026-12-22, with the code that implements it.
 
 - Nothing. The record is a few counters and the report a few lines.
 
+## Amended on 2026-12-22: the report says what it was a report of
+
+The first report that came back could not say which soldiers it was fought against, because an easier enemy was merging while the game was being played. The report now opens with the time the run ended and with the soldiers' and the waves' tuning as the build has them, and it counts the shots: what the player fired, landed and felled, and what the soldiers fired and landed on the player (`Game::FightTally`, from the events the server reported). The build's commit is not in it: that needs a build step that asks git, and the tuning says what matters of the build for this purpose.
+
 ## What it leaves open
 
 - A history of runs. Each run overwrites the last; comparing two is copying a file.

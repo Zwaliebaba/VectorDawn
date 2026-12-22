@@ -93,6 +93,7 @@
     <ClCompile Include="SoundOcclusionTests.cpp" />
     <ClCompile Include="ArenaMeshTests.cpp" />
     <ClCompile Include="ChaseCameraTests.cpp" />
+    <ClCompile Include="FightTallyTests.cpp" />
     <ClCompile Include="GameClientTests.cpp" />
     <ClCompile Include="SoldierAnimatorTests.cpp" />
     <ClCompile Include="SoldierCastTests.cpp" />

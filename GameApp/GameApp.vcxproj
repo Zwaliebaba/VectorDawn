@@ -79,6 +79,7 @@
   <ItemGroup>
     <ClInclude Include="ArenaMesh.h" />
     <ClInclude Include="ChaseCamera.h" />
+    <ClInclude Include="FightTally.h" />
     <ClInclude Include="GameClient.h" />
     <ClInclude Include="SoldierAnimator.h" />
     <ClInclude Include="SoldierCast.h" />

@@ -18,6 +18,9 @@
     <ClCompile Include="ChaseCameraTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="FightTallyTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="GameClientTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
