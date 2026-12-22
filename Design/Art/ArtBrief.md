@@ -33,7 +33,7 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
 | 19 | Backdrop | Scenery | 1 | Last |
 
-The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18 and 19 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner follows them without waiting for its test. *Decided.*
+The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18 and 19 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it.
 
 ![The pieces of the sites](Site/preview.png)
 
@@ -278,7 +278,7 @@ The clips have to go into the existing file with its bones unchanged, because th
 
 **Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it.
 
-**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner and the autorifle's animation have to wait for that.
+**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner is written by its own script, and the autorifle's animation has to wait.
 
 **What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
 
