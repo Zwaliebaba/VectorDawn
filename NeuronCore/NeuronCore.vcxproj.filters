@@ -36,6 +36,12 @@
     <ClInclude Include="WindowsHeaders.h">
       <Filter>Platform</Filter>
     </ClInclude>
+    <ClInclude Include="PreciseTimer.h">
+      <Filter>Platform</Filter>
+    </ClInclude>
+    <ClCompile Include="PreciseTimer.cpp">
+      <Filter>Platform</Filter>
+    </ClCompile>
     <ClCompile Include="DelayedTransport.cpp">
       <Filter>Network</Filter>
     </ClCompile>
