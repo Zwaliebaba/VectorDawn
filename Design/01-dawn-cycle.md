@@ -28,7 +28,7 @@ Everything in this table is **Decided**.
 | Wanted status | Every wanted status is cleared when a Dawn opens |
 | Contribution | Counted flat across the Dawn, without the rising weight |
 | Dusk rules | Territory can still be captured and held during Dusk. Nothing scores |
-| Map | Geography stays. Each territory's resource specialty, production bonus and NPC starting forces are reshuffled every Dawn. The new values are shown only when the Dawn opens. New territories are added as the team finishes them |
+| Map | Geography stays. Each territory's resource specialty, production bonus and NPC starting forces are reshuffled every Dawn. The new values are shown only when the Dawn opens. New territories are added as they are finished |
 
 ## 2. The rule behind the decisions
 
@@ -42,7 +42,7 @@ What crosses is the character, its patterns, one vault, one purse and its presti
 
 A Dawn lasts eight weeks and ends at a fixed, announced time. *Decided.* Dusk follows for about a week, and then the next Dawn opens. *Decided.* That is a nine-week cadence, or nearly six Dawns a year.
 
-The fixed date serves two groups. Players can plan a campaign and its finale. A team of two or three gets a patch window every nine weeks and a natural moment to add a territory.
+The fixed date serves two groups. Players can plan a campaign and its finale. One developer gets a patch window every nine weeks and a natural moment to add a territory.
 
 Each Dawn is numbered and recorded with its winning side. *Proposed.*
 
@@ -117,7 +117,7 @@ Everything in this table is *Decided*.
 
 Dusk is the week between two Dawns. *Decided.* Scoring is closed and the result is announced. The world stays open, but nothing counts toward anything, and the reset has not happened yet.
 
-That makes Dusk three things at once. It is a blow-out, because everything outside the vault is about to vanish and can be spent without regret. It is the rendering window for surplus currency and gear. And it is the patch window for the team, and a week in which newcomers can learn the island without stakes.
+That makes Dusk three things at once. It is a blow-out, because everything outside the vault is about to vanish and can be spent without regret. It is the rendering window for surplus currency and gear. And it is the patch window for the developer, and a week in which newcomers can learn the island without stakes.
 
 Territory can still be captured and held during Dusk, and nothing scores. *Decided.* The rules simply keep running, which costs nothing to build and gives guilds a week of fights without stakes.
 

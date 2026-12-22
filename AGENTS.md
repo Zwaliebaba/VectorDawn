@@ -149,7 +149,7 @@ The layout is settled ([ADR-002](Design/ADR/ADR-002-project-layout.md)). One sol
 | `GameApp` | Game logic | client | `GameCommon`, `NeuronClient`, `NeuronCore` |
 | `VectorDawn` | Executable | client, and for now the server too | all six |
 
-Every library has a native unit test project, `Tests/<Library>Tests/`, which builds on that library and nothing else.
+Every library has a native unit test project, `Tests/<Library>Tests/`, which builds on that library and nothing else. Its include path lists the library and the libraries that library itself builds on, and it imports the packages their headers need, because a header under test includes theirs. That is all the list is for: a suite tests its own library and reaches for no type of another that its library does not already hand it.
 
 **`VectorDawn` hosts the server only until the server has an executable of its own.** Until then the in-process server is reached through the same transport a remote one would be, and by no other path: no client code calls into `GameLogic` or `NeuronServer`, and no header of theirs is included outside `VectorDawn`'s start-up. The design requires a server that never sends the client what it should not see; a client that can read the server's state directly has nothing left to hide from.
 
@@ -271,7 +271,7 @@ XMStoreFloat3(&bolt.position, XMVectorAdd(origin, XMVectorScale(step, seconds)))
 |---|---|---|
 | `Microsoft.Windows.CppWinRT`, `Microsoft.Windows.SDK.BuildTools`, `Microsoft.Windows.SDK.BuildTools.MSIX` | Build tooling for a packaged C++/WinRT application. Nothing of theirs is linked. | [ADR-004](Design/ADR/ADR-004-packaged-app-tooling.md) |
 | `Microsoft.Native.Quic.MsQuic.Schannel` | The network transport. Ships `msquic.dll`. | [ADR-005](Design/ADR/ADR-005-msquic.md) |
-| `WinPixEventRuntime` | Markers for PIX captures. Ships `WinPixEventRuntime.dll`. | [ADR-006](Design/ADR/ADR-006-pix-events.md) |
+| `WinPixEventRuntime` | Markers for PIX captures. Ships `WinPixEventRuntime.dll`, in Debug only and never in Release. | [ADR-006](Design/ADR/ADR-006-pix-events.md) |
 
 **How a package is held.** It is listed in the `packages.config` of the project that uses it, imported from `..\packages\` by that project file, and restored by NuGet — `nuget restore <Project>\packages.config -PackagesDirectory packages` — never committed (§2). `Build/CheckProjectFiles.py` fails a package that is imported but not listed, listed but not imported, or named by no ADR.
 
