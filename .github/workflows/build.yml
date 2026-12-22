@@ -48,7 +48,7 @@ name: Build
 # A change to nothing but Design/ and Markdown: no source, test or project file reads either, and
 # checks.yml still runs on it. Everything else starts it, VectorDawn/Assets/ included, because the
 # tests read what is in there. The filter looks at the whole pull request, not at its last push.
-# GitHub evaluates it over the first 300 changed files only, so a pull request larger than that
+# GitHub evaluates it over the first 3,000 changed files only, so a pull request larger than that
 # with code in it is started by hand (workflow_dispatch) if it did not start by itself.
 
 on:

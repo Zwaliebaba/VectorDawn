@@ -43,4 +43,4 @@ To be written from the first runs on this layout.
 - **Three Windows machines instead of one.** Each can wait in GitHub's queue. That wait is normally 3 s, but 59 of 208 Windows jobs waited more than 30 s and some more than ten minutes.
 - **`UseMultiToolTask` is experimental** by [Microsoft's own description](https://devblogs.microsoft.com/cppblog/improved-parallelism-in-msbuild/). If it misbehaves, `/MP` in the project files is the other way.
 - **main is built again after a merge**, often on the tree the pull request was just built on: 39 of 84 times. It costs no one's waiting time, and on two of those 39 a test that measures time failed on the second machine.
-- **Pull requests of more than 300 files.** GitHub's path filter reads the first 300.
+- **Pull requests of more than 3,000 files.** GitHub's path filter reads the first 3,000.
