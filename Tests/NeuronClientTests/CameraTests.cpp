@@ -2,6 +2,7 @@
 
 #include "Camera.h"
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace NeuronClientTests
@@ -21,17 +22,17 @@ struct ClipPoint
 };
 
 // A world position through the matrix the shader uses, the way the shader uses it: a row vector on the left.
-[[nodiscard]] ClipPoint XM_CALLCONV Project(const Neuron::Camera& _camera, DirectX::FXMVECTOR _point)
+[[nodiscard]] ClipPoint XM_CALLCONV Project(const Neuron::Camera& _camera, FXMVECTOR _point)
 {
-  DirectX::XMFLOAT4 clip;
-  DirectX::XMStoreFloat4(&clip, DirectX::XMVector3Transform(_point, Neuron::ViewProjection(_camera, 16.0f / 9.0f)));
+  XMFLOAT4 clip;
+  XMStoreFloat4(&clip, XMVector3Transform(_point, Neuron::ViewProjection(_camera, 16.0f / 9.0f)));
   return {clip.x / clip.w, clip.y / clip.w, clip.z / clip.w, clip.w};
 }
 
 // The point a camera sees `_meters` straight ahead of it.
-[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Ahead(const Neuron::Camera& _camera, float _meters)
+[[nodiscard]] XMVECTOR XM_CALLCONV Ahead(const Neuron::Camera& _camera, float _meters)
 {
-  return DirectX::XMVectorAdd(DirectX::XMLoadFloat3(&_camera.positionMeters), DirectX::XMVectorScale(Neuron::Forward(_camera), _meters));
+  return XMVectorAdd(XMLoadFloat3(&_camera.positionMeters), XMVectorScale(Neuron::Forward(_camera), _meters));
 }
 
 } // namespace
@@ -43,16 +44,16 @@ public:
   {
     // ADR-007: a yaw of zero faces +Z, a positive yaw turns right toward +X, a positive pitch looks up.
     Neuron::Camera camera;
-    Assert::AreEqual(1.0f, DirectX::XMVectorGetZ(Neuron::Forward(camera)), 1.0e-5f);
-    Assert::AreEqual(1.0f, DirectX::XMVectorGetX(Neuron::Right(camera)), 1.0e-5f);
+    Assert::AreEqual(1.0f, XMVectorGetZ(Neuron::Forward(camera)), 1.0e-5f);
+    Assert::AreEqual(1.0f, XMVectorGetX(Neuron::Right(camera)), 1.0e-5f);
 
     camera.yawRadians = QUARTER_TURN_RADIANS;
-    Assert::AreEqual(1.0f, DirectX::XMVectorGetX(Neuron::Forward(camera)), 1.0e-5f);
-    Assert::AreEqual(-1.0f, DirectX::XMVectorGetZ(Neuron::Right(camera)), 1.0e-5f);
+    Assert::AreEqual(1.0f, XMVectorGetX(Neuron::Forward(camera)), 1.0e-5f);
+    Assert::AreEqual(-1.0f, XMVectorGetZ(Neuron::Right(camera)), 1.0e-5f);
 
     camera.pitchRadians = 0.5f;
-    Assert::IsTrue(DirectX::XMVectorGetY(Neuron::Forward(camera)) > 0.0f);
-    Assert::AreEqual(1.0f, DirectX::XMVectorGetX(DirectX::XMVector3Length(Neuron::Forward(camera))), 1.0e-5f);
+    Assert::IsTrue(XMVectorGetY(Neuron::Forward(camera)) > 0.0f);
+    Assert::AreEqual(1.0f, XMVectorGetX(XMVector3Length(Neuron::Forward(camera))), 1.0e-5f);
   }
 
   TEST_METHOD(WhatIsAheadLandsInTheMiddleOfThePicture)
@@ -73,26 +74,26 @@ public:
     // A left-handed world drawn mirrored would pass every other test here.
     Neuron::Camera camera;
     camera.yawRadians = 0.7f;
-    const DirectX::XMVECTOR ahead = Ahead(camera, 10.0f);
-    Assert::IsTrue(Project(camera, DirectX::XMVectorAdd(ahead, Neuron::Right(camera))).x > 0.0f);
-    Assert::IsTrue(Project(camera, DirectX::XMVectorAdd(ahead, DirectX::g_XMIdentityR1)).y > 0.0f);
+    const XMVECTOR ahead = Ahead(camera, 10.0f);
+    Assert::IsTrue(Project(camera, XMVectorAdd(ahead, Neuron::Right(camera))).x > 0.0f);
+    Assert::IsTrue(Project(camera, XMVectorAdd(ahead, g_XMIdentityR1)).y > 0.0f);
   }
 
   TEST_METHOD(DepthGrowsWithDistance)
   {
     const Neuron::Camera camera;
-    const ClipPoint close = Project(camera, DirectX::XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f));
-    const ClipPoint distant = Project(camera, DirectX::XMVectorSet(0.0f, 0.0f, 200.0f, 0.0f));
+    const ClipPoint close = Project(camera, XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f));
+    const ClipPoint distant = Project(camera, XMVectorSet(0.0f, 0.0f, 200.0f, 0.0f));
     Assert::IsTrue(close.depth < distant.depth);
-    Assert::IsTrue(Project(camera, DirectX::XMVectorSet(0.0f, 0.0f, -5.0f, 0.0f)).w < 0.0f); // behind the camera
+    Assert::IsTrue(Project(camera, XMVectorSet(0.0f, 0.0f, -5.0f, 0.0f)).w < 0.0f); // behind the camera
   }
 
   TEST_METHOD(AFreeCameraFliesWhereItLooks)
   {
     Neuron::Camera camera;
     camera.pitchRadians = 0.4f;
-    DirectX::XMFLOAT3 forward;
-    DirectX::XMStoreFloat3(&forward, Neuron::Forward(camera));
+    XMFLOAT3 forward;
+    XMStoreFloat3(&forward, Neuron::Forward(camera));
     Neuron::MoveFreeCamera(camera, {.forward = 1.0f}, 2.0f);
     const float meters = Neuron::FREE_CAMERA_METERS_PER_SECOND * 2.0f;
     Assert::AreEqual(forward.y * meters, camera.positionMeters.y, 1.0e-3f);

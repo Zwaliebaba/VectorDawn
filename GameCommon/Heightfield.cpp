@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <utility>
 
+using namespace DirectX;
+
 namespace Game
 {
 
@@ -66,13 +68,12 @@ float Heightfield::HeightMeters(float _xMeters, float _zMeters) const noexcept
   return nearLeft + alongX * (farRight - farLeft) + alongZ * (farLeft - nearLeft);
 }
 
-std::optional<float> XM_CALLCONV Heightfield::RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
-                                                        float _maxMeters) const noexcept
+std::optional<float> XM_CALLCONV Heightfield::RayMeters(FXMVECTOR _origin, FXMVECTOR _direction, float _maxMeters) const noexcept
 {
   const auto heightAbove = [&](float _meters)
   {
-    const DirectX::XMVECTOR point = DirectX::XMVectorAdd(_origin, DirectX::XMVectorScale(_direction, _meters));
-    return DirectX::XMVectorGetY(point) - HeightMeters(DirectX::XMVectorGetX(point), DirectX::XMVectorGetZ(point));
+    const XMVECTOR point = XMVectorAdd(_origin, XMVectorScale(_direction, _meters));
+    return XMVectorGetY(point) - HeightMeters(XMVectorGetX(point), XMVectorGetZ(point));
   };
 
   if (heightAbove(0.0f) < 0.0f)

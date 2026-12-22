@@ -69,7 +69,7 @@ clang-tidy can require an *absent* prefix but cannot see a *present* suffix, so 
 
 **R9 — One namespace per layer, and the engine does not know the game.** Reusable engine code gets its own namespace; game code gets another. The split is a rule rather than a filing preference: if an engine type has to know a game concept by name in order to do its job, it is in the wrong layer. Test suites use `namespace <Project>Tests`.
 
-**R10 — No `using namespace` at file scope in a header.** It leaks into every translation unit that includes it, and the failure it causes appears somewhere else. In a `.cpp` it is allowed for the unit-test framework and nothing else; otherwise qualify the name or write a local alias.
+**R10 — No `using namespace` at file scope in a header.** It leaks into every translation unit that includes it, and the failure it causes appears somewhere else. In a `.cpp` it is allowed for two namespaces and nothing else: the unit-test framework, and `DirectX` in a file that does vector math (R13). Otherwise qualify the name or write a local alias.
 
 **R11 — One spelling per family, and it is the SDK's.** `color`, `initialize`, `serialize`, `normalize`, `quantize`, `synchronize`, `behavior`, `neighbor`, `center`, `gray`, `canceled`. Neither spelling is wrong English; the defect is a tree where a reader has to know which half they are in and a grep for one finds half the uses. `D3D12_CLEAR_VALUE::Color` settles which half wins. Prose is not checked — a design document may spell `flavour` and `harbour`; an identifier spells `flavor` and `harbor`.
 
@@ -247,7 +247,7 @@ python Build\TestCheckers.py          # the checkers' own tests; run it when you
 - **A function that takes or returns a vector or matrix is `XM_CALLCONV`**, with `FXMVECTOR` for vector parameters one to three, `GXMVECTOR` for the fourth, `HXMVECTOR` for the fifth and sixth, `CXMVECTOR` beyond; `FXMMATRIX` for the first matrix and `CXMMATRIX` beyond. A constructor takes `FXMVECTOR` for the first three and `CXMVECTOR` beyond, without `XM_CALLCONV`.
 - **Use the library's named functions and constants** — `XMVectorAdd`, `XMVector3Dot`, `XMQuaternionMultiply`, `XMMatrixMultiply`, `XMVECTORF32`, `g_XMIdentityR1`, `XM_PI` — not the overloaded operators (clang has none) and not a hand-written equivalent.
 - **One angle is `<cmath>`**: `std::sin`, `std::cos`, `std::atan2` on a `float`. Everything with more than one component is DirectXMath.
-- **`DirectX::` is written out** (R10), in sources and tests as well as headers.
+- **A `.cpp` that uses DirectXMath more than a few times says `using namespace DirectX;` once**, after its includes, and drops the prefix from every name: no file mixes the two. Five uses is the line; below it, qualify. **A header always writes `DirectX::` out** (R10), because a directive there reaches every file that includes it.
 
 ```cpp
 struct Bolt
@@ -260,8 +260,9 @@ struct Bolt
                                           DirectX::FXMVECTOR _direction,
                                           float _reachMeters) noexcept;
 
-const DirectX::XMVECTOR origin = DirectX::XMLoadFloat3(&bolt.position);
-DirectX::XMStoreFloat3(&bolt.position, DirectX::XMVectorAdd(origin, DirectX::XMVectorScale(step, seconds)));
+// In the .cpp, under `using namespace DirectX;`
+const XMVECTOR origin = XMLoadFloat3(&bolt.position);
+XMStoreFloat3(&bolt.position, XMVectorAdd(origin, XMVectorScale(step, seconds)));
 ```
 
 **R14 — Dependencies are a closed list, and an ADR is the only way onto it.** The Windows SDK and the MSVC standard library need no entry. Anything else is a NuGet package, and each one is admitted by an ADR that says what it buys and what it costs. If you believe something more is unavoidable, propose it in your report — do not add it. This is a closed list, not a high bar.

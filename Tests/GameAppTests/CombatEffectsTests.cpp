@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace GameAppTests
@@ -24,8 +25,8 @@ constexpr Game::SoldierId PLAYER = 1;
 constexpr Game::SoldierId ENEMY = 7;
 constexpr Game::SoldierId OTHER_ENEMY = 8;
 constexpr float FRAME_SECONDS = 1.0f / 60.0f;
-constexpr DirectX::XMFLOAT3 CHEST{100.0f, Game::SHOT_ORIGIN_HEIGHT_METERS, 100.0f};
-constexpr DirectX::XMFLOAT3 AHEAD{0.0f, 0.0f, 1.0f};
+constexpr XMFLOAT3 CHEST{100.0f, Game::SHOT_ORIGIN_HEIGHT_METERS, 100.0f};
+constexpr XMFLOAT3 AHEAD{0.0f, 0.0f, 1.0f};
 constexpr float BOLT_METERS_PER_SECOND = 120.0f;
 
 // Level ground two hundred meters square, with the middle at (100, 0, 100).
@@ -34,8 +35,8 @@ constexpr float BOLT_METERS_PER_SECOND = 120.0f;
   return {Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), std::move(_cover)};
 }
 
-[[nodiscard]] Game::CombatEvent Fired(Game::SoldierId _source, Game::WeaponKind _weapon, const DirectX::XMFLOAT3& _from = CHEST,
-                                      const DirectX::XMFLOAT3& _direction = AHEAD)
+[[nodiscard]] Game::CombatEvent Fired(Game::SoldierId _source, Game::WeaponKind _weapon, const XMFLOAT3& _from = CHEST,
+                                      const XMFLOAT3& _direction = AHEAD)
 {
   return {.kind = Game::CombatEventKind::Fired,
           .source = _source,
@@ -46,12 +47,12 @@ constexpr float BOLT_METERS_PER_SECOND = 120.0f;
 }
 
 [[nodiscard]] Game::CombatEvent Landed(Game::CombatEventKind _kind, Game::SoldierId _source, Game::SoldierId _target,
-                                       Game::WeaponKind _weapon, const DirectX::XMFLOAT3& _at)
+                                       Game::WeaponKind _weapon, const XMFLOAT3& _at)
 {
   return {.kind = _kind, .source = _source, .target = _target, .weapon = _weapon, .position = _at, .direction = AHEAD};
 }
 
-[[nodiscard]] Game::SoldierView Soldier(Game::SoldierId _id, const DirectX::XMFLOAT3& _feet, float _shieldPoints = 90.0f,
+[[nodiscard]] Game::SoldierView Soldier(Game::SoldierId _id, const XMFLOAT3& _feet, float _shieldPoints = 90.0f,
                                         float _platingPoints = 110.0f, bool _dashing = false)
 {
   return {.id = _id, .feet = _feet, .shieldPoints = _shieldPoints, .platingPoints = _platingPoints, .dashing = _dashing};
@@ -116,9 +117,9 @@ public:
 
     Assert::IsTrue(effects.Bolts().size() == 1);
     Assert::AreEqual(BOLT_METERS_PER_SECOND * 0.25f, effects.Bolts()[0].drawnMeters, 0.01f);
-    const DirectX::XMVECTOR head = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
-    Assert::AreEqual(CHEST.z + 30.0f, DirectX::XMVectorGetZ(head), 0.01f);
-    Assert::AreEqual(CHEST.y, DirectX::XMVectorGetY(head), 1.0e-3f);
+    const XMVECTOR head = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
+    Assert::AreEqual(CHEST.z + 30.0f, XMVectorGetZ(head), 0.01f);
+    Assert::AreEqual(CHEST.y, XMVectorGetY(head), 1.0e-3f);
   }
 
   TEST_METHOD(ABoltDiesAtItsReachWithoutAMark)
@@ -286,7 +287,7 @@ public:
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
     const Game::CombatEffects::Scene scene{.own = PLAYER};
-    const DirectX::XMFLOAT3 at{100.0f, 1.2f, 120.0f};
+    const XMFLOAT3 at{100.0f, 1.2f, 120.0f};
     Run(effects, FRAME_SECONDS, {Soldier(ENEMY, {100.0f, 0.0f, 120.0f}, 12.0f)});
 
     effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)}, scene);
@@ -329,7 +330,7 @@ public:
   {
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
-    const DirectX::XMFLOAT3 at{100.0f, 1.4f, 112.0f};
+    const XMFLOAT3 at{100.0f, 1.4f, 112.0f};
     effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::Autorifle), Fired(ENEMY, Game::WeaponKind::Autorifle, {50.0f, 1.4f, 50.0f}),
                              Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at)},
                  {.own = PLAYER});
@@ -395,7 +396,7 @@ public:
   {
     const Game::Arena arena = LevelArena();
     Game::CombatEffects effects(arena);
-    const DirectX::XMFLOAT3 at{100.0f, 1.2f, 104.0f};
+    const XMFLOAT3 at{100.0f, 1.2f, 104.0f};
     effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle), Fired(ENEMY, Game::WeaponKind::Autorifle),
                              Landed(Game::CombatEventKind::Hit, ENEMY, PLAYER, Game::WeaponKind::Autorifle, at),
                              Landed(Game::CombatEventKind::ShieldBroke, ENEMY, PLAYER, Game::WeaponKind::Autorifle, at),
@@ -478,20 +479,19 @@ public:
 
     // The flash is at the muzzle: in front of the chest, not at it.
     const Game::CombatEffects::Flash& flash = effects.Flashes()[0];
-    const float fromChestMeters = DirectX::XMVectorGetX(
-      DirectX::XMVector3Length(DirectX::XMVectorSubtract(DirectX::XMLoadFloat3(&flash.position), DirectX::XMLoadFloat3(&CHEST))));
+    const float fromChestMeters = XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&flash.position), XMLoadFloat3(&CHEST))));
     Assert::IsTrue(fromChestMeters > 0.2f);
     Assert::IsTrue(fromChestMeters < 2.0f);
 
     // The bolt starts there, and past the join it is on the line the server flies it along.
-    const DirectX::XMVECTOR start = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
-    Assert::AreEqual(flash.position.x, DirectX::XMVectorGetX(start), 1.0e-4f);
-    Assert::AreEqual(flash.position.y, DirectX::XMVectorGetY(start), 1.0e-4f);
+    const XMVECTOR start = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
+    Assert::AreEqual(flash.position.x, XMVectorGetX(start), 1.0e-4f);
+    Assert::AreEqual(flash.position.y, XMVectorGetY(start), 1.0e-4f);
     Run(effects, 0.1f);
-    const DirectX::XMVECTOR later = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
-    Assert::AreEqual(CHEST.x, DirectX::XMVectorGetX(later), 1.0e-4f);
-    Assert::AreEqual(CHEST.y, DirectX::XMVectorGetY(later), 1.0e-4f);
-    Assert::AreEqual(CHEST.z + 12.0f, DirectX::XMVectorGetZ(later), 1.0e-2f);
+    const XMVECTOR later = Game::CombatEffects::BoltHead(effects.Bolts()[0]);
+    Assert::AreEqual(CHEST.x, XMVectorGetX(later), 1.0e-4f);
+    Assert::AreEqual(CHEST.y, XMVectorGetY(later), 1.0e-4f);
+    Assert::AreEqual(CHEST.z + 12.0f, XMVectorGetZ(later), 1.0e-2f);
   }
 };
 

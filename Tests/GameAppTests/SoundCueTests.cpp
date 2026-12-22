@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace GameAppTests
@@ -22,7 +23,7 @@ constexpr float QUARTER_TURN_RADIANS = 1.57079633f;
 constexpr Game::SoundListener LISTENER{.own = PLAYER};
 
 [[nodiscard]] Game::CombatEvent EventOf(Game::CombatEventKind _kind, Game::SoldierId _source, Game::SoldierId _target,
-                                        const DirectX::XMFLOAT3& _position = {})
+                                        const XMFLOAT3& _position = {})
 {
   return {.kind = _kind, .source = _source, .target = _target, .position = _position};
 }
@@ -53,31 +54,31 @@ public:
   TEST_METHOD(ASoundIsOnTheSideItComesFrom)
   {
     // ADR-007: looking along +Z, +X is to the right.
-    Assert::AreEqual(Game::WIDEST_PAN, Game::PanOf(LISTENER, DirectX::XMVectorSet(10.0f, 0.0f, 0.0f, 0.0f)), 1.0e-5f);
-    Assert::AreEqual(-Game::WIDEST_PAN, Game::PanOf(LISTENER, DirectX::XMVectorSet(-10.0f, 0.0f, 0.0f, 0.0f)), 1.0e-5f);
-    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, DirectX::XMVectorSet(0.0f, 0.0f, 10.0f, 0.0f)), 1.0e-5f);
-    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, DirectX::XMVectorSet(0.0f, 0.0f, -10.0f, 0.0f)), 1.0e-5f);
-    Assert::IsTrue(Game::PanOf(LISTENER, DirectX::XMVectorSet(5.0f, 0.0f, 5.0f, 0.0f)) > 0.0f);
+    Assert::AreEqual(Game::WIDEST_PAN, Game::PanOf(LISTENER, XMVectorSet(10.0f, 0.0f, 0.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(-Game::WIDEST_PAN, Game::PanOf(LISTENER, XMVectorSet(-10.0f, 0.0f, 0.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, XMVectorSet(0.0f, 0.0f, 10.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, XMVectorSet(0.0f, 0.0f, -10.0f, 0.0f)), 1.0e-5f);
+    Assert::IsTrue(Game::PanOf(LISTENER, XMVectorSet(5.0f, 0.0f, 5.0f, 0.0f)) > 0.0f);
   }
 
   TEST_METHOD(TurningTheHeadTurnsTheSound)
   {
     // Turned a quarter right, to face +X: what was ahead along +Z is now on the left.
     const Game::SoundListener turned{.own = PLAYER, .yawRadians = QUARTER_TURN_RADIANS};
-    Assert::AreEqual(-Game::WIDEST_PAN, Game::PanOf(turned, DirectX::XMVectorSet(0.0f, 0.0f, 10.0f, 0.0f)), 1.0e-5f);
-    Assert::AreEqual(0.0f, Game::PanOf(turned, DirectX::XMVectorSet(10.0f, 0.0f, 0.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(-Game::WIDEST_PAN, Game::PanOf(turned, XMVectorSet(0.0f, 0.0f, 10.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(0.0f, Game::PanOf(turned, XMVectorSet(10.0f, 0.0f, 0.0f, 0.0f)), 1.0e-5f);
   }
 
   TEST_METHOD(TheSideIsMeasuredFromWhereTheListenerIs)
   {
     const Game::SoundListener moved{.own = PLAYER, .positionMeters = {100.0f, 0.0f, 0.0f}};
-    Assert::IsTrue(Game::PanOf(moved, DirectX::XMVectorSet(90.0f, 0.0f, 0.0f, 0.0f)) < 0.0f);
+    Assert::IsTrue(Game::PanOf(moved, XMVectorSet(90.0f, 0.0f, 0.0f, 0.0f)) < 0.0f);
   }
 
   TEST_METHOD(ASoundOverheadOrBesideTheListenerHasNoSide)
   {
-    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, DirectX::XMVectorSet(0.1f, 30.0f, 0.0f, 0.0f)), 0.0f);
-    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, DirectX::XMVectorZero()), 0.0f);
+    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, XMVectorSet(0.1f, 30.0f, 0.0f, 0.0f)), 0.0f);
+    Assert::AreEqual(0.0f, Game::PanOf(LISTENER, XMVectorZero()), 0.0f);
   }
 
   TEST_METHOD(EachRifleHasItsOwnShot)
@@ -148,7 +149,7 @@ public:
 
   TEST_METHOD(TheShieldThePlayerBreaksIsHeardAcrossTheArena)
   {
-    const DirectX::XMFLOAT3 distant{0.0f, 0.0f, 120.0f};
+    const XMFLOAT3 distant{0.0f, 0.0f, 120.0f};
     const Game::SoundCue ownDoing = CuesOf({EventOf(Game::CombatEventKind::ShieldBroke, PLAYER, FOE, distant)}).front();
     const Game::SoundCue othersDoing = CuesOf({EventOf(Game::CombatEventKind::ShieldBroke, OTHER_FOE, FOE, distant)}).front();
     Assert::IsTrue(ownDoing.sound == Game::CombatSound::ShieldBreak);

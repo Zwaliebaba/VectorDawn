@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace DirectX;
+
 namespace Game
 {
 
@@ -26,10 +28,10 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
   return std::isfinite(_value);
 }
 
-[[nodiscard]] bool IsUsable(const DirectX::XMFLOAT3& _value) noexcept
+[[nodiscard]] bool IsUsable(const XMFLOAT3& _value) noexcept
 {
-  const DirectX::XMVECTOR value = DirectX::XMLoadFloat3(&_value);
-  return !DirectX::XMVector3IsNaN(value) && !DirectX::XMVector3IsInfinite(value);
+  const XMVECTOR value = XMLoadFloat3(&_value);
+  return !XMVector3IsNaN(value) && !XMVector3IsInfinite(value);
 }
 
 [[nodiscard]] std::int8_t AxisToWire(float _axis) noexcept
@@ -49,7 +51,7 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
   {
     return 0;
   }
-  float turns = std::fmod(_yawRadians, DirectX::XM_2PI) / DirectX::XM_2PI;
+  float turns = std::fmod(_yawRadians, XM_2PI) / XM_2PI;
   if (turns < 0.0f)
   {
     turns += 1.0f;
@@ -59,18 +61,18 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
 
 [[nodiscard]] float YawFromWire(std::uint16_t _wire) noexcept
 {
-  return static_cast<float>(_wire) / YAW_STEPS * DirectX::XM_2PI;
+  return static_cast<float>(_wire) / YAW_STEPS * XM_2PI;
 }
 
 [[nodiscard]] std::int16_t PitchToWire(float _pitchRadians) noexcept
 {
-  const float clamped = IsUsable(_pitchRadians) ? std::clamp(_pitchRadians, -DirectX::XM_PIDIV2, DirectX::XM_PIDIV2) : 0.0f;
-  return static_cast<std::int16_t>(std::lround(clamped / DirectX::XM_PIDIV2 * PITCH_STEPS));
+  const float clamped = IsUsable(_pitchRadians) ? std::clamp(_pitchRadians, -XM_PIDIV2, XM_PIDIV2) : 0.0f;
+  return static_cast<std::int16_t>(std::lround(clamped / XM_PIDIV2 * PITCH_STEPS));
 }
 
 [[nodiscard]] float PitchFromWire(std::int16_t _wire) noexcept
 {
-  return std::max(static_cast<float>(_wire) / PITCH_STEPS, -1.0f) * DirectX::XM_PIDIV2;
+  return std::max(static_cast<float>(_wire) / PITCH_STEPS, -1.0f) * XM_PIDIV2;
 }
 
 [[nodiscard]] std::uint8_t FractionToWire(float _fraction) noexcept
@@ -101,14 +103,14 @@ constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT 
   return static_cast<std::uint8_t>(std::ceil(clamped));
 }
 
-void WriteFloat3(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _value)
+void WriteFloat3(Neuron::ByteWriter& _writer, const XMFLOAT3& _value)
 {
   _writer.WriteFloat(_value.x);
   _writer.WriteFloat(_value.y);
   _writer.WriteFloat(_value.z);
 }
 
-[[nodiscard]] DirectX::XMFLOAT3 ReadFloat3(Neuron::ByteReader& _reader) noexcept
+[[nodiscard]] XMFLOAT3 ReadFloat3(Neuron::ByteReader& _reader) noexcept
 {
   const float x = _reader.ReadFloat();
   const float y = _reader.ReadFloat();

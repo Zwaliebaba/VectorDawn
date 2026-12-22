@@ -9,6 +9,8 @@
 
 #include <cstring>
 
+using namespace DirectX;
+
 using Microsoft::WRL::ComPtr;
 
 namespace Neuron
@@ -20,18 +22,18 @@ namespace
 // What the shaders declare as `cbuffer Frame`, field for field. A float3 and the float after it share a register.
 struct FrameConstants
 {
-  DirectX::XMFLOAT4X4 viewProjection;
-  DirectX::XMFLOAT3 cameraPosition;
+  XMFLOAT4X4 viewProjection;
+  XMFLOAT3 cameraPosition;
   float fogPerMeter;
-  DirectX::XMFLOAT3 towardSun;
+  XMFLOAT3 towardSun;
   float unused0;
-  DirectX::XMFLOAT3 sunColor;
+  XMFLOAT3 sunColor;
   float unused1;
-  DirectX::XMFLOAT3 skyColor;
+  XMFLOAT3 skyColor;
   float unused2;
-  DirectX::XMFLOAT3 groundColor;
+  XMFLOAT3 groundColor;
   float unused3;
-  DirectX::XMFLOAT3 fogColor;
+  XMFLOAT3 fogColor;
   float unused4;
 };
 
@@ -41,7 +43,7 @@ static_assert(sizeof(FrameConstants) == 160);
 static_assert(sizeof(FrameConstants) <= FRAME_CONSTANTS_BYTES);
 
 // What the vertex shader declares as `cbuffer Bones`: MAX_SKIN_BONES matrices, one slot for each draw of a frame.
-constexpr std::uint64_t PALETTE_BYTES = MAX_SKIN_BONES * sizeof(DirectX::XMFLOAT4X4);
+constexpr std::uint64_t PALETTE_BYTES = MAX_SKIN_BONES * sizeof(XMFLOAT4X4);
 static_assert(PALETTE_BYTES % 256 == 0);
 constexpr std::uint64_t PALETTES_PER_FRAME_BYTES = PALETTE_BYTES * SkinnedPipeline::MAX_DRAWS_PER_FRAME;
 
@@ -223,7 +225,7 @@ void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
-bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const DirectX::XMFLOAT4X4> _palette,
+bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette,
                            std::span<const SkinnedMaterial> _materials)
 {
   const std::span<const SkinnedPart> parts = _mesh.Parts();

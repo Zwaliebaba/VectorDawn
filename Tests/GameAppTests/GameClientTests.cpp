@@ -13,6 +13,7 @@
 #include <initializer_list>
 #include <vector>
 
+using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace GameAppTests
@@ -214,8 +215,8 @@ public:
     }
     Assert::IsTrue(table.client.Corrections() == 0U);
     // The server is behind by the trip, and its picture of the soldier with it.
-    Assert::IsTrue(DirectX::XMVectorGetX(DirectX::XMVector3Length(DirectX::XMVectorSubtract(
-                     DirectX::XMLoadFloat3(&table.server.motion.feet), DirectX::XMLoadFloat3(&alone.feet)))) > 0.3f);
+    Assert::IsTrue(XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&table.server.motion.feet), XMLoadFloat3(&alone.feet)))) >
+                   0.3f);
   }
 
   TEST_METHOD(TheLeadIsTheTripThereAndBack)
@@ -354,7 +355,7 @@ public:
       table.Step({});
     }
     Assert::IsFalse(Game::IsAlive(table.client.OwnVitals()));
-    const DirectX::XMFLOAT3 fellAt = table.client.OwnMotion().feet;
+    const XMFLOAT3 fellAt = table.client.OwnMotion().feet;
     for (int tick = 0; tick < 30; ++tick)
     {
       table.Step({.forward = 1.0f});
@@ -397,9 +398,9 @@ public:
     {
       table.Step({.forward = 1.0f});
     }
-    const float before = DirectX::XMVectorGetZ(table.client.OwnFeet(0.0f));
-    const float halfway = DirectX::XMVectorGetZ(table.client.OwnFeet(0.5f));
-    const float after = DirectX::XMVectorGetZ(table.client.OwnFeet(1.0f));
+    const float before = XMVectorGetZ(table.client.OwnFeet(0.0f));
+    const float halfway = XMVectorGetZ(table.client.OwnFeet(0.5f));
+    const float after = XMVectorGetZ(table.client.OwnFeet(1.0f));
     Assert::AreEqual(table.client.OwnMotion().feet.z, after, 0.0f);
     Assert::IsTrue(before < halfway && halfway < after);
     Assert::AreEqual((before + after) * 0.5f, halfway, 1.0e-4f);
