@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Arena.h"
 #include "CombatEvent.h"
 #include "CombatSound.h"
 #include "SoundCue.h"
@@ -19,8 +20,9 @@ namespace Game
 class CombatAudio
 {
 public:
-  /// Makes every combat sound and hands it to `_device`, which the caller keeps alive for as long as this is used.
-  explicit CombatAudio(Neuron::SoundDevice& _device);
+  /// Makes every combat sound and hands it to `_device`. The ground and the cover of `_arena` muffle what
+  /// they stand in front of. The caller keeps both alive for as long as the device is used.
+  CombatAudio(Neuron::SoundDevice& _device, const Arena& _arena);
 
   /// Once a frame, before anything is played in it: where the ears are now, and how long the frame took.
   void Update(const Neuron::SoundListener& _listener, float _secondsPassed);

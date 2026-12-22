@@ -175,6 +175,34 @@ public:
     Assert::AreEqual(0.0f, Neuron::PanOf(LISTENER, XMLoadFloat3(&besidePlace)), 0.0f);
   }
 
+  TEST_METHOD(SomethingInTheWayHalvesASoundAndDullsItAndAClearPathDoesNeither)
+  {
+    Assert::AreEqual(1.0f, Neuron::OcclusionGainOf(0.0f), 0.0f);
+    Assert::AreEqual(0.75f, Neuron::OcclusionGainOf(0.5f), TOLERANCE);
+    Assert::AreEqual(Neuron::OCCLUDED_GAIN, Neuron::OcclusionGainOf(1.0f), TOLERANCE);
+    Assert::AreEqual(Neuron::OCCLUDED_GAIN, Neuron::OcclusionGainOf(7.0f), TOLERANCE);
+    Assert::AreEqual(8000.0f, Neuron::OccludedCutoffHertzOf(8000.0f, 0.0f), 0.0f);
+    Assert::AreEqual(2000.0f, Neuron::OccludedCutoffHertzOf(8000.0f, 1.0f), 0.5f);
+  }
+
+  TEST_METHOD(OcclusionMovesToWhatWasMeasuredInSixtyMillisecondsAndNoFurther)
+  {
+    Assert::AreEqual(0.5f, Neuron::EaseToward(0.0f, 1.0f, 0.03f), TOLERANCE);
+    Assert::AreEqual(1.0f, Neuron::EaseToward(0.0f, 1.0f, 0.06f), TOLERANCE);
+    Assert::AreEqual(1.0f, Neuron::EaseToward(0.0f, 1.0f, 5.0f), 0.0f);
+    Assert::AreEqual(0.5f, Neuron::EaseToward(1.0f, 0.0f, 0.03f), TOLERANCE);
+    Assert::AreEqual(0.0f, Neuron::EaseToward(1.0f, 0.0f, 5.0f), 0.0f);
+    Assert::AreEqual(0.4f, Neuron::EaseToward(0.4f, 0.4f, 0.016f), 0.0f);
+    Assert::AreEqual(0.4f, Neuron::EaseToward(0.4f, 1.0f, -1.0f), 0.0f);
+  }
+
+  TEST_METHOD(AFarSoundIsMoreOfTheSpaceAroundIt)
+  {
+    Assert::AreEqual(Neuron::NEAR_REVERB_SEND, Neuron::ReverbSendAt(FALLOFF, 2.0f), TOLERANCE);
+    Assert::AreEqual(Neuron::FAR_REVERB_SEND, Neuron::ReverbSendAt(FALLOFF, 250.0f), TOLERANCE);
+    Assert::IsTrue(Neuron::ReverbSendAt(FALLOFF, 120.0f) > Neuron::ReverbSendAt(FALLOFF, 60.0f));
+  }
+
   TEST_METHOD(LoudnessIsTheVolumeAfterDistance)
   {
     Neuron::SoundEmitter emitter = EmitterAt({0.0f, 0.0f, 16.0f});

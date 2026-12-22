@@ -105,6 +105,27 @@ float XM_CALLCONV PanOf(const SoundListener& _listener, FXMVECTOR _position) noe
   return WIDEST_SOUND_PAN * place.x / meters;
 }
 
+float OcclusionGainOf(float _occlusion) noexcept
+{
+  return 1.0f - (1.0f - OCCLUDED_GAIN) * std::clamp(_occlusion, 0.0f, 1.0f);
+}
+
+float OccludedCutoffHertzOf(float _hertz, float _occlusion) noexcept
+{
+  return _hertz * (1.0f - (1.0f - OCCLUDED_CUTOFF_SHARE) * std::clamp(_occlusion, 0.0f, 1.0f));
+}
+
+float EaseToward(float _now, float _target, float _secondsPassed) noexcept
+{
+  const float step = std::max(_secondsPassed, 0.0f) / OCCLUSION_EASE_SECONDS;
+  return _now < _target ? std::min(_now + step, _target) : std::max(_now - step, _target);
+}
+
+float ReverbSendAt(const SoundFalloff& _falloff, float _meters) noexcept
+{
+  return NEAR_REVERB_SEND + (FAR_REVERB_SEND - NEAR_REVERB_SEND) * FadeAt(_falloff, _meters);
+}
+
 float LoudnessOf(const SoundListener& _listener, const SoundEmitter& _emitter) noexcept
 {
   return _emitter.volume * GainAt(_emitter.falloff, MetersFrom(_listener, XMLoadFloat3(&_emitter.positionMeters)));

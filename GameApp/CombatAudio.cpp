@@ -2,12 +2,17 @@
 
 #include "CombatAudio.h"
 
+#include "SoundOcclusion.h"
+
 namespace Game
 {
 
-CombatAudio::CombatAudio(Neuron::SoundDevice& _device)
+CombatAudio::CombatAudio(Neuron::SoundDevice& _device, const Arena& _arena)
   : m_device(&_device)
 {
+  m_device->SetOcclusionProbe(
+    [arena = &_arena](const DirectX::XMFLOAT3& _earsMeters, const DirectX::XMFLOAT3& _placeMeters)
+    { return OcclusionBetween(*arena, DirectX::XMLoadFloat3(&_earsMeters), DirectX::XMLoadFloat3(&_placeMeters)); });
   for (std::size_t index = 0; index < COMBAT_SOUND_COUNT; ++index)
   {
     m_clips[index] = m_device->AddClip(MakeCombatSound(static_cast<CombatSound>(index)));

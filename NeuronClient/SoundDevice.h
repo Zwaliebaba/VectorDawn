@@ -6,6 +6,7 @@
 #include "WindowsHeaders.h"
 
 #include <xaudio2.h>
+#include <xaudio2fx.h>
 #include <xapo.h>
 #include <hrtfapoapi.h>
 
@@ -15,7 +16,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace Neuron
@@ -33,7 +36,8 @@ struct SoundCounts
 /// them two ways: flat, straight to both ears, and placed, from somewhere in the world. A placed sound is
 /// heard when it has had time to arrive, from the direction it comes from, fainter, duller and shifted in
 /// pitch as its distance and its movement say. On headphones the direction is made by a head-related effect
-/// on each placed voice; without it, a placed sound is put between the left and the right.
+/// on each placed voice; without it, a placed sound is put between the left and the right. Something solid
+/// in the way muffles a placed sound, and every placed sound feeds one reverb for the space of the open air.
 ///
 /// A machine without a sound output is not a fault: the device is then silent, and every call does nothing.
 /// One thread uses it.
@@ -75,6 +79,15 @@ public:
 
   /// Once a frame: start the sounds that have arrived, and put every placed sound where it now is for the ears.
   void Update(float _secondsPassed);
+
+  /// How much stands between the ears and a place, from 0 for a clear path to 1. The device does not know
+  /// what is solid, so whoever does hands it this; without one nothing is ever in the way. It is asked with
+  /// where the ears are and then where the sound is, both in meters.
+  using OcclusionProbe = std::function<float(const DirectX::XMFLOAT3&, const DirectX::XMFLOAT3&)>;
+  void SetOcclusionProbe(OcclusionProbe _probe)
+  {
+    m_probe = std::move(_probe);
+  }
 
   /// Whether direction is made for headphones. It cannot be switched on where the effect is not to be had.
   void SetHeadRelated(bool _on) noexcept
@@ -124,11 +137,15 @@ private:
     Microsoft::WRL::ComPtr<IXAPOHrtfParameters> place;         // none without the effect
     std::unique_ptr<IXAudio2SourceVoice, VoiceDestroyer> voice;
     SoundEmitter emitter;
+    float occlusion = 0.0f;       // as it sounds now
+    float occlusionTarget = 0.0f; // as it was last measured
   };
 
   [[nodiscard]] bool TryStart();
   [[nodiscard]] bool TryAddPlacedVoice();
-  void StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness) noexcept;
+  void TryAddReverb(std::uint32_t _samplesPerSecond);
+  void StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness);
+  [[nodiscard]] float OcclusionOf(const SoundEmitter& _emitter) const;
   void Place(PlacedVoice& _placed) noexcept;
   void NoteWhoIsBusy() noexcept;
 
@@ -139,14 +156,17 @@ private:
   Microsoft::WRL::ComPtr<IXAudio2> m_engine;
   std::unique_ptr<IXAudio2MasteringVoice, VoiceDestroyer> m_output;
   std::vector<std::unique_ptr<IXAudio2SourceVoice, VoiceDestroyer>> m_flat; // none when silent
+  std::unique_ptr<IXAudio2SubmixVoice, VoiceDestroyer> m_reverb;            // none where it could not be made
   std::vector<PlacedVoice> m_placed;
   std::array<VoiceUse, FLAT_VOICE_COUNT> m_flatUse{};
   std::array<VoiceUse, PLACED_VOICE_COUNT> m_placedUse{};
   WaitingSounds m_waiting;
   std::vector<WaitingSound> m_due;
+  OcclusionProbe m_probe;
   SoundListener m_listener;
   SoundCounts m_counts;
   double m_nowSeconds = 0.0;
+  float m_secondsSinceProbe = 0.0f;
   std::uint64_t m_started = 0;
   std::uint32_t m_outputChannels = 0;
   bool m_canBeHeadRelated = false;
