@@ -30,10 +30,14 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 15 | Lamp | Hub and sites | About 25 | 3 |
 | 16 | Marksman rifle | Weapon | Each marksman | 4 |
 | 17 | Runner | Creature, rigged | Up to 5 | 5 |
-| 18 | Emblem | Site | 4 on each tower | 3 |
+| 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
 | 19 | Backdrop | Scenery | 1 | Last |
 
-The build steps are those of the design, section 8. Step 1 needs no art. **Start with pieces 1 to 5:** together they make a complete Outpost site. The runner waits until its test has shown that the fight gets better.
+The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18 and 19 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it.
+
+![The pieces of the sites](Site/preview.png)
+
+![The hub](Hub/preview.png)
 
 ![The fronts of the pieces, with the soldier for scale](Landscape/sizes.png)
 
@@ -69,7 +73,7 @@ Use these names exactly, on every model. The colors are sRGB hex values, as type
 | Screen | `#2B343E` | `#483513` | The terminal's screen, a dim amber on which the game draws |
 | Rock | `#8F8C88` | | The backdrop |
 
-**How many a piece may use:** PrintHall 5, any other building 4, and the tower, cover, pylon and props 3. On the buildings with 4 they are Slab, SlabDeep, Glow and Lamp, so their chamfers and roofs are Slab and show by the light that falls on them.
+**How many a piece may use:** a building 5 (*Decided*), and the tower, cover, pylon and props 3.
 
 Glow is the soldier's own material with its own values. Model it in green, and look at it in red and violet as well. A piece that has no side has no Glow.
 
@@ -161,7 +165,7 @@ The landmark, as the red towers on the ridge in the concept. It can be recognize
 | Head, wider than the shaft | 4.6 x 4.6 | 17 to 20.4 m |
 | Mast | None | 20.4 to 22 m |
 
-**The head is the light:** a Glow strip 0.5 m high on all four sides, and no other light on the tower. The foot is SlabDeep and leaves the middle of each side flat for an Emblem. When a site is cleared the strip changes to the color of the faction that cleared it, so from red to green when the Canon takes it from the Apocrypha.
+**The head is the light:** a Glow strip 0.7 m high (*Decided*) on all four sides, and no other light on the tower. The foot is SlabDeep and leaves the middle of each side flat for an Emblem. When a site is cleared the strip changes to the color of the faction that cleared it, so from red to green when the Canon takes it from the Apocrypha.
 
 ### RelayHouse — 8.0 x 8.0 x 6.0 m, and a dish on top to 13 m, up to 4,000 triangles
 The building with the radar dish in the concept. Vertical walls to 2.5 m, then leaning in to 6.8 x 6.8 m at the roof. A doorway 2.4 m wide and 3.4 m high with its frame in the front, amber inside, a Glow line 10 cm high all around at 3.6 m, and one band of Lamp windows below it on the back and on each side. On the roof a SlabDeep pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` because it will turn one day.
@@ -180,7 +184,7 @@ What a Recover order brings home. A hard case with chamfered corners, a handle o
 **It is carried on the back,** because both hands hold the rifle. The soldier's pack reaches 0.29 m behind the spine, so the case hangs behind that, upright, and its large flat face is the one toward the pack.
 
 ### Emblem — 0.8 x 0.05 x 1.1 m, up to 200 triangles
-Until buildings can glow, a place that is held also shows an emblem, says the guide. This is the stepped lozenge of [`Emblem.svg`](Style/Emblem.svg) without its frame, in squares of 10 cm, all Glow. The origin is the middle of its lower edge at the back. The game hangs one on each side of a tower's foot, 0.8 m above the ground. It is a piece of its own because an emblem belongs to a faction and no faction is built into a model. **It is the Canon's.** What the Apocrypha's looks like is not decided, so a tower they hold has none yet.
+Until buildings can glow, a place that is held also shows an emblem, says the guide. This is the stepped lozenge of [`Emblem.svg`](Style/Emblem.svg) without its frame, in squares of 10 cm, all Glow. The origin is the middle of its lower edge at the back. The game hangs one on each side of a tower's foot, 0.8 m above the ground. It is a piece of its own because an emblem belongs to a faction and no faction is built into a model. **It is the Canon's.** The Apocrypha's is a second piece of the same size, `EmblemBroken`: the same lozenge with a crack through it and its halves slipped. *Decided.*
 
 ## 6. The hub
 
@@ -274,7 +278,7 @@ The clips have to go into the existing file with its bones unchanged, because th
 
 **Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it.
 
-**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner and the autorifle's animation have to wait for that.
+**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner is written by its own script, and the autorifle's animation has to wait.
 
 **What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
 

@@ -57,6 +57,9 @@
     <Filter Include="Assets\Models">
       <UniqueIdentifier>{97befb11-ffbc-4354-a486-4fe2d956a4ad}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Assets\Sites">
+      <UniqueIdentifier>{bec41f79-a0dc-44f2-afcc-a6571c645970}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="app.manifest">
@@ -77,6 +80,42 @@
       <Filter>Assets\Models</Filter>
     </None>
     <None Include="Assets\Models\soldier.cmo">
+      <Filter>Assets\Models</Filter>
+    </None>
+    <None Include="Assets\Sites\Backdrop.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\Case.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\DepotHall.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\Emblem.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\EmblemBroken.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\Fabricator.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\GuardHut.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\HighBlock.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\LightTower.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\LowWall.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\RelayHouse.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Models\runner.cmo">
       <Filter>Assets\Models</Filter>
     </None>
   </ItemGroup>

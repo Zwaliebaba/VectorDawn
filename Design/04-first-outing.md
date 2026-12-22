@@ -215,7 +215,7 @@ Each step can be played, and each can end the work early.
 2. **The ground.** The height file, the export from Blender and the reload key, a first rough sculpt, the slope limit, path finding, one kit, a garrison that guards and uses cover. The player walks out and attacks. *Continue when the same garrison is attacked from two directions by choice.*
 3. **Orders.** The terminal with its panel and pointer, the board, Clear and Recover, markers, text, the walk home, pressing on, the other two kits.
 4. **The reason.** Money, the two modules, the marksman, the save.
-5. **The model.** The runner's body, made from the soldier's, and its five clips. It can start any time after step 1 passes, next to the others.
+5. **The model.** The runner's body, made from the soldier's, and its five clips. A first version is made ahead of step 1 ([preview](Art/Model/runner_preview.png)).
 
 If the outing has to shrink, it loses the marksman first, then the jump jet, then the third kit. It keeps the runner, both kinds of order and the walk home.
 
@@ -243,6 +243,6 @@ One person's judgment is weak evidence, and the developer is the worst judge of 
 
 ## 11. Open questions
 
-One is left: **who models the runner,** and when. It is not needed until step 1 passes.
+None for the owner. Claude models the runner, ahead of step 1 and not after it. *Decided.* If that test changes the runner, its model and clips change with it.
 
 These are engineering decisions, recorded as ADRs when they are built: how a kind of enemy is described, the path search, text, and the terrain file, which replaces ADR-008.
