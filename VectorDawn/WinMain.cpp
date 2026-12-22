@@ -223,11 +223,32 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << _rig.distanceMeters << '\n';
 }
 
-void Run()
+// Which ground a session is played on. The sculpted land is the game's; the MVP's computed arena stays
+// within reach, because a test that compares two fights wants ground that does not change under it.
+enum class Ground : std::uint8_t
 {
-  // The sculpted land when it is deployed (ADR-033), and the MVP's computed arena when it is not (ADR-008).
-  // The server and the client are each handed a copy of what is drawn here.
-  std::optional<Game::Arena> landscape = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(ExecutableDirectory()));
+  Sculpted,
+  Computed
+};
+
+// How a session ended: with the game, or with the wish for another session.
+enum class RunEnd : std::uint8_t
+{
+  Quit,
+  Again
+};
+
+// One session from the window to the run report. `_ground` is the ground it is played on, and the one
+// the next session is wanted on when it ends with `Again`.
+[[nodiscard]] RunEnd Run(Ground& _ground)
+{
+  // The sculpted land when it is asked for and deployed (ADR-033), and the MVP's computed arena when it
+  // is not (ADR-008). The server and the client are each handed a copy of what is drawn here.
+  std::optional<Game::Arena> landscape;
+  if (_ground == Ground::Sculpted)
+  {
+    landscape = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(ExecutableDirectory()));
+  }
   const bool sculpted = landscape.has_value();
   const Game::Arena arena = landscape.has_value() ? std::move(*landscape) : Game::MakeMvpArena();
 
@@ -317,6 +338,11 @@ void Run()
   // F5 makes the soldiers easier and F6 harder, one step of five at a time. The run report says where it was left.
   PressedKey easierKey(VK_F5);
   PressedKey harderKey(VK_F6);
+  // F9 reads the ground from its files again and starts the session over, for sculpting: export, press, walk.
+  // F8 starts over on the other ground. Both end this session, and its run report is written first.
+  PressedKey reloadKey(VK_F9);
+  PressedKey groundKey(VK_F8);
+  RunEnd end = RunEnd::Quit;
   std::vector<Game::SoldierView> others;
 
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
@@ -329,6 +355,17 @@ void Run()
     if (window.IsKeyDown(VK_ESCAPE))
     {
       window.Close();
+    }
+    if (reloadKey.WasPressed(window))
+    {
+      end = RunEnd::Again;
+      break;
+    }
+    if (groundKey.WasPressed(window))
+    {
+      _ground = _ground == Ground::Sculpted ? Ground::Computed : Ground::Sculpted;
+      end = RunEnd::Again;
+      break;
     }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
@@ -496,6 +533,9 @@ void Run()
   }
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty());
+  // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.
+  graphics.WaitForGpu();
+  return end;
 }
 
 } // namespace
@@ -504,7 +544,15 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
 {
   try
   {
-    Run();
+    Ground ground = Ground::Sculpted;
+    while (Run(ground) == RunEnd::Again)
+    {
+      // A window that is closed says so to the whole thread. The next session's window must not hear it.
+      MSG message{};
+      while (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
+      {
+      }
+    }
     return 0;
   }
   catch (const std::exception& fault)
