@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <sstream>
 #include <vector>
 
 using namespace DirectX;
@@ -340,6 +341,48 @@ public:
     // A tick is 33 milliseconds. A debug build on a shared build machine is the slowest this will ever run.
     Assert::IsTrue(record.MeanMilliseconds() < 5.0);
     Assert::IsTrue(record.QuantileMilliseconds(0.99) < 15.0);
+  }
+
+  TEST_METHOD(TemporaryMeasurementOfTheServersPace)
+  {
+    // Not to be merged: it fails on purpose, so that the build log shows what the steps cost on the build machine.
+    std::wostringstream report;
+    for (int round = 0; round < 5; ++round)
+    {
+      Game::WaveTuning waves;
+      waves.ticksBetweenWaves = 1;
+      waves.firstWaveSoldiers = 8;
+      waves.mostSoldiers = 8;
+      waves.mixesRunners = false;
+      Table table(waves);
+      table.SayHello();
+      Game::StepRecord record;
+      for (std::uint32_t clientTick = 1; clientTick <= 1800; ++clientTick)
+      {
+        table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick));
+        const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+        table.server.Step();
+        record.Add(std::chrono::steady_clock::now() - started);
+        table.Take();
+      }
+      report << L"\nround " << round << L" steps: mean " << record.MeanMilliseconds() << L" half " << record.QuantileMilliseconds(0.5)
+             << L" 90% " << record.QuantileMilliseconds(0.9) << L" 99% " << record.QuantileMilliseconds(0.99) << L" longest "
+             << record.LongestMilliseconds();
+
+      // The search alone, over the same ground.
+      const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), {});
+      Game::WayField ways(arena);
+      Game::StepRecord search;
+      for (int lead = 0; lead < 180; ++lead)
+      {
+        const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+        ways.LeadTo(XMVectorSet(100.0f + 0.3f * static_cast<float>(lead), 0.0f, 100.0f, 0.0f));
+        search.Add(std::chrono::steady_clock::now() - started);
+      }
+      report << L"; whole search: mean " << search.MeanMilliseconds() << L" half " << search.QuantileMilliseconds(0.5) << L" 99% "
+             << search.QuantileMilliseconds(0.99) << L" longest " << search.LongestMilliseconds();
+    }
+    Assert::Fail(report.str().c_str());
   }
 
   TEST_METHOD(ASlugIsTestedAgainstWhatTheClientSaw)
