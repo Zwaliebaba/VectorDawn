@@ -26,6 +26,7 @@ constexpr float PLATE_BORDER_PIXELS = 8.0f;
 constexpr float PROMPT_BELOW_CENTER_PIXELS = 96.0f;
 constexpr float MONEY_LEFT_PIXELS = 48.0f;
 constexpr float MONEY_TOP_PIXELS = 48.0f;
+constexpr float MODULE_GAP_PIXELS = 12.0f;
 constexpr float MARK_REACH_PIXELS = 9.0f;   // from the middle of the mark to a corner
 constexpr float MARK_MARGIN_PIXELS = 64.0f; // a mark for a place out of view stays this far inside the edge
 constexpr float MARK_TEXT_GAP_PIXELS = 6.0f;
@@ -197,6 +198,26 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     const float moneyTop = std::floor(MONEY_TOP_PIXELS * layout.scale);
     AddPlate(_vertices, {left, moneyTop, left + TextWidthPixels(money, cell), moneyTop + TextHeightPixels(cell)}, layout.scale);
     AddText(_vertices, money, left, moneyTop, cell, Saying() == OrderEnding::Completed ? ORDER_COLOR : ORDER_TEXT_COLOR);
+
+    // Below it, the modules the player owns, each with its key: lime when it would fire, dim when
+    // it would not, and the overcharge with the seconds until it is ready.
+    float moduleTop = moneyTop + TextHeightPixels(cell) + std::floor(MODULE_GAP_PIXELS * layout.scale);
+    const auto addModule = [&](const std::string& _line, bool _isReady)
+    {
+      AddPlate(_vertices, {left, moduleTop, left + TextWidthPixels(_line, smallCell), moduleTop + TextHeightPixels(smallCell)},
+               layout.scale);
+      AddText(_vertices, _line, left, moduleTop, smallCell, _isReady ? ORDER_COLOR : ORDER_DIM_COLOR);
+      moduleTop += TextHeightPixels(smallCell) + std::floor(MODULE_GAP_PIXELS * layout.scale);
+    };
+    if (Owns(_board.modules, ModuleKind::Overcharge))
+    {
+      const std::uint32_t seconds = (_view.overchargeTicksLeft + TICKS_PER_SECOND - 1U) / TICKS_PER_SECOND;
+      addModule(seconds > 0 ? "R OVERCHARGE " + std::to_string(seconds) : std::string("R OVERCHARGE"), seconds == 0);
+    }
+    if (Owns(_board.modules, ModuleKind::JumpJet))
+    {
+      addModule("F JUMP JET", _view.energyPoints >= JUMP_JET_ENERGY_POINTS);
+    }
   }
 
   // How the last order ended goes first, for as long as it is said.

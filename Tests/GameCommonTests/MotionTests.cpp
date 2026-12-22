@@ -265,6 +265,106 @@ public:
     Assert::IsTrue(across.feet.z > 108.0f);
     Assert::AreEqual(5.0f, across.feet.y, 0.05f);
   }
+
+  TEST_METHOD(TheJumpJetLiftsFiveMetersForFiftyEnergy)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    state.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
+    Game::StepMotion(state, {.buttons = Game::Button::JET}, arena);
+    Assert::IsFalse(state.grounded);
+    Assert::AreEqual(Game::LIGHT_ENERGY_POINTS - Game::JUMP_JET_ENERGY_POINTS, state.energyPoints, 0.5f);
+
+    float highestMeters = 0.0f;
+    int ticks = 1;
+    for (; ticks < 600 && !state.grounded; ++ticks)
+    {
+      Game::StepMotion(state, {.buttons = Game::Button::JET}, arena); // held: it fires once
+      highestMeters = std::max(highestMeters, state.feet.y);
+    }
+    Assert::IsTrue(state.grounded);
+    // A little over, by half a tick of the speed it leaves at.
+    Assert::AreEqual(Game::JUMP_JET_LIFT_METERS, highestMeters, 0.2f);
+    // Up and down again in about two seconds.
+    const int second = static_cast<int>(Game::TICKS_PER_SECOND);
+    Assert::IsTrue(ticks > 2 * second - 5 && ticks < 2 * second + 5);
+  }
+
+  TEST_METHOD(WithoutTheModuleOrTheEnergyTheJetDoesNothing)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    Game::StepMotion(state, {.buttons = Game::Button::JET}, arena);
+    Assert::IsTrue(state.grounded);
+    Assert::AreEqual(Game::LIGHT_ENERGY_POINTS, state.energyPoints, 0.0f);
+
+    state.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
+    state.energyPoints = Game::JUMP_JET_ENERGY_POINTS - 1.0f;
+    state.buttonsLastTick = 0;
+    Game::StepMotion(state, {.buttons = Game::Button::JET}, arena);
+    Assert::IsTrue(state.grounded);
+    Assert::AreEqual(0.0f, state.feet.y, 0.0f);
+  }
+
+  TEST_METHOD(TheJetKeepsTheSpeedItIsFiredAtAndFiresAgainInTheAir)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    state.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
+    const Game::MoveInput sprint{.forward = 1.0f, .buttons = Game::Button::SPRINT};
+    for (int tick = 0; tick < 60; ++tick)
+    {
+      Game::StepMotion(state, sprint, arena);
+    }
+    const float speed = state.velocity.z;
+    Assert::AreEqual(Game::LIGHT_SPRINT_METERS_PER_SECOND, speed, 0.01f);
+
+    Game::MoveInput jet = sprint;
+    jet.buttons = static_cast<std::uint8_t>(jet.buttons | Game::Button::JET);
+    Game::StepMotion(state, jet, arena);
+    Assert::AreEqual(speed, state.velocity.z, 1.0e-4f);
+    // At the top of the first burst a second one, from what is left and has refilled, goes higher still.
+    const int second = static_cast<int>(Game::TICKS_PER_SECOND);
+    for (int tick = 0; tick < second; ++tick)
+    {
+      Game::StepMotion(state, sprint, arena);
+    }
+    const float firstTopMeters = state.feet.y;
+    Assert::IsTrue(state.energyPoints >= Game::JUMP_JET_ENERGY_POINTS);
+    Game::StepMotion(state, jet, arena);
+    float highestMeters = firstTopMeters;
+    for (int tick = 0; tick < second; ++tick)
+    {
+      Game::StepMotion(state, sprint, arena);
+      highestMeters = std::max(highestMeters, state.feet.y);
+    }
+    Assert::IsTrue(firstTopMeters > 4.5f && highestMeters > firstTopMeters + 4.5f);
+    Assert::AreEqual(speed, state.velocity.z, 1.0e-4f);
+  }
+
+  TEST_METHOD(TheJetClearsCoverThatAJumpDoesNot)
+  {
+    // A wall three meters high across the way north.
+    const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f),
+                            {Game::Box{.min = {90.0f, 0.0f, 106.0f}, .max = {110.0f, 3.0f, 108.0f}}});
+    for (const std::uint8_t button : {Game::Button::JUMP, Game::Button::JET})
+    {
+      Game::MotionState state = StandingAt(100.0f, 100.0f);
+      state.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
+      const Game::MoveInput sprint{.forward = 1.0f, .buttons = Game::Button::SPRINT};
+      for (int tick = 0; tick < 240; ++tick)
+      {
+        Game::MoveInput input = sprint;
+        // Five meters before the wall.
+        if (state.feet.z > 101.0f)
+        {
+          input.buttons = static_cast<std::uint8_t>(input.buttons | button);
+        }
+        Game::StepMotion(state, input, arena);
+      }
+      Assert::IsTrue((state.feet.z > 108.0f) == (button == Game::Button::JET));
+    }
+  }
 };
 
 } // namespace GameCommonTests

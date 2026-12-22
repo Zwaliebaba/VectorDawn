@@ -20,7 +20,7 @@ namespace Game
 // The wire protocol of the MVP (ADR-009). Every message starts with one byte that says what it is.
 // Decoding trusts nothing: a message that is cut short, too long, or out of range is refused whole.
 
-inline constexpr std::uint8_t PROTOCOL_VERSION = 8;
+inline constexpr std::uint8_t PROTOCOL_VERSION = 9;
 
 enum class MessageKind : std::uint8_t
 {
@@ -30,7 +30,8 @@ enum class MessageKind : std::uint8_t
   Snapshot,  // server to client, datagram, every tick
   Events,    // server to client, reliable: what happened in a step
   Board,     // server to client, reliable: the offers and the order taken, whenever they change
-  TakeOrder  // client to server, reliable: the player asks for an offer at the terminal
+  TakeOrder, // client to server, reliable: the player asks for an offer at the terminal
+  BuyModule  // client to server, reliable: the player asks to buy a module at the terminal
 };
 
 /// What one tick's input becomes on the wire, and back. The client predicts with what comes back from
@@ -139,6 +140,13 @@ struct TakeOrderMessage
   OrderOffer seen;        // what that offer was when it was chosen
 };
 
+/// The player asks to buy a module. The server decides: it checks that the player stands at the
+/// terminal, does not own the module and has the money.
+struct BuyModuleMessage
+{
+  ModuleKind module = ModuleKind::Overcharge;
+};
+
 /// What kind of message a buffer claims to hold. False for an empty buffer or an unknown kind.
 [[nodiscard]] bool PeekKind(std::span<const std::byte> _bytes, MessageKind& _outKind) noexcept;
 
@@ -150,6 +158,7 @@ void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const EventsMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const TakeOrderMessage& _message, std::vector<std::byte>& _outBytes);
+void Encode(const BuyModuleMessage& _message, std::vector<std::byte>& _outBytes);
 
 // Decode returns false, and leaves `_outMessage` in no particular state, unless the buffer is exactly one valid message of that kind.
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, HelloMessage& _outMessage);
@@ -159,5 +168,6 @@ void Encode(const TakeOrderMessage& _message, std::vector<std::byte>& _outBytes)
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, EventsMessage& _outMessage);
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage);
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, TakeOrderMessage& _outMessage);
+[[nodiscard]] bool Decode(std::span<const std::byte> _bytes, BuyModuleMessage& _outMessage);
 
 } // namespace Game

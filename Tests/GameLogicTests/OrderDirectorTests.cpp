@@ -620,6 +620,58 @@ public:
       Assert::IsTrue(outing.director.IsAwake(id));
     }
   }
+
+  TEST_METHOD(AModuleIsSoldAtTheTerminalForItsPriceAndFittedAtOnce)
+  {
+    Outing outing;
+    outing.director.SetMoney(Game::OVERCHARGE_PRICE + 50);
+    outing.StandAtTerminal();
+    const std::uint32_t before = outing.director.Revision();
+    Assert::IsTrue(outing.director.Buy(Game::ModuleKind::Overcharge, outing.simulation));
+    Assert::IsTrue(outing.director.Money() == 50);
+    Assert::IsTrue(outing.director.Board().modules == Game::ModuleBit(Game::ModuleKind::Overcharge));
+    Assert::IsTrue(outing.simulation.Find(outing.player)->motion.modules == Game::ModuleBit(Game::ModuleKind::Overcharge));
+    Assert::IsTrue(outing.director.Revision() != before);
+  }
+
+  TEST_METHOD(AModuleIsNotSoldTwiceOrOnCreditOrAwayFromTheTerminalOrToTheDead)
+  {
+    Outing outing;
+    outing.director.SetMoney(Game::JUMP_JET_PRICE - 1);
+    outing.StandAtTerminal();
+    Assert::IsFalse(outing.director.Buy(Game::ModuleKind::JumpJet, outing.simulation));
+
+    outing.director.SetMoney(5000);
+    const Game::Arena::StartDesc start = outing.simulation.World().Start();
+    outing.simulation.Place(outing.player, start.xMeters, start.zMeters);
+    Assert::IsFalse(outing.director.Buy(Game::ModuleKind::JumpJet, outing.simulation));
+
+    outing.StandAtTerminal();
+    outing.simulation.Restore(outing.player, 0.0f);
+    Assert::IsFalse(outing.director.Buy(Game::ModuleKind::JumpJet, outing.simulation));
+    outing.simulation.Restore(outing.player);
+    Assert::IsTrue(outing.director.Buy(Game::ModuleKind::JumpJet, outing.simulation));
+    Assert::IsFalse(outing.director.Buy(Game::ModuleKind::JumpJet, outing.simulation));
+    Assert::IsTrue(outing.director.Money() == 5000 - Game::JUMP_JET_PRICE);
+    Assert::IsTrue(outing.director.Board().modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
+  }
+
+  TEST_METHOD(AModuleCanBeBoughtWhileAnOrderIsOutAndSurvivesDying)
+  {
+    Outing outing;
+    outing.director.SetMoney(Game::OVERCHARGE_PRICE + Game::JUMP_JET_PRICE);
+    (void)outing.TakeAtTerminal();
+    Assert::IsTrue(outing.director.Buy(Game::ModuleKind::Overcharge, outing.simulation));
+    Assert::IsTrue(outing.director.Buy(Game::ModuleKind::JumpJet, outing.simulation));
+    Assert::IsTrue(outing.director.Money() == 0);
+
+    // Killed and put back at the hub: the order fails, the modules stay.
+    outing.simulation.Restore(outing.player, 0.0f);
+    outing.Run(600);
+    Assert::IsTrue(Game::IsAlive(outing.simulation.Find(outing.player)->vitals));
+    Assert::IsTrue(outing.director.Board().modules == Game::EVERY_MODULE);
+    Assert::IsTrue(outing.simulation.Find(outing.player)->motion.modules == Game::EVERY_MODULE);
+  }
 };
 
 } // namespace GameLogicTests

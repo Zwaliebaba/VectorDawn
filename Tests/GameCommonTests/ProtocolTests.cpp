@@ -30,7 +30,9 @@ Game::SnapshotMessage FullSnapshot()
   snapshot.ownMotion.dashTicksLeft = 3;
   snapshot.ownMotion.buttonsLastTick = Game::Button::DASH;
   snapshot.ownMotion.grounded = true;
+  snapshot.ownMotion.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
   snapshot.ownVitals = {.shieldPoints = 12.5f, .platingPoints = 99.0f, .ticksSinceHit = 17};
+  snapshot.ownVitals.overchargeTicksLeft = 1199;
   snapshot.wave = 300;
   snapshot.standing = 8;
   snapshot.playerDeaths = 513;
@@ -98,7 +100,7 @@ public:
     Assert::AreEqual(-1.0f, quantized.right, 0.0f);
     Assert::AreEqual(raw.pitchRadians, quantized.pitchRadians, 1.0e-4f);
     Assert::AreEqual(raw.yawRadians + 6.2831853f, quantized.yawRadians, 1.0e-4f); // a yaw comes back in 0 to 2 pi
-    Assert::AreEqual(0x0F, static_cast<int>(quantized.buttons));
+    Assert::AreEqual(0x3F, static_cast<int>(quantized.buttons));                  // the six buttons there are
 
     Game::InputMessage sent;
     sent.clientTick = 900;
@@ -323,7 +325,9 @@ public:
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Board);
     Game::Encode(Game::TakeOrderMessage{}, bytes);
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::TakeOrder);
-    bytes[0] = std::byte{8};
+    Game::Encode(Game::BuyModuleMessage{}, bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::BuyModule);
+    bytes[0] = std::byte{9};
     Assert::IsFalse(Game::PeekKind(bytes, kind));
   }
 
@@ -341,6 +345,7 @@ public:
     sent.board.failed = 700;
     sent.board.money = 3000000000U;
     sent.board.lastPay = 450;
+    sent.board.modules = Game::EVERY_MODULE;
 
     std::vector<std::byte> bytes;
     Game::Encode(sent, bytes);
@@ -408,6 +413,30 @@ public:
     }
     // An offer the board has no place for.
     bytes[1] = std::byte{3};
+    Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(ASnapshotCarriesTheModulesAndTheOverchargeCooldown)
+  {
+    std::vector<std::byte> bytes;
+    Game::Encode(FullSnapshot(), bytes);
+    Game::SnapshotMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.ownMotion.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
+    Assert::IsTrue(received.ownVitals.overchargeTicksLeft == 1199);
+  }
+
+  TEST_METHOD(AskingToBuyAModuleSurvivesTheWireAndAnUnknownModuleIsRefused)
+  {
+    std::vector<std::byte> bytes;
+    Game::Encode(Game::BuyModuleMessage{.module = Game::ModuleKind::JumpJet}, bytes);
+    Game::BuyModuleMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.module == Game::ModuleKind::JumpJet);
+
+    bytes.back() = std::byte{2};
+    Assert::IsFalse(Game::Decode(bytes, received));
+    bytes.pop_back();
     Assert::IsFalse(Game::Decode(bytes, received));
   }
 };

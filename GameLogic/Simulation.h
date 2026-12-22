@@ -84,6 +84,9 @@ public:
   /// Stand a soldier on the floor at another point, at rest. It keeps its strength, and nobody can hit where it was.
   void Place(SoldierId _id, float _xMeters, float _zMeters);
 
+  /// Say which modules a body is fitted with (ADR-045). It keeps them when it is restored or placed.
+  void SetModules(SoldierId _id, ModuleSet _modules);
+
   /// Say whether a body gives way to the bodies it runs into. A body starts out as one that does not,
   /// which is what a player's has to be: its owner predicts where it goes from the ground alone (ADR-016),
   /// and cannot know who shoved it.

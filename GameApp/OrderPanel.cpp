@@ -20,12 +20,14 @@ namespace
 constexpr float DESIGN_HEIGHT_PIXELS = 1080.0f;
 constexpr float SMALLEST_SCALE = 0.5f;
 constexpr float PANEL_WIDTH_PIXELS = 780.0f;
-constexpr float PANEL_HEIGHT_PIXELS = 560.0f;
+constexpr float PANEL_HEIGHT_PIXELS = 660.0f;
 constexpr float WIDEST_PANEL_SHARE = 0.94f; // of the picture
 constexpr float PADDING_PIXELS = 28.0f;
 constexpr float HEADER_PIXELS = 84.0f; // from the top of the panel to the first row
 constexpr float ROW_HEIGHT_PIXELS = 110.0f;
 constexpr float ROW_GAP_PIXELS = 14.0f;
+constexpr float MODULES_GAP_PIXELS = 20.0f; // from the last row to the modules
+constexpr float MODULE_HEIGHT_PIXELS = 96.0f;
 constexpr float BORDER_PIXELS = 2.0f;
 constexpr float TITLE_CELL_PIXELS = 4.0f;
 constexpr float NAME_CELL_PIXELS = 3.0f;
@@ -43,6 +45,16 @@ constexpr std::uint32_t POINTER_OUTLINE_COLOR = Neuron::PackColor(0, 0, 0, 220);
 [[nodiscard]] bool Holds(const HudRect& _rect, float _x, float _y) noexcept
 {
   return _x >= _rect.left && _x < _rect.right && _y >= _rect.top && _y < _rect.bottom;
+}
+
+// What a module is called on the panel, and what it does in a few words.
+[[nodiscard]] constexpr std::string_view NameOf(ModuleKind _kind) noexcept
+{
+  return _kind == ModuleKind::Overcharge ? "OVERCHARGE" : "JUMP JET";
+}
+[[nodiscard]] constexpr std::string_view UseOf(ModuleKind _kind) noexcept
+{
+  return _kind == ModuleKind::Overcharge ? "R: HALF THE SHIELD BACK" : "F: FIVE METERS UP";
 }
 
 // The edge of a rectangle, drawn inside it.
@@ -86,6 +98,18 @@ OrderPanelLayout LayOutOrderPanel(std::uint32_t _widthPixels, std::uint32_t _hei
     row = {left + padding, rowTop, left + panelWidth - padding, rowTop + std::floor(ROW_HEIGHT_PIXELS * layout.scale)};
     rowTop = row.bottom + std::floor(ROW_GAP_PIXELS * layout.scale);
   }
+
+  // The modules: side by side over the width of the rows.
+  const float modulesTop = layout.rows.back().bottom + std::floor(MODULES_GAP_PIXELS * layout.scale);
+  const float gap = std::floor(ROW_GAP_PIXELS * layout.scale);
+  const float count = static_cast<float>(layout.modules.size());
+  const float moduleWidth = std::floor((panelWidth - 2.0f * padding - gap * (count - 1.0f)) / count);
+  float moduleLeft = left + padding;
+  for (HudRect& module : layout.modules)
+  {
+    module = {moduleLeft, modulesTop, moduleLeft + moduleWidth, modulesTop + std::floor(MODULE_HEIGHT_PIXELS * layout.scale)};
+    moduleLeft = module.right + gap;
+  }
   return layout;
 }
 
@@ -117,6 +141,25 @@ std::optional<std::size_t> OrderPanel::Pointed(std::uint32_t _widthPixels, std::
     if (Holds(layout.rows[index], m_pointerX, m_pointerY))
     {
       return index;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<ModuleKind> OrderPanel::PointedModule(std::uint32_t _widthPixels, std::uint32_t _heightPixels,
+                                                    const OrderBoard& _board) const noexcept
+{
+  if (!m_isOpen)
+  {
+    return std::nullopt;
+  }
+  const OrderPanelLayout layout = LayOutOrderPanel(_widthPixels, _heightPixels);
+  for (std::size_t index = 0; index < MODULES_FOR_SALE.size(); ++index)
+  {
+    const ModuleKind kind = MODULES_FOR_SALE[index];
+    if (Holds(layout.modules[index], m_pointerX, m_pointerY) && !Owns(_board.modules, kind) && _board.money >= PriceOf(kind))
+    {
+      return kind;
     }
   }
   return std::nullopt;
@@ -198,12 +241,39 @@ void OrderPanel::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     AddText(_vertices, pays, row.right - inner - TextWidthPixels(pays, smallCell), lowerTop, smallCell, ORDER_DIM_COLOR);
   }
 
+  // The modules. One that is owned is lime and says so, one that can be bought says its price, and
+  // one that cannot says how much is missing.
+  const std::optional<ModuleKind> pointedModule = PointedModule(_widthPixels, _heightPixels, _board);
+  for (std::size_t index = 0; index < MODULES_FOR_SALE.size(); ++index)
+  {
+    const ModuleKind kind = MODULES_FOR_SALE[index];
+    const HudRect& box = layout.modules[index];
+    const bool isOwned = Owns(_board.modules, kind);
+    const bool isPointed = pointedModule == kind;
+    const std::uint32_t price = PriceOf(kind);
+    AddOverlayRect(_vertices, box, isPointed ? ROW_POINTED_COLOR : ROW_COLOR);
+    if (isPointed || isOwned)
+    {
+      AddFrame(_vertices, box, border, isOwned ? ORDER_DIM_COLOR : ORDER_COLOR);
+    }
+    const float inner = std::floor(14.0f * scale);
+    const bool isInReach = isOwned || _board.money >= price;
+    AddText(_vertices, NameOf(kind), box.left + inner, box.top + inner, nameCell, isInReach ? ORDER_TEXT_COLOR : ORDER_DIM_COLOR);
+    const std::string state = isOwned                 ? std::string("OWNED")
+                              : _board.money >= price ? "BUY " + std::to_string(price)
+                                                      : "NEED " + std::to_string(price - _board.money) + " MORE";
+    AddText(_vertices, state, box.right - inner - TextWidthPixels(state, smallCell),
+            box.top + inner + (TextHeightPixels(nameCell) - TextHeightPixels(smallCell)), smallCell,
+            isOwned || isInReach ? ORDER_COLOR : ORDER_DIM_COLOR);
+    AddText(_vertices, UseOf(kind), box.left + inner, box.bottom - inner - TextHeightPixels(smallCell), smallCell, ORDER_DIM_COLOR);
+  }
+
   // The last line says what a click does, or why it does nothing.
   const float footTop = layout.panel.bottom - padding - TextHeightPixels(smallCell);
   if (isBoardOpen)
   {
-    AddText(_vertices, offers > 0 ? "CLICK AN ORDER TO TAKE IT" : "NO ORDERS", layout.panel.left + padding, footTop, smallCell,
-            ORDER_TEXT_COLOR);
+    AddText(_vertices, offers > 0 ? "CLICK AN ORDER TO TAKE IT, A MODULE TO BUY IT" : "NO ORDERS", layout.panel.left + padding, footTop,
+            smallCell, ORDER_TEXT_COLOR);
   }
   else
   {

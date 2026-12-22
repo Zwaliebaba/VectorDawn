@@ -90,6 +90,7 @@
     <ClInclude Include="Motion.h" />
     <ClInclude Include="SoldierShape.h" />
     <ClInclude Include="Tuning.h" />
+    <ClInclude Include="Module.h" />
     <ClInclude Include="Order.h" />
     <ClInclude Include="Vitals.h" />
     <ClInclude Include="Weapon.h" />

@@ -42,10 +42,11 @@ void GameServer::Step()
   if (m_orders.has_value())
   {
     m_orders->Step(m_simulation);
-    // Money is kept the moment it is had, so that a run that ends badly loses none of it.
-    if (m_orders->Money() != m_save.money)
+    // Money and modules are kept the moment they are had, so that a run that ends badly loses none.
+    if (m_orders->Money() != m_save.money || m_orders->Modules() != m_save.modules)
     {
       m_save.money = m_orders->Money();
+      m_save.modules = m_orders->Modules();
       if (!m_savePath.empty())
       {
         (void)WriteSave(m_savePath, m_save);
@@ -99,6 +100,15 @@ void GameServer::TakeMessages()
         (void)m_orders->Take(order.offer, order.seen, m_simulation);
       }
     }
+    else if (kind == MessageKind::BuyModule)
+    {
+      BuyModuleMessage buy;
+      // Likewise: the board that is sent back shows the module owned and the money gone, or neither.
+      if (Decode(message.bytes, buy) && m_orders.has_value())
+      {
+        (void)m_orders->Buy(buy.module, m_simulation);
+      }
+    }
   }
 }
 
@@ -120,6 +130,7 @@ void GameServer::TakeHello(const HelloMessage& _hello)
     orders.runner = m_waveTuning.runner;
     m_orders.emplace(m_player, world, orders);
     m_orders->SetMoney(m_save.money);
+    m_orders->SetModules(m_save.modules, m_simulation);
     if (m_waysReady.has_value())
     {
       m_orders->GiveWays(std::move(*m_waysReady));

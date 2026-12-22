@@ -2,6 +2,7 @@
 
 #include <DirectXMath.h>
 
+#include "Module.h"
 #include "Tuning.h"
 
 #include <cstdint>
@@ -18,6 +19,8 @@ inline constexpr std::uint8_t SPRINT = 1U << 0U;
 inline constexpr std::uint8_t JUMP = 1U << 1U;
 inline constexpr std::uint8_t DASH = 1U << 2U;
 inline constexpr std::uint8_t FIRE = 1U << 3U;
+inline constexpr std::uint8_t JET = 1U << 4U;        // the jump jet, for whoever owns one
+inline constexpr std::uint8_t OVERCHARGE = 1U << 5U; // the overcharge, likewise
 } // namespace Button
 
 /// What a player or an AI soldier asks of its body for one tick.
@@ -39,6 +42,9 @@ struct MotionState
   float energyPoints = LIGHT_ENERGY_POINTS;
   std::uint8_t dashTicksLeft = 0;
   std::uint8_t buttonsLastTick = 0;
+  // What the body is fitted with. It is here because the jump jet is part of how a body moves, which
+  // the client predicts: the server sets it and a snapshot carries it.
+  ModuleSet modules = 0;
   bool grounded = false;
 };
 

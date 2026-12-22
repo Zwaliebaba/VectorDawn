@@ -100,6 +100,14 @@ void Simulation::Restore(SoldierId _id, float _strength)
   }
 }
 
+void Simulation::SetModules(SoldierId _id, ModuleSet _modules)
+{
+  if (Soldier* soldier = FindMutable(_id))
+  {
+    soldier->motion.modules = static_cast<ModuleSet>(_modules & EVERY_MODULE);
+  }
+}
+
 void Simulation::SetGivesWay(SoldierId _id, bool _givesWay)
 {
   if (Soldier* soldier = FindMutable(_id))
@@ -214,6 +222,13 @@ void Simulation::Step()
     }
     else
     {
+      // The overcharge fires on the press, as a dash does: a key that is held does not fire it again
+      // the moment it is ready. The press is read before the motion step takes the buttons as last tick's.
+      const auto pressed = static_cast<std::uint8_t>(soldier.command.move.buttons & ~soldier.motion.buttonsLastTick);
+      if ((pressed & Button::OVERCHARGE) != 0 && Owns(soldier.motion.modules, ModuleKind::Overcharge))
+      {
+        (void)Overcharge(soldier.vitals);
+      }
       StepMotion(soldier.motion, soldier.command.move, m_arena);
     }
     StepVitals(soldier.vitals);

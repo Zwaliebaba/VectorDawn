@@ -56,7 +56,7 @@ public:
 
   TEST_METHOD(LinesItDoesNotKnowAndWindowsLineEndsArePassedOver)
   {
-    Assert::IsTrue(Game::ParseSave("VectorDawn save 1\r\nmodule overcharge\r\nmoney 800\r\n") == Game::Save{.money = 800});
+    Assert::IsTrue(Game::ParseSave("VectorDawn save 1\r\nrank 4\r\nmodule cloak\r\nmoney 800\r\n") == Game::Save{.money = 800});
     Assert::IsTrue(Game::ParseSave("VectorDawn save 1\nmoney 800") == Game::Save{.money = 800});
   }
 
@@ -92,6 +92,18 @@ public:
     }
     Assert::IsTrue(Game::ReadSave(path) == Game::Save{});
     Remove(path);
+  }
+
+  TEST_METHOD(TheModulesThatWereBoughtAreKeptByName)
+  {
+    const Game::Save both{.money = 50, .modules = Game::EVERY_MODULE};
+    Assert::IsTrue(Game::WriteSaveText(both) == "VectorDawn save 1\nmoney 50\nmodule overcharge\nmodule jumpjet\n");
+    Assert::IsTrue(Game::ParseSave(Game::WriteSaveText(both)) == both);
+
+    const Game::Save jet{.money = 0, .modules = Game::ModuleBit(Game::ModuleKind::JumpJet)};
+    Assert::IsTrue(Game::ParseSave(Game::WriteSaveText(jet)) == jet);
+    // Said twice, with a Windows line end, or with something after the name that is not the name.
+    Assert::IsTrue(Game::ParseSave("VectorDawn save 1\r\nmodule jumpjet\r\nmodule jumpjet\r\nmodule overcharged\r\n") == jet);
   }
 };
 

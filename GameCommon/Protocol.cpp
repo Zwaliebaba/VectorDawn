@@ -20,7 +20,8 @@ constexpr float AXIS_STEPS = 127.0f;
 constexpr float YAW_STEPS = 65536.0f;
 constexpr float PITCH_STEPS = 32767.0f;
 constexpr float FRACTION_STEPS = 256.0f;
-constexpr std::uint8_t KNOWN_BUTTONS = static_cast<std::uint8_t>(Button::SPRINT | Button::JUMP | Button::DASH | Button::FIRE);
+constexpr std::uint8_t KNOWN_BUTTONS =
+  static_cast<std::uint8_t>(Button::SPRINT | Button::JUMP | Button::DASH | Button::FIRE | Button::JET | Button::OVERCHARGE);
 
 // A float that came off the wire and is not a number would poison every sum it meets.
 [[nodiscard]] bool IsUsable(float _value) noexcept
@@ -212,7 +213,7 @@ bool PeekKind(std::span<const std::byte> _bytes, MessageKind& _outKind) noexcept
   }
   const auto wire = static_cast<std::uint8_t>(_bytes.front());
   _outKind = static_cast<MessageKind>(wire);
-  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::TakeOrder);
+  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::BuyModule);
 }
 
 void Encode(const HelloMessage& _message, std::vector<std::byte>& _outBytes)
@@ -320,9 +321,11 @@ void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteU8(motion.dashTicksLeft);
   writer.WriteU8(motion.buttonsLastTick);
   writer.WriteU8(motion.grounded ? 1 : 0);
+  writer.WriteU8(static_cast<std::uint8_t>(motion.modules & EVERY_MODULE));
   writer.WriteFloat(_message.ownVitals.shieldPoints);
   writer.WriteFloat(_message.ownVitals.platingPoints);
   writer.WriteU32(_message.ownVitals.ticksSinceHit);
+  writer.WriteU16(_message.ownVitals.overchargeTicksLeft);
   writer.WriteU16(_message.wave);
   writer.WriteU8(_message.standing);
   writer.WriteU16(_message.playerDeaths);
@@ -363,9 +366,11 @@ bool Decode(std::span<const std::byte> _bytes, SnapshotMessage& _outMessage)
   motion.dashTicksLeft = reader.ReadU8();
   motion.buttonsLastTick = reader.ReadU8();
   motion.grounded = reader.ReadU8() != 0;
+  motion.modules = static_cast<ModuleSet>(reader.ReadU8() & EVERY_MODULE);
   _outMessage.ownVitals.shieldPoints = reader.ReadFloat();
   _outMessage.ownVitals.platingPoints = reader.ReadFloat();
   _outMessage.ownVitals.ticksSinceHit = reader.ReadU32();
+  _outMessage.ownVitals.overchargeTicksLeft = reader.ReadU16();
   _outMessage.wave = reader.ReadU16();
   _outMessage.standing = reader.ReadU8();
   _outMessage.playerDeaths = reader.ReadU16();
@@ -482,6 +487,7 @@ void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteU16(board.failed);
   writer.WriteU32(board.money);
   writer.WriteU16(board.lastPay);
+  writer.WriteU8(static_cast<std::uint8_t>(board.modules & EVERY_MODULE));
 }
 
 bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
@@ -521,6 +527,7 @@ bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
   board.failed = reader.ReadU16();
   board.money = reader.ReadU32();
   board.lastPay = reader.ReadU16();
+  board.modules = static_cast<ModuleSet>(reader.ReadU8() & EVERY_MODULE);
   if (ending > static_cast<std::uint8_t>(OrderEnding::Failed) || !reader.OkAndDone())
   {
     return false;
@@ -546,6 +553,24 @@ bool Decode(std::span<const std::byte> _bytes, TakeOrderMessage& _outMessage)
   _outMessage.offer = reader.ReadU8();
   const bool offerKnown = ReadOffer(reader, _outMessage.seen);
   return offerKnown && _outMessage.offer < BOARD_OFFERS && reader.OkAndDone();
+}
+
+void Encode(const BuyModuleMessage& _message, std::vector<std::byte>& _outBytes)
+{
+  Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::BuyModule);
+  writer.WriteU8(static_cast<std::uint8_t>(_message.module));
+}
+
+bool Decode(std::span<const std::byte> _bytes, BuyModuleMessage& _outMessage)
+{
+  Neuron::ByteReader reader(_bytes);
+  if (!IsKind(reader, MessageKind::BuyModule))
+  {
+    return false;
+  }
+  const std::uint8_t module = reader.ReadU8();
+  _outMessage.module = static_cast<ModuleKind>(module);
+  return module <= static_cast<std::uint8_t>(ModuleKind::JumpJet) && reader.OkAndDone();
 }
 
 } // namespace Game
