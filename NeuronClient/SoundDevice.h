@@ -6,6 +6,7 @@
 #include "WindowsHeaders.h"
 
 #include <xaudio2.h>
+#include <xapo.h>
 #include <hrtfapoapi.h>
 
 #include <wrl/client.h>
