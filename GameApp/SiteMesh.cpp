@@ -40,9 +40,21 @@ constexpr std::wstring_view FAR_LAND_FILE = L"FarLand.cmo";
   return static_cast<std::uint8_t>(std::lround(std::clamp(_channel, 0.0f, 1.0f) * 255.0f));
 }
 
+// The material that says who holds a piece. Whatever else glows, a lamp or a screen, is nobody's.
+constexpr std::wstring_view HOLDER_MATERIAL = L"Glow";
+// The signal colors of Design/Art/Style/README.md, section 4: the red of the hostile soldiers' lights,
+// and the misprints' white, which is weak.
+constexpr std::uint32_t APOCRYPHA_LIGHT = Neuron::PackLight(255, 31, 20);
+constexpr std::uint32_t MISPRINT_LIGHT = Neuron::PackLight(128, 130, 132);
+
 // The color every vertex of a material carries. One that glows at all is shown as its glow.
-[[nodiscard]] std::uint32_t ColorOf(const Neuron::CmoMaterial& _material) noexcept
+[[nodiscard]] std::uint32_t ColorOf(const Neuron::CmoMaterial& _material, SiteHolder _holder) noexcept
 {
+  // The models are made in the Canon's green, so what the Canon holds is drawn as it was made.
+  if (_holder != SiteHolder::Canon && std::wstring_view(_material.name) == HOLDER_MATERIAL)
+  {
+    return _holder == SiteHolder::Apocrypha ? APOCRYPHA_LIGHT : MISPRINT_LIGHT;
+  }
   const bool glows = _material.emissive[0] > 0.0f || _material.emissive[1] > 0.0f || _material.emissive[2] > 0.0f;
   return glows ? Neuron::PackLight(ByteOf(_material.emissive[0]), ByteOf(_material.emissive[1]), ByteOf(_material.emissive[2]))
                : Neuron::PackColor(ByteOf(_material.diffuse[0]), ByteOf(_material.diffuse[1]), ByteOf(_material.diffuse[2]));
@@ -60,7 +72,7 @@ void AppendModel(const Neuron::CmoMesh& _mesh, const SitePlacement& _piece, std:
     const std::vector<std::uint16_t>& indices = _mesh.indexBuffers[part.indexBufferIndex];
     const std::vector<Neuron::CmoVertex>& corners = _mesh.vertexBuffers[part.vertexBufferIndex];
     const std::uint32_t color =
-      part.materialIndex < _mesh.materials.size() ? ColorOf(_mesh.materials[part.materialIndex]) : MISSING_MATERIAL_COLOR;
+      part.materialIndex < _mesh.materials.size() ? ColorOf(_mesh.materials[part.materialIndex], _piece.holder) : MISSING_MATERIAL_COLOR;
     const std::size_t indexCount = static_cast<std::size_t>(part.triangleCount) * 3;
     for (std::size_t index = 0; index < indexCount; ++index)
     {

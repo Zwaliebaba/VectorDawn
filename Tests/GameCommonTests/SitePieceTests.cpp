@@ -128,13 +128,17 @@ public:
 
   TEST_METHOD(APlacedKitHasItsCaseAndAnEmblemOnEachSideOfItsTower)
   {
-    const std::vector<Game::SitePlacement> placed = Game::PlaceKit(Game::SiteKitKind::Outpost, 100.0f, 3.0f, 200.0f);
+    const std::vector<Game::SitePlacement> placed =
+      Game::PlaceKit(Game::SiteKitKind::Outpost, Game::SiteHolder::Apocrypha, 100.0f, 3.0f, 200.0f);
     Assert::IsTrue(placed.size() == Game::PiecesOf(Game::SiteKitKind::Outpost).size() + 5);
 
     std::size_t emblems = 0;
     for (const Game::SitePlacement& piece : placed)
     {
-      if (piece.kind == Game::SitePieceKind::Emblem)
+      Assert::IsTrue(piece.holder == Game::SiteHolder::Apocrypha);
+      // The enemy's emblem is the broken one.
+      Assert::IsTrue(piece.kind != Game::SitePieceKind::Emblem);
+      if (piece.kind == Game::SitePieceKind::EmblemBroken)
       {
         ++emblems;
         // On the face of the tower's foot, which is two meters from its middle, and off the ground.
@@ -143,6 +147,8 @@ public:
       }
     }
     Assert::IsTrue(emblems == 4);
+    Assert::IsTrue(std::ranges::count(Game::PlaceKit(Game::SiteKitKind::Outpost, Game::SiteHolder::Canon, 100.0f, 3.0f, 200.0f),
+                                      Game::SitePieceKind::Emblem, &Game::SitePlacement::kind) == 4);
     Assert::IsTrue(placed.back().kind == Game::SitePieceKind::Case);
     Assert::AreEqual(95.0f, placed.back().xMeters, 1.0e-5f);
     Assert::AreEqual(203.0f, placed.back().zMeters, 1.0e-5f);
