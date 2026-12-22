@@ -36,9 +36,6 @@ constexpr int LOOK_AHEAD_CORNERS = 4;
 // A place nobody can walk to is led to from the nearest corners that can be, this many grid steps around it.
 constexpr std::int64_t MOST_STEPS_FROM_PLACE = 4;
 
-// The frontier is a heap with the nearest entry on top.
-constexpr auto FARTHER = [](const auto& _a, const auto& _b) noexcept { return _a.meters > _b.meters; };
-
 } // namespace
 
 WayField::WayField(const Arena& _arena)
@@ -95,6 +92,8 @@ WayField::WayField(const Arena& _arena)
   }
   m_open.assign(nodeCount, 0);
   m_meters.assign(nodeCount, NO_WAY);
+  // The corners to search from, by how far they are from the place: a ring for every step of the grid out to the reach.
+  m_rings.resize(static_cast<std::size_t>(REACH_METERS / m_spacing) + 2);
   for (std::uint32_t sampleZ = 0; sampleZ < m_samplesZ; ++sampleZ)
   {
     for (std::uint32_t sampleX = 0; sampleX < m_samplesX; ++sampleX)
@@ -236,7 +235,10 @@ void XM_CALLCONV WayField::LeadTo(FXMVECTOR _place)
   XMStoreFloat3(&m_place, _place);
   m_leads = true;
   std::ranges::fill(m_meters, NO_WAY);
-  m_frontier.clear();
+  for (std::vector<std::uint32_t>& ring : m_rings)
+  {
+    ring.clear();
+  }
 
   // The place is reached from the corners of its cell that have a clear line to it. When it has none,
   // because it is on ground no soldier walks or against a wall, the ways end at the nearest corners
@@ -245,7 +247,8 @@ void XM_CALLCONV WayField::LeadTo(FXMVECTOR _place)
   const float gridZ = std::clamp((m_place.z - m_firstZ) / m_spacing, 0.0f, static_cast<float>(m_samplesZ - 1));
   const std::int64_t cellX = std::min(static_cast<std::uint32_t>(gridX), m_samplesX - 2);
   const std::int64_t cellZ = std::min(static_cast<std::uint32_t>(gridZ), m_samplesZ - 2);
-  for (std::int64_t around = 0; around <= MOST_STEPS_FROM_PLACE && m_frontier.empty(); ++around)
+  bool started = false;
+  for (std::int64_t around = 0; around <= MOST_STEPS_FROM_PLACE && !started; ++around)
   {
     for (std::int64_t sampleZ = std::max<std::int64_t>(cellZ - around, 0);
          sampleZ <= std::min<std::int64_t>(cellZ + 1 + around, m_samplesZ - 1); ++sampleZ)
@@ -258,46 +261,53 @@ void XM_CALLCONV WayField::LeadTo(FXMVECTOR _place)
         if (stoodOn && (around > 0 || Walks(XOf(node), ZOf(node), m_place.x, m_place.z)))
         {
           m_meters[node] = std::hypot(XOf(node) - m_place.x, ZOf(node) - m_place.z);
-          m_frontier.push_back({.node = node, .meters = m_meters[node]});
+          m_rings[RingOf(m_meters[node])].push_back(static_cast<std::uint32_t>(node));
+          started = true;
         }
       }
     }
   }
-  std::ranges::make_heap(m_frontier, FARTHER);
 
-  // Outward from the place, nearest corner first.
+  // Outward from the place, ring by ring. A ring is as wide as the shortest step, so a step from a
+  // corner always ends in a later ring: when a ring's turn comes, every corner in it is as near as it
+  // will get, and the order within the ring does not matter. That is the search a heap would do, and
+  // it finds the same distances, without the heap.
   const float straight = m_spacing;
   const float diagonal = m_spacing * DIAGONAL;
-  while (!m_frontier.empty())
+  const auto samplesX = static_cast<std::int64_t>(m_samplesX);
+  const auto samplesZ = static_cast<std::int64_t>(m_samplesZ);
+  for (std::size_t ring = 0; ring < m_rings.size(); ++ring)
   {
-    std::ranges::pop_heap(m_frontier, FARTHER);
-    const Entry entry = m_frontier.back();
-    m_frontier.pop_back();
-    if (entry.meters > m_meters[entry.node])
+    // A corner is in every ring it was ever put in. It counts in the one its final distance belongs to.
+    for (std::size_t index = 0; index < m_rings[ring].size(); ++index)
     {
-      continue; // a shorter way to it was found since
-    }
-    const std::int64_t sampleX = static_cast<std::int64_t>(entry.node % m_samplesX);
-    const std::int64_t sampleZ = static_cast<std::int64_t>(entry.node / m_samplesX);
-    for (std::size_t way = 0; way < NEIGHBORS.size(); ++way)
-    {
-      const std::int64_t fromX = sampleX + NEIGHBORS[way].x;
-      const std::int64_t fromZ = sampleZ + NEIGHBORS[way].z;
-      if (fromX < 0 || fromZ < 0 || fromX >= m_samplesX || fromZ >= m_samplesZ)
+      const std::size_t node = m_rings[ring][index];
+      const float reached = m_meters[node];
+      if (RingOf(reached) != ring)
       {
-        continue;
+        continue; // a shorter way to it was found since
       }
-      const std::size_t from = NodeOf(static_cast<std::uint32_t>(fromX), static_cast<std::uint32_t>(fromZ));
-      if ((m_open[from] & (1U << ((way + OPPOSITE) % NEIGHBORS.size()))) == 0)
+      const auto sampleX = static_cast<std::int64_t>(node % m_samplesX);
+      const auto sampleZ = static_cast<std::int64_t>(node / m_samplesX);
+      for (std::size_t way = 0; way < NEIGHBORS.size(); ++way)
       {
-        continue;
-      }
-      const float meters = entry.meters + (way % 2 == 0 ? straight : diagonal);
-      if (meters < m_meters[from] && meters <= REACH_METERS)
-      {
-        m_meters[from] = meters;
-        m_frontier.push_back({.node = from, .meters = meters});
-        std::ranges::push_heap(m_frontier, FARTHER);
+        const std::int64_t fromX = sampleX + NEIGHBORS[way].x;
+        const std::int64_t fromZ = sampleZ + NEIGHBORS[way].z;
+        if (fromX < 0 || fromZ < 0 || fromX >= samplesX || fromZ >= samplesZ)
+        {
+          continue;
+        }
+        const auto from = static_cast<std::size_t>(fromZ * samplesX + fromX);
+        if ((m_open[from] & (1U << ((way + OPPOSITE) % NEIGHBORS.size()))) == 0)
+        {
+          continue;
+        }
+        const float meters = reached + (way % 2 == 0 ? straight : diagonal);
+        if (meters < m_meters[from] && meters <= REACH_METERS)
+        {
+          m_meters[from] = meters;
+          m_rings[RingOf(meters)].push_back(static_cast<std::uint32_t>(from));
+        }
       }
     }
   }

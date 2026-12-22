@@ -4,6 +4,7 @@
 
 #include "Arena.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -65,6 +66,11 @@ private:
     const std::size_t row = _node / m_samplesX;
     return m_firstZ + static_cast<float>(row) * m_spacing;
   }
+  // Which ring of the search a distance belongs to: one for every step of the grid from the place.
+  [[nodiscard]] std::size_t RingOf(float _meters) const noexcept
+  {
+    return std::min(static_cast<std::size_t>(_meters / m_spacing), m_rings.size() - 1);
+  }
   [[nodiscard]] static bool Crosses(const Wall& _wall, float _fromX, float _fromZ, float _toX, float _toZ) noexcept;
   [[nodiscard]] bool CrossesWall(float _fromX, float _fromZ, float _toX, float _toZ) const noexcept;
   [[nodiscard]] bool IsSteepAt(float _x, float _z) const noexcept;
@@ -75,9 +81,9 @@ private:
 
   Heightfield m_ground;
   std::vector<Wall> m_walls;
-  std::vector<std::uint8_t> m_open; // for each corner, a bit for each of its eight neighbors that can be walked to
-  std::vector<float> m_meters;      // for each corner, how far it is on foot to the place
-  std::vector<Entry> m_frontier;
+  std::vector<std::uint8_t> m_open;                // for each corner, a bit for each of its eight neighbors that can be walked to
+  std::vector<float> m_meters;                     // for each corner, how far it is on foot to the place
+  std::vector<std::vector<std::uint32_t>> m_rings; // the corners to search from, by `RingOf` their distance
   std::uint32_t m_samplesX = 0;
   std::uint32_t m_samplesZ = 0;
   float m_firstX = 0.0f;
