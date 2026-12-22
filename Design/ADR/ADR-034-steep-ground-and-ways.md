@@ -43,7 +43,7 @@ Three in ten of the land's triangles are steeper than 40 degrees.
 - **Ways between sites.** The field leads to the player. Garrisons that patrol or go home need ways to other places, and the reach of 150 meters is for a fight and not for a march.
 - **All soldiers take the same shortest way.** The two sides of [ADR-014](ADR-014-ai-soldiers-and-waves.md) still apply once they see the target, not before.
 - **Things that move or fall.** The walls are read once, when the field is made.
-- **The art tool's own rule.** `Design/Art/Landscape/tools/preview.py` checks that pads can be reached with a rule of its own, which is not this one.
+- **The art tool's own rule.** `Design/Art/Landscape/tools/landform.py` repeats this rule in Python, corner for corner, to check that pads can be reached. A change to one has to be made in the other.
 
 ## What was and was not checked
 
