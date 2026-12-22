@@ -6,7 +6,8 @@
 
 An icon is one channel: how much of the vertex's color there is at a texel, from 0 to 1. The color is not in the texture,
 so one icon serves ready, spent and owned. An icon is flat polygons on a square of 128 units, in the shapes of the style
-guide: straight edges, 45 degree cuts, two or three flat tones and no outline.
+guide: straight edges, 45 degree cuts, two or three flat tones and no outline. The portrait is the exception: it is drawn
+from the soldier's model.
 
 The encoder and the file writer are the effect textures', so the game's reader takes both. Needs numpy and Pillow.
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -105,6 +107,32 @@ ICONS = {
 }
 
 
+PORTRAIT = ("portrait_armor", "portrait_visor")
+
+
+def portrait() -> dict[str, np.ndarray]:
+    """The soldier's head from the game's own model, as two icons: the armor and the visor, because an icon has one color."""
+    spec = importlib.util.spec_from_file_location("model_preview", HERE.parent / "Model" / "tools" / "preview.py")
+    sys.path.insert(0, str(HERE.parent / "Model" / "tools"))
+    preview = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(preview)
+    side = SIZE * 4
+    picture = preview.Models(HERE.parent / "Model").pose("Idle", 0, 18, 4, side, side, 1010, (0, 1.60, 0))
+    colors = np.asarray(picture.convert("RGB"), dtype=np.float64) / 255.0
+    # The backdrop is the preview's own: the same formula finds it, and what differs from it is the soldier.
+    y, x = np.mgrid[-1 : 1 : complex(side), -1 : 1 : complex(side)]
+    glow = np.exp(-1.25 * (x * x + (y + 0.23) ** 2))[..., None]
+    backdrop = (np.array([20, 29, 43]) + glow * np.array([43, 54, 68])) / 255.0
+    solid = np.abs(colors - backdrop).max(axis=-1) > 0.02
+    visor = solid & (colors[..., 0] > colors[..., 1] * 1.0)
+    # The frame around it on the HUD is an octagon, and the shoulders would stick out of its corners.
+    solid &= np.abs(x) + np.abs(y) < 1.4142
+    visor &= solid
+    # The tones are lifted, so that the darkest armor still stands out from the slate behind it.
+    tone = 0.10 + 0.90 * np.clip(colors.max(axis=-1), 0.0, 1.0) ** 1.4
+    return {"portrait_armor": effect.downsample(tone * (solid & ~visor), 4), "portrait_visor": effect.downsample(tone * visor, 4)}
+
+
 def draw(shapes) -> np.ndarray:
     side = SIZE * SUPERSAMPLE
     picture = Image.new("L", (side, side), 0)
@@ -127,7 +155,7 @@ def read_back(path: Path, level: int = 0) -> np.ndarray:
 
 def write_preview(path: Path) -> None:
     """Every icon from its file, at the sizes the HUD draws at 1080 and 2160 lines, on a slate plate and on the sky."""
-    names = list(ICONS)
+    names = [*ICONS, *PORTRAIT]
     picture = Image.new("RGB", (len(names) * 144 + 16, 330), (0x2B, 0x34, 0x3E))
     ImageDraw.Draw(picture).rectangle([0, 220, picture.width, 330], fill=(150, 182, 212))
     for column, name in enumerate(names):
@@ -142,8 +170,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--preview", action="store_true", help="also write icons.png")
     arguments = parser.parse_args()
-    for name, shapes in ICONS.items():
-        chain = effect.mip_chain(draw(shapes))
+    images = {name: draw(shapes) for name, shapes in ICONS.items()} | portrait()
+    for name, image in images.items():
+        chain = effect.mip_chain(image)
         path = HERE / f"{name}.dds"
         effect.write_dds(path, chain)
         worst = float(np.abs(read_back(path) - chain[0]).max())
