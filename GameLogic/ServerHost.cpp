@@ -8,6 +8,7 @@
 #include "QuicListener.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <chrono>
 #include <mutex>
 #include <utility>
@@ -61,13 +62,24 @@ ServerHost::Pace ServerHost::PaceSoFar() const
   return m_pace;
 }
 
+void ServerHost::SetDifficulty(std::uint8_t _difficulty) noexcept
+{
+  m_difficulty.store(std::clamp(_difficulty, EASIEST_DIFFICULTY, HARDEST_DIFFICULTY));
+}
+
 void ServerHost::Run(const std::stop_token& _stop)
 {
   // The thread sleeps to each step's deadline on a timer of its own: the system's would wake it up to half a step late.
   const Neuron::PreciseTimer timer;
   std::chrono::steady_clock::time_point nextTick = std::chrono::steady_clock::now();
+  std::uint8_t difficulty = DEFAULT_DIFFICULTY;
   while (!_stop.stop_requested())
   {
+    if (const std::uint8_t wanted = m_difficulty.load(); wanted != difficulty)
+    {
+      difficulty = wanted;
+      m_server.SetSoldierTuning(SoldierTuningFor(difficulty));
+    }
     if (m_client == nullptr)
     {
       m_client = m_listener->Accept();

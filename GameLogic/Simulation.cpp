@@ -77,11 +77,11 @@ XMVECTOR XM_CALLCONV Simulation::FeetAgo(std::size_t _index, float _ticksAgo) co
   return XMVectorLerp(later, earlier, fraction);
 }
 
-void Simulation::Restore(SoldierId _id)
+void Simulation::Restore(SoldierId _id, float _strength)
 {
   if (Soldier* soldier = FindMutable(_id))
   {
-    soldier->vitals = Vitals{};
+    soldier->vitals = VitalsOf(_strength);
     soldier->motion.energyPoints = LIGHT_ENERGY_POINTS;
     soldier->motion.velocity = {};
     soldier->motion.dashTicksLeft = 0;
@@ -215,8 +215,9 @@ void Simulation::StepBolts()
     const XMVECTOR direction = XMLoadFloat3(&bolt.direction);
     const float reachMeters = std::min(stepMeters, spec.reachMeters - bolt.traveledMeters);
     Impact impact;
-    // A bolt is a thing in the world and meets soldiers where they are now. Only an instant shot looks back.
-    if (Trace(position, direction, reachMeters, bolt.owner, 0.0f, impact))
+    // A bolt flies through the fight as its shooter saw it: it meets a soldier where that soldier was drawn
+    // on the shooter's screen. So the lead a player gives is the bolt's flight and nothing hidden on top.
+    if (Trace(position, direction, reachMeters, bolt.owner, bolt.seenTicksAgo, impact))
     {
       if (impact.soldier != nullptr)
       {
@@ -252,7 +253,11 @@ void Simulation::Fire(Soldier& _soldier)
 
   if (spec.boltMetersPerSecond > 0.0f)
   {
-    m_bolts.push_back({.position = fired.position, .direction = fired.direction, .traveledMeters = 0.0f, .owner = _soldier.id});
+    m_bolts.push_back({.position = fired.position,
+                       .direction = fired.direction,
+                       .traveledMeters = 0.0f,
+                       .seenTicksAgo = command.seenTicksAgo,
+                       .owner = _soldier.id});
     return;
   }
 

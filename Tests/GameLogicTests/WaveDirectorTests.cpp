@@ -38,6 +38,14 @@ Game::WaveTuning WildShots()
   return tuning;
 }
 
+// Soldiers that kill a player who does nothing, for the tests that are about the player falling.
+Game::WaveTuning HardSoldiers()
+{
+  Game::WaveTuning tuning;
+  tuning.soldier = Game::SoldierTuningFor(4);
+  return tuning;
+}
+
 // A fight with a player the test plays: one that stands where it is and never misses, or does nothing.
 struct Fight
 {
@@ -195,8 +203,9 @@ public:
     // The one that fell is back where it fell, at full strength, and the new one arrives at a distance.
     const Game::Soldier& back = *fight.simulation.Find(first);
     Assert::IsTrue(back.motion.feet.x == fellAt.x && back.motion.feet.z == fellAt.z);
-    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, back.vitals.shieldPoints, 1.0e-4f);
-    Assert::AreEqual(Game::LIGHT_PLATING_POINTS, back.vitals.platingPoints, 1.0e-4f);
+    const float strength = Game::SoldierAiTuning{}.strength;
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS * strength, back.vitals.shieldPoints, 1.0e-4f);
+    Assert::AreEqual(Game::LIGHT_PLATING_POINTS * strength, back.vitals.platingPoints, 1.0e-4f);
     const Game::Soldier& fresh = *fight.simulation.Find(fight.director.Soldiers().back());
     Assert::AreEqual(45.0f, ApartMeters(fresh, fight.Player()), 0.01f);
   }
@@ -208,6 +217,7 @@ public:
       // A soldier that hits what it shoots at, so that the player is hurt by the time it has won.
       Game::WaveTuning tuning;
       tuning.ticksBetweenWaves = 90;
+      tuning.soldier = Game::SoldierTuningFor(4);
       tuning.soldier.aimErrorRadians = 0.0f;
       tuning.mendsPlayerBetweenWaves = mends;
       Fight fight(tuning);
@@ -254,8 +264,8 @@ public:
 
   TEST_METHOD(ThePlayerReappearsInPlaceAndTheWaveGoesOn)
   {
-    // The default soldier against a player that does nothing: it dies, and is back three seconds later.
-    Fight fight(Game::WaveTuning{});
+    // A hard soldier against a player that does nothing: it dies, and is back three seconds later.
+    Fight fight(HardSoldiers());
     int ticks = 0;
     for (; ticks < 1800 && Game::IsAlive(fight.Player().vitals); ++ticks)
     {
@@ -289,7 +299,7 @@ public:
 
   TEST_METHOD(SoldiersHoldTheirFireWhileThePlayerIsDown)
   {
-    Fight fight(Game::WaveTuning{});
+    Fight fight(HardSoldiers());
     for (int ticks = 0; ticks < 1800 && Game::IsAlive(fight.Player().vitals); ++ticks)
     {
       fight.Step(false);
@@ -338,6 +348,32 @@ public:
     const Game::Soldier& here = *first.simulation.Find(first.director.Soldiers().front());
     const Game::Soldier& there = *third.simulation.Find(third.director.Soldiers().front());
     Assert::IsTrue(here.motion.feet.x != there.motion.feet.x || here.motion.feet.z != there.motion.feet.z);
+  }
+
+  TEST_METHOD(SoldiersStandUpWithTheStrengthOfTheirTuning)
+  {
+    // The MVP's soldiers are built weaker than the player (ADR-014), and the player is not.
+    Game::WaveTuning tuning = WildShots();
+    tuning.soldier.strength = 0.5f;
+    Fight fight(tuning);
+    Assert::IsTrue(fight.StepToNextWave(false, 200));
+    const Game::Soldier* soldier = fight.Nearest();
+    Assert::IsTrue(soldier != nullptr);
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS * 0.5f, soldier->vitals.shieldPoints, 1.0e-4f);
+    Assert::AreEqual(Game::LIGHT_PLATING_POINTS * 0.5f, soldier->vitals.platingPoints, 1.0e-4f);
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, fight.Player().vitals.shieldPoints, 1.0e-4f);
+
+    // Other numbers count from the next wave: the soldier that fell stands up with them, and so does the new one.
+    Game::SoldierAiTuning tougher = tuning.soldier;
+    tougher.strength = 1.0f;
+    fight.director.SetSoldierTuning(tougher);
+    Assert::AreEqual(Game::LIGHT_PLATING_POINTS * 0.5f, fight.Nearest()->vitals.platingPoints, 1.0e-4f);
+    Assert::IsTrue(fight.StepToNextWave(true, 3000));
+    Assert::AreEqual(2, fight.Alive());
+    for (const Game::SoldierId id : fight.director.Soldiers())
+    {
+      Assert::AreEqual(Game::LIGHT_PLATING_POINTS, fight.simulation.Find(id)->vitals.platingPoints, 1.0e-4f);
+    }
   }
 };
 

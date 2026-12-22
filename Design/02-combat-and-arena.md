@@ -83,7 +83,7 @@ A weapon deals 125% damage to the layer it is good against and 75% to the other.
 
 | Family | Type | Shot | Best at | Handling |
 |---|---|---|---|---|
-| Pulse rifle | Energy | A stream of bolts at about 120 m/s | Medium range, to about 40 m | Builds heat |
+| Pulse rifle | Energy | A stream of bolts at about 240 m/s (120 was too slow to land on a runner in the MVP's first play tests; a tunable) | Medium range, to about 40 m | Builds heat |
 | Scatter caster | Energy | A burst of eight short-lived bolts | Close range, under 15 m | Builds heat quickly |
 | Autorifle | Kinetic | Instant hits, automatic | Medium range; damage falls off past 40 m | Recoil and magazines |
 | Marksman rifle | Kinetic | Instant hits, single shots | Long range, to about 120 m | Slow and precise |
@@ -166,7 +166,7 @@ ADR-001 left open whether shared movement code must agree bit for bit between cl
 
 ### Soldiers
 
-NPC soldiers are built from the same frames, weapons and damage rules as players. *Proposed.* Their emissive color shows their side. They aim the way a player does, with a reaction delay and an aim error, rather than by rolling dice: their bolts can be dodged and their accuracy drops against a moving target.
+NPC soldiers are built from the same frames, weapons and damage rules as players. *Proposed.* (The MVP departs from this: its soldiers have less shield and plating than the player, see ADR-014.) Their emissive color shows their side. They aim the way a player does, with a reaction delay and an aim error, rather than by rolling dice: their bolts can be dodged and their accuracy drops against a moving target.
 
 A soldier needs a small set of behaviors: guard a position, patrol a route, take cover, advance, and fall back when its shield breaks. Soldiers of the Canon and of the Apocrypha are the same types in different colors and kit.
 

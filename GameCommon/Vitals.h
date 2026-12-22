@@ -20,7 +20,17 @@ struct Vitals
   float shieldPoints = LIGHT_SHIELD_POINTS;
   float platingPoints = LIGHT_PLATING_POINTS;
   std::uint32_t ticksSinceHit = SHIELD_REFILL_DELAY_TICKS;
+  // What the shield refills to. The light frame's, but for an AI soldier of the MVP that is built weaker (ADR-014).
+  float fullShieldPoints = LIGHT_SHIELD_POINTS;
 };
+
+/// A character at full strength that has `_strength` of the light frame's shield and plating: 1 is the frame itself.
+[[nodiscard]] constexpr Vitals VitalsOf(float _strength) noexcept
+{
+  return {.shieldPoints = LIGHT_SHIELD_POINTS * _strength,
+          .platingPoints = LIGHT_PLATING_POINTS * _strength,
+          .fullShieldPoints = LIGHT_SHIELD_POINTS * _strength};
+}
 
 /// What one hit did.
 struct DamageResult

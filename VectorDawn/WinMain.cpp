@@ -26,6 +26,7 @@
 #include "SoldierShape.h"
 #include "SoundDevice.h"
 #include "Tuning.h"
+#include "Weapon.h"
 #include "Window.h"
 
 #include <algorithm>
@@ -172,7 +173,7 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
-                    const Game::ChaseRig& _rig, const Game::FightTally& _tally)
+                    const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -189,9 +190,14 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "Vector:Dawn, the last run, ended "
       << std::format("{:%Y-%m-%d %H:%M} UTC", std::chrono::floor<std::chrono::minutes>(std::chrono::system_clock::now())) << "\n\n";
   const Game::WaveTuning waves;
-  out << "the soldiers: react after " << static_cast<int>(waves.soldier.reactionTicks) << " ticks, stray up to "
-      << waves.soldier.aimErrorRadians << " radians, fire for " << static_cast<int>(waves.soldier.burstTicks)
-      << " ticks and rest for about " << static_cast<int>(waves.soldier.restTicks) << '\n';
+  const Game::SoldierAiTuning soldier = Game::SoldierTuningFor(_difficulty);
+  out << "difficulty as it was left: " << static_cast<int>(_difficulty) << " of " << static_cast<int>(Game::HARDEST_DIFFICULTY)
+      << " (F5 easier, F6 harder)\n";
+  out << "the soldiers at that difficulty: react after " << static_cast<int>(soldier.reactionTicks) << " ticks, stray up to "
+      << soldier.aimErrorRadians << " radians, fire for " << static_cast<int>(soldier.burstTicks) << " ticks and rest for about "
+      << static_cast<int>(soldier.restTicks) << ", move every " << soldier.repositionTicks << " ticks, have " << soldier.strength
+      << " of the player's shield and plating\n";
+  out << "bolts fly at " << Game::PULSE_RIFLE.boltMetersPerSecond << " meters a second\n";
   out << "the waves: grow every " << waves.wavesOfEachSize << " waves to at most " << waves.mostSoldiers << " soldiers, "
       << waves.ticksBetweenWaves << " ticks apart, the player " << (waves.mendsPlayerBetweenWaves ? "mended" : "not mended")
       << " between them\n\n";
@@ -204,6 +210,9 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
   out << "the player's shots: " << _tally.playerShots << " fired, " << _tally.playerHits << " landed, " << _tally.playerKills
       << " soldiers felled\n";
+  out << "of those, bolts: " << _tally.playerBoltShots << " fired, " << _tally.playerBoltHits
+      << " landed; slugs: " << _tally.playerShots - _tally.playerBoltShots << " fired, " << _tally.playerHits - _tally.playerBoltHits
+      << " landed\n";
   out << "the soldiers' shots: " << _tally.enemyShots << " fired, " << _tally.enemyHits << " landed on the player\n";
   out << "camera as it was left, meters: height " << _rig.pivotHeightMeters << ", to the right " << _rig.shoulderMeters << ", behind "
       << _rig.distanceMeters << '\n';
@@ -286,6 +295,9 @@ void Run()
   PressedKey linkKey(VK_F2);
   PressedKey earsKey(VK_F3);
   PressedKey circleKey(VK_F4);
+  // F5 makes the soldiers easier and F6 harder, one step of five at a time. The run report says where it was left.
+  PressedKey easierKey(VK_F5);
+  PressedKey harderKey(VK_F6);
   std::vector<Game::SoldierView> others;
 
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
@@ -319,6 +331,14 @@ void Run()
     if (circleKey.WasPressed(window))
     {
       audio.StartCircle();
+    }
+    if (easierKey.WasPressed(window) && server->Difficulty() > Game::EASIEST_DIFFICULTY)
+    {
+      server->SetDifficulty(static_cast<std::uint8_t>(server->Difficulty() - 1));
+    }
+    if (harderKey.WasPressed(window))
+    {
+      server->SetDifficulty(static_cast<std::uint8_t>(server->Difficulty() + 1));
     }
     if (!connection->IsOpen())
     {
@@ -455,7 +475,7 @@ void Run()
     graphics.EndFrame();
   }
 
-  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally);
+  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty());
 }
 
 } // namespace
