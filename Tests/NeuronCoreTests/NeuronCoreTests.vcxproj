@@ -88,6 +88,7 @@
     <ClCompile Include="ByteStreamTests.cpp" />
     <ClCompile Include="TransportTests.cpp" />
     <ClCompile Include="PreciseTimerTests.cpp" />
+    <ClCompile Include="JsonTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\NeuronCore\NeuronCore.vcxproj">

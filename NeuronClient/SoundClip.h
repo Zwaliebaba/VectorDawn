@@ -8,13 +8,15 @@
 namespace Neuron
 {
 
-/// Every clip is one channel of 32-bit float samples at this rate (ADR-021).
+/// Every clip is 32-bit float samples at this rate (ADR-021).
 inline constexpr std::uint32_t SOUND_SAMPLES_PER_SECOND = 48000;
 
-/// A short sound held whole in memory. A sample runs from -1 to 1.
+/// A sound held whole in memory. A sample runs from -1 to 1. A sound of the fight has one channel, because
+/// it is given its place when it is played; music has two, the left before the right for each moment (ADR-038).
 struct SoundClip
 {
   std::vector<float> samples;
+  std::uint32_t channels = 1;
 };
 
 /// How one playing of a clip is to sound.

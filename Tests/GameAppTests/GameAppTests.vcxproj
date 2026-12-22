@@ -90,6 +90,7 @@
     <ClCompile Include="HudTests.cpp" />
     <ClCompile Include="SoundCueTests.cpp" />
     <ClCompile Include="BoltSoundTests.cpp" />
+    <ClCompile Include="SoundTableTests.cpp" />
     <ClCompile Include="SoundOcclusionTests.cpp" />
     <ClCompile Include="ArenaMeshTests.cpp" />
     <ClCompile Include="SiteMeshTests.cpp" />

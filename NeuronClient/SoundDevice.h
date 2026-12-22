@@ -66,8 +66,17 @@ public:
   /// Keep a clip for as long as the device lives. What comes back is what `Play` and `PlayAt` are asked for.
   [[nodiscard]] std::size_t AddClip(SoundClip _clip);
 
-  /// Start a clip from its beginning, at once and with no place. A clip that was never added plays nothing.
+  /// Start a clip from its beginning, at once and with no place. A clip that was never added plays nothing,
+  /// and neither does one of two channels: only music has two, and music is not a sound among others.
   void Play(std::size_t _clip, const SoundPlay& _play) noexcept;
+
+  /// Play a clip of one or two channels round and round under everything else, as it was made: no place,
+  /// no reverb, no change of pitch (ADR-038). It starts silent; `SetMusicVolume` brings it up. There is one
+  /// music at a time, and asking again while one plays does nothing.
+  void PlayMusic(std::size_t _clip) noexcept;
+
+  /// How loud the music is, from 0 to 1. At 0 it goes on unheard, so that it is not at its start each time it returns.
+  void SetMusicVolume(float _volume) noexcept;
 
   /// Where the ears are. Set it before `Update`, once a frame.
   void SetListener(const SoundListener& _listener) noexcept
@@ -168,6 +177,7 @@ private:
   std::unique_ptr<IXAudio2MasteringVoice, VoiceDestroyer> m_output;
   std::vector<std::unique_ptr<IXAudio2SourceVoice, VoiceDestroyer>> m_flat; // none when silent
   std::unique_ptr<IXAudio2SubmixVoice, VoiceDestroyer> m_reverb;            // none where it could not be made
+  std::unique_ptr<IXAudio2SourceVoice, VoiceDestroyer> m_music;             // none until music is asked for
   std::vector<PlacedVoice> m_placed;
   std::array<VoiceUse, FLAT_VOICE_COUNT> m_flatUse{};
   std::array<VoiceUse, PLACED_VOICE_COUNT> m_placedUse{};

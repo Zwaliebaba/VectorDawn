@@ -85,6 +85,37 @@ public:
     Assert::IsTrue(energyThenKinetic < energyOnly && energyThenKinetic < kineticOnly);
   }
 
+  TEST_METHOD(AHitSaysWhetherItMetTheShield)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId rifleman = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    (void)simulation.Spawn(100.0f, 130.0f, 0.0f);
+    simulation.Command(rifleman, Firing(Game::WeaponKind::Autorifle));
+    bool sawShield = false;
+    bool sawPlating = false;
+    bool platingBeforeBreak = false;
+    bool broke = false;
+    for (int step = 0; step < 400; ++step)
+    {
+      simulation.Step();
+      for (const Game::CombatEvent& event : simulation.Events())
+      {
+        if (event.kind == Game::CombatEventKind::ShieldBroke)
+        {
+          broke = true;
+        }
+        else if (event.kind == Game::CombatEventKind::Hit)
+        {
+          sawShield = sawShield || event.onShield;
+          sawPlating = sawPlating || !event.onShield;
+          platingBeforeBreak = platingBeforeBreak || (!event.onShield && !broke);
+        }
+      }
+    }
+    Assert::IsTrue(sawShield && sawPlating && broke);
+    Assert::IsFalse(platingBeforeBreak);
+  }
+
   TEST_METHOD(ABoltTakesTimeToArriveAndASlugDoesNot)
   {
     Game::Simulation slugs(LevelArena());

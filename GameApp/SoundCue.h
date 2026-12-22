@@ -3,9 +3,9 @@
 #include <DirectXMath.h>
 
 #include "CombatEvent.h"
-#include "CombatSound.h"
 #include "SoundClip.h"
 #include "SoundSpace.h"
+#include "SoundTable.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -19,13 +19,14 @@ namespace Game
 /// in the world, for everything else (ADR-026).
 struct SoundCue
 {
-  CombatSound sound = CombatSound::Hit;
+  SoundUse sound = SoundUse::HitPlating;
   bool placed = false;
   Neuron::SoundPlay flat;       // read when it is not placed
   Neuron::SoundEmitter emitter; // read when it is
 };
 
-// Starting values, to be tuned by ear.
+// Starting values, to be tuned by ear. The distances are what holds without a `sounds.json` (ADR-038);
+// the volumes and pitches are what the moment calls for, and the table's own are multiplied onto them.
 
 /// How far each kind of sound carries. Gunfire says where the fight is, across the whole chunk; a shield
 /// or a soldier going is worth hearing at a distance; a hit between two others is the detail of a fight nearby.
@@ -73,7 +74,9 @@ inline constexpr float CIRCLE_STOP_SECONDS = 0.35f;
 /// Where stop `_stop` of that check is for these ears.
 [[nodiscard]] DirectX::XMFLOAT3 CircleStopAt(const Neuron::SoundListener& _listener, std::size_t _stop) noexcept;
 
-/// The sounds of one step's events for the player whose soldier is `_own`. Replaces `_outCues`.
-void CuesOf(std::span<const CombatEvent> _events, SoldierId _own, const Neuron::SoundListener& _listener, std::vector<SoundCue>& _outCues);
+/// The sounds of one step's events for the player whose soldier is `_own`, each as loud, as high and
+/// carrying as far as `_table` says for its use. Replaces `_outCues`.
+void CuesOf(std::span<const CombatEvent> _events, SoldierId _own, const Neuron::SoundListener& _listener, const SoundTable& _table,
+            std::vector<SoundCue>& _outCues);
 
 } // namespace Game

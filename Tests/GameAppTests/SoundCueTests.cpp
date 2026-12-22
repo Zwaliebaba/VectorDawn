@@ -32,7 +32,7 @@ constexpr Neuron::SoundListener LISTENER{};
 [[nodiscard]] std::vector<Game::SoundCue> CuesOf(const std::vector<Game::CombatEvent>& _events)
 {
   std::vector<Game::SoundCue> cues;
-  Game::CuesOf(_events, PLAYER, LISTENER, cues);
+  Game::CuesOf(_events, PLAYER, LISTENER, Game::SoundTable{}, cues);
   return cues;
 }
 
@@ -53,8 +53,8 @@ public:
     automatic.weapon = Game::WeaponKind::Autorifle;
     const std::vector<Game::SoundCue> cues = CuesOf({pulse, automatic});
     Assert::AreEqual(std::size_t{2}, cues.size());
-    Assert::IsTrue(cues[0].sound == Game::CombatSound::PulseRifleShot);
-    Assert::IsTrue(cues[1].sound == Game::CombatSound::AutorifleShot);
+    Assert::IsTrue(cues[0].sound == Game::SoundUse::PulseRifleShot);
+    Assert::IsTrue(cues[1].sound == Game::SoundUse::AutorifleShot);
   }
 
   TEST_METHOD(ARunnersBlowHasNoShotAndIsHeardWhenItLands)
@@ -66,7 +66,7 @@ public:
     landed.weapon = Game::WeaponKind::Strike;
     const std::vector<Game::SoundCue> cues = CuesOf({blow, landed});
     Assert::AreEqual(std::size_t{1}, cues.size());
-    Assert::IsTrue(cues[0].sound == Game::CombatSound::Hit && !cues[0].placed);
+    Assert::IsTrue(cues[0].sound == Game::SoundUse::HitPlating && !cues[0].placed);
   }
 
   TEST_METHOD(ThePlayersOwnShotIsFlatWhereverItWasFired)
@@ -137,10 +137,10 @@ public:
     const std::vector<Game::SoundCue> cues = CuesOf({EventOf(Game::CombatEventKind::ShieldBroke, PLAYER, FOE, {0.0f, 0.0f, 100.0f})});
     Assert::AreEqual(std::size_t{2}, cues.size());
     Assert::IsTrue(cues[0].placed);
-    Assert::IsTrue(cues[0].sound == Game::CombatSound::ShieldBreak);
+    Assert::IsTrue(cues[0].sound == Game::SoundUse::ShieldBreak);
     Assert::AreEqual(Game::FALL_PRIORITY, cues[0].emitter.priority);
     Assert::IsFalse(cues[1].placed);
-    Assert::IsTrue(cues[1].sound == Game::CombatSound::ShieldBreak);
+    Assert::IsTrue(cues[1].sound == Game::SoundUse::ShieldBreak);
     Assert::AreEqual(Game::OWN_DOING_VOLUME, cues[1].flat.volume, 0.0f);
   }
 
@@ -163,8 +163,8 @@ public:
     const std::vector<Game::SoundCue> cues = CuesOf({EventOf(Game::CombatEventKind::ShieldBroke, FOE, PLAYER, {50.0f, 0.0f, 0.0f}),
                                                      EventOf(Game::CombatEventKind::Killed, FOE, PLAYER, {50.0f, 0.0f, 0.0f})});
     Assert::AreEqual(std::size_t{2}, cues.size());
-    Assert::IsTrue(cues[0].sound == Game::CombatSound::ShieldBreak);
-    Assert::IsTrue(cues[1].sound == Game::CombatSound::Death);
+    Assert::IsTrue(cues[0].sound == Game::SoundUse::ShieldBreak);
+    Assert::IsTrue(cues[1].sound == Game::SoundUse::Death);
     Assert::IsFalse(cues[0].placed);
     Assert::IsFalse(cues[1].placed);
     Assert::AreEqual(Game::FALL_VOLUME, cues[0].flat.volume, 0.0f);
@@ -174,7 +174,7 @@ public:
   TEST_METHOD(NoEventsMakeNoSoundAndTheListIsReplaced)
   {
     std::vector<Game::SoundCue> cues(3);
-    Game::CuesOf({}, PLAYER, LISTENER, cues);
+    Game::CuesOf({}, PLAYER, LISTENER, Game::SoundTable{}, cues);
     Assert::AreEqual(std::size_t{0}, cues.size());
   }
 

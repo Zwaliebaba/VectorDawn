@@ -112,6 +112,9 @@
     <None Include="Assets\Sounds\AutorifleShot3.wav">
       <Filter>Assets\Sounds</Filter>
     </None>
+    <None Include="Assets\Sounds\sounds.json">
+      <Filter>Assets\Sounds</Filter>
+    </None>
     <None Include="Assets\Sounds\BoltHum.wav">
       <Filter>Assets\Sounds</Filter>
     </None>

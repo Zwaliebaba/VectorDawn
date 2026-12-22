@@ -275,7 +275,8 @@ public:
                            .target = 1,
                            .weapon = Game::WeaponKind::PulseRifle,
                            .position = {1.0f, 2.0f, 3.0f},
-                           .direction = {0.0f, 0.0f, 1.0f}});
+                           .direction = {0.0f, 0.0f, 1.0f},
+                           .onShield = true});
     sent.events.push_back({.kind = Game::CombatEventKind::Killed,
                            .source = 1,
                            .target = 2,
@@ -290,6 +291,7 @@ public:
     Assert::IsTrue(received.serverTick == 55U);
     Assert::AreEqual(2, static_cast<int>(received.events.size()));
     Assert::IsTrue(received.events[1].kind == Game::CombatEventKind::Killed && received.events[1].toHead);
+    Assert::IsTrue(received.events[0].onShield && !received.events[0].toHead && !received.events[1].onShield);
     Assert::IsTrue(received.events[1].weapon == Game::WeaponKind::Strike);
     Assert::AreEqual(2, static_cast<int>(received.events[1].target));
     Assert::AreEqual(6.0f, received.events[1].position.z, 0.0f);
@@ -299,6 +301,11 @@ public:
     std::vector<std::byte> unknownKind = bytes;
     unknownKind[6] = std::byte{77};
     Assert::IsFalse(Game::Decode(unknownKind, received));
+
+    // The last byte of the last event holds its marks: one that says more than there is to say is refused.
+    std::vector<std::byte> unknownMark = bytes;
+    unknownMark.back() = std::byte{4};
+    Assert::IsFalse(Game::Decode(unknownMark, received));
   }
 
   TEST_METHOD(PeekKindKnowsEveryMessageAndNothingElse)

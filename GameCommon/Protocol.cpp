@@ -143,6 +143,9 @@ constexpr WeaponKind LAST_PLAYER_WEAPON = WeaponKind::Autorifle;
 constexpr WeaponKind LAST_WEAPON = WeaponKind::Strike;
 
 // What one byte of a soldier's view holds: its weapon, its kind, and whether it is dashing.
+// What one byte of an event says besides its kind.
+constexpr std::uint8_t EVENT_TO_HEAD = 0x01U;
+constexpr std::uint8_t EVENT_ON_SHIELD = 0x02U;
 constexpr std::uint8_t VIEW_WEAPON_BITS = 0x0FU;
 constexpr std::uint8_t VIEW_KIND_BITS = 0x70U;
 constexpr std::uint8_t VIEW_KIND_SHIFT = 4;
@@ -398,7 +401,7 @@ void Encode(const EventsMessage& _message, std::vector<std::byte>& _outBytes)
     writer.WriteU8(static_cast<std::uint8_t>(event.weapon));
     WriteFloat3(writer, event.position);
     WriteFloat3(writer, event.direction);
-    writer.WriteU8(event.toHead ? 1 : 0);
+    writer.WriteU8(static_cast<std::uint8_t>((event.toHead ? EVENT_TO_HEAD : 0U) | (event.onShield ? EVENT_ON_SHIELD : 0U)));
   }
 }
 
@@ -426,9 +429,11 @@ bool Decode(std::span<const std::byte> _bytes, EventsMessage& _outMessage)
     const bool weaponKnown = ReadWeapon(reader, LAST_WEAPON, event.weapon);
     event.position = ReadFloat3(reader);
     event.direction = ReadFloat3(reader);
-    event.toHead = reader.ReadU8() != 0;
-    if (kind > static_cast<std::uint8_t>(CombatEventKind::Killed) || !weaponKnown || !IsUsable(event.position) ||
-        !IsUsable(event.direction))
+    const std::uint8_t marks = reader.ReadU8();
+    event.toHead = (marks & EVENT_TO_HEAD) != 0;
+    event.onShield = (marks & EVENT_ON_SHIELD) != 0;
+    if (kind > static_cast<std::uint8_t>(CombatEventKind::Killed) || !weaponKnown || marks > (EVENT_TO_HEAD | EVENT_ON_SHIELD) ||
+        !IsUsable(event.position) || !IsUsable(event.direction))
     {
       return false;
     }

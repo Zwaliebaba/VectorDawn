@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "note": "Which files are played for what, and how. volume multiplies what the moment calls for (0 to 2). pitch is the playing speed (0.5 to 2). pitchSpread makes each playing up to that share higher or lower. fullMeters and silentMeters say how far a sound carries. With several files one is picked each time, never the same twice running. Remove a sound, or its files, and the game makes that sound in code. See Design/ADR/ADR-038.",
+  "sounds": {
+    "PulseRifleShot": {
+      "files": ["PulseShot1.wav", "PulseShot2.wav", "PulseShot3.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.02,
+      "fullMeters": 8,
+      "silentMeters": 250
+    },
+    "AutorifleShot": {
+      "files": ["AutorifleShot1.wav", "AutorifleShot2.wav", "AutorifleShot3.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "fullMeters": 8,
+      "silentMeters": 250
+    },
+    "HitShield": {
+      "files": ["HitShield1.wav", "HitShield2.wav", "HitShield3.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "fullMeters": 4,
+      "silentMeters": 60
+    },
+    "HitPlating": {
+      "files": ["HitPlating1.wav", "HitPlating2.wav", "HitPlating3.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "fullMeters": 4,
+      "silentMeters": 60
+    },
+    "ShieldBreak": {
+      "files": ["ShieldBreak.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.0,
+      "fullMeters": 6,
+      "silentMeters": 150
+    },
+    "Death": {
+      "files": ["Death.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.0,
+      "fullMeters": 6,
+      "silentMeters": 150
+    },
+    "BoltStrike": {
+      "files": ["BoltStrike1.wav", "BoltStrike2.wav", "BoltStrike3.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.04,
+      "fullMeters": 4,
+      "silentMeters": 80
+    },
+    "BoltHum": {
+      "note": "Runs round for as long as a bolt flies.",
+      "files": ["BoltHum.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "fullMeters": 3,
+      "silentMeters": 45
+    },
+    "Music": {
+      "note": "Runs round while no enemy stands; it has no place, so no distances.",
+      "files": ["MusicCalm.wav"],
+      "volume": 0.6
+    }
+  }
+}

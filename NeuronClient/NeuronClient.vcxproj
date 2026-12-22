@@ -103,6 +103,7 @@
     <ClInclude Include="SoundClip.h" />
     <ClInclude Include="SoundDevice.h" />
     <ClInclude Include="SoundSpace.h" />
+    <ClInclude Include="WavFile.h" />
     <ClInclude Include="SoundVoices.h" />
     <ClInclude Include="SplashPicture.h" />
     <ClInclude Include="Window.h" />
@@ -116,6 +117,7 @@
     <ClCompile Include="OverlayPipeline.cpp" />
     <ClCompile Include="SoundDevice.cpp" />
     <ClCompile Include="SoundSpace.cpp" />
+    <ClCompile Include="WavFile.cpp" />
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="FlatPipeline.cpp" />
     <ClCompile Include="GraphicsDevice.cpp" />
