@@ -5,12 +5,14 @@
 #include "Box.h"
 #include "GroundFile.h"
 #include "Heightfield.h"
+#include "SiteKit.h"
 #include "SitePiece.h"
 
 #include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace Game
@@ -58,6 +60,42 @@ public:
     m_start = _start;
   }
 
+  /// A place a site stands on: which kit, and the middle of its level pad.
+  struct SiteDesc
+  {
+    SiteKitKind kit = SiteKitKind::Relay;
+    float xMeters = 0.0f;
+    float padMeters = 0.0f; // the height of the pad
+    float zMeters = 0.0f;
+  };
+  /// The sites orders can be for, in the order the land names them. None on ground that has no pads.
+  [[nodiscard]] const std::vector<SiteDesc>& Sites() const noexcept
+  {
+    return m_sites;
+  }
+  void SetSites(std::vector<SiteDesc> _sites) noexcept
+  {
+    m_sites = std::move(_sites);
+  }
+
+  /// The hub: its middle, and the middle of the terminal orders are taken at.
+  struct HubDesc
+  {
+    float xMeters = 0.0f;
+    float zMeters = 0.0f;
+    float terminalXMeters = 0.0f;
+    float terminalZMeters = 0.0f;
+  };
+  /// Nothing on ground that has no hub: there are no orders there.
+  [[nodiscard]] const std::optional<HubDesc>& Hub() const noexcept
+  {
+    return m_hub;
+  }
+  void SetHub(const HubDesc& _hub) noexcept
+  {
+    m_hub = _hub;
+  }
+
   /// What a character with its feet at `_feet` stands on: the ground, or the top of a box it is over
   /// and can step onto.
   [[nodiscard]] float XM_CALLCONV FloorMeters(DirectX::FXMVECTOR _feet) const noexcept;
@@ -79,6 +117,8 @@ private:
   std::vector<SitePlacement> m_pieces;
   std::size_t m_looseCoverCount = 0;
   StartDesc m_start;
+  std::vector<SiteDesc> m_sites;
+  std::optional<HubDesc> m_hub;
 };
 
 /// The one chunk of Tessel the MVP is fought on: about 250 meters across, rolling, with boxes as cover

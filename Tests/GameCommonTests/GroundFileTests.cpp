@@ -2,6 +2,7 @@
 
 #include "Arena.h"
 #include "GroundFile.h"
+#include "Order.h"
 #include "SiteKit.h"
 
 #include <cmath>
@@ -179,6 +180,44 @@ public:
     Assert::AreEqual(40.0f, arena.Start().zMeters, 1.0e-6f);
     const DirectX::XMVECTOR start = DirectX::XMVectorSet(40.0f, 3.0f, 40.0f, 0.0f);
     Assert::IsTrue(DirectX::XMVector3Equal(start, arena.KeepClear(start)));
+  }
+
+  TEST_METHOD(ALandscapeNamesItsSitesAndTheTerminalOfItsHub)
+  {
+    const Game::Heightfield level = Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 3.0f);
+    const std::vector<Game::GroundPlace> places =
+      Game::ParsePlaces("Hub 40 40 0\nPad.001 150 40 0\nPad.002 40 150 1\nFabricator.001 150 150 2\n");
+    const Game::Arena arena = Game::MakeLandscapeArena(level, places);
+
+    // The sites are the pads, in the order of the file, and the kits take turns over them.
+    Assert::IsTrue(arena.Sites().size() == 2);
+    Assert::IsTrue(arena.Sites()[0].kit == Game::SiteKitKind::Relay && arena.Sites()[1].kit == Game::SiteKitKind::Depot);
+    Assert::AreEqual(150.0f, arena.Sites()[0].xMeters, 1.0e-6f);
+    Assert::AreEqual(40.0f, arena.Sites()[0].zMeters, 1.0e-6f);
+    Assert::AreEqual(3.0f, arena.Sites()[1].padMeters, 1.0e-6f);
+
+    // The hub is where its marker is, and its terminal is where the terminal's piece stands.
+    Assert::IsTrue(arena.Hub().has_value());
+    Assert::AreEqual(40.0f, arena.Hub()->xMeters, 1.0e-6f);
+    Assert::AreEqual(40.0f, arena.Hub()->zMeters, 1.0e-6f);
+    bool found = false;
+    for (const Game::SitePlacement& piece : arena.Pieces())
+    {
+      if (piece.kind == Game::SitePieceKind::Terminal)
+      {
+        found = true;
+        Assert::AreEqual(piece.xMeters, arena.Hub()->terminalXMeters, 1.0e-6f);
+        Assert::AreEqual(piece.zMeters, arena.Hub()->terminalZMeters, 1.0e-6f);
+      }
+    }
+    Assert::IsTrue(found);
+    // The terminal can be walked up to from the middle of the hub: it is inside the hub and off its middle.
+    const float fromMiddle = std::hypot(arena.Hub()->terminalXMeters - 40.0f, arena.Hub()->terminalZMeters - 40.0f);
+    Assert::IsTrue(fromMiddle > Game::TERMINAL_REACH_METERS && fromMiddle < Game::HUB_RADIUS_METERS);
+
+    // Ground without a hub has no orders to take, and the MVP's arena is such ground.
+    Assert::IsFalse(Game::MakeMvpArena().Hub().has_value());
+    Assert::IsTrue(Game::MakeMvpArena().Sites().empty());
   }
 
   TEST_METHOD(AKitTurnsAboutTheMiddleOfItsPad)
