@@ -5,6 +5,7 @@
 #include "Arena.h"
 #include "CombatEvent.h"
 #include "Motion.h"
+#include "Order.h"
 #include "Protocol.h"
 #include "Transport.h"
 #include "Vitals.h"
@@ -100,6 +101,15 @@ public:
     return m_events;
   }
 
+  /// The offers and the order taken, as the server last told them. Empty on ground that has no orders.
+  [[nodiscard]] const OrderBoard& Board() const noexcept
+  {
+    return m_board;
+  }
+  /// Ask the server for the offer at `_offer` of the board, as it shows here. Whether it is given
+  /// shows on the board that comes back: the server decides, and it does not say no.
+  void TakeOrder(std::size_t _offer);
+
   /// The moment of the server's fight the others are drawn at, in server ticks, as of the last step.
   [[nodiscard]] double ViewTicks() const noexcept
   {
@@ -142,6 +152,7 @@ private:
   MotionState m_motion;
   Vitals m_vitals;
   Standing m_standing;
+  OrderBoard m_board;
   DirectX::XMFLOAT3 m_feetBeforeStep{};
   std::deque<PlayedInput> m_unconfirmed; // oldest first
   std::deque<InputFrame> m_recent;       // newest first, the frames the next datagram repeats

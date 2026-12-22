@@ -22,8 +22,9 @@ namespace
 // Level land 400 meters across with a hub in one corner and four pads well away from it and from each other.
 Game::Arena OrderLand()
 {
-  return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
-                                  Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\nPad.004 180 200 0\n"));
+  return Game::MakeLandscapeArena(
+    Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+    Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\nPad.004 180 200 0\n"));
 }
 
 // Orders played by a test: it stands the player where it likes and fells whom it likes.
@@ -325,7 +326,8 @@ public:
     Assert::IsTrue(outing.director.Standing() == outing.director.Garrison().size());
     const Game::GarrisonDesc was = Game::GarrisonOf(offer.strength);
     const Game::GarrisonDesc is = Game::GarrisonOf(next.strength);
-    const std::size_t added = (is.riflemen > was.riflemen ? is.riflemen - was.riflemen : 0U) + (is.runners > was.runners ? is.runners - was.runners : 0U);
+    const std::size_t added =
+      (is.riflemen > was.riflemen ? is.riflemen - was.riflemen : 0U) + (is.runners > was.runners ? is.runners - was.runners : 0U);
     Assert::IsTrue(outing.simulation.Soldiers().size() == bodies + added);
     for (const Game::SoldierId id : outing.director.Garrison())
     {

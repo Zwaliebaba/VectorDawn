@@ -245,10 +245,8 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
       const auto terminal = std::ranges::find(placed, SitePieceKind::Terminal, &SitePlacement::kind);
       if (terminal != placed.end())
       {
-        hub = Arena::HubDesc{.xMeters = place.xMeters,
-                             .zMeters = place.zMeters,
-                             .terminalXMeters = terminal->xMeters,
-                             .terminalZMeters = terminal->zMeters};
+        hub = Arena::HubDesc{
+          .xMeters = place.xMeters, .zMeters = place.zMeters, .terminalXMeters = terminal->xMeters, .terminalZMeters = terminal->zMeters};
       }
     }
     else if (place.kind == "Pad")

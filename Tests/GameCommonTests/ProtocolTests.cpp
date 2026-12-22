@@ -323,7 +323,8 @@ public:
   TEST_METHOD(ABoardSurvivesTheWire)
   {
     Game::BoardMessage sent;
-    sent.board.offers = {Game::OrderOffer{.site = 4, .strength = 2, .reward = 200}, Game::OrderOffer{.site = 7, .strength = 5, .reward = 500},
+    sent.board.offers = {Game::OrderOffer{.site = 4, .strength = 2, .reward = 200},
+                         Game::OrderOffer{.site = 7, .strength = 5, .reward = 500},
                          Game::OrderOffer{.site = 0, .strength = 1, .reward = 100}};
     sent.board.offerCount = 3;
     sent.board.stage = Game::OrderStage::Homeward;

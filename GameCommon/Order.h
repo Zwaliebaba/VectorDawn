@@ -37,8 +37,8 @@ inline constexpr std::size_t BOARD_OFFERS = 3;
 /// How far the order a player has taken has come.
 enum class OrderStage : std::uint8_t
 {
-  None,   // no order: the board is open
-  Out,    // taken, and somebody still stands at its site
+  None,    // no order: the board is open
+  Out,     // taken, and somebody still stands at its site
   Homeward // the site is cleared: it is done when the player walks back into the hub
 };
 

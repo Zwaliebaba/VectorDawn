@@ -95,6 +95,9 @@
     <ClInclude Include="CombatAudio.h" />
     <ClInclude Include="CombatSound.h" />
     <ClInclude Include="Hud.h" />
+    <ClInclude Include="BlockText.h" />
+    <ClInclude Include="OrderGuide.h" />
+    <ClInclude Include="OrderPanel.h" />
     <ClInclude Include="SoundCue.h" />
     <ClInclude Include="BoltSound.h" />
     <ClInclude Include="SoundOcclusion.h" />
@@ -110,6 +113,9 @@
     <ClCompile Include="CombatAudio.cpp" />
     <ClCompile Include="CombatSound.cpp" />
     <ClCompile Include="Hud.cpp" />
+    <ClCompile Include="BlockText.cpp" />
+    <ClCompile Include="OrderGuide.cpp" />
+    <ClCompile Include="OrderPanel.cpp" />
     <ClCompile Include="SoundCue.cpp" />
     <ClCompile Include="BoltSound.cpp" />
     <ClCompile Include="SoundOcclusion.cpp" />

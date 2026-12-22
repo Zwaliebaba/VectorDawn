@@ -491,8 +491,8 @@ public:
       table.server.Step();
       table.Take();
     }
-    Assert::IsTrue(std::hypot(hub.terminalXMeters - table.snapshot.ownMotion.feet.x, hub.terminalZMeters - table.snapshot.ownMotion.feet.z) <
-                   Game::TERMINAL_REACH_METERS);
+    Assert::IsTrue(std::hypot(hub.terminalXMeters - table.snapshot.ownMotion.feet.x,
+                              hub.terminalZMeters - table.snapshot.ownMotion.feet.z) < Game::TERMINAL_REACH_METERS);
 
     const Game::OrderOffer wanted = table.board.board.offers[2];
     table.Send(Neuron::Delivery::Reliable, Game::TakeOrderMessage{.offer = 2, .seen = wanted});

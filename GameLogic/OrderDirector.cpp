@@ -164,8 +164,9 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
     const float bearingRadians = firstBearingRadians + XM_2PI * static_cast<float>(_group) / static_cast<float>(groups);
     const XMVECTOR outward = FacingOf(bearingRadians);
     const float alongRow = (static_cast<float>(_place) - static_cast<float>(_groupSize - 1) * 0.5f) * m_tuning.spacingMeters;
-    const XMVECTOR post = XMVectorAdd(XMVectorAdd(XMVectorSet(site.xMeters, 0.0f, site.zMeters, 0.0f), XMVectorScale(outward, m_tuning.ringMeters)),
-                                      XMVectorScale(AcrossOf(outward), alongRow));
+    const XMVECTOR post =
+      XMVectorAdd(XMVectorAdd(XMVectorSet(site.xMeters, 0.0f, site.zMeters, 0.0f), XMVectorScale(outward, m_tuning.ringMeters)),
+                  XMVectorScale(AcrossOf(outward), alongRow));
     _guard.group = _group;
     _guard.postXMeters = XMVectorGetX(post);
     _guard.postZMeters = XMVectorGetZ(post);
@@ -282,8 +283,7 @@ void OrderDirector::WakeGroups(const Simulation& _simulation, const Soldier* _pl
       const bool wasHit = points < guard.pointsLastTick;
       guard.pointsLastTick = points;
       const bool seesPlayer =
-        playerIsThere && IsAlive(body->vitals) &&
-        FlatMeters(playerFeet, body->motion.feet.x, body->motion.feet.z) <= m_tuning.wakeMeters;
+        playerIsThere && IsAlive(body->vitals) && FlatMeters(playerFeet, body->motion.feet.x, body->motion.feet.z) <= m_tuning.wakeMeters;
       if (wasHit || seesPlayer)
       {
         m_groupAwake[guard.group] = true;

@@ -53,8 +53,8 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
   // The place being filled does not count as offered while its new offer is made.
   const auto isFree = [this, _index](std::uint8_t _site, bool _mayRepeat)
   {
-    const bool isOfferedElsewhere = std::ranges::any_of(
-      Offers(), [this, _site, _index](const OrderOffer& _offer) { return &_offer != &m_offers[_index] && _offer.site == _site; });
+    const bool isOfferedElsewhere = std::ranges::any_of(Offers(), [this, _site, _index](const OrderOffer& _offer)
+                                                        { return &_offer != &m_offers[_index] && _offer.site == _site; });
     return !isOfferedElsewhere && (_mayRepeat || !WasTaken(_site));
   };
 
@@ -89,7 +89,8 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
     strength = strength == STRONGEST_ORDER_STRENGTH ? WEAKEST_ORDER_STRENGTH : static_cast<std::uint8_t>(strength + 1);
   }
 
-  return {.kind = OrderKind::Clear, .site = site, .strength = strength, .reward = static_cast<std::uint16_t>(strength * REWARD_PER_STRENGTH)};
+  return {
+    .kind = OrderKind::Clear, .site = site, .strength = strength, .reward = static_cast<std::uint16_t>(strength * REWARD_PER_STRENGTH)};
 }
 
 } // namespace Game

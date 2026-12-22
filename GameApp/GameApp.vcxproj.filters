@@ -87,7 +87,25 @@
     <ClInclude Include="Hud.h">
       <Filter>Hud</Filter>
     </ClInclude>
+    <ClInclude Include="BlockText.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="OrderGuide.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="OrderPanel.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
     <ClCompile Include="Hud.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="BlockText.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderGuide.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="OrderPanel.cpp">
       <Filter>Hud</Filter>
     </ClCompile>
     <ClInclude Include="SoldierAnimator.h">
