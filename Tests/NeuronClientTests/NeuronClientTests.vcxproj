@@ -88,6 +88,8 @@
     </ClCompile>
     <ClCompile Include="OverlayVertexTests.cpp" />
     <ClCompile Include="SoundClipTests.cpp" />
+    <ClCompile Include="SoundSpaceTests.cpp" />
+    <ClCompile Include="SoundVoicesTests.cpp" />
     <ClCompile Include="CameraTests.cpp" />
     <ClCompile Include="BonePoseTests.cpp" />
     <ClCompile Include="BoneTransformTests.cpp" />

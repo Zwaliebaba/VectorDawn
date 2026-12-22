@@ -15,104 +15,125 @@ namespace Game
 namespace
 {
 
-// Closer than this a sound has no side.
-constexpr float BESIDE_METERS = 0.5f;
-
-// A sound out in the world: quieter with distance, and to the side it comes from.
-[[nodiscard]] Neuron::SoundPlay PlayAt(const SoundListener& _listener, const XMFLOAT3& _position, float _volume) noexcept
+[[nodiscard]] SoundCue FlatCue(CombatSound _sound, float _volume, float _pitch = 1.0f) noexcept
 {
-  const XMVECTOR position = XMLoadFloat3(&_position);
-  const XMVECTOR apart = XMVectorSubtract(position, XMLoadFloat3(&_listener.positionMeters));
-  return {.volume = _volume * VolumeAt(XMVectorGetX(XMVector3Length(apart))), .pan = PanOf(_listener, position)};
+  return {.sound = _sound, .placed = false, .flat = {.volume = _volume, .pitch = _pitch}};
 }
 
-// What one event sounds like to this listener.
-[[nodiscard]] SoundCue CueOf(const CombatEvent& _event, const SoundListener& _listener) noexcept
+[[nodiscard]] SoundCue PlacedCue(CombatSound _sound, const XMFLOAT3& _position, float _volume, const Neuron::SoundFalloff& _falloff,
+                                 std::uint8_t _priority) noexcept
 {
-  const bool byOwn = _event.source == _listener.own;
-  const bool onOwn = _event.target == _listener.own;
+  return {.sound = _sound,
+          .placed = true,
+          .emitter = {.positionMeters = _position, .volume = _volume, .falloff = _falloff, .priority = _priority}};
+}
+
+// What one event sounds like to this player. Most events are one sound; a few are two.
+void AddCuesOf(const CombatEvent& _event, SoldierId _own, std::vector<SoundCue>& _outCues)
+{
+  const bool byOwn = _event.source == _own;
+  const bool onOwn = _event.target == _own;
   switch (_event.kind)
   {
   case CombatEventKind::Fired:
   {
     const CombatSound shot = _event.weapon == WeaponKind::PulseRifle ? CombatSound::PulseRifleShot : CombatSound::AutorifleShot;
-    if (byOwn)
-    {
-      return {.sound = shot, .play = {.volume = OWN_SHOT_VOLUME}};
-    }
-    return {.sound = shot, .play = PlayAt(_listener, _event.position, OTHER_SHOT_VOLUME)};
+    _outCues.push_back(byOwn ? FlatCue(shot, OWN_SHOT_VOLUME)
+                             : PlacedCue(shot, _event.position, OTHER_SHOT_VOLUME, SHOT_FALLOFF, SHOT_PRIORITY));
+    return;
   }
   case CombatEventKind::Hit:
     if (onOwn)
     {
-      return {.sound = CombatSound::Hit, .play = {.volume = HIT_TAKEN_VOLUME, .pitch = HIT_TAKEN_PITCH}};
+      _outCues.push_back(FlatCue(CombatSound::Hit, HIT_TAKEN_VOLUME, HIT_TAKEN_PITCH));
     }
-    if (byOwn)
+    else if (byOwn)
     {
-      return {.sound = CombatSound::Hit, .play = {.volume = HIT_CONFIRMED_VOLUME, .pitch = _event.toHead ? HEAD_HIT_PITCH : 1.0f}};
+      _outCues.push_back(FlatCue(CombatSound::Hit, HIT_CONFIRMED_VOLUME, _event.toHead ? HEAD_HIT_PITCH : 1.0f));
     }
-    return {.sound = CombatSound::Hit, .play = PlayAt(_listener, _event.position, OTHER_HIT_VOLUME)};
+    else
+    {
+      _outCues.push_back(PlacedCue(CombatSound::Hit, _event.position, OTHER_HIT_VOLUME, HIT_FALLOFF, HIT_PRIORITY));
+    }
+    return;
   case CombatEventKind::ShieldBroke:
   case CombatEventKind::Killed:
   {
     const CombatSound fall = _event.kind == CombatEventKind::ShieldBroke ? CombatSound::ShieldBreak : CombatSound::Death;
     if (onOwn)
     {
-      return {.sound = fall, .play = {.volume = FALL_VOLUME}};
+      _outCues.push_back(FlatCue(fall, FALL_VOLUME));
+      return;
     }
-    SoundCue cue{.sound = fall, .play = PlayAt(_listener, _event.position, FALL_VOLUME)};
+    _outCues.push_back(PlacedCue(fall, _event.position, FALL_VOLUME, FALL_FALLOFF, FALL_PRIORITY));
     if (byOwn)
     {
-      // The player has to hear that a shield went, however far off: it is the moment to change weapons.
-      cue.play.volume = std::max(cue.play.volume, OWN_DOING_LEAST_VOLUME);
+      _outCues.push_back(FlatCue(fall, OWN_DOING_VOLUME));
     }
-    return cue;
+    return;
   }
   }
-  return {.sound = CombatSound::Hit, .play = {.volume = 0.0f}};
+}
+
+// How much a cue matters when a step has too many: the player's own before all others, then by how loud.
+[[nodiscard]] float WeightOf(const SoundCue& _cue, const Neuron::SoundListener& _listener) noexcept
+{
+  constexpr float OWN_WEIGHT = 2.0f; // above anything a placed sound can reach
+  return _cue.placed ? Neuron::LoudnessOf(_listener, _cue.emitter) : OWN_WEIGHT + _cue.flat.volume;
 }
 
 } // namespace
 
-float VolumeAt(float _meters) noexcept
+Neuron::SoundListener XM_CALLCONV ListenerAt(FXMVECTOR _feet, FXMVECTOR _velocity, float _yawRadians, float _pitchRadians) noexcept
 {
-  if (!(_meters < HEARING_METERS))
-  {
-    return 0.0f;
-  }
-  return HALF_VOLUME_METERS / (HALF_VOLUME_METERS + std::max(_meters, 0.0f));
+  const XMVECTOR front = AimOf(_yawRadians, _pitchRadians);
+  const XMVECTOR right = AcrossOf(FacingOf(_yawRadians));
+  Neuron::SoundListener listener;
+  XMStoreFloat3(&listener.positionMeters, XMVectorAdd(_feet, XMVectorSet(0.0f, EAR_HEIGHT_METERS, 0.0f, 0.0f)));
+  XMStoreFloat3(&listener.velocityMetersPerSecond, _velocity);
+  XMStoreFloat3(&listener.front, front);
+  // In a left-handed world up is front crossed with right.
+  XMStoreFloat3(&listener.up, XMVector3Cross(front, right));
+  return listener;
 }
 
-float XM_CALLCONV PanOf(const SoundListener& _listener, FXMVECTOR _position) noexcept
+XMFLOAT3 CircleStopAt(const Neuron::SoundListener& _listener, std::size_t _stop) noexcept
 {
-  // The level line from the listener to the sound.
-  const XMVECTOR toSound = XMVectorSetY(XMVectorSubtract(_position, XMLoadFloat3(&_listener.positionMeters)), 0.0f);
-  const float meters = XMVectorGetX(XMVector3Length(toSound));
-  if (meters < BESIDE_METERS)
+  const XMVECTOR front = XMLoadFloat3(&_listener.front);
+  const XMVECTOR up = XMLoadFloat3(&_listener.up);
+  // In a left-handed world the right hand side is up crossed with front.
+  const XMVECTOR right = XMVector3Cross(up, front);
+  XMVECTOR toward = front;
+  if (_stop < CIRCLE_LEVEL_STOPS)
   {
-    return 0.0f;
+    const float turnRadians = XM_2PI * static_cast<float>(_stop) / static_cast<float>(CIRCLE_LEVEL_STOPS);
+    toward = XMVectorAdd(XMVectorScale(front, std::cos(turnRadians)), XMVectorScale(right, std::sin(turnRadians)));
   }
-  // The listener's right, level with the ground (ADR-007).
-  const XMVECTOR right = AcrossOf(FacingOf(_listener.yawRadians));
-  return WIDEST_PAN * XMVectorGetX(XMVector3Dot(toSound, right)) / meters;
+  else if (_stop < CIRCLE_STOPS)
+  {
+    const float riseRadians = XM_PI * static_cast<float>(_stop - CIRCLE_LEVEL_STOPS) / static_cast<float>(CIRCLE_OVERHEAD_STOPS - 1);
+    toward = XMVectorAdd(XMVectorScale(front, std::cos(riseRadians)), XMVectorScale(up, std::sin(riseRadians)));
+  }
+  XMFLOAT3 place{};
+  XMStoreFloat3(&place, XMVectorAdd(XMLoadFloat3(&_listener.positionMeters), XMVectorScale(toward, CIRCLE_METERS)));
+  return place;
 }
 
-void CuesOf(std::span<const CombatEvent> _events, const SoundListener& _listener, std::vector<SoundCue>& _outCues)
+void CuesOf(std::span<const CombatEvent> _events, SoldierId _own, const Neuron::SoundListener& _listener, std::vector<SoundCue>& _outCues)
 {
   _outCues.clear();
   for (const CombatEvent& event : _events)
   {
-    const SoundCue cue = CueOf(event, _listener);
-    if (cue.play.volume > 0.0f)
-    {
-      _outCues.push_back(cue);
-    }
+    AddCuesOf(event, _own, _outCues);
   }
+  // A placed sound too far off to be heard is not worth a place in the step.
+  std::erase_if(_outCues,
+                [&_listener](const SoundCue& _cue) { return _cue.placed && !(Neuron::LoudnessOf(_listener, _cue.emitter) > 0.0f); });
   if (_outCues.size() > MAX_CUES_PER_STEP)
   {
-    // Stable, so that what is kept of equally loud sounds does not depend on the sort.
+    // Stable, so that what is kept of equal sounds does not depend on the sort.
     std::stable_sort(_outCues.begin(), _outCues.end(),
-                     [](const SoundCue& _a, const SoundCue& _b) { return _a.play.volume > _b.play.volume; });
+                     [&_listener](const SoundCue& _a, const SoundCue& _b) { return WeightOf(_a, _listener) > WeightOf(_b, _listener); });
     _outCues.resize(MAX_CUES_PER_STEP);
   }
 }

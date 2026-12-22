@@ -24,6 +24,12 @@
     <ClCompile Include="SoundClipTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="SoundSpaceTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="SoundVoicesTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClInclude Include="TestCmo.h">
       <Filter>Suites</Filter>
     </ClInclude>
