@@ -93,7 +93,7 @@ WIZARD_FILE_NAMES = {"pch.h", "pch.cpp", "framework.h", "targetver.h", "Resource
 SANCTIONED_SUBDIRECTORIES = {"Shader", "CompiledShader"}
 # Build output: skipped by every check but the tracked-output one.
 GENERATED_SUBDIRECTORIES = ProjectModel.GENERATED_SUBDIRECTORIES
-BUILD_OUTPUT_DIRECTORIES = {"x64", ".vs", *GENERATED_SUBDIRECTORIES}
+BUILD_OUTPUT_DIRECTORIES = {"x64", ".vs", "AppPackages", *GENERATED_SUBDIRECTORIES}
 
 # A packaged application's logos: Package.appxmanifest names them as Assets\<Logo>.png, so the
 # folder is the packaging tools' and not ours to flatten. It holds images and nothing else -- a

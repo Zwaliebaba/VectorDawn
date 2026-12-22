@@ -461,6 +461,13 @@ class NamesAndPlaces(CheckerTest):
     self.assert_finding(tree, "§2", "Engine/CompiledShader/:", "Engine/CompiledShader/SceneVS.h", "is tracked")
     self.assertEqual(len(tree.findings()), 1, tree.findings())
 
+  def test_a_tracked_app_package(self) -> None:
+    tree = self.tree()
+    tree.write("AppPackages/Game/Game_1.0.0.0_x64_Debug_Test/Install.ps1", "Write-Output 'install'\n")
+    subprocess.run(["git", "-C", str(tree.root), "add", "-f", "AppPackages"], check=True)
+    self.assert_finding(tree, "§2", "AppPackages/:", "is tracked")
+    self.assertEqual(len(tree.findings()), 1, tree.findings())
+
   def test_tracked_projection_headers_are_one_finding(self) -> None:
     tree = self.tree()
     for name in ("winrt/base.h", "winrt/impl/Windows.Foundation.0.h"):

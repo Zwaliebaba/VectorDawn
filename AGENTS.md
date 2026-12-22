@@ -173,7 +173,7 @@ Two more belong to the tooling of a packaged application rather than to us, and 
 
 **Packages are restored, never vendored, and the list is closed.** A dependency that is not the Windows SDK or the MSVC standard library is a NuGet package named in its project's `packages.config`, restored into `packages/` beside the solution, and admitted by an ADR. See R14.
 
-**Build and IDE output is never committed** — `x64/`, `ARM64/`, `.vs/`, `*.user`, `packages/`, `Generated Files/`, and anything else a build step generates or restores. `.gitignore` ignores a folder named `x64/` wherever it is, which is the reason `packages/` cannot be committed even by someone who wants to: a vendored package silently loses its x64 binaries on the way in.
+**Build and IDE output is never committed** — `x64/`, `ARM64/`, `.vs/`, `*.user`, `packages/`, `Generated Files/`, `AppPackages/`, and anything else a build step generates or restores. `.gitignore` ignores a folder named `x64/` wherever it is, which is the reason `packages/` cannot be committed even by someone who wants to: a vendored package silently loses its x64 binaries on the way in.
 
 ---
 
