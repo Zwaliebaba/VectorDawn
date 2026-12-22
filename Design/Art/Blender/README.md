@@ -17,6 +17,17 @@ The checks are the solid size, the height, the half meter below ground, the numb
 
 **To change a size,** edit it in [pieces.py](../Landscape/tools/pieces.py) and press Set up piece again. The site plans and the size sheet use the same numbers: run `kits.py` in that folder to draw them again, which also checks that a site still fits its pad.
 
+## The pieces made in code
+
+[make_pieces.py](make_pieces.py) models every static piece of the brief and exports it through the add-on. It leaves alone a piece that already has a `.blend`, so work done by hand is safe. `--replace` makes it again from the code and **loses what was done by hand** in that file.
+
+```
+blender -b --factory-startup --python make_pieces.py -- LowWall
+blender -b --factory-startup --python make_pieces.py -- --replace GuardHut LightTower
+```
+
+So choose for each piece: change the code, or open the `.blend` and never use `--replace` on it. It was run with the `bpy` package 5.3.1 and not in Blender's own window.
+
 ## The landscape
 
 Open [Landscape.blend](../Landscape/Landscape.blend). It holds the sketched ground, the markers and rings for the flat areas. Sculpting is locked to up and down.
