@@ -172,7 +172,7 @@ A soldier needs a small set of behaviors: guard a position, patrol a route, take
 
 ### Misprints
 
-Misprints are prints that came out wrong. *Decided.* They are insect-like, with faceted, machine-like bodies, and stand next to the soldiers rather than in place of them; the first is the runner ([the first outing](04-first-outing.md), section 3). *Decided.* They roam Tessel, belong to neither side and attack everyone, including NPC soldiers. *Proposed.* They have no weapons and no shield, only plating, and they close to melee range. That makes them cheap to build and a natural first lesson in damage types: slugs for misprints, bolts for a soldier's shield.
+Misprints are prints that came out wrong. *Decided.* They look like failed prints, with faceted, machine-like bodies, and stand next to the soldiers rather than in place of them; the first is the runner ([the first outing](04-first-outing.md), section 3). *Decided.* They roam Tessel, belong to neither side and attack everyone, including NPC soldiers. *Proposed.* They have no weapons and no shield, only plating, and they close to melee range. That makes them cheap to build and a natural first lesson in damage types: slugs for misprints, bolts for a soldier's shield.
 
 ### The first types
 

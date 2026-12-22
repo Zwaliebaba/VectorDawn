@@ -31,7 +31,7 @@ The first is the cheapest to test and is built first, on the ground the MVP alre
 
 Soldiers hold at range and shoot, so the answer to them is cover. The second kind has to punish cover, or it is the same enemy in another skin.
 
-**Misprints are insect-like, and they come next to the soldiers and not instead of them.** *Decided.* The soldiers stay human-shaped, because they are the rehearsal for fighting players. The first misprint is one melee rusher, the runner. It is tried as a plain box before anything is modeled. *Decided.*
+**The second kind is the misprint, and it comes next to the soldiers and not instead of them.** *Decided.* The soldiers stay human-shaped, because they are the rehearsal for fighting players. The first misprint is one melee rusher, the runner. It is tried as a plain box before anything is modeled. *Decided.*
 
 | | Rifleman | Runner |
 |---|---|---|
@@ -51,21 +51,23 @@ Soldiers hold at range and shoot, so the answer to them is cover. The second kin
 
 ### Their own identity
 
-Armored soldiers against giant bugs is Starship Troopers and Helldivers 2. The setting already has a better answer. A misprint is not an animal: it is what a fabricator prints when the pattern is damaged and nobody stops it.
+**Misprints look like failed prints, and not like insects.** *Decided.* Giant bugs were considered. Armored soldiers against bugs is Starship Troopers and Helldivers 2, and the setting already has a better answer: a misprint is what a fabricator makes when the pattern is damaged and nobody stops it.
 
 - **Faceted, machine-like bodies**, *Decided*, in the same plates and dark slabs as everything else on Tessel.
-- **The error is visible.** Six limbs where the pattern had four, a plate repeated three times, one side longer than the other. A soldier's shoulder plate on something that runs on six legs says what it is without a line of text.
-- **No hive, no eggs, no slime, no queen.** They come out of an abandoned fabricator, and a pack's source is a place on the map.
+- **The runner is a soldier's pattern gone wrong.** *Proposed.* It runs low on all fours. One arm is too long, a shoulder plate is printed three times, and where the visor should be the helmet is closed. The player recognizes their own armor in it, and that says what it is without a line of text.
+- **It is told apart by its outline.** A soldier stands and a runner is waist high. Nobody should have to read a color to know which of the two is coming.
+- **Every error is a printing error:** repeated, stretched, mirrored, left out or fused with the wrong thing. No flesh, no wounds, no nest. They come out of an abandoned fabricator, and a pack's source is a place on the map.
 - **Their light is a weak, flickering white.** Green, red, cyan and amber are already taken by the player, the enemy, shields and sparks. White belongs to no side, and neither do they.
 
-### What a body that is not human costs
+### What a misprint costs
 
 | Part | Today | What the runner needs |
 |---|---|---|
-| Rig | One skeleton, looked up by bone name; at most 32 bones | About 23: three for the body, three for each of six legs, two for the jaws. It fits |
-| Clips | 14 for the soldier. None carries over | Five: idle, run, strike, flinch, death |
+| Rig | One skeleton of 20 bones | The same skeleton with other proportions, if running on all fours looks right on it. That is tried before a new one is made |
+| Model | The soldier | The soldier's parts, bent, repeated and stretched. Less work than a new creature |
+| Clips | 14 for the soldier. All of them are upright, so none carries over | Five: idle, run, strike, flinch, death |
 | Animation | Layers an upper body over legs | Simpler: full-body clips, no layers and no aiming |
-| Uneven ground | Feet follow the clip | The body tilts to the slope and the gait follows the distance covered. No foot placement. Six short legs hide more than two long ones |
+| Uneven ground | Feet follow the clip | The body tilts to the slope and the gait follows the distance covered. No foot placement. Hands and feet that slip a little suit a body that came out wrong |
 | Hit volume | Two boxes that do not turn, and only the feet are remembered for rewind | One box 1.2 m square and 0.9 m high. A body about as wide as it is long needs no turning, so rewind works as it is. A long body would not |
 | Damage | Everyone has the light frame's shield and plating | Strength per kind |
 | Attack | The two rifles | An instant weapon with a reach of 2 meters, through the same hit test as every shot |
@@ -203,7 +205,7 @@ Each step can be played, and each can end the work early.
 2. **The ground.** The height file, the export from Blender and the reload key, a first rough sculpt, the slope limit, path finding, one kit, a garrison that guards and uses cover. The player walks out and attacks. *Continue when the same garrison is attacked from two directions by choice.*
 3. **Orders.** The board, Clear and Recover, markers, text, the walk home, pressing on, the other two kits.
 4. **The reason.** Money, the two modules, the marksman, the save.
-5. **The model.** The runner's body and its five clips. It can start any time after step 1 passes, next to the others.
+5. **The model.** The runner's body, made from the soldier's, and its five clips. It can start any time after step 1 passes, next to the others.
 
 If the outing has to shrink, it loses the marksman first, then the jump jet, then the third kit. It keeps the runner, both kinds of order and the walk home.
 
