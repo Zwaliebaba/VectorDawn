@@ -9,6 +9,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <string_view>
+#include <system_error>
 #include <utility>
 
 using namespace DirectX;
@@ -49,7 +52,9 @@ Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlace
   : m_ground(std::move(_ground)),
     m_cover(std::move(_cover)),
     m_pieces(std::move(_pieces)),
-    m_looseCoverCount(m_cover.size())
+    m_looseCoverCount(m_cover.size()),
+    m_start{.xMeters = (m_ground.MinXMeters() + m_ground.MaxXMeters()) * 0.5f,
+            .zMeters = (m_ground.MinZMeters() + m_ground.MaxZMeters()) * 0.5f}
 {
   for (const SitePlacement& piece : m_pieces)
   {
@@ -214,6 +219,88 @@ Arena MakeMvpArena()
   }
 
   return {std::move(ground), std::move(cover), PlaceKit(SiteKitKind::Outpost, OUTPOST_X_METERS, padMeters, OUTPOST_Z_METERS)};
+}
+
+Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places)
+{
+  // The kinds of site take turns over the pads, in the order of the file, which is the order the export
+  // from Blender shows them in. Picking them from a seed comes with the orders.
+  constexpr SiteKitKind KITS[] = {SiteKitKind::Relay, SiteKitKind::Depot, SiteKitKind::Outpost};
+
+  std::vector<SitePlacement> pieces;
+  std::optional<Arena::StartDesc> start;
+  std::size_t pads = 0;
+  for (const GroundPlace& place : _places)
+  {
+    // The export has checked that the ground under a marker is level as far as what stands there reaches.
+    const float groundMeters = _ground.HeightMeters(place.xMeters, place.zMeters);
+    std::vector<SitePlacement> placed;
+    if (place.kind == "Hub")
+    {
+      placed = PlaceHub(place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      start = Arena::StartDesc{.xMeters = place.xMeters, .zMeters = place.zMeters};
+    }
+    else if (place.kind == "Pad")
+    {
+      placed = PlaceKit(KITS[pads++ % std::size(KITS)], place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+    }
+    else if (place.kind == "Fabricator")
+    {
+      placed.push_back({.kind = SitePieceKind::Fabricator,
+                        .xMeters = place.xMeters,
+                        .baseMeters = groundMeters,
+                        .zMeters = place.zMeters,
+                        .quarterTurns = place.quarterTurns});
+    }
+    pieces.insert(pieces.end(), placed.begin(), placed.end());
+  }
+
+  Arena arena(std::move(_ground), {}, std::move(pieces));
+  if (start.has_value())
+  {
+    arena.SetStart(*start);
+  }
+  return arena;
+}
+
+namespace
+{
+
+constexpr std::wstring_view LANDSCAPE_DIRECTORY = L"Assets/Landscape";
+constexpr std::wstring_view GROUND_FILE = L"Landscape.ground";
+constexpr std::wstring_view PLACES_FILE = L"Landscape.places";
+
+} // namespace
+
+std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
+{
+  std::optional<Heightfield> ground;
+  if (_directory.empty() || LoadGround(_directory / GROUND_FILE, ground) != GroundFault::None || !ground.has_value())
+  {
+    return std::nullopt;
+  }
+  return MakeLandscapeArena(std::move(*ground), LoadPlaces(_directory / PLACES_FILE));
+}
+
+std::filesystem::path FindLandscapeDirectory(const std::filesystem::path& _start)
+{
+  std::error_code ignored;
+  std::filesystem::path at = std::filesystem::absolute(_start, ignored);
+  while (!at.empty())
+  {
+    const std::filesystem::path candidate = at / LANDSCAPE_DIRECTORY;
+    if (std::filesystem::is_regular_file(candidate / GROUND_FILE, ignored))
+    {
+      return candidate;
+    }
+    const std::filesystem::path above = at.parent_path();
+    if (above == at)
+    {
+      break;
+    }
+    at = above;
+  }
+  return {};
 }
 
 } // namespace Game

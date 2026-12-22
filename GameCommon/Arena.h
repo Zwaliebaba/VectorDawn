@@ -3,10 +3,12 @@
 #include <DirectXMath.h>
 
 #include "Box.h"
+#include "GroundFile.h"
 #include "Heightfield.h"
 #include "SitePiece.h"
 
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <vector>
@@ -41,6 +43,21 @@ public:
     return m_pieces;
   }
 
+  /// Where a player first stands: the middle of the field until it is said.
+  struct StartDesc
+  {
+    float xMeters = 0.0f;
+    float zMeters = 0.0f;
+  };
+  [[nodiscard]] const StartDesc& Start() const noexcept
+  {
+    return m_start;
+  }
+  void SetStart(const StartDesc& _start) noexcept
+  {
+    m_start = _start;
+  }
+
   /// What a character with its feet at `_feet` stands on: the ground, or the top of a box it is over
   /// and can step onto.
   [[nodiscard]] float XM_CALLCONV FloorMeters(DirectX::FXMVECTOR _feet) const noexcept;
@@ -61,11 +78,24 @@ private:
   std::vector<Box> m_cover; // the loose boxes first, then the blocks of the pieces
   std::vector<SitePlacement> m_pieces;
   std::size_t m_looseCoverCount = 0;
+  StartDesc m_start;
 };
 
 /// The one chunk of Tessel the MVP is fought on: about 250 meters across, rolling, with boxes as cover
 /// around the middle and an outpost on a level pad to the north of them (ADR-030).
 /// It is computed, not loaded, so the server and the client cannot hold different ground (ADR-008).
 [[nodiscard]] Arena MakeMvpArena();
+
+/// A sculpted piece of land with what its markers say stands on it (ADR-033): the hub, a site on every
+/// pad, and the fabricators in the wild. The player starts in the middle of the hub.
+[[nodiscard]] Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places);
+
+/// The arena of the `Landscape.ground` and `Landscape.places` in a directory, or nothing when the ground
+/// is not there or is refused.
+[[nodiscard]] std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory);
+
+/// The directory the landscape is in: `Assets/Landscape` under `_start` or under the nearest directory
+/// above it that has one with a ground in it. Empty when none is found.
+[[nodiscard]] std::filesystem::path FindLandscapeDirectory(const std::filesystem::path& _start);
 
 } // namespace Game
