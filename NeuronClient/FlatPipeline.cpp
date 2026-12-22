@@ -7,7 +7,9 @@
 #include "CompiledShader/FlatPS.h"
 #include "CompiledShader/FlatVS.h"
 
+#include <array>
 #include <cstring>
+#include <span>
 
 using namespace DirectX;
 
@@ -36,16 +38,20 @@ struct FrameConstants
   XMFLOAT3 fogColor;
   float fogEndMeters;
   ShadowMaps::Constants shadows;
+  XMFLOAT2 groundLightFirst;
+  float groundLightPerMeter;
+  std::uint32_t groundLightSide;
 };
 
 // A constant buffer view covers a multiple of 256 bytes.
 constexpr std::uint64_t FRAME_CONSTANTS_BYTES = 512;
-static_assert(sizeof(FrameConstants) == 304);
+static_assert(sizeof(FrameConstants) == 320);
 static_assert(sizeof(FrameConstants) <= FRAME_CONSTANTS_BYTES);
 
 constexpr UINT FRAME_PARAMETER = 0;
 constexpr UINT WORLD_PARAMETER = 1;
 constexpr UINT SHADOW_MAPS_PARAMETER = 2;
+constexpr UINT GROUND_LIGHT_PARAMETER = 3;
 constexpr UINT WORLD_MATRIX_VALUES = 16;
 static_assert(sizeof(XMFLOAT4X4) == WORLD_MATRIX_VALUES * sizeof(float));
 
@@ -68,8 +74,8 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 [[nodiscard]] ComPtr<ID3D12RootSignature> CreateRootSignature(ID3D12Device* _device)
 {
   // The frame's constants as a buffer every stage reads, the object's world matrix as values in the
-  // signature itself, and the shadow maps for the pixel stage.
-  D3D12_ROOT_PARAMETER parameters[3] = {};
+  // signature itself, and the shadow maps and the light on the ground for the pixel stage.
+  D3D12_ROOT_PARAMETER parameters[4] = {};
   parameters[FRAME_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
   parameters[FRAME_PARAMETER].Descriptor.ShaderRegister = 0;
   parameters[FRAME_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -81,8 +87,11 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
   parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.pDescriptorRanges = &ShadowMaps::MAPS_RANGE;
   parameters[SHADOW_MAPS_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[GROUND_LIGHT_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  parameters[GROUND_LIGHT_PARAMETER].Descriptor.ShaderRegister = 2;
+  parameters[GROUND_LIGHT_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
-  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = 3,
+  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = 4,
                                                 .pParameters = parameters,
                                                 .NumStaticSamplers = 1,
                                                 .pStaticSamplers = &ShadowMaps::SAMPLER,
@@ -183,6 +192,19 @@ FlatPipeline::FlatPipeline(GraphicsDevice& _graphics)
   void* mapped = nullptr;
   RequireSuccess(m_frameConstants->Map(0, &nothingRead, &mapped), "The flat pipeline's constant buffer could not be mapped.");
   m_frameConstantsMapped = static_cast<std::byte*>(mapped);
+  SetGroundLight(_graphics, {});
+}
+
+void FlatPipeline::SetGroundLight(GraphicsDevice& _graphics, const GroundLight& _light)
+{
+  const bool isWhole =
+    _light.sideSamples > 0 && _light.spacingMeters > 0.0f && _light.samples.size() == std::size_t{_light.sideSamples} * _light.sideSamples;
+  // The shader's view has to be of some buffer, also when it reads none of it.
+  constexpr std::array<std::uint32_t, 1> DARK{};
+  m_groundLight = _graphics.CreateStaticBuffer(isWhole ? std::as_bytes(std::span(_light.samples)) : std::as_bytes(std::span(DARK)));
+  m_groundLightFirstMeters = _light.firstMeters;
+  m_groundLightPerMeter = isWhole ? 1.0f / _light.spacingMeters : 0.0f;
+  m_groundLightSide = isWhole ? _light.sideSamples : 0;
 }
 
 void FlatPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FrameDesc& _frame,
@@ -201,7 +223,10 @@ void FlatPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t 
                                  .unused3 = 0.0f,
                                  .fogColor = _frame.fogColor,
                                  .fogEndMeters = _frame.fogEndMeters,
-                                 .shadows = _shadows.Current()};
+                                 .shadows = _shadows.Current(),
+                                 .groundLightFirst = m_groundLightFirstMeters,
+                                 .groundLightPerMeter = m_groundLightPerMeter,
+                                 .groundLightSide = m_groundLightSide};
   const std::uint64_t slotBytes = FRAME_CONSTANTS_BYTES * (_frameIndex % GraphicsDevice::FRAME_COUNT);
   std::memcpy(m_frameConstantsMapped + slotBytes, &constants, sizeof(constants));
 
@@ -209,6 +234,7 @@ void FlatPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t 
   _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   _commandList->SetGraphicsRootConstantBufferView(FRAME_PARAMETER, m_frameConstants->GetGPUVirtualAddress() + slotBytes);
   _shadows.Bind(_commandList, SHADOW_MAPS_PARAMETER);
+  _commandList->SetGraphicsRootShaderResourceView(GROUND_LIGHT_PARAMETER, m_groundLight->GetGPUVirtualAddress());
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 

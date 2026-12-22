@@ -20,6 +20,9 @@ cbuffer Frame : register(b0)
   row_major float4x4 g_worldToMovingShadow;
   float2 g_stillShadowTexel;
   float2 g_movingShadowTexel;
+  float2 g_groundLightFirst;
+  float g_groundLightPerMeter;
+  uint g_groundLightSide;
 };
 
 struct PixelInput
@@ -72,6 +75,34 @@ float LitBySun(float3 _place, float3 _normal, float _sunlight)
              LitIn(g_movingShadow, g_worldToMovingShadow, g_movingShadowTexel, MOVING_SHADOW_STEP, _place, _normal, _sunlight));
 }
 
+// The light that lamps throw on the ground (ADR-049), from above: rows of samples along +X, as
+// Neuron::PackGroundLight packs them.
+StructuredBuffer<uint> g_groundLight : register(t2);
+
+static const float BRIGHTEST_GROUND_LIGHT = 4.0f;
+
+float3 GroundLightSample(uint2 _sample)
+{
+  uint packed = g_groundLight[_sample.y * g_groundLightSide + _sample.x];
+  float3 root = float3(packed & 1023, (packed >> 10) & 1023, (packed >> 20) & 1023) / 1023.0f;
+  return root * root * BRIGHTEST_GROUND_LIGHT;
+}
+
+// What the lamps add at a place, for a face that is turned up. Walls and undersides get none.
+float3 LampLight(float3 _place, float3 _normal)
+{
+  float2 at = (_place.xz - g_groundLightFirst) * g_groundLightPerMeter;
+  [branch] if (g_groundLightSide < 2 || _normal.y <= 0.0f || any(at < 0.0f) || any(at >= float(g_groundLightSide - 1)))
+  {
+    return float3(0.0f, 0.0f, 0.0f);
+  }
+  uint2 corner = uint2(at);
+  float2 between = at - float2(corner);
+  float3 near = lerp(GroundLightSample(corner), GroundLightSample(corner + uint2(1, 0)), between.x);
+  float3 far = lerp(GroundLightSample(corner + uint2(0, 1)), GroundLightSample(corner + uint2(1, 1)), between.x);
+  return lerp(near, far, between.y) * _normal.y;
+}
+
 float4 main(PixelInput _input) : SV_Target
 {
   float3 normal = normalize(_input.worldNormal);
@@ -83,12 +114,13 @@ float4 main(PixelInput _input) : SV_Target
   float sunlight = facing * LitBySun(_input.worldPosition, normal, facing);
   float3 ambient = lerp(g_groundColor, g_skyColor, normal.y * 0.5f + 0.5f);
   // Alpha is how much of the color the scene lights. At zero the face is a light of its own: a lamp, a glowing strip.
-  float3 lit = albedo * lerp(float3(1.0f, 1.0f, 1.0f), ambient + g_sunColor * sunlight, _input.color.a);
+  float3 lit = albedo * lerp(float3(1.0f, 1.0f, 1.0f), ambient + g_sunColor * sunlight + LampLight(_input.worldPosition, normal), _input.color.a);
 
   float distanceMeters = length(_input.worldPosition - g_cameraPosition);
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
   // Toward the end of sight the fog closes, so that the farthest land goes into the sky and has no edge.
   float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
   fog = lerp(fog, 1.0f, closing);
-  return float4(lerp(lit, g_fogColor, fog), 1.0f);
+  // Alpha is how much of the color is a light's own, which is what the halo is made from (ADR-049).
+  return float4(lerp(lit, g_fogColor, fog), (1.0f - _input.color.a) * (1.0f - fog));
 }
