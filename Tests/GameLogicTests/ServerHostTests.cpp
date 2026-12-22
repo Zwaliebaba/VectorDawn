@@ -118,6 +118,19 @@ public:
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     host.reset();
   }
+
+  TEST_METHOD(TheDifficultyIsKeptWithinItsRange)
+  {
+    const Neuron::QuicApi api;
+    Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    Assert::IsTrue(host != nullptr, L"the server did not start");
+    Assert::AreEqual(static_cast<int>(Game::DEFAULT_DIFFICULTY), static_cast<int>(host->Difficulty()));
+    host->SetDifficulty(0);
+    Assert::AreEqual(static_cast<int>(Game::EASIEST_DIFFICULTY), static_cast<int>(host->Difficulty()));
+    host->SetDifficulty(99);
+    Assert::AreEqual(static_cast<int>(Game::HARDEST_DIFFICULTY), static_cast<int>(host->Difficulty()));
+  }
 };
 
 } // namespace GameLogicTests

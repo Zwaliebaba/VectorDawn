@@ -98,7 +98,7 @@ One player under the fire of several soldiers dies quickly at a time to kill of 
 
 *Proposed.*
 
-1. **Fights finish in the decided band.** A duel against one soldier lands at three to five seconds at perfect accuracy.
+1. **Fights finish in the decided band.** A duel against one soldier lands at three to five seconds at perfect accuracy. (Since the second play test the MVP's soldiers are weaker than the player, so that the band holds at a person's accuracy of about four shots in ten, and their difficulty is a setting: ADR-014.)
 2. **Shots land where they are aimed** with 100 milliseconds of simulated latency switched on.
 3. **The server keeps its pace.** Thirty steps a second with the player and a full wave, with the step time recorded.
 4. **It is worth playing again.** The developer chooses to play it the next day.

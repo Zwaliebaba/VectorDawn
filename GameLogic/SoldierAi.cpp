@@ -41,9 +41,73 @@ constexpr XMVECTORF32 AIM_FROM_FEET = {{{0.0f, AIM_HEIGHT_METERS, 0.0f, 0.0f}}};
 
 } // namespace
 
-SoldierAi::SoldierAi(const SoldierAiTuning& _tuning) noexcept
-  : m_tuning(_tuning)
+SoldierAiTuning SoldierTuningFor(std::uint8_t _difficulty) noexcept
 {
+  SoldierAiTuning tuning;
+  switch (std::clamp(_difficulty, EASIEST_DIFFICULTY, HARDEST_DIFFICULTY))
+  {
+  case 1:
+    // Slow to shoot, wide of the mark, and nearly a standing target.
+    tuning.reactionTicks = 30;
+    tuning.aimErrorRadians = 0.14f;
+    tuning.repositionTicks = 6 * TICKS_PER_SECOND;
+    tuning.repositionArcRadians = 0.15f;
+    tuning.burstTicks = 15;
+    tuning.restTicks = 60;
+    tuning.strength = 0.5f;
+    break;
+  case 3:
+    tuning.reactionTicks = 18;
+    tuning.aimErrorRadians = 0.065f;
+    tuning.fallBackMeters = 40.0f;
+    tuning.fallBackMaxTicks = 3 * TICKS_PER_SECOND;
+    tuning.repositionTicks = 3 * TICKS_PER_SECOND;
+    tuning.repositionArcRadians = 0.4f;
+    tuning.arriveMeters = 2.0f;
+    tuning.burstTicks = 30;
+    tuning.restTicks = 36;
+    tuning.strength = 0.8f;
+    break;
+  case 4:
+    // The soldier of the second play test.
+    tuning.reactionTicks = 14;
+    tuning.aimErrorRadians = 0.04f;
+    tuning.fallBackMeters = 40.0f;
+    tuning.fallBackMaxTicks = 5 * TICKS_PER_SECOND;
+    tuning.repositionTicks = 2 * TICKS_PER_SECOND;
+    tuning.repositionArcRadians = 0.6f;
+    tuning.arriveMeters = 1.0f;
+    tuning.burstTicks = 30;
+    tuning.restTicks = 30;
+    tuning.strength = 1.0f;
+    break;
+  case 5:
+    // The soldier of the first play test: it never lets go of the trigger.
+    tuning.reactionTicks = 9;
+    tuning.aimErrorRadians = 0.02f;
+    tuning.fallBackMeters = 40.0f;
+    tuning.fallBackMaxTicks = 5 * TICKS_PER_SECOND;
+    tuning.repositionTicks = 2 * TICKS_PER_SECOND;
+    tuning.repositionArcRadians = 0.6f;
+    tuning.arriveMeters = 1.0f;
+    tuning.burstTicks = 30;
+    tuning.restTicks = 0;
+    tuning.strength = 1.0f;
+    break;
+  default:
+    break; // the default difficulty is the tuning's own values
+  }
+  return tuning;
+}
+
+SoldierAi::SoldierAi(const SoldierAiTuning& _tuning) noexcept
+{
+  Retune(_tuning);
+}
+
+void SoldierAi::Retune(const SoldierAiTuning& _tuning) noexcept
+{
+  m_tuning = _tuning;
   m_tuning.reactionTicks = static_cast<std::uint8_t>(std::min<std::size_t>(m_tuning.reactionTicks, MAX_REACTION_TICKS));
 }
 

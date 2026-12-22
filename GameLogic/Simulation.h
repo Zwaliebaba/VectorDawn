@@ -21,8 +21,9 @@ struct SoldierCommand
 {
   MoveInput move;
   WeaponKind weapon = WeaponKind::PulseRifle;
-  // How old the picture of the other soldiers is that this one aims by, in ticks. An instant shot is tested
-  // against where they stood that long ago, as far back as MAX_REWIND_TICKS. Zero for whoever sees the fight as it is.
+  // How old the picture of the other soldiers is that this one aims by, in ticks. A shot is tested against
+  // where they stood that long ago, as far back as MAX_REWIND_TICKS, and a bolt for the whole of its
+  // flight. Zero for whoever sees the fight as it is.
   float seenTicksAgo = 0.0f;
   // How far the shot leaves to the side of, and above, where `move` faces. A camera that is not where the
   // weapon is looks at the target along another line than the shot must take (ADR-017).
@@ -46,6 +47,9 @@ struct Bolt
   DirectX::XMFLOAT3 position{};
   DirectX::XMFLOAT3 direction{};
   float traveledMeters = 0.0f;
+  // How old the shooter's picture of the fight was when it fired. The bolt flies through that picture:
+  // it meets each soldier where the shooter saw it, this many ticks behind where it is (ADR-015).
+  float seenTicksAgo = 0.0f;
   SoldierId owner = 0;
 };
 
@@ -60,7 +64,8 @@ public:
   SoldierId Spawn(float _xMeters, float _zMeters, float _yawRadians);
 
   /// Put a soldier back at full strength where it stands. This is how the MVP's player reappears.
-  void Restore(SoldierId _id);
+  /// `_strength` is the part of the light frame's shield and plating that is full for this soldier.
+  void Restore(SoldierId _id, float _strength = 1.0f);
 
   /// Stand a soldier on the floor at another point, at rest. It keeps its strength, and nobody can hit where it was.
   void Place(SoldierId _id, float _xMeters, float _zMeters);

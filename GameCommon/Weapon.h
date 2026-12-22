@@ -26,10 +26,13 @@ struct WeaponSpec
   float damageScaleAtReach;       // what is left of an instant hit at `reachMeters`
 };
 
+// The bolt's speed is a tunable of its own: it sets how far a runner has to be led and how well a bolt
+// can be dodged. The combat document proposed 120 m/s; play showed that too slow to land on a soldier
+// running across at 25 meters, and 240 halves the lead to about half a meter there.
 inline constexpr WeaponSpec PULSE_RIFLE{.type = DamageType::Energy,
                                         .damagePoints = 10.0f,
                                         .ticksBetweenShots = 5,
-                                        .boltMetersPerSecond = 120.0f,
+                                        .boltMetersPerSecond = 240.0f,
                                         .fullDamageMeters = 60.0f,
                                         .reachMeters = 60.0f,
                                         .damageScaleAtReach = 1.0f};

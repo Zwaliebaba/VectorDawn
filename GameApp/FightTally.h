@@ -13,7 +13,11 @@ namespace Game
 struct FightTally
 {
   std::uint32_t playerShots = 0;
-  std::uint32_t playerHits = 0;  // of the player's shots, on any soldier
+  std::uint32_t playerHits = 0; // of the player's shots, on any soldier
+  // The same again for bolts alone. The rest are slugs: a bolt has to be led and a slug does not, so the
+  // two say different things about the player's aim.
+  std::uint32_t playerBoltShots = 0;
+  std::uint32_t playerBoltHits = 0;
   std::uint32_t playerKills = 0; // soldiers the player felled
   std::uint32_t enemyShots = 0;
   std::uint32_t enemyHits = 0; // of the soldiers' shots, on the player
@@ -24,15 +28,18 @@ struct FightTally
     for (const CombatEvent& event : _events)
     {
       const bool byPlayer = event.source == _own;
+      const std::uint32_t bolt = byPlayer && event.weapon == WeaponKind::PulseRifle ? 1U : 0U;
       switch (event.kind)
       {
       case CombatEventKind::Fired:
         ++(byPlayer ? playerShots : enemyShots);
+        playerBoltShots += bolt;
         break;
       case CombatEventKind::Hit:
         if (byPlayer)
         {
           ++playerHits;
+          playerBoltHits += bolt;
         }
         else if (event.target == _own)
         {

@@ -38,6 +38,16 @@ public:
   /// Nothing moves until a client has said hello, or once it has gone.
   void Step();
 
+  /// Give the soldiers other numbers to fight by, in the fight that is on and in the one to come.
+  void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
+  {
+    m_waveTuning.soldier = _tuning;
+    if (m_waves.has_value())
+    {
+      m_waves->SetSoldierTuning(_tuning);
+    }
+  }
+
   [[nodiscard]] const Simulation& Fight() const noexcept
   {
     return m_simulation;

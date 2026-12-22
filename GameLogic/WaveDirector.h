@@ -44,6 +44,9 @@ public:
   /// Decide for one tick. Call it before each `Simulation::Step`.
   void Step(Simulation& _simulation);
 
+  /// Give every soldier, those standing and those to come, other numbers to fight by.
+  void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept;
+
   /// The wave being fought, counted from one, or the one that was last fought while it is quiet. Zero before the first.
   [[nodiscard]] std::uint32_t Wave() const noexcept
   {

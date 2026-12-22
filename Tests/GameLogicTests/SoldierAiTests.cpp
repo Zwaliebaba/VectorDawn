@@ -25,7 +25,8 @@ Game::Arena LevelArena(std::vector<Game::Box> _cover = {})
 // do at its best, which the tests of its aim and its weapons measure.
 Game::SoldierAiTuning SteadyHands()
 {
-  Game::SoldierAiTuning tuning;
+  // From a hard soldier, which walks to its place and falls back when its shield breaks.
+  Game::SoldierAiTuning tuning = Game::SoldierTuningFor(4);
   tuning.aimErrorRadians = 0.0f;
   tuning.reactionTicks = 9;
   tuning.restTicks = 0;
@@ -363,6 +364,74 @@ public:
     Assert::AreEqual(first.shotsFired, second.shotsFired);
     Assert::AreEqual(first.shotsLanded, second.shotsLanded);
     Assert::IsTrue(first.shotsFired > 0);
+  }
+
+  TEST_METHOD(EachDifficultyIsHarderThanTheOneBelowIt)
+  {
+    // The tuning's own values are the default difficulty's, so that the two cannot drift apart.
+    Assert::IsTrue(Game::SoldierTuningFor(Game::DEFAULT_DIFFICULTY) == Game::SoldierAiTuning{});
+    for (std::uint8_t difficulty = Game::EASIEST_DIFFICULTY; difficulty < Game::HARDEST_DIFFICULTY; ++difficulty)
+    {
+      const Game::SoldierAiTuning easier = Game::SoldierTuningFor(difficulty);
+      const Game::SoldierAiTuning harder = Game::SoldierTuningFor(static_cast<std::uint8_t>(difficulty + 1));
+      Assert::IsTrue(harder.aimErrorRadians < easier.aimErrorRadians);
+      Assert::IsTrue(harder.reactionTicks < easier.reactionTicks);
+      Assert::IsTrue(harder.restTicks < easier.restTicks);
+      Assert::IsTrue(harder.strength >= easier.strength);
+      Assert::IsTrue(harder.repositionTicks <= easier.repositionTicks);
+    }
+    // A difficulty that does not exist is the nearest one that does.
+    Assert::IsTrue(Game::SoldierTuningFor(0) == Game::SoldierTuningFor(Game::EASIEST_DIFFICULTY));
+    Assert::IsTrue(Game::SoldierTuningFor(200) == Game::SoldierTuningFor(Game::HARDEST_DIFFICULTY));
+    // The delay must fit the picture a soldier keeps, and the longest rest must fit its counter.
+    Assert::IsTrue(Game::SoldierTuningFor(Game::EASIEST_DIFFICULTY).reactionTicks <= Game::SoldierAi::MAX_REACTION_TICKS);
+    Assert::IsTrue(Game::SoldierTuningFor(Game::EASIEST_DIFFICULTY).restTicks <= 170);
+  }
+
+  TEST_METHOD(TheDefaultSoldierLandsFarFewerShotsThanAHardOne)
+  {
+    // On a player that stands still at fighting distance for twenty seconds. One shot in nine against
+    // one in two when this was written.
+    float partLanded[2] = {0.0f, 0.0f};
+    int index = 0;
+    for (const std::uint8_t difficulty : {Game::DEFAULT_DIFFICULTY, std::uint8_t{4}})
+    {
+      Duel duel(Game::SoldierTuningFor(difficulty));
+      for (int tick = 0; tick < 600; ++tick)
+      {
+        duel.simulation.Restore(duel.player);
+        duel.Step();
+      }
+      Assert::IsTrue(duel.shotsFired > 20);
+      partLanded[index++] = static_cast<float>(duel.shotsLanded) / static_cast<float>(duel.shotsFired);
+    }
+    Assert::IsTrue(partLanded[0] < 0.25f);
+    Assert::IsTrue(partLanded[1] > 0.35f);
+  }
+
+  TEST_METHOD(RetuningKeepsWhatItHasSeen)
+  {
+    // A soldier that is already shooting goes on shooting when its numbers change: it does not start its reaction delay again.
+    Duel duel(SteadyHands());
+    for (int tick = 0; tick < 30; ++tick)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.Step();
+    }
+    Assert::IsTrue(duel.shotsFired > 0);
+    Game::SoldierAiTuning wild = SteadyHands();
+    wild.aimErrorRadians = 1.5f;
+    duel.mind.Retune(wild);
+    const int firedBefore = duel.shotsFired;
+    const int landedBefore = duel.shotsLanded;
+    for (int tick = 0; tick < 60; ++tick)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.Step();
+    }
+    Assert::IsTrue(duel.shotsFired >= firedBefore + 8);
+    // And it shoots by the new numbers: nearly all of these go wide.
+    Assert::IsTrue(duel.shotsLanded - landedBefore < (duel.shotsFired - firedBefore) / 2);
   }
 };
 

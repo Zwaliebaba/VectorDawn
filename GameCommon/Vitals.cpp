@@ -58,7 +58,7 @@ void StepVitals(Vitals& _vitals) noexcept
     return;
   }
   _vitals.shieldPoints =
-    std::min(_vitals.shieldPoints + LIGHT_SHIELD_POINTS / static_cast<float>(SHIELD_REFILL_TICKS), LIGHT_SHIELD_POINTS);
+    std::min(_vitals.shieldPoints + _vitals.fullShieldPoints / static_cast<float>(SHIELD_REFILL_TICKS), _vitals.fullShieldPoints);
 }
 
 } // namespace Game

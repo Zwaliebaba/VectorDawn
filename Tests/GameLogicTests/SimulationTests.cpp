@@ -88,7 +88,7 @@ public:
     Assert::AreEqual(1, CountEvents(slugs, Game::CombatEventKind::Fired));
     Assert::AreEqual(1, CountEvents(slugs, Game::CombatEventKind::Hit));
 
-    // Thirty meters at 120 m/s is a quarter of a second: the bolt lands on the eighth step after the one it left on.
+    // Thirty meters at 240 m/s is an eighth of a second: the bolt lands on the fourth step after the one it left on.
     Game::Simulation bolts(LevelArena());
     const Game::SoldierId pulser = bolts.Spawn(100.0f, 100.0f, 0.0f);
     (void)bolts.Spawn(100.0f, 130.0f, 0.0f);
@@ -97,7 +97,7 @@ public:
     Assert::AreEqual(1, CountEvents(bolts, Game::CombatEventKind::Fired));
     Assert::AreEqual(1, static_cast<int>(bolts.Bolts().size()));
     bolts.Command(pulser, {});
-    for (int step = 0; step < 7; ++step)
+    for (int step = 0; step < 3; ++step)
     {
       bolts.Step();
       Assert::AreEqual(0, CountEvents(bolts, Game::CombatEventKind::Hit));
@@ -275,13 +275,53 @@ public:
     Assert::AreEqual(0, CountEvents(simulation, Game::CombatEventKind::Hit));
   }
 
-  TEST_METHOD(ABoltMeetsItsTargetWhereItIsNow)
+  TEST_METHOD(ABoltFliesThroughTheFightAsItsShooterSawIt)
+  {
+    // The target runs across the line of fire, 25 meters away. The shooter leads it by the bolt's flight
+    // from where it sees the target, and what it sees is six ticks old. With the picture's age told to
+    // the server the bolt lands; without it the target is a meter further on and the bolt passes behind.
+    constexpr int SEEN_TICKS_AGO = 6;
+    for (const bool rewound : {true, false})
+    {
+      Game::Simulation simulation(LevelArena());
+      const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+      const Game::SoldierId target = simulation.Spawn(90.0f, 125.0f, 0.0f);
+      simulation.Command(target, {.move = {.right = 1.0f}});
+      std::vector<XMFLOAT3> seen;
+      for (int tick = 0; tick < 30; ++tick)
+      {
+        simulation.Step();
+        seen.push_back(simulation.Find(target)->motion.feet);
+      }
+      // The shot is fired in the next step, so the picture six ticks before it is five entries back.
+      const XMVECTOR seenFeet = XMLoadFloat3(&seen[seen.size() - SEEN_TICKS_AGO]);
+      const XMVECTOR from = Game::ShotOriginOf(*simulation.Find(shooter));
+      const float flightSeconds = XMVectorGetX(XMVector3Length(XMVectorSubtract(seenFeet, from))) / Game::PULSE_RIFLE.boltMetersPerSecond;
+      const XMVECTOR aimAt = XMVectorAdd(seenFeet, XMVectorSet(Game::LIGHT_RUN_METERS_PER_SECOND * flightSeconds, 1.0f, 0.0f, 0.0f));
+      const XMVECTOR toward = XMVector3Normalize(XMVectorSubtract(aimAt, from));
+      Game::SoldierCommand command = Firing(Game::WeaponKind::PulseRifle, std::asin(XMVectorGetY(toward)));
+      command.move.yawRadians = std::atan2(XMVectorGetX(toward), XMVectorGetZ(toward));
+      command.seenTicksAgo = rewound ? static_cast<float>(SEEN_TICKS_AGO) : 0.0f;
+      simulation.Command(shooter, command);
+      simulation.Step();
+      simulation.Command(shooter, {.move = command.move}); // one bolt
+      int hits = CountEvents(simulation, Game::CombatEventKind::Hit);
+      for (int tick = 0; tick < 20; ++tick)
+      {
+        simulation.Step();
+        hits += CountEvents(simulation, Game::CombatEventKind::Hit);
+      }
+      Assert::AreEqual(rewound ? 1 : 0, hits);
+    }
+  }
+
+  TEST_METHOD(ABoltDoesNotFindASoldierThatWasMovedAway)
   {
     Game::Simulation simulation(LevelArena());
     const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
     const Game::SoldierId target = simulation.Spawn(100.0f, 103.0f, 0.0f);
     simulation.Step();
-    // Out of the line of fire in one move: a bolt that looked back would still find the target in front of the muzzle.
+    // Out of the line of fire in one move. Nobody can be hit where it stood before it was placed, by a bolt either.
     simulation.Place(target, 110.0f, 103.0f);
     Game::SoldierCommand command = Firing(Game::WeaponKind::PulseRifle);
     command.seenTicksAgo = 1.0f;

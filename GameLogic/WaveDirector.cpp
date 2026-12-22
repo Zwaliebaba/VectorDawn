@@ -33,6 +33,15 @@ std::uint32_t WaveDirector::SoldiersIn(std::uint32_t _wave) const noexcept
   return static_cast<std::uint32_t>(std::min<std::uint64_t>(grown, m_tuning.mostSoldiers));
 }
 
+void WaveDirector::SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
+{
+  m_tuning.soldier = _tuning;
+  for (SoldierAi& mind : m_minds)
+  {
+    mind.Retune(_tuning);
+  }
+}
+
 void WaveDirector::Step(Simulation& _simulation)
 {
   StepPlayer(_simulation);
@@ -108,7 +117,7 @@ void WaveDirector::StartWave(Simulation& _simulation)
     if (index < m_soldiers.size())
     {
       // A soldier that fought before reappears where it fell.
-      _simulation.Restore(m_soldiers[index]);
+      _simulation.Restore(m_soldiers[index], m_tuning.soldier.strength);
       m_minds[index].Reset();
       continue;
     }
@@ -116,6 +125,7 @@ void WaveDirector::StartWave(Simulation& _simulation)
     const float bearingRadians = m_random.Unit() * XM_2PI;
     const XMVECTOR place = XMVectorAdd(center, XMVectorScale(FacingOf(bearingRadians), m_tuning.arriveMeters));
     m_soldiers.push_back(_simulation.Spawn(XMVectorGetX(place), XMVectorGetZ(place), bearingRadians + XM_PI));
+    _simulation.Restore(m_soldiers.back(), m_tuning.soldier.strength);
     m_minds.emplace_back(m_tuning.soldier);
   }
 }

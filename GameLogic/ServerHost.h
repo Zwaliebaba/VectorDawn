@@ -5,6 +5,7 @@
 #include "StepRecord.h"
 #include "WaveDirector.h"
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -54,6 +55,15 @@ public:
   };
   [[nodiscard]] Pace PaceSoFar() const;
 
+  /// How hard the soldiers are, from `EASIEST_DIFFICULTY` to `HARDEST_DIFFICULTY`. It may be set from
+  /// another thread while the fight is on, and the soldiers fight by it from the server's next step.
+  /// A setting of whoever runs the server, which is why it does not travel through the protocol.
+  void SetDifficulty(std::uint8_t _difficulty) noexcept;
+  [[nodiscard]] std::uint8_t Difficulty() const noexcept
+  {
+    return m_difficulty.load();
+  }
+
 private:
   void Run(const std::stop_token& _stop);
 
@@ -64,6 +74,7 @@ private:
   std::unique_ptr<Neuron::QuicConnection> m_client;
   mutable std::mutex m_paceMutex;
   Pace m_pace;
+  std::atomic<std::uint8_t> m_difficulty = DEFAULT_DIFFICULTY;
   std::jthread m_thread;
 };
 
