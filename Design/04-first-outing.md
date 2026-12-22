@@ -126,36 +126,38 @@ What this gives up is hearing of an order anywhere else. That is right for one p
 
 ## 5. The landscape
 
-### Sculpted in an editor
+### Drawn as lines, built by a script
 
-**The landform is sculpted by hand in an editor.** *Decided.* Ground composed by a recipe in code was the recommendation and was not chosen, and neither was random noise. Someone decides by eye where a pass, a ridge and a view are.
+**The land is drawn by hand as lines, a script builds the rock from them, and it is corrected by hand.** *Decided* on 2026-12-22. This replaces the earlier decision to sculpt all of it by hand. Someone still decides by eye where a pass, a ridge and a view are, and moving one no longer means repairing the sculpting around it.
 
-This replaces the MVP's computed ground. [ADR-008](ADR/ADR-008-computed-terrain.md) foresaw it: ground that is authored needs a file format and a baker, and an ADR in its place. The editor is *Decided*; the rest of this list is *Proposed*.
+This replaces the MVP's computed ground. [ADR-008](ADR/ADR-008-computed-terrain.md) foresaw it: ground that is authored needs a file format and a baker, and an ADR in its place. That is [ADR-033](ADR/ADR-033-sculpted-ground.md). The rest of this list is *Proposed*.
 
-- **The editor is Blender,** with an export script. The mesh being sculpted is the game's own grid, one vertex for each height, so what is sculpted is what is walked on. The script refuses a vertex that was pushed sideways, because a heightfield cannot hold an overhang.
+- **The editor is Blender.** Ridges, paths, the coast and the far mountains are lines and markers in [Layout.blend](Art/Landscape/Layout.blend), and [build_landscape.py](Art/Blender/build_landscape.py) builds the ground from them. The mesh that is corrected by sculpting is the game's own grid, one vertex for each height, so what is sculpted is what is walked on. The export refuses a vertex that was pushed sideways, because a heightfield cannot hold an overhang.
 - **The file is a grid of heights,** 257 by 257, as 16-bit steps of 2 millimeters, which covers 131 meters from lowest to highest. That is 132 KB for a piece of land. It names its size and spacing, and nothing in it depends on Blender, so another editor can take over later.
 - **Places are marked in the same scene.** The hub, the pads and three abandoned fabricators, where misprints come from, are named markers, exported to a small table next to the heights.
 - **The server and the client each load the file,** and the server sends its checksum when a client joins. A client with other ground is refused. Computed ground could not differ between the two; loaded ground can.
 - **One key reloads the ground** in a development build and starts the session again. Sculpting without walking it at once produces land that looks good from above and plays badly.
-- **A script checks every export:** each pad can be reached on foot, how long the run takes, and which towers are seen from the hub. The sketch below already does this for its own ground, and once caught a pad that nobody could walk to.
+- **A script checks every export:** each pad can be reached on foot, and how many towers are seen from the hub. The map's script also says how long each run takes.
 
 This does not conflict with the decision that sites are placed by the system and never built by hand. The geography is sculpted and fixed, as it is for a Dawn (*Decided*). What stands on it is placed.
 
-**What it costs.** The foundation asks for content that is systemic and not authored, because one person has to make it. The first release's 4 km² is about fifteen pieces of this size, and each is now handwork. So the hours the first piece takes are written down, and multiplied by fifteen before a second one is started.
+**What it costs.** The foundation asks for content that is systemic and not authored, because one person has to make it. The first release's 4 km² is about fifteen pieces of this size. The lines are quick to move and the script does the rest, but someone still has to judge every piece at eye level and correct it by hand. So the hours that takes are written down for the first piece, and multiplied by fifteen before a second one is started.
+
+**It looks larger than it is.** *Decided.* 512 meters can be walked on for now. Around it lies far land that is only looked at: sea to the west, mountains to the north and the Canon's capital on the skyline, in the [art brief](Art/ArtBrief.md), section 9. The 2 km of the first release follow when the outing is fun.
 
 ### The first piece of land
 
 ![Map of the proposed proving ground](Art/Landscape/map.png)
 
-![The view from the hub](Art/Landscape/view.png)
+![Six views at eye level](Art/Landscape/views.jpg)
 
-The map and the view are drawn by [a sketch in code](Art/Landscape/tools/preview.py), not by the game. It is a layout to start sculpting from and not the finished ground: its heights can be the first import, so that the sculpting does not begin with a flat sheet. Red ground is steeper than 40 degrees. The boxes stand in for buildings.
+The [map](Art/Landscape/tools/preview.py) is drawn from the ground the game has. Red ground is steeper than 40 degrees. The views are a mock-up with the light, sky, shadows and far land that the engine does not have yet. They were made outside the repository.
 
 - **512 meters square,** as combat and the arena proposes: 256 by 256 cells at the present two meters.
 - **One hub and eight pads.** *Proposed.* A session puts a site on five of them, picked by the server from a seed that it sends to the client when it joins. The map is learned; what stands on it changes.
 - **Ridges make the choices.** Two passes lead north, and the ridge between them hides one from the other.
-- **The front line is visible from home,** as the foundation asks. Each site has a tower 22 meters high whose light shows who holds it. From the hub six of the eight pads would show theirs.
-- **Every pad can be reached on foot.** The sketch checks this. Runs from the hub take between 30 and 79 seconds.
+- **The front line is visible from home,** as the foundation asks. Each site has a tower 22 meters high whose light shows who holds it. From the hub seven of the eight pads would show theirs.
+- **Every pad can be reached on foot.** The script checks this with the rule the soldiers walk by. Runs from the hub take between 30 and 76 seconds.
 
 ### What stands on a pad
 

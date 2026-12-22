@@ -193,9 +193,6 @@
     <None Include="Assets\Sounds\ShieldBreak.wav">
       <Filter>Assets\Sounds</Filter>
     </None>
-    <None Include="Assets\Sites\Backdrop.cmo">
-      <Filter>Assets\Sites</Filter>
-    </None>
     <None Include="Assets\Sites\Case.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
@@ -209,6 +206,9 @@
       <Filter>Assets\Sites</Filter>
     </None>
     <None Include="Assets\Sites\Fabricator.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\FarLand.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
     <None Include="Assets\Sites\GuardHut.cmo">

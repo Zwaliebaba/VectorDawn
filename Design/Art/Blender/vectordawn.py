@@ -21,13 +21,14 @@ import numpy as np
 from mathutils import Matrix
 
 bl_info = {
-    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 2, 1), "blender": (4, 1, 0),
+    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 3, 0), "blender": (4, 1, 0),
     "location": "3D View > Sidebar > Vector:Dawn", "description": "Set up, check and export the game's art", "category": "Import-Export",
 }
 
 PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "DepotHall", "Fabricator", "Case", "Terminal", "PrintHall",
-               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "Backdrop", "JumpGate", "JumpField", "SignOrders", "SignMarket", "SignWorks")
+               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "FarLand", "Capital", "JumpGate", "JumpField", "SignOrders", "SignMarket", "SignWorks")
 HELD = ("MarksmanRifle",)  # pieces the game loads from Assets/Models, and not from Assets/Sites
+PARTS = ("Capital",)  # pieces that are built into another one, and that the game does not load
 SITES = ("Relay", "Depot", "Outpost")
 SHOWN = "Reference buildings"  # the collection that shows the buildings in the landscape
 LEFT_OUT = ("Guide", "Reference", SHOWN)  # collections that are never exported
@@ -214,7 +215,7 @@ def set_up_piece(name):
         front, side = low[1], high[0]
     size = min(max(-front * 0.25, 0.1), 2.0)
     guide_mesh("Guide front", [(-size / 2, front - size * 0.5, 0), (size / 2, front - size * 0.5, 0), (0, front - size * 1.5, 0)], [(0, 1, 2)], guide)
-    if name not in ("Backdrop", "MarksmanRifle", "Emblem", "EmblemBroken", "JumpField", "SignOrders", "SignMarket", "SignWorks"):
+    if name not in ("FarLand", "MarksmanRifle", "Emblem", "EmblemBroken", "JumpField", "SignOrders", "SignMarket", "SignWorks"):
         soldier_guide(guide, side + 1.0)
     scene["vectordawn_piece"] = name
 
@@ -411,7 +412,7 @@ def export_piece(path=None):
     mesh.name = name
     repository_module("Model", "tools", "cmo_io.py").write_cmo(str(path), mesh)
     found = remarks(name, triangles, mesh, pieces)
-    if for_game:
+    if for_game and name not in PARTS:
         found += put_in_assets("Models" if name in HELD else "Sites", {path.name: path.read_bytes()})
     return Path(path), len(triangles), found
 
@@ -478,15 +479,12 @@ def markers():
 
 def ground_remarks(heights, places, land):
     found = []
-    open_cells = land.walkable(heights)
-
-    def at(x, y):
-        return min(max(int((y + land.HALF) / land.SPACING), 0), land.CELLS - 1), min(max(int((x + land.HALF) / land.SPACING), 0), land.CELLS - 1)
+    open_corners = land.walkable(heights)
 
     def level(x, y):
         return float(land.surface(np.array([x]), np.array([y]), heights)[0][0])
 
-    wanted = ["Hub"] + [f"Pad.{n:03}" for n in range(1, len(land.PADS) + 1)] + [f"Fabricator.{n:03}" for n in range(1, len(land.FABRICATORS) + 1)]
+    wanted = ["Hub"] + [f"Pad.{n:03}" for n in range(1, land.PAD_COUNT + 1)] + [f"Fabricator.{n:03}" for n in range(1, land.FABRICATOR_COUNT + 1)]
     found += [f"the marker {name} is missing" for name in wanted if name not in places]
     axis = np.linspace(-land.HALF, land.HALF, land.CELLS + 1)
     x, y = np.meshgrid(axis, axis)
@@ -504,9 +502,9 @@ def ground_remarks(heights, places, land):
             found.append(f"{name} is not turned by whole quarter turns")
     if "Hub" in places:
         hub = places["Hub"]
-        far = land.walk_meters(open_cells, hub[:2])
+        far = land.walk_meters(open_corners, hub[:2])
         for name, (px, py, _, _) in sorted(places.items()):
-            if name != "Hub" and not np.isfinite(far[at(px, py)]):
+            if name != "Hub" and not np.isfinite(far[land.corner(px, py)]):
                 found.append(f"{name} cannot be reached on foot from the hub")
     pads = [(name, place) for name, place in sorted(places.items()) if name.startswith("Pad")]
     for n, (name, a) in enumerate(pads):

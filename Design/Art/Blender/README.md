@@ -30,14 +30,29 @@ So choose for each piece: change the code, or open the `.blend` and never use `-
 
 ## The landscape
 
-Open [Landscape.blend](../Landscape/Landscape.blend). It holds the sketched ground, the markers, rings for the flat areas, and the buildings on them. Sculpting is locked to up and down.
+[Layout.blend](../Landscape/Layout.blend) holds the land as lines, and [build_landscape.py](build_landscape.py) builds it:
+
+```
+blender -b --factory-startup --python build_landscape.py
+```
+
+1. Open Layout.blend. The collection `Built` shows the land as it was built last, and cannot be selected.
+2. Move, add or delete lines. [The art brief](../ArtBrief.md), section 4, says what each kind means. A new line has to be a poly curve in the right collection.
+3. Save, and run the script. It takes a few seconds, writes the ground and the far land for the game, and says what differs from the brief. Open Layout.blend again to see the result.
+
+Moving a line changes the land near it and leaves the rest as it was.
+
+**To correct by hand,** sculpt in [Landscape.blend](../Landscape/Landscape.blend). It holds the built ground, the markers, rings for the flat areas, and the buildings. Sculpting is locked to up and down. The script remembers the heights it made, so your corrections stay when the land is built again. A correction stays where it is, also when the ridge under it was moved away. Move markers in Layout.blend, because the script puts them back.
+
+After sculpting, run the script, or use the buttons:
 
 - **Check and export ground** writes `Landscape.ground` and `Landscape.places` into the game's `VectorDawn/Assets/Landscape`. It says which pad is not flat, cannot be reached on foot, or stands too close to another. It takes about a second.
 - **Straighten ground** puts vertices that moved sideways back. The export refuses a ground that needs it.
 - **Show buildings** stands the hub, a site on every pad and the fabricators on the ground, as the game has them, from the `.cmo` files. Choose one kind of site, or Mixed. They follow a marker that you move. After sculpting under one, or after exporting a changed piece, press it again. They cannot be selected and are never exported, and **Hide buildings** takes them away. The game chooses the sites itself, so any pad has to suit any of them.
-- If the file does not open because your Blender is older, delete it and make it again: `blender -b --factory-startup --python make_landscape.py`. **That starts again from the sketch.** The script never replaces a file that is there.
+- After sculpting at the edge of the ground, run the script and not only the export. The far land touches the ground there and has to follow it.
+- To drop every correction, delete Landscape.blend and run the script.
 
-`Landscape.ground` is little-endian: the letters `VDGR`, the version (1), the number of samples along X and Z as 32-bit integers, then as floats the spacing, the first X, the first Z, the height of step 0 and the height of one step, all in meters. The heights follow as 16-bit steps, in rows along X from south to north. A line of `Landscape.places` is a name, X, Z, and the quarter turns of its front: 0 looks north and 1 east. **The game does not read either file yet,** so the format can still change.
+`Landscape.ground` is little-endian: the letters `VDGR`, the version (1), the number of samples along X and Z as 32-bit integers, then as floats the spacing, the first X, the first Z, the height of step 0 and the height of one step, all in meters. The heights follow as 16-bit steps, in rows along X from south to north. A line of `Landscape.places` is a name, X, Z, and the quarter turns of its front: 0 looks north and 1 east. The game reads both ([ADR-033](../../ADR/ADR-033-sculpted-ground.md)).
 
 ## Without a window
 

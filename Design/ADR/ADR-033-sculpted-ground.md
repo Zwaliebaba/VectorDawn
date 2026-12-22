@@ -32,7 +32,7 @@ Buildings are placed as [ADR-030](ADR-030-buildings.md) has them.
 - **The checksum on joining.** The outing's design has the server send the ground's checksum and refuse a client with other ground. While both are in one process and are handed the same arena, they cannot differ. It comes with the first server that is its own executable, and the protocol is not changed for it now.
 - **Ways between sites.** Slopes stop people and soldiers find a way to the player since [ADR-034](ADR-034-steep-ground-and-ways.md). The way between two sites is still unknown to them.
 - **Which sites stand.** The design picks five of the eight pads from a seed. Every pad has a site here, and nothing guards any of them: the fight is still the MVP's waves, arriving around the player wherever that is.
-- **Lamps and the backdrop.** `pieces.py` has no places for lamps. `Backdrop.cmo` is not drawn.
+- **Lamps and the backdrop.** `pieces.py` has no places for lamps. `FarLand.cmo`, which took the place of `Backdrop.cmo` on the same day, is not drawn. Since the ground lost its high rim, the empty sky shows below the horizon until it is.
 - **Level of detail.** The ground is 131,072 triangles in one draw and the sites and the hub about 35,000 more. The design expects that to be drawable whole, and it has not been timed.
 
 ## What was and was not checked

@@ -38,7 +38,7 @@ SPACES = {
     **{name: ((-0.46, -0.12, 0.0), (0.46, 0.12, 0.75)) for name in ("SignOrders", "SignMarket", "SignWorks")},
     "Plaza": ((-34.0, -34.0, -0.1), (34.0, 34.0, 0.03)),
     "MarksmanRifle": ((-0.12, -0.9, -0.25), (0.12, 0.35, 0.3)),
-    "Backdrop": ((-1500.0, -1500.0, -60.0), (1500.0, 1500.0, 220.0)),
+    "FarLand": ((-6000.0, -6000.0, -60.0), (6000.0, 6000.0, 600.0)), "Capital": ((-330.0, -330.0, -10.0), (330.0, 330.0, 370.0)),
 }
 
 # The highest point, where something that stops nothing stands on the solid: a dish, a mast, a chimney.
@@ -47,14 +47,14 @@ HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 
 TRIANGLES = {
     "LowWall": 300, "HighBlock": 400, "GuardHut": 2000, "LightTower": 1500, "RelayHouse": 4000, "DepotHall": 4000, "Fabricator": 4000,
     "PrintHall": 10000, "Workshop": 4000, "Pylon": 500, "Terminal": 400, "Case": 400, "Lamp": 100, "Plaza": 1500, "MarksmanRifle": 3000,
-    "Emblem": 200, "EmblemBroken": 200, "Backdrop": 3000,
+    "Emblem": 200, "EmblemBroken": 200, "FarLand": 22000, "Capital": 6000,
     "JumpGate": 2000, "JumpField": 400, "SignOrders": 400, "SignMarket": 400, "SignWorks": 400,
 }
 
 # How many materials a piece may use, from the style guide: each one is a draw of its own.
 MOST_MATERIALS = {
     "LowWall": 3, "HighBlock": 3, "GuardHut": 5, "LightTower": 3, "RelayHouse": 5, "DepotHall": 5, "Fabricator": 5, "PrintHall": 5,
-    "Workshop": 5, "Pylon": 3, "Terminal": 3, "Case": 3, "Lamp": 3, "Plaza": 3, "MarksmanRifle": 4, "Emblem": 1, "EmblemBroken": 1, "Backdrop": 1,
+    "Workshop": 5, "Pylon": 3, "Terminal": 3, "Case": 3, "Lamp": 3, "Plaza": 3, "MarksmanRifle": 4, "Emblem": 1, "EmblemBroken": 1, "FarLand": 7, "Capital": 5,
     "JumpGate": 5, "JumpField": 1, "SignOrders": 3, "SignMarket": 3, "SignWorks": 3,
 }
 
@@ -62,7 +62,8 @@ MOST_MATERIALS = {
 MATERIALS = {
     "Slab": ("#4A5560", None, 0.16, 24.0), "SlabLight": ("#758187", None, 0.22, 30.0), "SlabDeep": ("#2B343E", None, 0.05, 10.0),
     "Pavement": ("#56606C", None, 0.30, 40.0), "Glow": ("#6ED914", "#8CFF1F", 0.0, 1.0), "Lamp": ("#F0B040", "#F0B040", 0.0, 1.0),
-    "Screen": ("#2B343E", "#483513", 0.3, 60.0), "Rock": ("#8F8C88", None, 0.05, 10.0), "Gunmetal": ("#161C27", None, 0.5, 56.0), "Polymer": ("#05070A", None, 0.1, 20.0),
+    "Screen": ("#2B343E", "#483513", 0.3, 60.0), "Rock": ("#8F8C88", None, 0.05, 10.0), "Sea": ("#3E5568", None, 0.3, 40.0),
+    "Gunmetal": ("#161C27", None, 0.5, 56.0), "Polymer": ("#05070A", None, 0.1, 20.0),
     "Archive": ("#46C8FF", "#46C8FF", 0.0, 1.0), "Lens": ("#AD4706", "#2B0D01", 0.9, 96.0),
 }
 
