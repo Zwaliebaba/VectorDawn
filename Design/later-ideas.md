@@ -69,7 +69,7 @@ The arena leaves out loot and the death rules, so before the Loop step this wind
 
 1. Are armor pieces a trade-off inside the frame, as suggested, or a real increase in protection? The second reopens the time to kill.
 2. Is a pack limited by slots or by weight?
-3. Round minimap or compass strip?
+3. Round minimap or compass strip? The [HUD design](05-hud.md) proposes the strip.
 
 ## Source
 
