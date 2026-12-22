@@ -31,7 +31,18 @@ The three other full runs of that afternoon took 533, 656 and 683 s. Runners dif
 
 ## What it saved
 
-To be written from the first runs on this layout.
+The first full run, 51110468335, was done 189 s after it started, on the same 150 translation units and the same 613 tests:
+
+| Job | Seconds | In it |
+|---|---|---|
+| Debug\|x64 | 183 | build 119, tests 24 |
+| clang-tidy 1/2 | 114 | checkers' tests 16, shader headers 12, clang-tidy 53 |
+| clang-tidy 2/2 | 152 | shader headers 12, clang-tidy 99 |
+| Checkers (Linux) | 15 | |
+
+- After the second to last test suite was linked, the build had 27 s left, where it had 54 to 126 s before.
+- `VSTest` printed its first line about 2 s after the step began, where it took 38 to 53 s before.
+- It is one run, and part of the gain may be a fast runner: the build took 190 to 240 s on this tree before, on machines of unknown speed. A shader step that took 12 s here took 50 s on a slower one.
 
 ## What it forecloses
 
