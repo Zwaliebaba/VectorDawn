@@ -9,6 +9,7 @@
 #include "CombatEffects.h"
 #include "DelayedTransport.h"
 #include "EffectPipeline.h"
+#include "FightTally.h"
 #include "EffectTexture.h"
 #include "FlatPipeline.h"
 #include "GameClient.h"
@@ -33,6 +34,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -170,7 +172,7 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
-                    const Game::ChaseRig& _rig)
+                    const Game::ChaseRig& _rig, const Game::FightTally& _tally)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -183,7 +185,16 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   {
     return;
   }
-  out << "Vector:Dawn, the last run\n\n";
+  // When the run ended, and the soldiers it was fought against: together they say which build this was.
+  out << "Vector:Dawn, the last run, ended "
+      << std::format("{:%Y-%m-%d %H:%M} UTC", std::chrono::floor<std::chrono::minutes>(std::chrono::system_clock::now())) << "\n\n";
+  const Game::WaveTuning waves;
+  out << "the soldiers: react after " << static_cast<int>(waves.soldier.reactionTicks) << " ticks, stray up to "
+      << waves.soldier.aimErrorRadians << " radians, fire for " << static_cast<int>(waves.soldier.burstTicks)
+      << " ticks and rest for about " << static_cast<int>(waves.soldier.restTicks) << '\n';
+  out << "the waves: grow every " << waves.wavesOfEachSize << " waves to at most " << waves.mostSoldiers << " soldiers, "
+      << waves.ticksBetweenWaves << " ticks apart, the player " << (waves.mendsPlayerBetweenWaves ? "mended" : "not mended")
+      << " between them\n\n";
   _pace.stepTime.Write(out);
   out << "how late a step started, milliseconds: mean " << _pace.lateness.MeanMilliseconds() << ", 99% within "
       << _pace.lateness.QuantileMilliseconds(0.99) << ", longest " << _pace.lateness.LongestMilliseconds() << "\n\n";
@@ -191,6 +202,9 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
   out << "wave reached: " << _client.FightStanding().wave << '\n';
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
+  out << "the player's shots: " << _tally.playerShots << " fired, " << _tally.playerHits << " landed, " << _tally.playerKills
+      << " soldiers felled\n";
+  out << "the soldiers' shots: " << _tally.enemyShots << " fired, " << _tally.enemyHits << " landed on the player\n";
   out << "camera as it was left, meters: height " << _rig.pivotHeightMeters << ", to the right " << _rig.shoulderMeters << ", behind "
       << _rig.distanceMeters << '\n';
 }
@@ -278,6 +292,7 @@ void Run()
   std::chrono::steady_clock::time_point lastFrame = start;
   float secondsSinceTick = 0.0f;
   std::uint64_t clientTicks = 0;
+  Game::FightTally tally;
   while (window.PumpMessages())
   {
     if (window.IsKeyDown(VK_ESCAPE))
@@ -349,6 +364,7 @@ void Run()
       {
         // Each event is there for this one step, so it is heard and shown here or never.
         audio.Play(client.Events(), client.Own());
+        tally.Count(client.Events(), client.Own());
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
         hud.SetStanding(client.FightStanding());
         if (cast.has_value())
@@ -439,7 +455,7 @@ void Run()
     graphics.EndFrame();
   }
 
-  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase);
+  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally);
 }
 
 } // namespace

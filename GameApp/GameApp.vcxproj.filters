@@ -33,6 +33,9 @@
     <ClCompile Include="ChaseCamera.cpp">
       <Filter>Session</Filter>
     </ClCompile>
+    <ClInclude Include="FightTally.h">
+      <Filter>Session</Filter>
+    </ClInclude>
     <ClInclude Include="GameClient.h">
       <Filter>Session</Filter>
     </ClInclude>
