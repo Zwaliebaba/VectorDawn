@@ -44,6 +44,13 @@ constexpr std::uint32_t HEAD_CHANNELS_OUT = 2;
 constexpr float HEAD_UNITY_METERS = 1.0f;
 // A sound that arrives sooner than this is started at once: a frame is longer.
 constexpr float SOONEST_DELAY_SECONDS = 0.02f;
+// The reverb takes two channels in and gives two out, and all that leaves it is reverb.
+constexpr std::uint32_t REVERB_CHANNELS = 2;
+constexpr float REVERB_WET_PERCENT = 100.0f;
+// How loud the reverb is against everything else. A starting value.
+constexpr float REVERB_VOLUME = 0.5f;
+// What stands in the way is measured this often, however fast the frames come.
+constexpr float PROBE_SECONDS = 1.0f / 30.0f;
 // The changes of one frame take hold together.
 constexpr UINT32 FRAME_CHANGES = 1;
 
@@ -107,6 +114,7 @@ SoundDevice::SoundDevice()
   if (!started)
   {
     m_placed.clear();
+    m_reverb.reset();
     m_flat.clear();
     m_output.reset();
     m_engine.Reset();
@@ -163,6 +171,7 @@ bool SoundDevice::TryStart()
     }
     m_flat.emplace_back(voice);
   }
+  TryAddReverb(details.InputSampleRate);
   m_placed.reserve(PLACED_VOICE_COUNT);
   for (std::size_t index = 0; index < PLACED_VOICE_COUNT; ++index)
   {
@@ -172,6 +181,33 @@ bool SoundDevice::TryStart()
     }
   }
   return true;
+}
+
+// One reverb for the open air, on a voice of its own that every placed voice feeds. Where it cannot be
+// made the fight is heard dry, and nothing else changes.
+void SoundDevice::TryAddReverb(std::uint32_t _samplesPerSecond)
+{
+  Microsoft::WRL::ComPtr<IUnknown> effect;
+  if (FAILED(XAudio2CreateReverb(effect.GetAddressOf(), 0)))
+  {
+    return;
+  }
+  XAUDIO2_EFFECT_DESCRIPTOR descriptor{.pEffect = effect.Get(), .InitialState = TRUE, .OutputChannels = REVERB_CHANNELS};
+  const XAUDIO2_EFFECT_CHAIN chain{.EffectCount = 1, .pEffectDescriptors = &descriptor};
+  IXAudio2SubmixVoice* reverb = nullptr;
+  if (FAILED(m_engine->CreateSubmixVoice(&reverb, REVERB_CHANNELS, _samplesPerSecond, 0, 0, nullptr, &chain)))
+  {
+    return;
+  }
+  m_reverb.reset(reverb);
+
+  // Open ground: the header's own description of a plain, as a place to start from.
+  const XAUDIO2FX_REVERB_I3DL2_PARAMETERS plain = XAUDIO2FX_I3DL2_PRESET_PLAIN;
+  XAUDIO2FX_REVERB_PARAMETERS parameters{};
+  ReverbConvertI3DL2ToNative(&plain, &parameters);
+  parameters.WetDryMix = REVERB_WET_PERCENT;
+  static_cast<void>(m_reverb->SetEffectParameters(0, &parameters, sizeof(parameters), XAUDIO2_COMMIT_NOW));
+  static_cast<void>(m_reverb->SetVolume(REVERB_VOLUME, XAUDIO2_COMMIT_NOW));
 }
 
 bool SoundDevice::TryAddPlacedVoice()
@@ -211,11 +247,20 @@ bool SoundDevice::TryAddPlacedVoice()
     }
   }
 
-  // Each placed voice feeds the output, for left and right, and its effect when it has one. Only one of
-  // the two is given any of the sound at a time.
-  std::array<XAUDIO2_SEND_DESCRIPTOR, 2> sends{
-    {{.Flags = 0, .pOutputVoice = m_output.get()}, {.Flags = 0, .pOutputVoice = placed.head.get()}}};
-  const XAUDIO2_VOICE_SENDS sendList{.SendCount = placed.head != nullptr ? 2U : 1U, .pSends = sends.data()};
+  // Each placed voice feeds the output, for left and right, its effect when it has one, and the reverb.
+  // Of the first two only one is given any of the sound at a time.
+  std::array<XAUDIO2_SEND_DESCRIPTOR, 3> sends{};
+  UINT32 sendCount = 0;
+  sends[sendCount++] = {.Flags = 0, .pOutputVoice = m_output.get()};
+  if (placed.head != nullptr)
+  {
+    sends[sendCount++] = {.Flags = 0, .pOutputVoice = placed.head.get()};
+  }
+  if (m_reverb != nullptr)
+  {
+    sends[sendCount++] = {.Flags = 0, .pOutputVoice = m_reverb.get()};
+  }
+  const XAUDIO2_VOICE_SENDS sendList{.SendCount = sendCount, .pSends = sends.data()};
   IXAudio2SourceVoice* voice = nullptr;
   if (FAILED(m_engine->CreateSourceVoice(&voice, &CLIP_FORMAT, XAUDIO2_VOICE_USEFILTER, HIGHEST_SOUND_PITCH, nullptr, &sendList, nullptr)))
   {
@@ -325,7 +370,7 @@ void SoundDevice::PlayAt(std::size_t _clip, const SoundEmitter& _emitter)
   }
 }
 
-void SoundDevice::StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness) noexcept
+void SoundDevice::StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, float _loudness)
 {
   const std::optional<std::size_t> chosen =
     ChooseVoice(std::span<const VoiceUse>(m_placedUse.data(), m_placed.size()), _emitter.priority, _loudness);
@@ -343,12 +388,25 @@ void SoundDevice::StartPlaced(std::size_t _clip, const SoundEmitter& _emitter, f
   }
   m_placedUse[*chosen] = {.busy = true, .priority = _emitter.priority, .loudness = _loudness, .order = ++m_started};
   placed.emitter = _emitter;
+  // A sound that starts behind something starts muffled: there is nothing to ease from.
+  placed.occlusionTarget = OcclusionOf(_emitter);
+  placed.occlusion = placed.occlusionTarget;
   Place(placed);
   const XAUDIO2_BUFFER buffer = WholeOf(m_clips[_clip]);
   if (SUCCEEDED(placed.voice->SubmitSourceBuffer(&buffer, nullptr)))
   {
     static_cast<void>(placed.voice->Start(0, FRAME_CHANGES));
   }
+}
+
+float SoundDevice::OcclusionOf(const SoundEmitter& _emitter) const
+{
+  if (!m_probe)
+  {
+    return 0.0f;
+  }
+  const float occlusion = m_probe(m_listener.positionMeters, _emitter.positionMeters);
+  return occlusion >= 0.0f ? std::min(occlusion, 1.0f) : 0.0f; // and nothing for what is not a number
 }
 
 void SoundDevice::Place(PlacedVoice& _placed) noexcept
@@ -359,9 +417,13 @@ void SoundDevice::Place(PlacedVoice& _placed) noexcept
   const float volume = std::clamp(emitter.volume * GainAt(emitter.falloff, meters), 0.0f, 1.0f);
   const float pitch = std::clamp(emitter.pitch * DopplerOf(m_listener, emitter), LOWEST_SOUND_PITCH, HIGHEST_SOUND_PITCH);
   const XAUDIO2_FILTER_PARAMETERS filter{
-    .Type = LowPassFilter, .Frequency = FilterFrequencyOf(CutoffHertzAt(emitter.falloff, meters)), .OneOverQ = 1.0f};
+    .Type = LowPassFilter,
+    .Frequency = FilterFrequencyOf(OccludedCutoffHertzOf(CutoffHertzAt(emitter.falloff, meters), _placed.occlusion)),
+    .OneOverQ = 1.0f};
+  // What comes straight to the ears is quieter behind something. What comes by the space around is not.
+  const float direct = OcclusionGainOf(_placed.occlusion);
 
-  // All of the sound goes one way: to the effect, which gives it a direction, or between left and right.
+  // All of the direct sound goes one way: to the effect, which gives it a direction, or between left and right.
   std::array<float, XAUDIO2_MAX_AUDIO_CHANNELS> levels{};
   float toHead = 0.0f;
   if (m_headRelated && _placed.place != nullptr)
@@ -379,23 +441,29 @@ void SoundDevice::Place(PlacedVoice& _placed) noexcept
     }
     const HrtfPosition where{.x = place.x, .y = place.y, .z = place.z};
     static_cast<void>(_placed.place->SetSourcePosition(&where));
-    toHead = 1.0f;
+    toHead = direct;
   }
   else if (m_outputChannels == 1)
   {
-    levels[0] = 1.0f;
+    levels[0] = direct;
   }
   else
   {
     const StereoGains gains = GainsOf(PanOf(m_listener, position));
-    levels[0] = gains.left;
-    levels[1] = gains.right;
+    levels[0] = gains.left * direct;
+    levels[1] = gains.right * direct;
   }
   IXAudio2SourceVoice& voice = *_placed.voice;
   static_cast<void>(voice.SetOutputMatrix(m_output.get(), 1, m_outputChannels, levels.data(), FRAME_CHANGES));
   if (_placed.head != nullptr)
   {
     static_cast<void>(voice.SetOutputMatrix(_placed.head.get(), 1, HEAD_CHANNELS_IN, &toHead, FRAME_CHANGES));
+  }
+  if (m_reverb != nullptr)
+  {
+    const float send = ReverbSendAt(emitter.falloff, meters);
+    const std::array<float, REVERB_CHANNELS> toReverb{send, send};
+    static_cast<void>(voice.SetOutputMatrix(m_reverb.get(), 1, REVERB_CHANNELS, toReverb.data(), FRAME_CHANGES));
   }
   static_cast<void>(voice.SetVolume(volume, FRAME_CHANGES));
   static_cast<void>(voice.SetFrequencyRatio(pitch, FRAME_CHANGES));
@@ -413,10 +481,22 @@ void SoundDevice::Update(float _secondsPassed)
     m_nowSeconds += static_cast<double>(_secondsPassed);
   }
   NoteWhoIsBusy();
+  m_secondsSinceProbe += std::max(_secondsPassed, 0.0f);
+  const bool probes = m_secondsSinceProbe >= PROBE_SECONDS;
+  if (probes)
+  {
+    m_secondsSinceProbe = 0.0f;
+  }
   for (std::size_t index = 0; index < m_placed.size(); ++index)
   {
     if (m_placedUse[index].busy)
     {
+      PlacedVoice& placed = m_placed[index];
+      if (probes)
+      {
+        placed.occlusionTarget = OcclusionOf(placed.emitter);
+      }
+      placed.occlusion = EaseToward(placed.occlusion, placed.occlusionTarget, _secondsPassed);
       Place(m_placed[index]);
       m_placedUse[index].loudness = LoudnessOf(m_listener, m_placed[index].emitter);
     }

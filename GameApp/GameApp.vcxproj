@@ -89,6 +89,7 @@
     <ClInclude Include="CombatSound.h" />
     <ClInclude Include="Hud.h" />
     <ClInclude Include="SoundCue.h" />
+    <ClInclude Include="SoundOcclusion.h" />
     <ClInclude Include="CombatEffects.h" />
     <ClInclude Include="EffectShape.h" />
     <ClInclude Include="EffectTexture.h" />
@@ -102,6 +103,7 @@
     <ClCompile Include="CombatSound.cpp" />
     <ClCompile Include="Hud.cpp" />
     <ClCompile Include="SoundCue.cpp" />
+    <ClCompile Include="SoundOcclusion.cpp" />
     <ClCompile Include="ArenaMesh.cpp" />
     <ClCompile Include="ChaseCamera.cpp" />
     <ClCompile Include="GameClient.cpp" />

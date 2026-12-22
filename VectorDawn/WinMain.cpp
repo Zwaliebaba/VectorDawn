@@ -217,7 +217,7 @@ void Run()
 
   // What tells the player how the fight stands: sounds made in code, and a HUD without text (ADR-021, ADR-022).
   Neuron::SoundDevice sound;
-  Game::CombatAudio audio(sound);
+  Game::CombatAudio audio(sound, arena);
   Neuron::OverlayPipeline overlay(graphics);
   Game::Hud hud;
   std::vector<Neuron::OverlayVertex> hudVertices;

@@ -78,6 +78,23 @@ inline constexpr float DOPPLER_HIGHEST = 2.0f;
 inline constexpr float WIDEST_SOUND_PAN = 0.8f;
 [[nodiscard]] float XM_CALLCONV PanOf(const SoundListener& _listener, DirectX::FXMVECTOR _position) noexcept;
 
+/// What something solid between a sound and the ears does to it. `_occlusion` runs from 0, a clear path,
+/// to 1, fully behind something: the sound that comes straight is then half as loud and passes a quarter
+/// of the frequencies it did.
+inline constexpr float OCCLUDED_GAIN = 0.5f;
+inline constexpr float OCCLUDED_CUTOFF_SHARE = 0.25f;
+[[nodiscard]] float OcclusionGainOf(float _occlusion) noexcept;
+[[nodiscard]] float OccludedCutoffHertzOf(float _hertz, float _occlusion) noexcept;
+
+/// Occlusion does not jump: it moves toward what was measured, all the way in OCCLUSION_EASE_SECONDS.
+inline constexpr float OCCLUSION_EASE_SECONDS = 0.06f;
+[[nodiscard]] float EaseToward(float _now, float _target, float _secondsPassed) noexcept;
+
+/// How much of a sound is sent to the reverb. A far sound is more of the space around it and less of itself.
+inline constexpr float NEAR_REVERB_SEND = 0.15f;
+inline constexpr float FAR_REVERB_SEND = 0.6f;
+[[nodiscard]] float ReverbSendAt(const SoundFalloff& _falloff, float _meters) noexcept;
+
 /// How loud an emitter is at the ears, which is what decides who keeps a voice.
 [[nodiscard]] float LoudnessOf(const SoundListener& _listener, const SoundEmitter& _emitter) noexcept;
 
