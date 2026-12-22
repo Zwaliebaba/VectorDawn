@@ -132,7 +132,7 @@ One scene, `Landscape.blend`, for a square of 512 by 512 meters.
 
 Markers stand at ground level. Moving a pad is allowed: keep pads 110 m apart. Four ridges, the paths and the reasons for them are on [the map](Landscape/map.png), which is a starting point and not a rule.
 
-**To judge the view while sculpting,** link the finished tower and hall into a collection called `Reference`. The export leaves it out.
+**To judge the view while sculpting,** press **Show buildings** in the add-on. It stands the hub and the sites on their markers, and the export leaves them out.
 
 ## 5. The sites
 
@@ -276,7 +276,7 @@ The clips have to go into the existing file with its bones unchanged, because th
 
 ## 11. Export
 
-**Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it.
+**Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it. The export also puts it where the game loads it from, under `VectorDawn/Assets`.
 
 **The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner is written by its own script, and the autorifle's animation has to wait.
 

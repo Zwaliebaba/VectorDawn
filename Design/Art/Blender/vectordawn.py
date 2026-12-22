@@ -21,13 +21,16 @@ import numpy as np
 from mathutils import Matrix
 
 bl_info = {
-    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 1, 0), "blender": (4, 1, 0),
+    "name": "Vector:Dawn", "author": "Vector:Dawn", "version": (1, 2, 0), "blender": (4, 1, 0),
     "location": "3D View > Sidebar > Vector:Dawn", "description": "Set up, check and export the game's art", "category": "Import-Export",
 }
 
 PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "DepotHall", "Fabricator", "Case", "Terminal", "PrintHall",
                "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "Backdrop")
-LEFT_OUT = ("Guide", "Reference")  # collections that are never exported
+HELD = ("MarksmanRifle",)  # pieces the game loads from Assets/Models, and not from Assets/Sites
+SITES = ("Relay", "Depot", "Outpost")
+SHOWN = "Reference buildings"  # the collection that shows the buildings in the landscape
+LEFT_OUT = ("Guide", "Reference", SHOWN)  # collections that are never exported
 SUNK_METERS = 0.5
 FLOATS_TOLERANCE = 0.05
 BUMP_METERS = 0.10
@@ -50,6 +53,23 @@ def art_folder():
                 if (art / "Landscape" / "tools" / "pieces.py").exists():
                     return art
     raise ArtFault("Save this file somewhere under Design/Art first, so that the sizes and the exporter can be found.")
+
+
+def assets_folder(kind):
+    """The folder the game loads one kind of file from."""
+    return art_folder().parents[1] / "VectorDawn" / "Assets" / kind
+
+
+def put_in_assets(kind, files):
+    """Give the game the files, by name. The remarks name the ones that its project does not list yet."""
+    folder = assets_folder(kind)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, content in files.items():
+        (folder / name).write_bytes(content)
+    project = folder.parents[1] / "VectorDawn.vcxproj"
+    listed = project.read_text(encoding="utf-8-sig") if project.exists() else ""
+    return [f"new in the game: add Assets/{kind}/{name} to VectorDawn.vcxproj as deployed content" for name in files
+            if f'"Assets\\{kind}\\{name}"' not in listed]
 
 
 def repository_module(*parts):
@@ -351,18 +371,25 @@ def piece_name():
 
 
 def export_piece(path=None):
-    """Write the model beside its .blend. Gives the path, the number of triangles, and the remarks."""
+    """Write the model beside its .blend and into the game's Assets, or only to the path if there is one.
+
+    Gives the path, the number of triangles, and the remarks.
+    """
     if bpy.context.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
     name, pieces = piece_name(), pieces_module()
-    if path is None:
+    for_game = path is None
+    if for_game:
         if not bpy.data.filepath:
             raise ArtFault("Save the file first. The model is written beside it.")
         path = Path(bpy.data.filepath).with_name(f"{name}.cmo")
     mesh, triangles = gather(model_objects(), pieces.MATERIALS)
     mesh.name = name
     repository_module("Model", "tools", "cmo_io.py").write_cmo(str(path), mesh)
-    return Path(path), len(triangles), remarks(name, triangles, mesh, pieces)
+    found = remarks(name, triangles, mesh, pieces)
+    if for_game:
+        found += put_in_assets("Models" if name in HELD else "Sites", {path.name: path.read_bytes()})
+    return Path(path), len(triangles), found
 
 
 # ---- the ground
@@ -473,25 +500,106 @@ def ground_remarks(heights, places, land):
 
 
 def export_ground(folder=None):
-    """Write Landscape.ground and Landscape.places beside the .blend. The game does not read them yet."""
+    """Write Landscape.ground and Landscape.places into the game's Assets, or into the folder if there is one."""
     if bpy.context.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
-    if folder is None:
-        if not bpy.data.filepath:
-            raise ArtFault("Save the file first. The ground is written beside it.")
-        folder = Path(bpy.data.filepath).parent
     land = repository_module("Landscape", "tools", "landform.py")
     heights, places = read_ground(land), markers()
     steps = np.rint((heights - BASE_METERS) / STEP_METERS)
     if steps.min() < 0 or steps.max() > 65535:
         raise ArtFault(f"Heights go from {heights.min():.1f} to {heights.max():.1f} m, and have to stay between -10 and 120.")
-    path = Path(folder) / "Landscape.ground"
     header = struct.pack("<4sIII5f", b"VDGR", 1, heights.shape[1], heights.shape[0], land.SPACING, -land.HALF, -land.HALF, BASE_METERS, STEP_METERS)
-    path.write_bytes(header + steps.astype("<u2").tobytes())
     lines = [f"{name} {x:.2f} {y:.2f} {turns}" for name, (x, y, turns, _) in sorted(places.items())]
-    path.with_suffix(".places").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
-    kept = steps * STEP_METERS + BASE_METERS
-    return path, heights.size, ground_remarks(kept, places, land)
+    files = {"Landscape.ground": header + steps.astype("<u2").tobytes(), "Landscape.places": ("\n".join(lines) + "\n").encode("ascii")}
+    found = ground_remarks(steps * STEP_METERS + BASE_METERS, places, land)
+    if folder is None:
+        folder = assets_folder("Landscape")
+        found += put_in_assets("Landscape", files)
+    else:
+        for name, content in files.items():
+            (Path(folder) / name).write_bytes(content)
+    return Path(folder) / "Landscape.ground", heights.size, found
+
+
+# ---- the buildings in the landscape
+
+
+def shown_mesh(name, table):
+    """A piece as the game has it, from its .cmo. Every building of one kind shares the mesh."""
+    path = next((folder / f"{name}.cmo" for folder in (art_folder() / "Site", art_folder() / "Hub") if (folder / f"{name}.cmo").exists()), None)
+    if path is None:
+        return None
+    model = repository_module("Model", "tools", "cmo_io.py").read_cmo(str(path))[0]
+    make_materials({entry["name"]: table[entry["name"]] for entry in model["materials"] if entry["name"] in table})
+    points = model["vbs"][0]["p"]
+    corners = np.stack([points[:, 0], -points[:, 2], points[:, 1]], axis=1)
+    mesh = bpy.data.meshes.new(f"Shown {name}")
+    faces = model["ibs"][0].reshape(-1, 3)
+    mesh.from_pydata(corners.tolist(), [], faces.tolist())
+    slots = np.zeros(len(faces), np.int32)
+    for entry in model["materials"]:
+        mesh.materials.append(bpy.data.materials.get(entry["name"]) or bpy.data.materials.new(entry["name"]))
+    for material, _, _, start, count in model["submeshes"]:
+        slots[start // 3:start // 3 + count] = material
+    mesh.polygons.foreach_set("material_index", slots)
+    mesh.shade_flat()
+    return mesh
+
+
+def hide_buildings():
+    found = bpy.data.collections.get(SHOWN)
+    if found is not None:
+        clear(found)
+        bpy.data.collections.remove(found)
+    for mesh in [mesh for mesh in bpy.data.meshes if mesh.name.startswith("Shown ") and mesh.users == 0]:
+        bpy.data.meshes.remove(mesh)
+
+
+def show_buildings(choice="Mixed"):
+    """Stand the buildings on the markers, to sculpt around. They follow a marker that is moved, and are never exported.
+
+    The markers are first put on the ground again, because sculpting leaves them where they were.
+    """
+    land, pieces = repository_module("Landscape", "tools", "landform.py"), pieces_module()
+    heights = read_ground(land)
+    hide_buildings()
+    target = collection(SHOWN)
+    meshes, missing = {}, set()
+
+    def stand(name, marker, x=0.0, y=0.0, turns=0):
+        if name not in meshes:
+            meshes[name] = shown_mesh(name, pieces.MATERIALS)
+        if meshes[name] is None:
+            missing.add(name)
+            return
+        thing = bpy.data.objects.new(f"Shown {name}", meshes[name])
+        thing.parent = marker
+        # A marker without quarter turns stands half a turn round, so that its -Y looks north. A layout has north along +Y.
+        thing.location = (-x, -y, 0.0)
+        thing.rotation_euler.z = -turns * math.pi / 2
+        thing.hide_select = True
+        target.objects.link(thing)
+
+    pads = 0
+    for marker in sorted((thing for thing in bpy.context.scene.objects if thing.type == "EMPTY"), key=lambda thing: thing.name):
+        kind = marker.name.split(".")[0]
+        if kind not in ("Hub", "Pad", "Fabricator"):
+            continue
+        marker.location.z = float(land.surface(np.array([marker.location.x]), np.array([marker.location.y]), heights)[0][0])
+        if kind == "Fabricator":
+            stand("Fabricator", marker)
+        elif kind == "Hub":
+            stand("Plaza", marker)
+            for placement in pieces.HUB:
+                stand(placement[0], marker, *placement[1:])
+        else:
+            placements, case = pieces.KITS[SITES[pads % len(SITES)] if choice == "Mixed" else choice]
+            pads += 1
+            for placement in placements:
+                stand(placement[0], marker, *placement[1:])
+            stand("Case", marker, *case)
+    bpy.context.view_layer.update()
+    return len(target.objects), sorted(missing)
 
 
 # ---- the panel
@@ -529,7 +637,7 @@ class SetUpPiece(bpy.types.Operator):
 class ExportPiece(bpy.types.Operator):
     bl_idname = "vectordawn.export_piece"
     bl_label = "Check and export piece"
-    bl_description = "Write the model as a .cmo beside this file, and say where it differs from the brief"
+    bl_description = "Write the model as a .cmo beside this file and into the game's Assets, and say where it differs from the brief"
 
     def execute(self, _context):
         return report(self, export_piece)
@@ -554,10 +662,37 @@ class StraightenGround(bpy.types.Operator):
 class ExportGround(bpy.types.Operator):
     bl_idname = "vectordawn.export_ground"
     bl_label = "Check and export ground"
-    bl_description = "Write the heights and the markers beside this file, and check that every pad can be reached"
+    bl_description = "Write the heights and the markers into the game's Assets, and check that every pad can be reached"
 
     def execute(self, _context):
         return report(self, export_ground)
+
+
+class ShowBuildings(bpy.types.Operator):
+    bl_idname = "vectordawn.show_buildings"
+    bl_label = "Show buildings"
+    bl_description = "Stand the hub, a site on every pad and the fabricators on the ground, to sculpt around. They are not exported"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        try:
+            count, missing = show_buildings(context.scene.vectordawn_site)
+        except ArtFault as fault:
+            self.report({"ERROR"}, str(fault))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"{count} pieces shown" + (f", without {', '.join(missing)}: no .cmo" if missing else ""))
+        return {"FINISHED"}
+
+
+class HideBuildings(bpy.types.Operator):
+    bl_idname = "vectordawn.hide_buildings"
+    bl_label = "Hide buildings"
+    bl_description = "Take the shown buildings away again"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, _context):
+        hide_buildings()
+        return {"FINISHED"}
 
 
 class ArtPanel(bpy.types.Panel):
@@ -572,6 +707,9 @@ class ArtPanel(bpy.types.Panel):
         if "Ground" in bpy.data.objects:
             layout.operator(StraightenGround.bl_idname)
             layout.operator(ExportGround.bl_idname)
+            layout.prop(context.scene, "vectordawn_site", text="Sites")
+            layout.operator(ShowBuildings.bl_idname)
+            layout.operator(HideBuildings.bl_idname)
         else:
             layout.prop(context.scene, "vectordawn_choice", text="")
             layout.operator(SetUpPiece.bl_idname)
@@ -581,17 +719,19 @@ class ArtPanel(bpy.types.Panel):
                 layout.label(text=line[start:start + 44])
 
 
-CLASSES = (SetUpPiece, ExportPiece, StraightenGround, ExportGround, ArtPanel)
+CLASSES = (SetUpPiece, ExportPiece, StraightenGround, ExportGround, ShowBuildings, HideBuildings, ArtPanel)
 
 
 def register():
     for kind in CLASSES:
         bpy.utils.register_class(kind)
     bpy.types.Scene.vectordawn_choice = bpy.props.EnumProperty(name="Piece", items=[(name, name, "") for name in PIECE_NAMES])
+    bpy.types.Scene.vectordawn_site = bpy.props.EnumProperty(name="Sites", items=[(name, name, "") for name in ("Mixed", *SITES)])
 
 
 def unregister():
     del bpy.types.Scene.vectordawn_choice
+    del bpy.types.Scene.vectordawn_site
     for kind in reversed(CLASSES):
         bpy.utils.unregister_class(kind)
 
