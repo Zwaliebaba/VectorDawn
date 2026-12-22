@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CombatEvent.h"
+#include "GameClient.h"
 #include "OverlayVertex.h"
 #include "Tuning.h"
 #include "Vitals.h"
@@ -41,6 +42,27 @@ inline constexpr std::uint32_t HUD_HIT_COLOR = Neuron::PackColor(250, 250, 250, 
 inline constexpr std::uint32_t HUD_HEAD_HIT_COLOR = Neuron::PackColor(255, 226, 80, 255);
 inline constexpr std::uint32_t HUD_SHIELD_BROKE_COLOR = Neuron::PackColor(110, 220, 255, 255);
 inline constexpr std::uint32_t HUD_KILL_COLOR = Neuron::PackColor(255, 70, 56, 255);
+inline constexpr std::uint32_t HUD_WAVE_COLOR = Neuron::PackColor(236, 238, 228, 235);
+inline constexpr std::uint32_t HUD_SOLDIER_COLOR = Neuron::PackColor(255, 148, 96, 235);
+inline constexpr std::uint32_t HUD_DEATH_COLOR = Neuron::PackColor(206, 64, 84, 235);
+
+/// A count as marks, the way a tally is kept: a large mark for every five and a small one for each of the rest.
+struct Tally
+{
+  std::uint32_t fives = 0;
+  std::uint32_t ones = 0;
+};
+
+/// The most a tally shows. A count past it is drawn as this.
+inline constexpr std::uint32_t MAX_TALLY = 49;
+/// The most soldiers shown as still standing, one mark each.
+inline constexpr std::uint32_t MAX_SOLDIER_MARKS = 24;
+
+[[nodiscard]] constexpr Tally TallyOf(std::uint32_t _count) noexcept
+{
+  const std::uint32_t shown = _count < MAX_TALLY ? _count : MAX_TALLY;
+  return {.fives = shown / 5, .ones = shown % 5};
+}
 
 /// A part of the picture, in pixels from its top left corner.
 struct HudRect
@@ -57,15 +79,20 @@ struct HudLayout
   float scale = 1.0f; // one at a picture 1080 pixels high; every size in the HUD is multiplied by it
   float centerX = 0.0f;
   float centerY = 0.0f;
-  HudRect shieldBar;  // the part a full shield fills
-  HudRect platingBar; // below it, and thicker
+  HudRect shieldBar;          // the part a full shield fills
+  HudRect platingBar;         // below it, and thicker
+  float waveRowY = 0.0f;      // the middle of the row of wave marks, at the top in the middle
+  float soldierRowY = 0.0f;   // the middle of the row of soldiers still standing, below it
+  float deathRowY = 0.0f;     // the middle of the row of the player's deaths, at the top
+  float deathRowRight = 0.0f; // where that row ends, at the right
 };
 
 /// Lay the HUD out for a picture. The crosshair is at the middle and the bars are at the bottom, in the middle.
 [[nodiscard]] HudLayout LayOutHud(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept;
 
 /// The MVP's HUD (ADR-022): a crosshair, a mark on it when a shot of the player's lands, and the player's
-/// shield and plating as two bars. No text. It holds what it shows and makes triangles of it; it draws nothing.
+/// shield and plating as two bars, and how the fight stands as rows of marks: the wave, the soldiers of
+/// it still standing, and how often the player has fallen. No text. It holds what it shows and makes triangles of it; it draws nothing.
 ///
 /// `Step` is called once for each step of the client, and `Build` once for each frame.
 class Hud
@@ -74,6 +101,12 @@ public:
   /// Take in one step: the player's health as of now, what happened, and the weapon in hand.
   /// `_events` is `GameClient::Events()`, and `_own` is the player's soldier.
   void Step(const Vitals& _ownVitals, std::span<const CombatEvent> _events, SoldierId _own, WeaponKind _weapon) noexcept;
+
+  /// Take in how the fight stands: `GameClient::FightStanding()`, once for each step of the client.
+  void SetStanding(const GameClient::Standing& _standing) noexcept
+  {
+    m_standing = _standing;
+  }
 
   /// The HUD as triangles for a picture of this size, `_stepFraction` of the way from the last step to
   /// the next, from 0 to 1. Replaces `_outVertices`.
@@ -89,6 +122,10 @@ public:
   {
     return m_platingFraction;
   }
+  [[nodiscard]] const GameClient::Standing& Standing() const noexcept
+  {
+    return m_standing;
+  }
   /// The mark that is showing.
   [[nodiscard]] HitMarker Marker() const noexcept
   {
@@ -101,6 +138,7 @@ public:
   }
 
 private:
+  GameClient::Standing m_standing;
   float m_shieldFraction = 1.0f;
   float m_platingFraction = 1.0f;
   WeaponKind m_weapon = WeaponKind::PulseRifle;
