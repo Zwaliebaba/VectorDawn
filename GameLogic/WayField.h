@@ -17,6 +17,9 @@ namespace Game
 /// walking to where that distance is less arrives by the shortest way. A way keeps off steep ground
 /// altogether, down as well as up: a soldier does not go where it cannot come back from. It is made once
 /// for an arena and led to a place as often as the place moves; many soldiers read the same one.
+///
+/// Leading it is a search over the ground, and it can be done whole with `LeadTo` or a part at a time
+/// with `BeginLeadTo` and `Search`, so that no step of the server pays for all of it.
 class WayField
 {
 public:
@@ -25,8 +28,22 @@ public:
 
   explicit WayField(const Arena& _arena);
 
-  /// Lead to this place from now on.
+  /// Lead to this place from now on: the whole search, at once.
   void XM_CALLCONV LeadTo(DirectX::FXMVECTOR _place);
+
+  /// Start a search for the ways to this place, and drop one that was under way. Until `Search` has
+  /// done all of it, the ways lead where they led before.
+  void XM_CALLCONV BeginLeadTo(DirectX::FXMVECTOR _place);
+
+  /// Go on with the search that was begun, by at most this many corners of the grid. True when none is
+  /// left to do: from then on the ways lead to the place the search was begun for.
+  bool Search(std::size_t _mostCorners);
+
+  /// Whether a search was begun that is not done.
+  [[nodiscard]] bool IsSearching() const noexcept
+  {
+    return m_searching;
+  }
 
   /// The level direction to walk from `_feet`, of length one, or zero when no way from there is known or
   /// the way has ended: the place itself can be where no soldier walks.
@@ -77,6 +94,7 @@ private:
   std::vector<Wall> m_walls;
   std::vector<std::uint8_t> m_open; // for each corner, a bit for each of its eight neighbors that can be walked to
   std::vector<float> m_meters;      // for each corner, how far it is on foot to the place
+  std::vector<float> m_newMeters;   // the same to the place being searched for, as far as the search has come
   std::vector<Entry> m_frontier;
   std::uint32_t m_samplesX = 0;
   std::uint32_t m_samplesZ = 0;
@@ -84,7 +102,9 @@ private:
   float m_firstZ = 0.0f;
   float m_spacing = 1.0f;
   DirectX::XMFLOAT3 m_place{};
+  DirectX::XMFLOAT3 m_newPlace{};
   bool m_leads = false;
+  bool m_searching = false;
 };
 
 } // namespace Game

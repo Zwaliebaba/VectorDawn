@@ -18,9 +18,16 @@ namespace Game
 namespace
 {
 
-// How often the ways to the player are worked out again: three times a second. At a sprint the player
-// is under three meters from where they lead, which is about one step of the ground's grid.
+// How often a search for the ways to the player is begun: three times a second at the most.
 constexpr std::uint32_t WAYS_EVERY_TICKS = 10;
+
+// How much of that search one tick does, in corners of the ground's grid (ADR-034). A whole search goes
+// outward from every corner within the ways' reach, ten thousand of them on open ground with a grid of
+// two meters, and done in one tick it made every tenth step of the server many times as long as the
+// others. At this many a tick it takes five ticks there. The ways then lead to where the player was up
+// to half a second ago, and no longer up to a third: at a sprint under four meters away, two steps of
+// that grid. A soldier that sees the player does not go by them.
+constexpr std::size_t WAY_CORNERS_PER_TICK = 2048;
 
 // How many places around the player a new soldier tries before it arrives where it cannot walk from.
 constexpr int ARRIVE_BEARINGS = 16;
@@ -140,18 +147,25 @@ void WaveDirector::LeadWays(const Simulation& _simulation)
   {
     return;
   }
-  // The ways to the player are a search over the ground, so they follow it a few times a second and not every tick.
+  // The ways to the player are a search over the ground, so they follow it a few times a second and not
+  // every tick, and each tick does a part of the search and not all of it.
   if (!m_ways.has_value())
   {
+    // The first is done whole: a wave that starts on this tick puts its soldiers where they can walk from.
     m_ways.emplace(_simulation.World());
-    m_ticksUntilWays = 0;
-  }
-  if (m_ticksUntilWays == 0)
-  {
     m_ways->LeadTo(XMLoadFloat3(&player->motion.feet));
     m_ticksUntilWays = WAYS_EVERY_TICKS;
   }
-  --m_ticksUntilWays;
+  else if (m_ticksUntilWays == 0 && !m_ways->IsSearching())
+  {
+    m_ways->BeginLeadTo(XMLoadFloat3(&player->motion.feet));
+    m_ticksUntilWays = WAYS_EVERY_TICKS;
+  }
+  m_ways->Search(WAY_CORNERS_PER_TICK);
+  if (m_ticksUntilWays > 0)
+  {
+    --m_ticksUntilWays;
+  }
 }
 
 void WaveDirector::StepPlayer(Simulation& _simulation)

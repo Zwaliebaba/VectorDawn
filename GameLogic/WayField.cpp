@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 using namespace DirectX;
 
@@ -233,16 +234,22 @@ WayField::Entry WayField::EntryOf(float _x, float _z) const noexcept
 
 void XM_CALLCONV WayField::LeadTo(FXMVECTOR _place)
 {
-  XMStoreFloat3(&m_place, _place);
-  m_leads = true;
-  std::ranges::fill(m_meters, NO_WAY);
+  BeginLeadTo(_place);
+  Search(std::numeric_limits<std::size_t>::max());
+}
+
+void XM_CALLCONV WayField::BeginLeadTo(FXMVECTOR _place)
+{
+  XMStoreFloat3(&m_newPlace, _place);
+  m_searching = true;
+  m_newMeters.assign(m_meters.size(), NO_WAY);
   m_frontier.clear();
 
   // The place is reached from the corners of its cell that have a clear line to it. When it has none,
   // because it is on ground no soldier walks or against a wall, the ways end at the nearest corners
   // around it that can be stood on, and whoever gets there is as near as walking takes it.
-  const float gridX = std::clamp((m_place.x - m_firstX) / m_spacing, 0.0f, static_cast<float>(m_samplesX - 1));
-  const float gridZ = std::clamp((m_place.z - m_firstZ) / m_spacing, 0.0f, static_cast<float>(m_samplesZ - 1));
+  const float gridX = std::clamp((m_newPlace.x - m_firstX) / m_spacing, 0.0f, static_cast<float>(m_samplesX - 1));
+  const float gridZ = std::clamp((m_newPlace.z - m_firstZ) / m_spacing, 0.0f, static_cast<float>(m_samplesZ - 1));
   const std::int64_t cellX = std::min(static_cast<std::uint32_t>(gridX), m_samplesX - 2);
   const std::int64_t cellZ = std::min(static_cast<std::uint32_t>(gridZ), m_samplesZ - 2);
   for (std::int64_t around = 0; around <= MOST_STEPS_FROM_PLACE && m_frontier.empty(); ++around)
@@ -255,28 +262,42 @@ void XM_CALLCONV WayField::LeadTo(FXMVECTOR _place)
       {
         const std::size_t node = NodeOf(static_cast<std::uint32_t>(sampleX), static_cast<std::uint32_t>(sampleZ));
         const bool stoodOn = m_open[node] != 0;
-        if (stoodOn && (around > 0 || Walks(XOf(node), ZOf(node), m_place.x, m_place.z)))
+        if (stoodOn && (around > 0 || Walks(XOf(node), ZOf(node), m_newPlace.x, m_newPlace.z)))
         {
-          m_meters[node] = std::hypot(XOf(node) - m_place.x, ZOf(node) - m_place.z);
-          m_frontier.push_back({.node = node, .meters = m_meters[node]});
+          m_newMeters[node] = std::hypot(XOf(node) - m_newPlace.x, ZOf(node) - m_newPlace.z);
+          m_frontier.push_back({.node = node, .meters = m_newMeters[node]});
         }
       }
     }
   }
   std::ranges::make_heap(m_frontier, FARTHER);
+}
 
-  // Outward from the place, nearest corner first.
+bool WayField::Search(std::size_t _mostCorners)
+{
+  if (!m_searching)
+  {
+    return true;
+  }
+  // Outward from the place, nearest corner first. What the search costs is the corners it goes outward
+  // from, so those are what is counted.
   const float straight = m_spacing;
   const float diagonal = m_spacing * DIAGONAL;
+  std::size_t corners = 0;
   while (!m_frontier.empty())
   {
+    if (corners == _mostCorners)
+    {
+      return false; // the rest is for the next time
+    }
     std::ranges::pop_heap(m_frontier, FARTHER);
     const Entry entry = m_frontier.back();
     m_frontier.pop_back();
-    if (entry.meters > m_meters[entry.node])
+    if (entry.meters > m_newMeters[entry.node])
     {
       continue; // a shorter way to it was found since
     }
+    ++corners;
     const std::int64_t sampleX = static_cast<std::int64_t>(entry.node % m_samplesX);
     const std::int64_t sampleZ = static_cast<std::int64_t>(entry.node / m_samplesX);
     for (std::size_t way = 0; way < NEIGHBORS.size(); ++way)
@@ -293,14 +314,20 @@ void XM_CALLCONV WayField::LeadTo(FXMVECTOR _place)
         continue;
       }
       const float meters = entry.meters + (way % 2 == 0 ? straight : diagonal);
-      if (meters < m_meters[from] && meters <= REACH_METERS)
+      if (meters < m_newMeters[from] && meters <= REACH_METERS)
       {
-        m_meters[from] = meters;
+        m_newMeters[from] = meters;
         m_frontier.push_back({.node = from, .meters = meters});
         std::ranges::push_heap(m_frontier, FARTHER);
       }
     }
   }
+  // Done: what was found is what the ways are from now on.
+  m_meters.swap(m_newMeters);
+  m_place = m_newPlace;
+  m_leads = true;
+  m_searching = false;
+  return true;
 }
 
 float XM_CALLCONV WayField::MetersFrom(FXMVECTOR _feet) const noexcept

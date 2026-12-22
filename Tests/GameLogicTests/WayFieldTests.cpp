@@ -161,6 +161,58 @@ public:
     Assert::AreEqual(Game::WayField::NO_WAY, ways.MetersFrom(At(190.0f, 190.0f)));
   }
 
+  TEST_METHOD(ASearchInPartsFindsWhatAWholeOneFinds)
+  {
+    const Game::Arena arena = LevelArena({{.min = {80.0f, -0.5f, 100.4f}, .max = {120.0f, 3.0f, 101.6f}}});
+    Game::WayField whole(arena);
+    whole.LeadTo(At(100.3f, 110.7f));
+    Game::WayField parts(arena);
+    parts.BeginLeadTo(At(100.3f, 110.7f));
+    int calls = 1;
+    while (!parts.Search(500))
+    {
+      ++calls;
+    }
+    // The ground has 101 corners a side, and all of them are within reach.
+    Assert::AreEqual(21, calls);
+    Assert::IsFalse(parts.IsSearching());
+    for (int row = 0; row < 28; ++row)
+    {
+      for (int column = 0; column < 28; ++column)
+      {
+        const XMVECTOR feet = At(1.0f + 7.3f * static_cast<float>(column), 1.0f + 7.3f * static_cast<float>(row));
+        Assert::AreEqual(whole.MetersFrom(feet), parts.MetersFrom(feet));
+        Assert::IsTrue(XMVector3Equal(whole.Toward(feet), parts.Toward(feet)));
+      }
+    }
+  }
+
+  TEST_METHOD(UntilASearchIsDoneTheWaysLeadWhereTheyLed)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::WayField ways(arena);
+    // Nothing was begun, so nothing is left to do.
+    Assert::IsTrue(ways.Search(1));
+    ways.LeadTo(At(40.0f, 40.0f));
+    const float beforeMeters = ways.MetersFrom(At(100.0f, 100.0f));
+    const XMVECTOR beforeToward = ways.Toward(At(100.0f, 100.0f));
+
+    ways.BeginLeadTo(At(160.0f, 160.0f));
+    Assert::IsTrue(ways.IsSearching());
+    Assert::IsFalse(ways.Search(4000));
+    Assert::AreEqual(beforeMeters, ways.MetersFrom(At(100.0f, 100.0f)));
+    Assert::IsTrue(XMVector3Equal(beforeToward, ways.Toward(At(100.0f, 100.0f))));
+
+    // A search that is begun again starts over, for the new place.
+    ways.BeginLeadTo(At(100.0f, 160.0f));
+    Assert::IsFalse(ways.Search(4000));
+    Assert::AreEqual(beforeMeters, ways.MetersFrom(At(100.0f, 100.0f)));
+    Assert::IsFalse(ways.Search(4000));
+    Assert::IsTrue(ways.Search(4000));
+    Assert::IsFalse(ways.IsSearching());
+    Assert::AreEqual(60.0f, ways.MetersFrom(At(100.0f, 100.0f)), 0.01f);
+  }
+
   TEST_METHOD(APlaceOnSteepGroundIsLedToFromTheNearestGroundThatIsNot)
   {
     const Game::Arena arena = RidgeArena(1000.0f);
