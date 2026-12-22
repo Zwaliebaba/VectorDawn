@@ -23,7 +23,7 @@ namespace
 // The meshes as the files hold them, before the rig mirrors them.
 [[nodiscard]] Neuron::CmoMesh LoadRaw(const wchar_t* _file)
 {
-  const std::filesystem::path directory = Game::FindSoldierModelDirectory(std::filesystem::current_path());
+  const std::filesystem::path directory = Game::FindSoldierModelDirectory(FindGameAssetRoot());
   Neuron::CmoModel model;
   Assert::IsTrue(Neuron::LoadCmo(directory / _file, model) == Neuron::CmoFault::None);
   Assert::IsTrue(model.meshes.size() == 1);
@@ -185,8 +185,9 @@ public:
 
   TEST_METHOD(TheModelDirectoryIsFoundFromBelowAndNotFromOutside)
   {
-    const std::filesystem::path found = Game::FindSoldierModelDirectory(std::filesystem::current_path());
+    const std::filesystem::path found = Game::FindSoldierModelDirectory(FindGameAssetRoot());
     Assert::IsFalse(found.empty());
+    Assert::IsTrue(found.parent_path().filename() == L"Assets");
     Assert::IsTrue(Game::FindSoldierModelDirectory(found / "tools") == found);
     Assert::IsTrue(Game::FindSoldierModelDirectory(found.root_path()).empty());
   }
