@@ -489,7 +489,7 @@ public:
   {
     Game::Hud hud;
     hud.SetStanding({.wave = 1, .soldiers = 1000});
-    Assert::IsTrue(ExtentOf(Built(hud), Game::HUD_SOLDIER_COLOR).count == Game::MAX_SOLDIER_MARKS * 6);
+    Assert::IsTrue(ExtentOf(Built(hud), Game::HUD_SOLDIER_COLOR).count == static_cast<std::size_t>(Game::MAX_SOLDIER_MARKS) * 6);
   }
 
   TEST_METHOD(ThePlayersDeathsAreCrossesAtTheTopRight)
