@@ -78,6 +78,11 @@ ipch/
 __pycache__/
 *.pyc
 
+# ── Blender ────────────────────────────────────────────────────────────────────────────────
+
+# The copy Blender keeps of a file it saves over: LowWall.blend1 beside LowWall.blend.
+*.blend[0-9]
+
 # ── Never commit ───────────────────────────────────────────────────────────────────────────
 
 # Certificates that carry a private key.
