@@ -31,12 +31,13 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 16 | Marksman rifle | Weapon | Each marksman | 4 |
 | 17 | Runner | Creature, rigged | Up to 5 | 5 |
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
-| 19 | Backdrop | Scenery | 1 | Last |
+| 19 | FarLand | Scenery | 1 | *Made*, not drawn yet |
+| 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
 | 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
 | 22 | SignOrders, SignMarket, SignWorks | On a Terminal | 1 on each | SignOrders 3, the others not in this outing |
 
-The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18, 19, 21 and 22 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it. The citizens (20) are described in section 13 and made by [citizens.py](Model/tools/citizens.py).
+The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18 and 21 to 23 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and piece 19 is built by [build_landscape.py](Blender/build_landscape.py). They lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it. The citizens (20) are described in section 13 and made by [citizens.py](Model/tools/citizens.py).
 
 ![The pieces of the sites](Site/preview.png)
 
@@ -77,7 +78,8 @@ Use these names exactly, on every model. The colors are sRGB hex values, as type
 | Lamp | `#F0B040` | `#F0B040` | Amber: ground lamps, windows, the inside of a doorway. Never tinted |
 | Archive | `#46C8FF` | `#46C8FF` | Cyan: the field in an open jump gate. Never tinted, and never on an edge or in a window |
 | Screen | `#2B343E` | `#483513` | The terminal's screen, a dim amber on which the game draws |
-| Rock | `#8F8C88` | | The backdrop |
+| Rock | `#8F8C88` | | The far land |
+| Sea | `#3E5568` | | The sea, one flat tone |
 
 **How many a piece may use:** a building 5 (*Decided*), and the tower, cover, pylon and props 3.
 
@@ -103,14 +105,25 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 
 ## 4. The landscape
 
-One scene, `Landscape.blend`, for a square of 512 by 512 meters.
+**The land is drawn as lines, and a script builds it.** *Decided.* [Layout.blend](Landscape/Layout.blend) holds the lines and is the source. [build_landscape.py](Blender/build_landscape.py) makes three things from it: the ground of 512 by 512 meters that is walked on, the far land around it (section 9), and `Landscape.blend`, where the ground can be corrected by sculpting. [How to work with it](Blender/README.md).
+
+![Six views at eye level, a mock-up and not the game](Landscape/views.jpg)
+
+| In Layout.blend | What it is |
+|---|---|
+| `Ridge.*` | The line of a crest. The height of each point is the height of the crest above the ground around it |
+| `Path.*` | The middle of a path. It has to touch the hub or a pad |
+| `Coast` | Land to the east of it, sea to the west |
+| `Peak.*` | A far mountain: a circle at the height of its top, as wide as its foot. `flat_top_meters` cuts it off level |
+| `Hub`, `Pad.*`, `Fabricator.*` | The markers below. The height of a pad is its lift |
+| `Capital` | Where the Canon's capital stands |
 
 **The ground is a grid of exactly 257 by 257 vertices, 2 m apart,** centered on the origin, from -256 to +256 in X and Y. +Y is north, which is +Z in the game, and +X is east. One triangle pair for each square of 2 m, so a ridge or a path narrower than about 6 m cannot be formed.
 
-- **Move vertices only up and down.** In Sculpt Mode lock X and Y. No dynamic topology, no remesh, no added or deleted vertices, no overhangs and no caves. The object is called `Ground`.
+- **Correct it in Landscape.blend, and only up and down.** In Sculpt Mode X and Y are locked. No dynamic topology, no remesh, no added or deleted vertices, no overhangs and no caves. The object is called `Ground`. The script keeps the corrections when it builds the land again.
 - **Heights stay between -10 and +120 m.**
 - **Shade flat.** Slightly uneven heights make the facets read. A perfectly smooth slope looks poured.
-- **Do not paint it.** The game colors it: warm rock `#A9826C` on and near the contested hills, cool rock `#8F8C88` toward the edge, and paving `#56606C` on the pads and paths. Today it still has the MVP's colors, by height.
+- **Do not paint it.** The game colors it: warm rock `#A9826C` on and near the contested hills, cool rock `#8F8C88` elsewhere, and paving `#56606C` on the pads and paths. Today it still has the MVP's colors, by height.
 
 | Part | Where and how big | Why |
 |---|---|---|
@@ -119,7 +132,7 @@ One scene, `Landscape.blend`, for a square of 512 by 512 meters.
 | Paths | About 10 m wide, below 20 degrees, from the hub to every pad | Soldiers and the case carrier walk here |
 | Open ground | Rolling, 2 to 4 m from hollow to crest, below 30 degrees | Hides a crouch, not a standing soldier |
 | Ridges | 11 to 19 m high, 40 to 52 m wide at the foot, steeper than 45 degrees | They stop people and hide one approach from the other |
-| Edge | Rises over the last 45 m to between 30 and 50 m, steeper than 45 degrees | The end of the land, without a wall |
+| Edge | A steep bank, 2.6 m high in the west and 5.4 m elsewhere, between 244 and 248 m from the middle | The end of the land. It stops people, and the view goes over it to the sea and the mountains. *Decided.* In the west the ground lies lower and the bank is lower, because the sea is below eye level |
 
 **Stay out of the range from 35 to 45 degrees.** Up to 40 a soldier can walk and beyond it not, so a slope in between looks climbable and is not. 40 degrees is a rise of 1.7 m from one vertex to the next.
 
@@ -136,9 +149,9 @@ One scene, `Landscape.blend`, for a square of 512 by 512 meters.
 | `Pad.008` | 180, 105 | 18 m, the high one |
 | `Fabricator.001` to `.003` | Suggested on the map, yours to move | Flat to a radius of 8 m, at least 60 m from any pad, at the foot of a ridge. Its -Y looks at open ground, in steps of 90 degrees |
 
-Markers stand at ground level. Moving a pad is allowed: keep pads 110 m apart. Four ridges, the paths and the reasons for them are on [the map](Landscape/map.png), which is a starting point and not a rule.
+Markers stand at ground level. Move them in Layout.blend: keep pads 110 m apart. [The map](Landscape/map.png) shows the ground as the game has it, with red where it is too steep to walk.
 
-**To judge the view while sculpting,** press **Show buildings** in the add-on. It stands the hub and the sites on their markers, and the export leaves them out.
+**To judge the view while sculpting,** press **Show buildings** in the add-on. It stands the hub and the sites on their markers, and the export leaves them out. Judge it from eye level and not from above.
 
 ## 5. The sites
 
@@ -293,9 +306,17 @@ Weapons use the frame the present rifle has. In Blender's axes: the origin is th
 ### Marksman rifle — up to 3,000 triangles
 The player only sees it in enemy hands, at 40 to 120 m, so its outline has to say what it is. **Long and thin:** 1.25 m from butt to muzzle, a bare barrel for the last 0.45 m, a large optic with an amber Lens, a skeleton stock. It is kinetic, so it has a magazine and no vents. The muzzle is at 0.90 m in front of the origin and 0.10 m above it, the butt 0.35 m behind. A single Glow line along the barrel, which the game can brighten before the shot.
 
-## 9. Backdrop
+## 9. The far land
 
-A ring of faceted peaks around the land, as in the concept's distance, so that the horizon does not end at the edge. The inner radius is 700 m and the outer 1,500 m, peaks rise 80 to 220 m, highest in the north. Up to 3,000 triangles, material Rock, the cool one. It is only looked at. The engine does not draw that far yet, which is why it comes last.
+*Decided:* the land that is walked on stays 512 m wide for now, and is surrounded by land that is only looked at: the sea to the west, mountains to the north, and the Canon's capital on the skyline. It replaces the ring of peaks this brief first asked for, which stood behind a rim that hid it.
+
+**`FarLand` is one model of rock, sea and capital,** up to 22,000 triangles. Rock goes out to 2.7 km and sea to 6 km. The facets grow with the distance, from 20 to 82 m. It shares every vertex of the ground's edge, so there is no gap, and it has to be built again when the edge of the ground is changed. It is written by build_landscape.py and not modeled. Its Glow is the capital's and belongs to the Canon.
+
+**The game draws it at the origin of the world, without a turn,** by the same path as a building. It needs three things that the engine does not have yet: a far plane at 7 km, reversed depth so that distant faces do not flicker, and fog that ends in the color of the sky at the horizon.
+
+### Capital — 360 m high, up to 6,000 triangles
+
+A print hall at the scale of a mountain, with a city of plain blocks at its foot, 2 km from the hub across the bay. Walls lean 10 degrees, the crown has three setbacks, and the emblem is on all four sides. It is made for its distance: the lines are 3 to 4 m thick and a square of the emblem is 5 m. **Do not use it near a player.** It has no solid size.
 
 ## 10. Still open for the MVP
 
@@ -313,7 +334,7 @@ The clips are in the existing file with its bones unchanged, because the game fi
 
 **Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it. The export also puts it where the game loads it from, under `VectorDawn/Assets`.
 
-**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The landscape to start sculpting from is [Landscape.blend](Landscape/Landscape.blend). Skeletons and clips are not in the add-on yet, so the runner, the citizens, the soldier and the autorifle are written by the scripts in [Model/tools](Model/tools).
+**The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The land is built from [Layout.blend](Landscape/Layout.blend), as in section 4. Skeletons and clips are not in the add-on yet, so the runner, the citizens, the soldier and the autorifle are written by the scripts in [Model/tools](Model/tools).
 
 **What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
 

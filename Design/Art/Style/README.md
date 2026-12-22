@@ -55,6 +55,9 @@ The world is slate, stone and sky. Saturated color belongs to light.
 | Paving | `#56606C` | `#55606C` | `#424B53` | `#1F2833` | Plaza, roads, pads |
 | Rock cool | `#8F8C88` | `#908E89` | `#726F6A` | `#3A3E42` | Mountains, far ground |
 | Rock warm | `#A9826C` | `#AA846C` | `#876753` | `#463933` | Near hills, contested land |
+| Sea | `#3E5568` | | | | The sea, one flat tone. *Proposed* |
+
+**The sun is going to stand lower,** at about 33 degrees instead of 53. *Decided.* Facets and shadows then show the shape of the land. Level ground becomes darker and walls that face the sun lighter. The three calculated columns hold for the sun the game has today, and are calculated again when it moves.
 
 **Each faction has its own color, and everyone sees the same one.** *Decided.* The Canon is green and the Apocrypha is red, *Decided*; violet for the independents is *Proposed*. A new character is a print of the Canon, so the green base and soldier in the concept are the Canon's.
 
@@ -194,6 +197,13 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 ## 9. Terrain, props and aircraft
 
 - **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Warm rock near and on contested hills, cool rock far away. Slopes over 40° are walls and look like it. Ridgelines stay calm. No plants in the first set.
+- **The skyline is planned.** Each direction has one shape that is known at once, such as a pointed peak, a level table or the capital. *Proposed.*
+- **Facets grow with distance:** about 11 m on walked ground, 20 to 80 m beyond it. The game's 2 m grid makes the edges of the large facets slightly jagged up close. *Proposed.*
+- **Haze ends in the color of the sky at the horizon,** never in a gray of its own. Lights fade less than rock, so that a tower still shows who holds it. *Proposed.*
+- **The sky is a gradient,** deep blue above and pale at the horizon. *Proposed.*
+- **The sea is still, flat and dark.** No waves and no reflections. *Proposed.*
+- **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*
+- **Far buildings keep the rules of near ones,** drawn coarser: a line has the width that the table in section 5 gives for its distance. *Proposed.*
 - **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m.
 - **Abandoned districts** use the same kit, unfinished: missing slabs, repeated walls, no light.
 - **Ground lamp:** a dark box about 0.5 m high with one or two amber panes. It never blocks a shot.

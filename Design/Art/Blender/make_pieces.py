@@ -671,40 +671,54 @@ def marksman_rifle():
         plate("Optic mount", [(y - 0.02, 0.149), (y + 0.02, 0.149), (y + 0.015, 0.195), (y - 0.015, 0.195)], 0.018, "Gunmetal")
 
 
-def backdrop():
-    dice = random.Random(11)
-    around, radii = 96, (700, 790, 880, 970, 1060, 1150, 1240, 1370, 1500)
-    peaks = []
-    for n in range(26):
-        angle = (n + dice.uniform(-0.3, 0.3)) * math.tau / 26
-        north = (math.sin(angle) + 1) / 2
-        peaks.append((angle, dice.uniform(900, 1200), 80 + 125 * north * dice.uniform(0.75, 1.0) + dice.uniform(0, 14), dice.uniform(130, 210)))
-    corners, faces = [], []
-    for level, radius in enumerate(radii):
-        for n in range(around):
-            angle = (n + (level % 2) * 0.5) * math.tau / around
-            inside = 0 < level < len(radii) - 1
-            angle += dice.uniform(-0.012, 0.012) if inside else 0
-            r = radius * math.cos(0) - 1 + (dice.uniform(-26, 26) if inside else 0)
-            x, y = math.cos(angle) * r, math.sin(angle) * r
-            z = -20.0
-            for a, distance, height, spread in peaks:
-                off = math.hypot(x - math.cos(a) * distance, y - math.sin(a) * distance)
-                z = max(z, height - (height + 40) * off / (spread * 1.25))
-            z += dice.uniform(-9, 9) if inside else 0
-            corners.append((x, y, -60.0 if not inside else min(max(z, -30.0), 219.0)))
-    for level in range(len(radii) - 1):
-        for n in range(around):
-            a, b = level * around + n, level * around + (n + 1) % around
-            c, d = a + around, b + around
-            faces += [(a, c, b), (b, c, d)] if level % 2 == 0 else [(a, c, d), (a, d, b)]
-    make("Backdrop", corners, faces, ["Rock"] * len(faces))
+def capital():
+    """The Canon's capital as it is seen from two kilometers: a print hall of 360 m with a city at its foot.
+
+    Its lines are 4 m thick, because at that distance one line of the screen covers 2 m. The emblem is on every side.
+    """
+    light = "SlabLight"
+    lean = 0.176  # 10 degrees
+    rings = [(120, 120, -10), *capped(120, 120, 28, chamfer=4), (92, 92, 28), (60, 60, 210)]
+    bands = ["SlabDeep", light, light, "Slab"]
+    for low, high, half in ((210, 244, 50), (244, 268, 37), (268, 288, 26)):
+        rings += [(half, half, low), *capped(half - lean * (high - low), half - lean * (high - low), high, chamfer=2)]
+        bands += [light, "Slab", light]
+    body = loft("Hall", rings, bands, light, chamfer=2)
+    for side in range(4):
+        face = wall(side, 92, 28, lean)
+        cut(body, face, [(-33, 46), (33, 46), (28, 124), (-28, 124)], 6)
+        prism("Emblem", lozenge(5.0, 57.0), -7, -4.5, face, "Glow", "Glow", "Glow")
+        cut(body, face, rect(-54, 54, 172, 176), 3, "Glow", flare=0.3)
+        joints(body, face, (-45, 45), 8, 160, 5, 4)
+    upright = Matrix.Rotation(math.pi / 2, 4, "X")
+    for side in range(4):
+        for y in (-58, 58):  # in pairs, leaning on the hall at 45 degrees
+            prism("Buttress", [(76, 28), (118, 28), (74, 72)], y - 7, y + 7, Matrix.Rotation(side * math.pi / 2, 4, "Z") @ upright, "Slab",
+                  sides=["Slab", light, "Slab"])
+    for x, top in ((-9, 360), (9, 336)):
+        tube("Mast", (x, 0, 287), (x, 0, top), 3.2, "SlabDeep", 1.8, 4)
+    dice = random.Random(5)
+    for _ in range(90):
+        angle, away = dice.uniform(0, math.tau), dice.uniform(150, 300)
+        x, y = math.cos(angle) * away, math.sin(angle) * away
+        half_x, half_y = dice.uniform(9, 20), dice.uniform(9, 20)
+        if max(abs(x) - half_x, abs(y) - half_y) < 128:
+            continue
+        top = dice.choice((14, 14, 20, 20, 28, 40, 58)) * (1.25 - away / 420)
+        inward = min(lean * top, 0.4 * min(half_x, half_y)) if top > 22 else 0
+        block = loft("Block", [(half_x, half_y, -10, x, y), (half_x, half_y, 3, x, y), (half_x - inward, half_y - inward, top, x, y)],
+                     ["SlabDeep", "Slab"], light, chamfer=0.01)
+        if top > 32:
+            for side, half, across in ((FRONT, half_y, x), (BACK, half_y, -x), (RIGHT, half_x, y), (LEFT, half_x, -y)):
+                width = (half_x if side in (FRONT, BACK) else half_y) - inward - 1
+                off = {FRONT: -y, BACK: y, RIGHT: x, LEFT: -x}[side]
+                prism("Line", rect(-width, width, top - 6, top - 3), -1, 0.5, wall(side, half + off, 3, inward / (top - 3), across), "Glow", "Glow", "Glow")
 
 
 MAKERS = {
     "LowWall": low_wall, "HighBlock": high_block, "GuardHut": guard_hut, "LightTower": light_tower, "RelayHouse": relay_house,
     "DepotHall": depot_hall, "Emblem": emblem, "EmblemBroken": broken_emblem, "Fabricator": fabricator, "Case": case, "PrintHall": print_hall, "Workshop": workshop,
-    "Pylon": pylon, "Terminal": terminal, "Plaza": plaza, "Lamp": lamp, "MarksmanRifle": marksman_rifle, "Backdrop": backdrop,
+    "Pylon": pylon, "Terminal": terminal, "Plaza": plaza, "Lamp": lamp, "MarksmanRifle": marksman_rifle, "Capital": capital,
     "JumpGate": jump_gate, "JumpField": jump_field, **{name: functools.partial(sign, name) for name in SIGNS},
 }
 
