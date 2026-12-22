@@ -93,6 +93,7 @@
     <ClCompile Include="BoneTransformTests.cpp" />
     <ClCompile Include="CmoModelTests.cpp" />
     <ClCompile Include="SkinnedMeshDataTests.cpp" />
+    <ClCompile Include="EffectVertexTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\NeuronClient\NeuronClient.vcxproj">
