@@ -53,7 +53,9 @@ void AddCuesOf(const CombatEvent& _event, SoldierId _own, const Maker& _make)
   {
     if (_event.weapon == WeaponKind::Strike)
     {
-      return; // a blow has no report: the one that lands is heard as the hit it is
+      // A blow is heard from where it is struck, also by the one it is meant for: it comes from outside.
+      _make.Placed(SoundUse::RunnerStrike, _event.position, RUNNER_STRIKE_VOLUME, SHOT_PRIORITY);
+      return;
     }
     const SoundUse shot = _event.weapon == WeaponKind::PulseRifle ? SoundUse::PulseRifleShot : SoundUse::AutorifleShot;
     if (byOwn)

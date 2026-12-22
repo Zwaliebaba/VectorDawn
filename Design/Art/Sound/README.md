@@ -3,7 +3,7 @@
 The sounds of [the MVP](../../03-mvp.md)'s fight and the music for the hub and the walk out, written to `VectorDawn/Assets/Sounds` by
 [`tools/build.py`](tools/build.py). The game reads them through `VectorDawn/Assets/Sounds/sounds.json`, which says which file is
 played for what, how loud, how high and how far it carries ([ADR-038](../../ADR/ADR-038-sound-files-and-their-table.md)). A sound
-without a file is still made in code ([ADR-021](../../ADR/ADR-021-sound.md)). Footsteps and the dash are not played yet.
+without a file is still made in code ([ADR-021](../../ADR/ADR-021-sound.md)).
 
 The owner decided on 2026-12-22 (*Decided*): sounds are WAV files in `Assets/Sounds`; the style is printed machines; music plays in the hub
 and on the walk out and is silent in fights. The rest of this page is *Proposed*.
@@ -15,7 +15,7 @@ Printed, not built, as in the [style guide](../Style/README.md). Clean and hard-
 - **Energy is a tone, metal is a clank.** A bolt falls in pitch, a shield rings like glass, a slug cracks, and plating answers like a struck slab.
   Bolts break shields and slugs break plating, so a player should hear which layer a shot met.
 - **The tonal sounds sit near D**, the key of the music.
-- **Misprints are printing errors:** one sound repeated, with a copy missing. None is in this set.
+- **Misprints are printing errors:** one sound repeated, with a copy missing. The runner is the first: its wind-up is one rasp five times, and the fourth is missing.
 
 ## Files
 
@@ -31,8 +31,11 @@ Effects are one channel, music is two. All are 48 kHz and 16-bit PCM. Effects ar
 | `Death` | 1.15 s | A frame losing power, then falling | `Death` |
 | `BoltStrike1`–`3` | 0.24 s | A bolt ending on ground or cover | `BoltStrike` |
 | `BoltHum` | 0.50 s, loop | A bolt in flight | `BoltHum` |
-| `Footstep1`–`4` | 0.24 s | A boot on paving | Not yet |
-| `Dash` | 0.45 s | The dash | Not yet |
+| `Footstep1`–`4` | 0.24 s | A boot on paving | `Footstep` |
+| `Dash` | 0.45 s | The dash | `Dash` |
+| `RunnerStep1`–`3` | 0.16 s | A runner's foot: two hard points and a thin plate | `RunnerStep` |
+| `RunnerWindUp` | 0.50 s | A runner drawing back: a rasp five times, rising, the fourth missing | `RunnerWindUp` |
+| `RunnerStrike` | 0.26 s | The blow through the air, and its edge | `RunnerStrike` |
 | `MusicCalm` | 85.3 s, loop | Hub and walk out | `Music` (while nobody is being fought) |
 
 **Numbered files are versions of one sound.** Play a random one, never the same twice running. The autorifle fires ten times a second, and one
@@ -43,7 +46,7 @@ the hub to a site, 79 seconds in [the first outing](../../04-first-outing.md).
 
 ## What the code still needs
 
-- Something that says when a foot comes down and when a dash starts, for `Footstep1`–`4` and `Dash`.
+- Feet that follow the animation: today a foot is heard for every stride covered ([ADR-039](../../ADR/ADR-039-the-sounds-of-bodies.md)).
 - The music is 33 MB as float samples in memory. Streaming it is for when there is more than one piece.
 
 ## Changing them

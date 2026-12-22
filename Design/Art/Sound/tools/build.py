@@ -154,6 +154,49 @@ def dash():
   return finish(out, 0.85, drive=1.5, fade_out=0.08, bright=1.0)
 
 
+def runner_step(variant):
+  """A misprint's foot: no boot and no heel, two hard points landing almost together, and a thin plate that rattles."""
+  t = time(0.16)
+  shift = 1 + 0.07 * (variant - 1)
+  out = 0.9 * band(hiss(len(t), 120 + variant), 1200, 7000) * np.exp(-t * 110)
+  s = time(0.10)
+  at(out, 0.022, band(hiss(len(s), 130 + variant), 1800, 8000) * np.exp(-s * 120), 0.7)
+  at(out, 0.0, modes(s, 1180 * shift, PLATE, (70, 90, 120, 160, 200), (1, 0.5, 0.35, 0.2, 0.1)), 0.22)
+  out += 0.18 * sweep(t, 210 * shift, 110, 60) * np.exp(-t * 45)
+  return finish(out, 0.55, bright=1.0)
+
+
+def runner_wind_up():
+  """A blow being drawn back. The same rasp five times, faster and higher each time, and the fourth is missing:
+  a print that repeats itself and drops a copy. It has to be heard through gunfire, since it is the warning."""
+  total = time(0.5)
+  out = np.zeros(len(total))
+  starts = (0.0, 0.13, 0.24, 0.33, 0.40)
+  for index, start in enumerate(starts):
+    if index == 3:
+      continue  # the copy that was dropped
+    t = time(0.085)
+    rise = 1 + 0.22 * index
+    rasp = np.sign(np.sin(2 * np.pi * 293.66 * rise * t)) * 0.5 + np.sin(2 * np.pi * 587.33 * rise * t) * 0.5
+    grit = band(hiss(len(t), 140 + index), 2000, 9000) * 0.5
+    shape = np.clip(t / 0.004, 0, 1) * np.exp(-t * 26)
+    at(out, start, band((rasp + grit) * shape, 400, 9000), 0.45 + 0.18 * index)
+  out += 0.25 * sweep(total, 90, 260, 4) * np.clip(total / 0.5, 0, 1) ** 2
+  return finish(out, 0.9, drive=1.4, fade_out=0.03, bright=1.0)
+
+
+def runner_strike():
+  """The blow itself: the arm through the air, and the edge arriving."""
+  t = time(0.26)
+  swish = band(hiss(len(t), 150), 900, 6000) * np.exp(-((t - 0.05) / 0.035) ** 2)
+  out = 0.8 * swish
+  s = time(0.18)
+  at(out, 0.075, band(hiss(len(s), 151), 2500, 11000) * np.exp(-s * 140), 1.0)
+  at(out, 0.075, sweep(s, 320, 70, 40) * np.exp(-s * 26), 0.7)
+  at(out, 0.08, modes(s, 880, PLATE, (40, 55, 75, 100, 140), (1, 0.6, 0.4, 0.2, 0.1)), 0.16)
+  return finish(out, 0.85, drive=1.3, bright=0.8)
+
+
 def bolt_strike(variant):
   """A bolt ending on ground or cover: a spit, a tone that drops, and a chip of the slab."""
   t = time(0.24)
@@ -321,8 +364,16 @@ VARIED = {
   "HitPlating": (hit_plating, 3),
   "BoltStrike": (bolt_strike, 3),
   "Footstep": (footstep, 4),
+  "RunnerStep": (runner_step, 3),
 }
-SINGLE = {"ShieldBreak": shield_break, "Death": death, "Dash": dash, "BoltHum": bolt_hum}
+SINGLE = {
+  "ShieldBreak": shield_break,
+  "Death": death,
+  "Dash": dash,
+  "BoltHum": bolt_hum,
+  "RunnerWindUp": runner_wind_up,
+  "RunnerStrike": runner_strike,
+}
 
 
 def main():

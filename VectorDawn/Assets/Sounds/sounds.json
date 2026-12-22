@@ -70,6 +70,47 @@
       "note": "Runs round while nobody is being fought; it has no place, so no distances.",
       "files": ["MusicCalm.wav"],
       "volume": 0.6
+    },
+    "Footstep": {
+      "files": ["Footstep1.wav", "Footstep2.wav", "Footstep3.wav", "Footstep4.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.05,
+      "fullMeters": 2,
+      "silentMeters": 35
+    },
+    "Dash": {
+      "files": ["Dash.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "fullMeters": 3,
+      "silentMeters": 60
+    },
+    "RunnerStep": {
+      "files": ["RunnerStep1.wav", "RunnerStep2.wav", "RunnerStep3.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.06,
+      "fullMeters": 2,
+      "silentMeters": 35
+    },
+    "RunnerWindUp": {
+      "note": "The warning that a blow is coming.",
+      "files": ["RunnerWindUp.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.03,
+      "fullMeters": 5,
+      "silentMeters": 70
+    },
+    "RunnerStrike": {
+      "files": ["RunnerStrike.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.04,
+      "fullMeters": 4,
+      "silentMeters": 60
     }
   }
 }

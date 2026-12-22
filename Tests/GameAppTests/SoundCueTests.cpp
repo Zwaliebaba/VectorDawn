@@ -57,16 +57,17 @@ public:
     Assert::IsTrue(cues[1].sound == Game::SoundUse::AutorifleShot);
   }
 
-  TEST_METHOD(ARunnersBlowHasNoShotAndIsHeardWhenItLands)
+  TEST_METHOD(ARunnersBlowIsHeardFromWhereItIsStruckAndAgainWhenItLands)
   {
     Game::CombatEvent blow = EventOf(Game::CombatEventKind::Fired, FOE, FOE, {0.0f, 0.0f, 1.0f});
     blow.weapon = Game::WeaponKind::Strike;
-    Assert::IsTrue(CuesOf({blow}).empty());
     Game::CombatEvent landed = EventOf(Game::CombatEventKind::Hit, FOE, PLAYER);
     landed.weapon = Game::WeaponKind::Strike;
     const std::vector<Game::SoundCue> cues = CuesOf({blow, landed});
-    Assert::AreEqual(std::size_t{1}, cues.size());
-    Assert::IsTrue(cues[0].sound == Game::SoundUse::HitPlating && !cues[0].placed);
+    Assert::AreEqual(std::size_t{2}, cues.size());
+    Assert::IsTrue(cues[0].sound == Game::SoundUse::RunnerStrike && cues[0].placed);
+    Assert::AreEqual(1.0f, cues[0].emitter.positionMeters.z);
+    Assert::IsTrue(cues[1].sound == Game::SoundUse::HitPlating && !cues[1].placed);
   }
 
   TEST_METHOD(ThePlayersOwnShotIsFlatWhereverItWasFired)

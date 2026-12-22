@@ -35,7 +35,13 @@ namespace
     return MakeCombatSound(CombatSound::BoltStrike);
   case SoundUse::BoltHum:
     return MakeBoltHum();
+  // Nothing in the code makes these: without their files they are not heard.
   case SoundUse::Music:
+  case SoundUse::Footstep:
+  case SoundUse::Dash:
+  case SoundUse::RunnerStep:
+  case SoundUse::RunnerWindUp:
+  case SoundUse::RunnerStrike:
     break;
   }
   return {};
@@ -158,6 +164,11 @@ void CombatAudio::Play(std::span<const CombatEvent> _events, SoldierId _own)
     m_secondsSinceFight = 0.0f;
   }
   CuesOf(_events, _own, m_listener, m_table, m_cues);
+  PlayCues();
+}
+
+void CombatAudio::PlayCues()
+{
   for (SoundCue& cue : m_cues)
   {
     const std::size_t clip = NextClipOf(cue.sound);
@@ -171,6 +182,16 @@ void CombatAudio::Play(std::span<const CombatEvent> _events, SoldierId _own)
       cue.flat.pitch = SpreadPitchOf(cue.sound, cue.flat.pitch);
       m_device->Play(clip, cue.flat);
     }
+  }
+}
+
+void CombatAudio::FollowBodies(std::span<const SoldierView> _bodies, SoldierId _own)
+{
+  // Followed also while the device is silent, so that nothing is heard late when it is not.
+  m_bodySounds.Follow(_bodies, _own, m_listener, m_table, m_cues);
+  if (!m_device->IsSilent())
+  {
+    PlayCues();
   }
 }
 

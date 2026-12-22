@@ -48,6 +48,8 @@ inline constexpr float HIT_TAKEN_VOLUME = 0.9f;
 inline constexpr float HIT_TAKEN_PITCH = 0.6f;
 /// A hit between two others, before distance.
 inline constexpr float OTHER_HIT_VOLUME = 0.6f;
+/// A runner's blow, before distance.
+inline constexpr float RUNNER_STRIKE_VOLUME = 0.9f;
 /// A shield breaking and a soldier dying, before distance.
 inline constexpr float FALL_VOLUME = 1.0f;
 /// When it is the player's doing, the same sound is also heard flat, at once and this loud, however far off

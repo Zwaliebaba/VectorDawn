@@ -2,6 +2,7 @@
 
 #include "SoundTable.h"
 
+#include "BodySound.h"
 #include "BoltSound.h"
 #include "Json.h"
 #include "SoundCue.h"
@@ -20,8 +21,10 @@ namespace Game
 namespace
 {
 
-constexpr std::array<std::string_view, SOUND_USE_COUNT> NAMES{"PulseRifleShot", "AutorifleShot", "HitShield", "HitPlating", "ShieldBreak",
-                                                              "Death",          "BoltStrike",    "BoltHum",   "Music"};
+// In the order of `SoundUse`.
+constexpr std::array<std::string_view, SOUND_USE_COUNT> NAMES{
+  "PulseRifleShot", "AutorifleShot", "HitShield", "HitPlating", "ShieldBreak", "Death",        "BoltStrike",
+  "BoltHum",        "Music",         "Footstep",  "Dash",       "RunnerStep",  "RunnerWindUp", "RunnerStrike"};
 
 constexpr std::size_t LONGEST_TABLE_BYTES = 1U << 20U;
 
@@ -137,13 +140,14 @@ void ReadSetting(const Neuron::JsonValue& _value, std::string_view _use, SoundSe
   }
 }
 
-[[nodiscard]] const SoundUse* UseNamed(std::string_view _name) noexcept
+[[nodiscard]] std::optional<SoundUse> UseNamed(std::string_view _name) noexcept
 {
-  static constexpr std::array<SoundUse, SOUND_USE_COUNT> USES{SoundUse::PulseRifleShot, SoundUse::AutorifleShot, SoundUse::HitShield,
-                                                              SoundUse::HitPlating,     SoundUse::ShieldBreak,   SoundUse::Death,
-                                                              SoundUse::BoltStrike,     SoundUse::BoltHum,       SoundUse::Music};
   const auto found = std::find(NAMES.begin(), NAMES.end(), _name);
-  return found == NAMES.end() ? nullptr : &USES[static_cast<std::size_t>(std::distance(NAMES.begin(), found))];
+  if (found == NAMES.end())
+  {
+    return std::nullopt;
+  }
+  return static_cast<SoundUse>(std::distance(NAMES.begin(), found));
 }
 
 } // namespace
@@ -164,6 +168,11 @@ SoundTable::SoundTable()
   Of(SoundUse::Death).falloff = FALL_FALLOFF;
   Of(SoundUse::BoltStrike).falloff = BOLT_STRIKE_FALLOFF;
   Of(SoundUse::BoltHum).falloff = BOLT_HUM_FALLOFF;
+  Of(SoundUse::Footstep).falloff = FOOTSTEP_FALLOFF;
+  Of(SoundUse::Dash).falloff = DASH_FALLOFF;
+  Of(SoundUse::RunnerStep).falloff = FOOTSTEP_FALLOFF;
+  Of(SoundUse::RunnerWindUp).falloff = RUNNER_WIND_UP_FALLOFF;
+  Of(SoundUse::RunnerStrike).falloff = RUNNER_STRIKE_FALLOFF;
 }
 
 SoundTable ReadSoundTable(std::string_view _json, std::vector<std::string>& _outProblems)
@@ -191,8 +200,8 @@ SoundTable ReadSoundTable(std::string_view _json, std::vector<std::string>& _out
   for (std::size_t index = 0; index < sounds->names.size(); ++index)
   {
     const std::string& name = sounds->names[index];
-    const SoundUse* const use = UseNamed(name);
-    if (use == nullptr)
+    const std::optional<SoundUse> use = UseNamed(name);
+    if (!use.has_value())
     {
       Complain(_outProblems, name, "is not a sound the game has");
       continue;

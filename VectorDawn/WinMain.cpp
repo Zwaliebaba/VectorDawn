@@ -668,6 +668,7 @@ enum class RunEnd : std::uint8_t
       effects.Advance(frameSeconds, others, client.Own());
       // Each bolt of another soldier hums where it is drawn (ADR-029).
       audio.FollowBolts(effects.Bolts(), client.Own());
+      audio.FollowBodies(others, client.Own());
       if (effectTextures.empty())
       {
         effects.Build(effectVertices);

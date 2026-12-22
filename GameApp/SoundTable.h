@@ -25,10 +25,15 @@ enum class SoundUse : std::uint8_t
   Death,
   BoltStrike, // a bolt ending on the ground or on cover
   BoltHum,    // a bolt in flight; it runs round
-  Music       // when nobody is being fought; it runs round, and has no place
+  Music,      // when nobody is being fought; it runs round, and has no place
+  Footstep,   // a soldier's boot landing
+  Dash,
+  RunnerStep,   // a runner's foot landing
+  RunnerWindUp, // a runner drawing back for a blow: the warning
+  RunnerStrike  // the blow itself
 };
 
-inline constexpr std::size_t SOUND_USE_COUNT = 9;
+inline constexpr std::size_t SOUND_USE_COUNT = 14;
 
 /// The name a use goes by in `sounds.json`.
 [[nodiscard]] std::string_view NameOf(SoundUse _use) noexcept;

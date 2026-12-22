@@ -48,6 +48,9 @@
     <ClCompile Include="SoundCueTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="BodySoundTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoundTableTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

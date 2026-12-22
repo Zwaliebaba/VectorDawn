@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Arena.h"
+#include "BodySound.h"
 #include "BoltSound.h"
 #include "CombatEffects.h"
 #include "CombatEvent.h"
@@ -52,6 +53,10 @@ public:
   /// In a frame without this call the hums stop.
   void FollowBolts(std::span<const CombatEffects::Bolt> _bolts, SoldierId _own);
 
+  /// Once a frame: everyone that is drawn, the player's own soldier among them, so that feet are heard to
+  /// land, a dash to start and a runner to draw back for its blow (ADR-039).
+  void FollowBodies(std::span<const SoldierView> _bodies, SoldierId _own);
+
   /// Start the check for the ears from its first stop.
   void StartCircle() noexcept;
 
@@ -72,6 +77,7 @@ private:
   };
 
   void StopHums() noexcept;
+  void PlayCues();
   void AddClipsOf(SoundUse _use, const std::filesystem::path& _directory);
   [[nodiscard]] std::size_t NextClipOf(SoundUse _use) noexcept;
   [[nodiscard]] float SpreadPitchOf(SoundUse _use, float _pitch) noexcept;
@@ -85,6 +91,7 @@ private:
   float m_musicLevel = 0.0f;
   std::vector<SoundCue> m_cues;
   BoltSounds m_boltSounds;
+  BodySounds m_bodySounds;
   std::vector<BoltSoundChange> m_boltChanges;
   std::vector<Hum> m_hums;
   bool m_followedBolts = false; // since the last `Update`
