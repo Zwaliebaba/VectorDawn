@@ -3,7 +3,9 @@
 #include "GameServer.h"
 
 #include "LoopbackTransport.h"
+#include "StepRecord.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -294,6 +296,10 @@ public:
       table.Take();
     }
     Assert::IsTrue(table.server.Waves()->Wave() >= 1U);
+    // How the fight stands travels with the snapshot.
+    Assert::IsTrue(table.snapshot.wave == table.server.Waves()->Wave());
+    Assert::IsTrue(table.snapshot.standing == table.server.Waves()->Standing());
+    Assert::IsTrue(table.snapshot.playerDeaths == table.server.Waves()->PlayerDeaths());
     Assert::IsTrue(!table.snapshot.others.empty());
     for (const Game::SoldierView& other : table.snapshot.others)
     {
@@ -308,6 +314,29 @@ public:
       hitThePlayer = hitThePlayer || (event.kind == Game::CombatEventKind::Hit && event.target == table.welcome.soldier);
     }
     Assert::IsTrue(fired && hitThePlayer);
+  }
+
+  TEST_METHOD(AFullWaveIsSteppedWellWithinATick)
+  {
+    // The MVP's third test, on whatever machine runs this: the player and eight soldiers, for a minute of the fight.
+    Game::WaveTuning waves;
+    waves.ticksBetweenWaves = 1;
+    waves.firstWaveSoldiers = 8;
+    Table table(waves);
+    table.SayHello();
+    Game::StepRecord record;
+    for (std::uint32_t clientTick = 1; clientTick <= 1800; ++clientTick)
+    {
+      table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick));
+      const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+      table.server.Step();
+      record.Add(std::chrono::steady_clock::now() - started);
+      table.Take();
+    }
+    Assert::IsTrue(table.server.Fight().Soldiers().size() == 9);
+    // A tick is 33 milliseconds. A debug build on a shared build machine is the slowest this will ever run.
+    Assert::IsTrue(record.MeanMilliseconds() < 5.0);
+    Assert::IsTrue(record.QuantileMilliseconds(0.99) < 15.0);
   }
 
   TEST_METHOD(ASlugIsTestedAgainstWhatTheClientSaw)

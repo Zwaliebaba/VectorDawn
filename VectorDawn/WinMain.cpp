@@ -30,9 +30,11 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <system_error>
 #include <vector>
 
 namespace
@@ -162,6 +164,32 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
   return std::filesystem::path(path.data()).parent_path();
 }
 
+// What a run leaves behind for tuning: how the server kept its pace, how often the prediction was put
+// right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
+// packaged application may not write beside itself. A report that cannot be written is not worth a fault.
+void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks)
+{
+  std::error_code failed;
+  const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
+  if (failed)
+  {
+    return;
+  }
+  std::ofstream out(directory / "VectorDawn-last-run.txt", std::ios::trunc);
+  if (!out)
+  {
+    return;
+  }
+  out << "Vector:Dawn, the last run\n\n";
+  _pace.stepTime.Write(out);
+  out << "how late a step started, milliseconds: mean " << _pace.lateness.MeanMilliseconds() << ", 99% within "
+      << _pace.lateness.QuantileMilliseconds(0.99) << ", longest " << _pace.lateness.LongestMilliseconds() << "\n\n";
+  out << "client ticks: " << _clientTicks << '\n';
+  out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
+  out << "wave reached: " << _client.FightStanding().wave << '\n';
+  out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
+}
+
 void Run()
 {
   // The same arena the server computes (ADR-008), turned into triangles.
@@ -233,6 +261,7 @@ void Run()
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
   std::chrono::steady_clock::time_point lastFrame = start;
   float secondsSinceTick = 0.0f;
+  std::uint64_t clientTicks = 0;
   while (window.PumpMessages())
   {
     if (window.IsKeyDown(VK_ESCAPE))
@@ -278,6 +307,7 @@ void Run()
         input.aimPitchOffsetRadians = aim.pitchOffsetRadians;
       }
       client.Step(input);
+      ++clientTicks;
       if (client.IsPlaying())
       {
         // Each event is there for this one step, so it is heard and shown here or never. The listener is the camera.
@@ -353,6 +383,8 @@ void Run()
     }
     graphics.EndFrame();
   }
+
+  WriteRunReport(server->PaceSoFar(), client, clientTicks);
 }
 
 } // namespace

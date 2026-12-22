@@ -31,6 +31,9 @@ Game::SnapshotMessage FullSnapshot()
   snapshot.ownMotion.buttonsLastTick = Game::Button::DASH;
   snapshot.ownMotion.grounded = true;
   snapshot.ownVitals = {.shieldPoints = 12.5f, .platingPoints = 99.0f, .ticksSinceHit = 17};
+  snapshot.wave = 300;
+  snapshot.standing = 8;
+  snapshot.playerDeaths = 513;
   for (std::size_t index = 0; index < Game::MAX_SNAPSHOT_SOLDIERS; ++index)
   {
     snapshot.others.push_back({.id = static_cast<Game::SoldierId>(100 + index),
@@ -212,6 +215,7 @@ public:
     Assert::IsTrue(received.ownMotion.grounded && received.ownMotion.buttonsLastTick == Game::Button::DASH);
     Assert::AreEqual(12.5f, received.ownVitals.shieldPoints, 0.0f);
     Assert::IsTrue(received.ownVitals.ticksSinceHit == 17U);
+    Assert::IsTrue(received.wave == 300 && received.standing == 8 && received.playerDeaths == 513);
 
     Assert::AreEqual(static_cast<int>(Game::MAX_SNAPSHOT_SOLDIERS), static_cast<int>(received.others.size()));
     const Game::SoldierView& view = received.others[3];

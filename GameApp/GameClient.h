@@ -75,6 +75,17 @@ public:
   {
     return m_vitals;
   }
+  /// How the fight stands as of the newest snapshot.
+  struct Standing
+  {
+    std::uint32_t wave = 0;         // the wave being fought, counted from one
+    std::uint32_t soldiers = 0;     // how many of it still stand
+    std::uint32_t playerDeaths = 0; // how often the player has fallen
+  };
+  [[nodiscard]] const Standing& FightStanding() const noexcept
+  {
+    return m_standing;
+  }
   /// Where to draw the player's own soldier part of the way from the last step to the next, from 0 to 1.
   [[nodiscard]] Neuron::Vec3 OwnFeet(float _stepFraction) const noexcept;
 
@@ -121,6 +132,7 @@ private:
   SoldierId m_own = 0;
   MotionState m_motion;
   Vitals m_vitals;
+  Standing m_standing;
   Neuron::Vec3 m_feetBeforeStep;
   std::deque<PlayedInput> m_unconfirmed; // oldest first
   std::deque<InputFrame> m_recent;       // newest first, the frames the next datagram repeats

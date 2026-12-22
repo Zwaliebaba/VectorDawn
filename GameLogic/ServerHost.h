@@ -2,10 +2,12 @@
 
 #include "Arena.h"
 #include "GameServer.h"
+#include "StepRecord.h"
 #include "WaveDirector.h"
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <stop_token>
 #include <thread>
 
@@ -43,6 +45,15 @@ public:
 
   [[nodiscard]] std::uint16_t Port() const noexcept;
 
+  /// How long the steps have taken so far, and how late they started. A copy: the one thing of the
+  /// server's that may be read from another thread, and it says nothing of the fight.
+  struct Pace
+  {
+    StepRecord stepTime; // the work of each step
+    StepRecord lateness; // how long after its due time each step started
+  };
+  [[nodiscard]] Pace PaceSoFar() const;
+
 private:
   void Run(const std::stop_token& _stop);
 
@@ -51,6 +62,8 @@ private:
   std::unique_ptr<Neuron::QuicListener> m_listener;
   GameServer m_server;
   std::unique_ptr<Neuron::QuicConnection> m_client;
+  mutable std::mutex m_paceMutex;
+  Pace m_pace;
   std::jthread m_thread;
 };
 
