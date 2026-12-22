@@ -276,6 +276,12 @@ def gather(things, table):
         raise ArtFault("There is no mesh to export. The model must be visible and not in the Guide or Reference collection.")
     position, normal, owner = np.concatenate(positions), np.concatenate(normals), np.concatenate(owners)
     triangles = position.reshape(-1, 3, 3)
+    # A cut can leave triangles that are a line or a point. They show nothing and face nowhere, so they are left out.
+    across = np.linalg.norm(np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]), axis=1)
+    longest = np.linalg.norm(triangles - np.roll(triangles, 1, axis=1), axis=2).max(axis=1)
+    kept = across > 1e-5 * longest  # thinner than a hundredth of a millimeter
+    triangles, owner = triangles[kept], owner[kept]
+    position, normal = triangles.reshape(-1, 3), normal.reshape(-1, 3, 3)[kept].reshape(-1, 3)
 
     order = np.argsort(owner, kind="stable")
     used = sorted(set(owner.tolist()))

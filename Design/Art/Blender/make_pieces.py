@@ -325,7 +325,7 @@ def relay_house():
         if side != FRONT:
             panes(body, place, 0, 0.12, 4, 0.6)
             cut(body, wall(side, 4), rect(-2.6, 2.6, 0.5, 1.9), 0.08)
-            vents(body, wall(side, 4), 0, 0.65, 3.0, 4)
+            vents(body, wall(side, 4), 0, 0.65, 3.0, 4, 0.2)
     loft("Pedestal", [(0.9, 0.9, 5.95), (0.9, 0.9, 6.3), (0.75, 0.75, 6.3), (0.7, 0.7, 6.55), (0.62, 0.62, 6.55), (0.4, 0.4, 8.0)],
          ["SlabDeep", "SlabDeep", "Glow", "SlabDeep", "SlabDeep"], "SlabDeep", "SlabDeep")
     dish()
