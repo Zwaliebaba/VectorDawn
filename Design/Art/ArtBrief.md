@@ -1,0 +1,272 @@
+# Art brief for the first outing
+
+Everything that has to be modeled for [the first outing](../04-first-outing.md): what each piece is, how it looks, its exact size, its materials, its clips and how it is exported. The style is [the first environment concept](EnvironmentConcept01.png).
+
+**Decided** are Blender, the concept's faceted look, misprints that look like failed prints, a terminal in the hub, and the solo slice this belongs to. **Every size, name, layout, color value and budget below is Proposed.** The sizes are the part to challenge before modeling starts, because the game collides with them. Changing a shape later costs nothing; changing a size moves the fight.
+
+## 1. The short answer
+
+**There are two kinds of Blender file.**
+
+- **One landscape scene.** It holds the ground and named markers, and nothing else. No buildings are modeled in it.
+- **One file for each piece:** a building, a wall, the terminal, a weapon, a creature. The game places them at the markers. The same wall stands in all three kinds of site, and sites move between sessions, so a building that was sculpted into the ground could not.
+
+| # | Piece | Kind | How often it is used | Needed at build step |
+|---|---|---|---|---|
+| 1 | Landscape | Ground and markers | 1 | 2 |
+| 2 | LowWall | Site | 4 or 5 per site | 2 |
+| 3 | HighBlock | Site | 1 or 2 per site | 2 |
+| 4 | GuardHut | Site | Up to 2 per site | 2 |
+| 5 | LightTower | Site | 1 per site | 2 |
+| 6 | RelayHouse | Site | Relay sites | 3 |
+| 7 | DepotHall | Site | Depot sites | 3 |
+| 8 | Fabricator | Wilderness | 3 | 3 |
+| 9 | Case | Prop | 1 | 3 |
+| 10 | Terminal | Hub | 1 | 3 |
+| 11 | PrintHall | Hub | 1 | 3 |
+| 12 | Workshop | Hub | 1 | 3 |
+| 13 | Pylon | Hub | 2 | 3 |
+| 14 | Plaza | Hub | 1 | 3 |
+| 15 | Lamp | Hub and sites | About 25 | 3 |
+| 16 | Marksman rifle | Weapon | Each marksman | 4 |
+| 17 | Runner | Creature, rigged | Up to 5 | 5 |
+| 18 | Backdrop | Scenery | 1 | Last |
+
+The build steps are those of the design, section 8. Step 1 needs no art. **Start with pieces 1 to 5:** together they make a complete Outpost site. The runner waits until its test has shown that the fight gets better.
+
+![The fronts of the pieces, with the soldier for scale](Landscape/sizes.png)
+
+The drawing fixes sizes and large shapes. The detail is yours.
+
+## 2. Style
+
+- **Large flat planes with hard edges.** Every big edge has a chamfer of 5 to 10 cm that catches the light. No curves with more than eight sides, except the dish with sixteen.
+- **Walls lean and roofs step.** The concept's buildings narrow toward the top. Section 3 says from what height they may.
+- **Dark slabs, lit by lines.** About nine tenths of a building is dark slab. Its light sits in thin strips along edges, around doors and in small rows of windows.
+- **Nothing smaller than 5 cm on a building.** The camera is several meters away. On weapons and the terminal the limit is 1 cm.
+- **No textures and no painting.** Color comes from the material alone, and detail is geometry: recessed panels, ribs, bolts as small octagons.
+- **Printed, not built.** No bricks, planks, rust, dirt or damage. The exceptions are the Fabricator and the runner, which are errors.
+
+### Materials
+
+Use these names exactly, on every model. The colors are sRGB hex values, as typed into Blender's hex field. They were picked by eye from the concept and are easy to change, because the game reads them from the file.
+
+| Material | Base color | Emission | For |
+|---|---|---|---|
+| Slab | `#2E3A4B` | | Walls, the main color |
+| SlabLight | `#56677D` | | Roof edges, chamfered bands, raised panels |
+| SlabDeep | `#161C26` | | Recesses, doorways, joints |
+| Metal | `#161C27` | | Masts, pipes, feet. The rifle's Gunmetal |
+| Pavement | `#3A4656` | | The plaza |
+| Glow | `#6ED914` | `#8CFF1F` | **Whatever shows a side.** The game tints it: lime for the player's side, red for the enemy, white for misprints |
+| Lamp | `#FFC864` | `#FFC864` | Amber lamps and small windows. Never tinted |
+| Warm | `#FFD878` | `#FFD878` | Light from inside a doorway. Never tinted |
+| Screen | `#0B1410` | `#1E3A12` | The terminal's screen, on which the game draws |
+
+Glow is the soldier's own material with its own values. Model it in lime. A piece that has no side has no Glow.
+
+## 3. Rules for every piece
+
+**Scale and axes in Blender.** Metric, 1 unit is 1 meter, scale applied. +Z is up and **the front looks along -Y**, which is Blender's front view. The export turns that into the file's axes, +Y up and front along +Z, as in the [soldier's notes](Model/README.md).
+
+**Origin.** The middle of the footprint, at ground level. For anything that stands on the ground the walls continue 0.5 m below the origin, so that no corner floats on uneven ground. Heights below are counted from the origin.
+
+**The solid size is exact.** The game stops people and shots with upright blocks that never turn at an angle, and the model has to fill them. If it does not, shots stop in the air or go through a wall.
+
+- **Up to 3 m high, every outer face is vertical and within 5 cm of the solid size.** Recesses up to 15 cm deep are fine. Bumps outside it are at most 10 cm.
+- **Above 3 m, walls may lean inward** where the table of a piece gives a second, narrower solid.
+- **A roof that can be stood on is flat** and at exactly the given height. That is every roof up to 6 m, because the jump jet reaches them. Nothing stands on such a roof except where a piece says so.
+- **Doors are closed.** No building has an inside. A doorway is a recess with a lit or dark panel at the back.
+- **A quarter turn and a mirror image have to look right,** because sites are turned and mirrored. So no letters, numbers or signs that read one way. All four sides are seen, and so is the roof.
+
+**Mesh.** One object, joined, first and only mesh in its file. Modifiers applied. Normals face out. Shade flat, or shade smooth with sharp edges at 32 degrees as on the soldier. No loose or hidden faces, and no underside.
+
+**Budgets.** In triangles, as a ceiling. They are generous for a modern graphics card. The hard limit is 65,536 vertices to a file, and with flat shading every triangle has three of its own.
+
+## 4. The landscape
+
+One scene, `Landscape.blend`, for a square of 512 by 512 meters.
+
+**The ground is a grid of exactly 257 by 257 vertices, 2 m apart,** centered on the origin, from -256 to +256 in X and Y. +Y is north, which is +Z in the game, and +X is east. One triangle pair for each square of 2 m, so a ridge or a path narrower than about 6 m cannot be formed.
+
+- **Move vertices only up and down.** In Sculpt Mode lock X and Y. No dynamic topology, no remesh, no added or deleted vertices, no overhangs and no caves. The object is called `Ground`.
+- **Heights stay between -10 and +120 m.**
+- **Shade flat.** Slightly uneven heights make the facets read. A perfectly smooth slope looks poured.
+- **Do not paint it.** The game colors ground by its slope: dark slate where it is flat and lighter rock where it is steep.
+
+| Part | Where and how big | Why |
+|---|---|---|
+| Hub | Middle at (0, -185). Flat within 5 cm to a radius of 34 m, then 16 m of gentle slope | The plaza lies on it |
+| Pads, eight | At the points below. Flat within 10 cm to a radius of 22 to 26 m, then 16 m of slope | Any site has to fit on any pad |
+| Paths | About 10 m wide, below 20 degrees, from the hub to every pad | Soldiers and the case carrier walk here |
+| Open ground | Rolling, 2 to 4 m from hollow to crest, below 30 degrees | Hides a crouch, not a standing soldier |
+| Ridges | 11 to 19 m high, 40 to 52 m wide at the foot, steeper than 45 degrees | They stop people and hide one approach from the other |
+| Edge | Rises over the last 45 m to between 30 and 50 m, steeper than 45 degrees | The end of the land, without a wall |
+
+**Stay out of the range from 35 to 45 degrees.** Up to 40 a soldier can walk and beyond it not, so a slope in between looks climbable and is not. 40 degrees is a rise of 1.7 m from one vertex to the next.
+
+| Marker (an Empty) | X, Y | Lift above the ground around it |
+|---|---|---|
+| `Hub` | 0, -185 | |
+| `Pad.001` | -165, -95 | 0 m |
+| `Pad.002` | 150, -110 | 1 m |
+| `Pad.003` | -60, -45 | 0 m |
+| `Pad.004` | 85, -5 | 2 m |
+| `Pad.005` | -175, 60 | 4 m |
+| `Pad.006` | -45, 120 | 3 m |
+| `Pad.007` | 70, 165 | 8 m |
+| `Pad.008` | 180, 105 | 18 m, the high one |
+| `Fabricator.001` to `.003` | Yours to choose | Flat to a radius of 8 m, at least 60 m from any pad, at the foot of a ridge. Its -Y looks at open ground, in steps of 90 degrees |
+
+Markers stand at ground level. Moving a pad is allowed: keep pads 110 m apart. Four ridges, the paths and the reasons for them are on [the map](Landscape/map.png), which is a starting point and not a rule.
+
+**To judge the view while sculpting,** link the finished tower and hall into a collection called `Reference`. The export leaves it out.
+
+## 5. The sites
+
+![Plans of the three sites and the hub](Landscape/plans.png)
+
+A site is assembled by the game from pieces 2 to 7, in one of three layouts. **The plans are for judging sizes, and are not modeled as a whole.** Every site has one LightTower, and every gap is at least 2.5 m wide. The layouts are in [kits.py](Landscape/tools/kits.py), which checks that.
+
+- **Relay:** a listening post around a dish. One GuardHut, one HighBlock, four LowWalls.
+- **Depot:** a long hall with loading doors. Two HighBlocks, four LowWalls.
+- **Outpost:** the tower in the middle, two GuardHuts, one HighBlock and a broken ring of five LowWalls.
+
+Sizes are width (X) by depth (Y) by height (Z) in Blender's axes.
+
+### LowWall — 6.0 x 1.2 x 1.3 m, up to 300 triangles
+The cover used most. A thick barrier that a standing soldier shoots over and that hides one who crouches. Three slab segments with deep joints 15 cm wide between them, a flat lighter cap, and one Glow strip 1.1 m long and 10 cm high near the left end of each long side. Both long sides are alike. The cap is flat: people stand on it.
+
+### HighBlock — 4.0 x 4.0 x 2.6 m, up to 400 triangles
+Cover that cannot be seen over. A sealed machine housing or stack of printed stock: chamfered slab, a recessed Metal panel in each side, a lighter band around the top. Flat roof. No Glow.
+
+### GuardHut — 6.0 x 4.0 x 3.5 m, up to 900 triangles
+A guard post. A closed door 1.8 m wide and 2.4 m high in the front, recessed 15 cm. One small Lamp window right of it, and two on the back. A Glow line above the door along the whole front, and around the corners for 1 m. Flat roof with a lighter edge.
+
+### LightTower — 4.0 x 4.0 x 22 m, up to 1,500 triangles
+The landmark, as the red towers on the ridge in the concept. It can be recognized from 400 m, so its outline matters more than its detail.
+
+| Part | Solid size | From to |
+|---|---|---|
+| Foot | 4.0 x 4.0 | 0 to 3 m |
+| Shaft, narrowing | 2.4 x 2.4 | 3 to 17 m |
+| Head, wider than the shaft | 4.6 x 4.6 | 17 to 20.4 m |
+| Mast | None | 20.4 to 22 m |
+
+**The head is the light:** a Glow band 1.5 m high on all four sides. A thin Glow line runs down each side of the shaft. When a site is cleared the whole tower goes from red to lime.
+
+### RelayHouse — 8.0 x 8.0 x 6.0 m, and a dish on top to 13 m, up to 2,500 triangles
+The building with the radar dish in the concept. Vertical walls to 3 m, then leaning in to 6.8 x 6.8 m at the roof. A dark doorway 2.4 m wide in the front, a Glow line all around at 3.3 m, small rows of Lamp windows on the back and sides. On the roof a Metal pedestal, 1.2 m wide and 2 m high, carries the dish: 8 m across, sixteen sides, 1.2 m deep, tilted 50 degrees upward and pointing to the front, with three struts to a receiver. Pedestal and dish do not stop shots. The dish does not move in this step. Make it a separate object named `Dish` before joining and keep that file, because it will turn one day.
+
+### DepotHall — 14.0 x 6.0 x 4.5 m, up to 1,800 triangles
+A long, low store. Three loading doors 3.6 m wide and 3.2 m high in the front, closed, with ribs, each with a Glow line above it. Four shallow buttresses on the back with vents between them. Flat roof with three raised hatches of at most 10 cm.
+
+### Fabricator — 8.0 x 6.0 x 5.0 m, up to 2,500 triangles
+The abandoned machine that misprints come out of. It stands alone in the wilderness and belongs to no site. It is the one piece that looks wrong: **a building whose print failed partway.** The left half is finished. On the right the slabs are shifted, one wall is printed twice 20 cm apart, and layers are missing near the top. A bent mast leans over the roof to 7.4 m and stops no shots.
+
+In the front is a mouth 4.8 m wide, 2.8 m high and 1.5 m deep, dark, in which runners appear. Around it a Glow line, which the game makes a weak, flickering white. The body fills its size to 4.4 m, except for the mouth. The right quarter rises to 5.0 m.
+
+### Case — 0.6 x 0.25 x 0.45 m, up to 400 triangles
+What a Recover order brings home. A hard case with chamfered corners, a handle on top and an amber Lamp band around the middle, so that it can be seen on the ground at 30 m. Its origin is the middle of its underside. It has no part below the ground.
+
+**It is carried on the back,** because both hands hold the rifle. The soldier's pack reaches 0.29 m behind the spine, so the case hangs behind that, upright, and its large flat face is the one toward the pack.
+
+## 6. The hub
+
+The plaza of the concept, small: one large building with a lit gate behind the player, a workshop on the right, and the way out between two pylons to the north. The hub is never turned. It is fixed, so signs and an emblem are allowed here.
+
+### PrintHall — 26 x 16 x 24 m, up to 5,000 triangles
+The large building on the left of the concept, and the place where the player is printed. A stepped pyramid of leaning slabs with long buttresses to both sides, a lighter top and two thin masts.
+
+| Part | Solid size | From to |
+|---|---|---|
+| Base | 26 x 16 | 0 to 4 m |
+| Body, narrowing | 16 x 12 | 4 to 17 m |
+| Top, narrowing | 8 x 8 | 17 to 21 m |
+| Masts | None | 21 to 24 m |
+
+The gate in the front is 7.2 m wide and 5 m high, 1 m deep, with a Warm panel at the back and a Glow frame. Above it is a framed emblem 6 m wide and 8.5 m high: the stepped cross of the concept, in Glow. Glow lines follow the leaning edges.
+
+### Workshop — 20 x 8 x 5 m, up to 2,500 triangles
+The low hall on the right of the concept. Four bays with Warm light between leaning buttresses along the front, a Glow line under the roof edge, a row of Lamp windows, and two chimneys to 9 m with an amber ring at the top. It has no function in this step. It makes the hub a place, and it is the first to be dropped if time runs short.
+
+### Pylon — 3.0 x 3.0 x 9 m, up to 500 triangles
+Two of them mark the way out. Vertical to 3 m, then narrowing to 1.8 m. A thin Glow line on each side and a Glow band near the top.
+
+### Terminal — 1.2 x 0.8 x 2.1 m, up to 1,500 triangles
+The machine that gives orders, pays and sells modules. A cash dispenser as the Canon would print it: a heavy foot, a slab body that leans back slightly, a lighter shelf at 1.0 m and a dark slot below it.
+
+- **The screen** is a flat rectangle, 0.95 m wide and 0.6 m high, with its middle 1.5 m above the ground, tilted back by 10 degrees. It has the material Screen and nothing in front of it.
+- **A Glow band** runs around the top so that it can be found from anywhere in the hub, and a Glow frame around the screen.
+- This is the one piece the player sees from one meter. It may have detail down to 1 cm.
+
+### Plaza — a disc of 34 m radius, 3 cm above the ground, up to 1,500 triangles
+Large square slabs of 4 m with joints 4 cm wide, in Pavement, cut off at the edge as an octagon, with a Glow line 15 cm wide along it. It has no solid size: people walk on the ground below, so it stays this thin. This is the exception to the 0.5 m below ground; 10 cm is enough.
+
+### Lamp — 0.7 x 0.35 x 0.3 m, up to 100 triangles
+The amber ground lamps of the concept: a Metal housing with a large Lamp face to the front and back. It has no solid size. People walk through it, so it stands where they rarely do.
+
+## 7. The runner
+
+**A soldier's print gone wrong, running low on all fours.** That it looks like a failed print is Decided. The rest is a proposal.
+
+**What the player should see:** first something low and fast, then their own armor in it.
+
+- **Waist high.** 0.8 m at the back and 0.9 m at the top of the head while running.
+- **Asymmetrical.** The left arm is a third longer than the right. The right shoulder plate is there three times, each shifted by 6 cm. The pack is fused into the back and points the wrong way.
+- **No face.** The helmet is closed where the visor should be, with one thin, crooked Glow line across it.
+- **Weapons are its arms.** The long forearm ends in stacked, sharp plates.
+- **No flesh, no blood, no insect.** Every fault is a printing fault: repeated, stretched, mirrored, left out or fused.
+
+**Materials.** Slab, SlabLight, SlabDeep and Metal instead of the soldier's greens, because it belongs to neither side. ArmorGreen may appear on one single plate. Glow for the line on the helmet and one on the back.
+
+**Solid size.** One upright block 1.2 x 1.2 x 0.9 m that does not turn with it. Torso and head stay inside it in every clip except the falls. Hands and feet may reach 30 cm outside. That makes the body short: about 1.2 m from head to hip, with the legs folded under it.
+
+**Rig.** Start from the soldier's skeleton and keep its bone names: 18 bones, without the two hand sockets. Bones may be moved and lengthened. At most 32 bones and four influences to a vertex. Origin on the ground under the middle of the body. Up to 6,000 triangles.
+
+| Clip | Length | Loops | What happens |
+|---|---|---|---|
+| Idle | 2.0 s | Yes | Crouched, twitching. One movement repeats twice, as a stuck print would |
+| Run | 0.4 s | Yes | A gallop in place, made for 8.5 m/s, which is 3.4 m for each cycle. Planted hands and feet move backward at that speed |
+| Strike | 1.0 s | No | 0.0 to 0.4 s it rears up and draws back the long arm, clearly visible. **The hit lands at 0.4 s.** Then it recovers |
+| Flinch | 0.15 s | No | The whole body jerks. It starts and ends in the first frame of Run |
+| Death | 1.0 s | No | It falls apart sideways into a flat heap, and holds the last frame |
+
+All clips stay in place, and the Root bone never moves. Key them at 30 or 60 frames a second.
+
+## 8. Weapons
+
+Weapons use the frame the present rifle has. In Blender's axes: the origin is the middle of the pistol grip, the barrel points along -Y, +Z is up. The left hand holds a point exactly 0.27 m in front of the origin at the same height, on every weapon, and there has to be something to hold there. Materials are the rifle's own: Gunmetal, Polymer, Glow and Lens.
+
+**The present rifle is the pulse rifle.** It needs no change.
+
+### Marksman rifle — up to 3,000 triangles
+The player only sees it in enemy hands, at 40 to 120 m, so its outline has to say what it is. **Long and thin:** 1.25 m from butt to muzzle, a bare barrel for the last 0.45 m, a large optic with an amber Lens, a skeleton stock. The muzzle is at 0.90 m in front of the origin and 0.10 m above it, the butt 0.35 m behind. A single Glow line along the barrel, which the game can brighten before the shot.
+
+## 9. Backdrop
+
+A ring of faceted peaks around the land, as in the concept's distance, so that the horizon does not end at the edge. The inner radius is 700 m and the outer 1,500 m, peaks rise 80 to 220 m, highest in the north. Up to 3,000 triangles, material `Rock` with base color `#6E7C8E`. It is only looked at. The engine does not draw that far yet, which is why it comes last.
+
+## 10. Still open for the MVP
+
+These are separate from the outing and were already agreed to follow the MVP's play test.
+
+| Piece | What it needs |
+|---|---|
+| **Autorifle** | A second weapon, so that the two can be told apart. Shorter and heavier than the pulse rifle: a thick shrouded barrel, a large box magazine, no optic and almost no Glow. Muzzle at 0.56 m in front of the origin and 0.10 m above, butt 0.31 m behind, as the present rifle. To reload with the soldier's clip it needs the bones Root and Magazine and the magazine in the same place as `rifle_animated.cmo`. Up to 3,000 triangles |
+| **Jump clip** | For `soldier.cmo`. 0.9 s, does not loop: push off in the first 0.1 s, legs drawn up at the highest point near 0.46 s, legs reaching down at the end. In place, holding the last frame |
+| **RunBackward clip** | For `soldier.cmo`. 0.4667 s, loops, made for 5.5 m/s backward, which is 2.567 m for each cycle. Shorter steps than Run, upright, weight over the heels |
+
+The clips have to go into the existing file with its bones unchanged, because the game finds them by name.
+
+## 11. Export
+
+**Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it.
+
+**Blender cannot write that format by itself,** and the export script does not exist yet. The writer it needs does: [cmo_io.py](Model/tools/cmo_io.py). Modeling can start without it, because everything above is about the `.blend`. The script has to exist before the first piece can be seen in the game, and it is also what brings the soldier's skeleton into Blender for the runner. The landscape has its own export to a height file, described in the design, section 5.
+
+**What the game cannot do yet,** so that nobody waits for it to show up: it draws no buildings, it does not tint them, and it draws at most 128 models a frame through the only path that reads `.cmo`. Five sites, the hub and a full garrison come close to that.
+
+## 12. Not needed
+
+Interiors, a quartermaster, textures, signs, trees or plants, water, vehicles and aircraft, the light beam and hologram of the concept (an effect in code, if it comes), jump-jet flames and other effects, simpler versions for distance, a separate marksman body, and the heavy, the brute, the scatter caster and the heavy frame, which belong to the rest of the arena.
