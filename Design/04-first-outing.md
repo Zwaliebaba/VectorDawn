@@ -114,17 +114,22 @@ Missions are the orders of combat and the arena, section 10: generated from temp
 
 ## 5. The landscape
 
-### Composed in code
+### Sculpted in an editor
 
-The landform is **composed**: a short recipe in code lays down rolling ground, ridges along lines, an edge that rises, flat pads and the paths between them. It extends the way the MVP's ground is made ([ADR-008](ADR/ADR-008-computed-terrain.md)), so there is still no editor, no file format and nothing to send, and the server and the client still cannot hold different ground.
+**The landform is sculpted by hand in an editor.** *Decided.* Ground composed by a recipe in code was the recommendation and was not chosen, and neither was random noise. Someone decides by eye where a pass, a ridge and a view are.
 
-| Way | For | Against |
-|---|---|---|
-| **Composed in code** | Someone decides where a pass and a view are; no tools to build; a change is one line and a rebuild | Slower to shape by eye than an editor. It will not carry the whole island by itself |
-| Pure noise | No work per place | Ground without intention: no approaches and no landmarks. Every fight looks like the MVP's |
-| Sculpted in an editor | The most control | An importer, a file format and hours for each piece of land, for one person |
+This replaces the MVP's computed ground. [ADR-008](ADR/ADR-008-computed-terrain.md) foresaw it: ground that is authored needs a file format and a baker, and an ADR in its place. *Proposed:*
 
-This does not conflict with the decision that sites are placed by the system and never built by hand. Geography is fixed, as it is for a Dawn (*Decided*). What stands on it is placed.
+- **The editor is Blender,** with an export script. The mesh being sculpted is the game's own grid, one vertex for each height, so what is sculpted is what is walked on. The script refuses a vertex that was pushed sideways, because a heightfield cannot hold an overhang.
+- **The file is a grid of heights,** 257 by 257, as 16-bit steps of 2 millimeters, which covers 131 meters from lowest to highest. That is 132 KB for a piece of land. It names its size and spacing, and nothing in it depends on Blender, so another editor can take over later.
+- **Places are marked in the same scene.** The hub and the pads are named markers, exported to a small table next to the heights.
+- **The server and the client each load the file,** and the server sends its checksum when a client joins. A client with other ground is refused. Computed ground could not differ between the two; loaded ground can.
+- **One key reloads the ground** in a development build and starts the session again. Sculpting without walking it at once produces land that looks good from above and plays badly.
+- **A script checks every export:** each pad can be reached on foot, how long the run takes, and which towers are seen from the hub. The sketch below already does this for its own ground, and once caught a pad that nobody could walk to.
+
+This does not conflict with the decision that sites are placed by the system and never built by hand. The geography is sculpted and fixed, as it is for a Dawn (*Decided*). What stands on it is placed.
+
+**What it costs.** The foundation asks for content that is systemic and not authored, because one person has to make it. The first release's 4 km² is about fifteen pieces of this size, and each is now handwork. So the hours the first piece takes are written down, and multiplied by fifteen before a second one is started.
 
 ### The first piece of land
 
@@ -132,10 +137,10 @@ This does not conflict with the decision that sites are placed by the system and
 
 ![The view from the hub](Art/Landscape/view.png)
 
-The map and the view are drawn by [a sketch of the recipe](Art/Landscape/tools/preview.py), not by the game. Red ground is steeper than 40 degrees. The boxes stand in for buildings.
+The map and the view are drawn by [a sketch in code](Art/Landscape/tools/preview.py), not by the game. It is a layout to start sculpting from and not the finished ground: its heights can be the first import, so that the sculpting does not begin with a flat sheet. Red ground is steeper than 40 degrees. The boxes stand in for buildings.
 
-- **512 meters square,** as combat and the arena proposes: 256 by 256 cells at the present two meters. The first release's 4 km² is about fifteen of these.
-- **One hub and eight pads.** A session puts a site on five of them, picked by the server from a seed that it sends to the client when it joins. The map is learned; what stands on it changes.
+- **512 meters square,** as combat and the arena proposes: 256 by 256 cells at the present two meters.
+- **One hub and eight pads.** *Proposed.* A session puts a site on five of them, picked by the server from a seed that it sends to the client when it joins. The map is learned; what stands on it changes.
 - **Ridges make the choices.** Two passes lead north, and the ridge between them hides one from the other.
 - **The front line is visible from home,** as the foundation asks. Each site has a tower 22 meters high whose light shows who holds it. From the hub six of the eight pads would show theirs.
 - **Every pad can be reached on foot.** The sketch checks this. Runs from the hub take between 30 and 79 seconds.
@@ -195,7 +200,7 @@ This is thin on purpose, and it runs out: after about six orders both are bought
 Each step can be played, and each can end the work early.
 
 1. **The runner, as a box, on the MVP's ground.** Waves mix riflemen and runners. *Continue when a mixed wave is better to fight than riflemen alone.* If it is not, the behavior changes before anything else is built.
-2. **The ground.** The recipe, the slope limit, path finding, one kit, a garrison that guards and uses cover. The player walks out and attacks. *Continue when the same garrison is attacked from two directions by choice.*
+2. **The ground.** The height file, the export from Blender and the reload key, a first rough sculpt, the slope limit, path finding, one kit, a garrison that guards and uses cover. The player walks out and attacks. *Continue when the same garrison is attacked from two directions by choice.*
 3. **Orders.** The board, Clear and Recover, markers, text, the walk home, pressing on, the other two kits.
 4. **The reason.** Money, the two modules, the marksman, the save.
 5. **The model.** The runner's body and its five clips. It can start any time after step 1 passes, next to the others.
@@ -219,14 +224,15 @@ One person's judgment is weak evidence, and the developer is the worst judge of 
 | Two orders and five sites get old | Generated variety is often the same thing in another place | The board's rule against repeats; enemies and approach change the fight more than the place does. If it still gets old, that is the answer to section 2, and better learned here than with eight players |
 | The runner is only annoying | Melee enemies that are faster than the player often are | A visible wind-up; a dash always escapes one strike; no slowing and no stunning, as for every module |
 | Soldiers get lost or look foolish | Path finding, guarding and cover are the expensive kind of AI | Kits mark their cover; no interiors; step 2 has a single kit |
-| A landscape built for a view and not for a fight | Ground is pleasant work and easy to overdo | It comes after the runner; the boxes stay boxes until step 3 passes |
+| A landscape built for a view and not for a fight | Ground is pleasant work and easy to overdo | It comes after the runner; the first sculpt is rough and is walked the same day; the boxes stay boxes until step 3 passes |
+| Sculpted land does not scale to the island | Fifteen pieces by one pair of hands is a large share of the first release | The hours of the first piece are recorded before a second is started; the file format does not care whether a hand or a recipe made the heights |
 | Solo tuning does not fit a group | An order fair for one is trivial for four | The budget scales with the party later; the outing does not claim to answer it |
 | The outing postpones other players again | The riskiest test in the project moves further out | It shares the hit test and the network path. It has to stay small, and section 8 says what goes first |
 
 ## 11. Open questions
 
-1. **How the landscape is made.** The recommendation is composed in code.
+1. **Which editor.** The recommendation is Blender with an export script. The other two are an edit mode inside the game and a terrain generator.
 2. **What brings the player back.** The recommendation is pay at the hub, pressing on, and money for modules, with XP and skills left out.
 3. **Who models the runner,** and when. It is not needed until step 1 passes.
 
-These are engineering decisions, recorded as ADRs when they are built: how a kind of enemy is described, the path search, text, and the terrain recipe, which extends or replaces ADR-008.
+These are engineering decisions, recorded as ADRs when they are built: how a kind of enemy is described, the path search, text, and the terrain file, which replaces ADR-008.

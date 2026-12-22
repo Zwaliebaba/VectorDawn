@@ -1,8 +1,8 @@
 """Draws the proposed proving ground of Design/04-first-outing.md: a map, and the view from the hub.
 
-This is a sketch to judge the landform by, and not the game's terrain. The recipe below is the part worth
-porting: rolling ground, ridges along lines, an edge that rises, pads and paths that are levelled last. It
-also checks what the design asks of the landform and prints the answers.
+This is a sketch to judge a layout by, and not the game's terrain, which is sculpted in an editor. It lays
+down rolling ground, ridges along lines, an edge that rises, and pads and paths that are levelled last. It
+also checks what the design asks of the ground and prints the answers.
 
     python3 preview.py [output directory] [session seed]
 
