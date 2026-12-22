@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace Game
@@ -209,7 +210,51 @@ void Finish(std::vector<float>& _samples, float _peak) noexcept
   return samples;
 }
 
+// A bolt ending on something solid: a short spit of hiss over a tone that drops.
+[[nodiscard]] std::vector<float> BoltStrike()
+{
+  std::vector<float> samples(SamplesIn(0.12f));
+  Noise noise(0x5EED0006U);
+  Tone tone;
+  float dull = 0.0f;
+  for (std::size_t index = 0; index < samples.size(); ++index)
+  {
+    const float seconds = static_cast<float>(index) * SECONDS_PER_SAMPLE;
+    dull += (0.1f + 0.5f * Decay(seconds, 60.0f)) * (noise.Next() - dull);
+    samples[index] = dull * Decay(seconds, 45.0f) + tone.Next(140.0f + 500.0f * Decay(seconds, 40.0f)) * 0.5f * Decay(seconds, 35.0f);
+  }
+  Finish(samples, 0.85f);
+  return samples;
+}
+
 } // namespace
+
+Neuron::SoundClip MakeBoltHum()
+{
+  // Every part repeats a whole number of times in the clip, so the end of one round is the start of the next.
+  constexpr float ROUND_SECONDS = 0.25f;
+  constexpr float LOW_ROUNDS = 46.0f;    // 184 hertz
+  constexpr float MIDDLE_ROUNDS = 92.0f; // its octave
+  constexpr float HIGH_ROUNDS = 231.0f;  // 924 hertz: the edge that makes it a bolt and not a motor
+  constexpr float SHAKE_ROUNDS = 6.0f;   // 24 times a second
+  constexpr float PEAK = 0.8f;
+  std::vector<float> samples(SamplesIn(ROUND_SECONDS));
+  float loudest = 0.0f;
+  for (std::size_t index = 0; index < samples.size(); ++index)
+  {
+    const float turns = static_cast<float>(index) / static_cast<float>(samples.size());
+    const float body = std::sin(turns * LOW_ROUNDS * FULL_TURN_RADIANS) * 0.6f +
+                       std::sin(turns * MIDDLE_ROUNDS * FULL_TURN_RADIANS) * 0.3f +
+                       std::sin(turns * HIGH_ROUNDS * FULL_TURN_RADIANS) * 0.15f;
+    samples[index] = body * (0.75f + 0.25f * std::sin(turns * SHAKE_ROUNDS * FULL_TURN_RADIANS));
+    loudest = std::max(loudest, std::abs(samples[index]));
+  }
+  for (float& sample : samples)
+  {
+    sample *= PEAK / loudest;
+  }
+  return {std::move(samples)};
+}
 
 Neuron::SoundClip MakeCombatSound(CombatSound _sound)
 {
@@ -225,6 +270,8 @@ Neuron::SoundClip MakeCombatSound(CombatSound _sound)
     return {ShieldBreak()};
   case CombatSound::Death:
     return {Death()};
+  case CombatSound::BoltStrike:
+    return {BoltStrike()};
   }
   return {};
 }

@@ -7,7 +7,7 @@
 namespace Game
 {
 
-// What stands between a sound and the ears (ADR-027). The sound device applies it; this measures it.
+// What stands between a sound and the ears (ADR-028). The sound device applies it; this measures it.
 
 /// The second ray goes to a point this far above the sound, so that the edge of cover is a step and not a flicker.
 inline constexpr float OCCLUSION_SECOND_RAY_RISE_METERS = 0.5f;

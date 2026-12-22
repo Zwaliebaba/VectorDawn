@@ -425,6 +425,7 @@ void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
               .hostile = hostile,
               .endsOnSurface = surfaceMeters.has_value()};
     bolt.meetsSoldiers = bolt.leadSecondsLeft > 0.0f;
+    bolt.serial = ++m_boltsMade;
     XMStoreFloat3(&bolt.origin, origin);
     XMStoreFloat3(&bolt.direction, direction);
     XMStoreFloat3(&bolt.muzzleOffset, XMVectorSubtract(muzzle, origin));

@@ -107,6 +107,7 @@ public:
     float wireMeters = 0.0f;          // how far along it is by the clock the events arrive on
     float endMeters = 0.0f;           // where the arena or its reach ends it
     float leadSecondsLeft = 0.0f;     // the head start it has still to make up
+    std::uint32_t serial = 0;         // counts up with every bolt made, so that one is told from another while it flies
     SoldierId source = 0;
     bool hostile = false;
     bool endsOnSurface = false;
@@ -227,6 +228,7 @@ private:
 
   const Arena* m_arena;
   std::vector<Bolt> m_bolts;
+  std::uint32_t m_boltsMade = 0;
   std::vector<Tracer> m_tracers;
   std::vector<Flash> m_flashes;
   std::vector<Impact> m_impacts;

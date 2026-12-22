@@ -1,4 +1,4 @@
-# ADR-027 — Cover and ground muffle sound, and the open air has a reverb
+# ADR-028 — Cover and ground muffle sound, and the open air has a reverb
 
 Accepted on 2026-12-22, with the code that implements it. Step 2 of three after [ADR-026](ADR-026-sound-in-three-dimensions.md).
 

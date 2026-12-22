@@ -76,6 +76,14 @@ struct VoiceUse
   return least;
 }
 
+/// A sound that goes on until it is stopped, for whoever started it to move and to stop. It stops being
+/// that sound's the moment its voice is given to another.
+struct SoundHandle
+{
+  std::uint32_t voice = 0;
+  std::uint64_t order = 0; // the voice's count when the sound started; zero is no sound at all
+};
+
 /// A sound that has been made and not yet heard, because sound takes time to arrive.
 struct WaitingSound
 {
