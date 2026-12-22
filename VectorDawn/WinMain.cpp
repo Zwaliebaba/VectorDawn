@@ -225,7 +225,7 @@ void Run()
   const Game::Arena arena = Game::MakeMvpArena();
 
   Neuron::Window window({.title = L"Vector:Dawn"});
-  // What the window shows until the first frame is presented over it (ADR-030). Without the picture it is empty until then.
+  // What the window shows until the first frame is presented over it (ADR-032). Without the picture it is empty until then.
   Neuron::SplashPicture splash;
   if (Neuron::LoadSplash(ExecutableDirectory() / "Assets" / "SplashScreen.scale-200.png", window.WidthPixels(), window.HeightPixels(),
                          splash))

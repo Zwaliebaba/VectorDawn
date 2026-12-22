@@ -1,4 +1,4 @@
-# ADR-030 — The splash screen is drawn into the window by GDI
+# ADR-032 — The splash screen is drawn into the window by GDI
 
 Accepted on 2026-12-22, with the code that implements it.
 

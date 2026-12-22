@@ -9,7 +9,7 @@
 namespace Neuron
 {
 
-// The picture a window shows while the game loads (ADR-030). It is drawn once by GDI, straight into the
+// The picture a window shows while the game loads (ADR-032). It is drawn once by GDI, straight into the
 // window, and stays until the swap chain presents its first frame over it.
 
 /// Where in a window's client area the picture goes, in pixels from the top left corner.
