@@ -10,7 +10,8 @@ namespace Game
 enum class WeaponKind : std::uint8_t
 {
   PulseRifle,
-  Autorifle
+  Autorifle,
+  Strike // what a runner hits with. No player carries it, and the server takes it from no client
 };
 
 /// What a weapon does when its trigger is held. Both of the MVP's weapons deal 60 points a second before
@@ -45,9 +46,28 @@ inline constexpr WeaponSpec AUTORIFLE{.type = DamageType::Kinetic,
                                       .reachMeters = 120.0f,
                                       .damageScaleAtReach = 0.4f};
 
+// A runner's blow: an instant weapon with a reach of two meters, through the same test as every shot
+// (Design/04-first-outing.md, section 3). The wind-up before it is the runner's own doing and not the weapon's.
+inline constexpr WeaponSpec STRIKE{.type = DamageType::Kinetic,
+                                   .damagePoints = 20.0f,
+                                   .ticksBetweenShots = 30,
+                                   .boltMetersPerSecond = 0.0f,
+                                   .fullDamageMeters = 2.0f,
+                                   .reachMeters = 2.0f,
+                                   .damageScaleAtReach = 1.0f};
+
 [[nodiscard]] constexpr const WeaponSpec& SpecOf(WeaponKind _kind) noexcept
 {
-  return _kind == WeaponKind::PulseRifle ? PULSE_RIFLE : AUTORIFLE;
+  switch (_kind)
+  {
+  case WeaponKind::PulseRifle:
+    return PULSE_RIFLE;
+  case WeaponKind::Strike:
+    return STRIKE;
+  case WeaponKind::Autorifle:
+    break;
+  }
+  return AUTORIFLE;
 }
 
 /// The damage of one shot that lands after traveling `_meters`.

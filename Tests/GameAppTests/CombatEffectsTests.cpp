@@ -122,6 +122,18 @@ public:
     Assert::AreEqual(Game::PULSE_RIFLE.reachMeters, effects.Bolts()[0].endMeters, 0.0f);
   }
 
+  TEST_METHOD(ARunnersBlowStartsNoLightOfItsOwnAndSparksWhereItLands)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::Strike)}, {.own = PLAYER});
+    Assert::IsTrue(effects.Bolts().empty() && effects.Tracers().empty() && effects.Flashes().empty());
+
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, ENEMY, PLAYER, Game::WeaponKind::Strike, {100.0f, 1.0f, 100.3f})},
+                 {.own = PLAYER});
+    Assert::IsTrue(effects.Impacts().size() == 1);
+  }
+
   TEST_METHOD(ASlugShotStartsATracerAndAFlashAndNoBolt)
   {
     const Game::Arena arena = LevelArena();

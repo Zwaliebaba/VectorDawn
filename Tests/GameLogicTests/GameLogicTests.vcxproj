@@ -90,6 +90,8 @@
     </ClCompile>
     <ClCompile Include="GameServerTests.cpp" />
     <ClCompile Include="RandomTests.cpp" />
+    <ClCompile Include="RunnerAiTests.cpp" />
+    <ClCompile Include="RunnerMotionTests.cpp" />
     <ClCompile Include="ServerHostTests.cpp" />
     <ClCompile Include="SimulationTests.cpp" />
     <ClCompile Include="SiteFightTests.cpp" />

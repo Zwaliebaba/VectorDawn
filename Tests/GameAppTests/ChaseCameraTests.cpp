@@ -133,6 +133,31 @@ public:
     }
   }
 
+  TEST_METHOD(ARunnerIsAimedAtWhereItIsAndNotWhereASoldierWouldBe)
+  {
+    const Game::Arena arena = LevelArena();
+    const XMVECTOR runnerFeet = XMVectorSet(100.0f, 0.0f, 115.0f, 0.0f);
+    Game::SoldierView runner = SoldierAt(runnerFeet);
+    runner.kind = Game::BodyKind::Runner;
+    const std::vector<Game::SoldierView> others{runner};
+
+    // Looking level over it, at the height of a soldier's chest: nothing is under the crosshair.
+    const Game::ChaseView over = Game::PlaceChaseCamera(arena, FEET, 0.0f, 0.0f);
+    Assert::IsFalse(Game::AimThroughCrosshair(arena, over, FEET, others).onSoldier);
+
+    // Looking down at the middle of it: it is, and the shot as the server will fire it lands in its one box.
+    const XMVECTOR pivot = XMLoadFloat3(&over.pivotMeters);
+    const XMVECTOR toMiddle = XMVectorSubtract(XMVectorAdd(runnerFeet, XMVectorSet(0.0f, 0.45f, 0.0f, 0.0f)), pivot);
+    const float pitchRadians = std::atan2(XMVectorGetY(toMiddle), XMVectorGetZ(toMiddle));
+    const float yawRadians = std::atan2(XMVectorGetX(toMiddle), XMVectorGetZ(toMiddle));
+    const Game::ChaseView down = Game::PlaceChaseCamera(arena, FEET, yawRadians, pitchRadians);
+    const Game::CrosshairAim aim = Game::AimThroughCrosshair(arena, down, FEET, others);
+    Assert::IsTrue(aim.onSoldier);
+    Assert::IsTrue(
+      Game::RayBoxMeters(Game::ShotOriginAt(FEET), ShotDirection(down, aim), 150.0f, Game::BodyOf(Game::BodyKind::Runner, runnerFeet))
+        .has_value());
+  }
+
   TEST_METHOD(TheCrosshairFindsTheGroundTheCoverAndTheOpenSky)
   {
     const Game::Arena arena = LevelArena({{.min = {95.0f, 0.0f, 130.0f}, .max = {105.0f, 3.0f, 132.0f}}});

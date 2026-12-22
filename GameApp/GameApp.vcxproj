@@ -85,6 +85,11 @@
     <ClInclude Include="SoldierAnimator.h" />
     <ClInclude Include="SoldierCast.h" />
     <ClInclude Include="SoldierRenderer.h" />
+    <ClInclude Include="RunnerAnimator.h" />
+    <ClInclude Include="RunnerLook.h" />
+    <ClInclude Include="RunnerPack.h" />
+    <ClInclude Include="RunnerRenderer.h" />
+    <ClInclude Include="RunnerRig.h" />
     <ClInclude Include="SoldierRig.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="CombatAudio.h" />
@@ -115,6 +120,11 @@
     <ClCompile Include="SoldierAnimator.cpp" />
     <ClCompile Include="SoldierCast.cpp" />
     <ClCompile Include="SoldierRenderer.cpp" />
+    <ClCompile Include="RunnerAnimator.cpp" />
+    <ClCompile Include="RunnerLook.cpp" />
+    <ClCompile Include="RunnerPack.cpp" />
+    <ClCompile Include="RunnerRenderer.cpp" />
+    <ClCompile Include="RunnerRig.cpp" />
     <ClCompile Include="SoldierRig.cpp" />
     <ClCompile Include="CombatEffects.cpp" />
     <ClCompile Include="EffectShape.cpp" />

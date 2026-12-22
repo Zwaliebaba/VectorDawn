@@ -9,7 +9,7 @@
 | `autorifle_preview.png` | The autorifle alone and in the soldier's hands |
 | `CmoReader.h` | Header-only C++17 reader: parsing, clip sampling, skin palette, handedness conversion |
 | `SoldierPose.h` | CPU reference for locomotion, sighted upper body, hit reactions and directional falls |
-| `runner.cmo` | The runner, a failed print of the soldier: 1 skinned mesh, 5928 vertices, 3124 triangles, 5 materials, 18 bones, 5 clips. See [the runner](#the-runner) |
+| `runner.cmo` | The runner, a failed print of the soldier: 1 skinned mesh, 5928 vertices, 3124 triangles, 4 materials, 18 bones, 5 clips. See [the runner](#the-runner) |
 | `runner_preview.png` | The same views of the runner, by `tools/runner.py` |
 | `preview.png` | Studio views rendered directly from the CMOs with `tools/preview.py` |
 | `tools/` | Python generator (`build.py`, `rig.py`, `cmo_io.py`, `render.py`, `preview.py`, `runner.py` for the runner and `citizens.py` for [the citizens](../Citizen/README.md)) and C++ tests (`test_reader.cpp`, `CheckSoldierPose.cpp`) |
@@ -241,7 +241,7 @@ this says otherwise.
 
 - The bones are the soldier's first 18, with the same names, order and parents. The two hand sockets are left out. The bind
   pose stands upright and no clip shows it: every clip bends the body down onto its hands.
-- `Glow` holds the soldier's green in the file. The game has to give it the weak, flickering white, as it gives soldiers their color.
+- No material holds a faction's color. `Glow` is the misprint's white in the file, unlike the soldier's, and the game makes it weak and flickering.
 - The trunk is a stack of closed slabs that each hang on one bone, so Death can pull them apart. Death therefore moves bones and
   not only turns them. A player that keeps only the rotations shows it wrong.
 - Outside Death the trunk and head stay in the solid block of 1.2 x 1.2 x 0.9 m. Hands and feet reach 30 cm outside it at most. The raised

@@ -2,6 +2,7 @@
 
 #include "Arena.h"
 #include "ArenaMesh.h"
+#include "BodyKind.h"
 #include "Box.h"
 #include "Camera.h"
 #include "ChaseCamera.h"
@@ -19,6 +20,9 @@
 #include "OverlayPipeline.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
+#include "RunnerPack.h"
+#include "RunnerRenderer.h"
+#include "RunnerRig.h"
 #include "ServerHost.h"
 #include "SiteMesh.h"
 #include "SoldierCast.h"
@@ -161,6 +165,28 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
   return Game::MakeCoverVertices(boxes);
 }
 
+// A runner as the one box shots are tested against, for when its model is not found. Pale, as no side's
+// color is (Design/04-first-outing.md, section 3), and white while it winds up a blow.
+constexpr std::uint32_t RUNNER_COLOR = Neuron::PackColor(176, 182, 190);
+constexpr std::uint32_t RUNNER_STRIKING_COLOR = Neuron::PackColor(255, 252, 240);
+// How much taller the box stands by the time the blow lands: it rears up, so that the blow is seen coming.
+constexpr float RUNNER_REAR_UP_SCALE = 0.8f;
+
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeRunnerVertices(std::uint32_t _colorSrgb)
+{
+  const std::array<Game::Box, 1> boxes{Game::BodyOf(Game::BodyKind::Runner, XMVectorZero())};
+  return Game::MakeBoxVertices(boxes, _colorSrgb);
+}
+
+// The matrix that stands a runner's box at its place, reared up by as much as its blow is wound up.
+[[nodiscard]] XMFLOAT4X4 RunnerBoxWorld(const Game::SoldierView& _runner) noexcept
+{
+  XMFLOAT4X4 world;
+  XMStoreFloat4x4(&world, XMMatrixMultiply(XMMatrixScaling(1.0f, 1.0f + RUNNER_REAR_UP_SCALE * _runner.windUp, 1.0f),
+                                           XMMatrixTranslationFromVector(XMLoadFloat3(&_runner.feet))));
+  return world;
+}
+
 // The directory the executable is in. A packaged launch starts in a working directory of the system's choosing,
 // so deployed assets are looked for from here.
 [[nodiscard]] std::filesystem::path ExecutableDirectory()
@@ -178,7 +204,7 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
-                    const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty)
+                    const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, bool _hasMixedWaves)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -202,6 +228,11 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << soldier.aimErrorRadians << " radians, fire for " << static_cast<int>(soldier.burstTicks) << " ticks and rest for about "
       << static_cast<int>(soldier.restTicks) << ", move every " << soldier.repositionTicks << " ticks, have " << soldier.strength
       << " of the player's shield and plating\n";
+  const Game::RunnerAiTuning runner = Game::RunnerTuningFor(_difficulty);
+  out << "the waves as they were left: " << (_hasMixedWaves ? "soldiers and runners" : "soldiers alone") << " (F7 switches)\n";
+  out << "the runners at that difficulty: run at " << runner.runMetersPerSecond << " meters a second, wind a blow up for "
+      << static_cast<int>(runner.windUpTicks) << " ticks and rest for " << static_cast<int>(runner.restTicks) << " after it, have "
+      << runner.strength << " of " << Game::RUNNER_PLATING_POINTS << " points of plating\n";
   out << "bolts fly at " << Game::PULSE_RIFLE.boltMetersPerSecond << " meters a second\n";
   out << "the waves: grow every " << waves.wavesOfEachSize << " waves to at most " << waves.mostSoldiers << " soldiers, "
       << waves.ticksBetweenWaves << " ticks apart, the player " << (waves.mendsPlayerBetweenWaves ? "mended" : "not mended")
@@ -214,11 +245,12 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "wave reached: " << _client.FightStanding().wave << '\n';
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
   out << "the player's shots: " << _tally.playerShots << " fired, " << _tally.playerHits << " landed, " << _tally.playerKills
-      << " soldiers felled\n";
+      << " soldiers and runners felled\n";
   out << "of those, bolts: " << _tally.playerBoltShots << " fired, " << _tally.playerBoltHits
       << " landed; slugs: " << _tally.playerShots - _tally.playerBoltShots << " fired, " << _tally.playerHits - _tally.playerBoltHits
       << " landed\n";
   out << "the soldiers' shots: " << _tally.enemyShots << " fired, " << _tally.enemyHits << " landed on the player\n";
+  out << "the runners' blows: " << _tally.enemyBlows << " struck, " << _tally.enemyBlowsLanded << " landed on the player\n";
   out << "camera as it was left, meters: height " << _rig.pivotHeightMeters << ", to the right " << _rig.shoulderMeters << ", behind "
       << _rig.distanceMeters << '\n';
 }
@@ -269,6 +301,8 @@ enum class RunEnd : std::uint8_t
   const Neuron::Mesh site(
     graphics, Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces()));
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
+  const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
+  const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
 
   // The skinned soldier, read from deployed Assets (ADR-019). Without the models, the fight is drawn with
   // the boxes instead of not at all.
@@ -279,6 +313,16 @@ enum class RunEnd : std::uint8_t
   {
     cast.emplace(rig);
     soldiers.emplace(graphics, rig);
+  }
+  // The runner's model lies beside the soldier's and is drawn with the soldiers' pipeline (ADR-032).
+  // Without either, a runner is drawn as its box.
+  Game::RunnerRig runnerRig;
+  std::optional<Game::RunnerPack> pack;
+  std::optional<Game::RunnerRenderer> runners;
+  if (soldiers.has_value() && Game::RunnerRig::Load(Game::FindSoldierModelDirectory(ExecutableDirectory()), runnerRig))
+  {
+    pack.emplace(runnerRig);
+    runners.emplace(graphics, runnerRig);
   }
 
   // What tells the player how the fight stands: sounds made in code, and a HUD without text (ADR-021, ADR-022).
@@ -343,7 +387,11 @@ enum class RunEnd : std::uint8_t
   PressedKey reloadKey(VK_F9);
   PressedKey groundKey(VK_F8);
   RunEnd end = RunEnd::Quit;
+  // F7 goes between waves of soldiers and runners and waves of soldiers alone, from the next wave on,
+  // to tell which of the two is the better fight. The run report says how it was left.
+  PressedKey mixKey(VK_F7);
   std::vector<Game::SoldierView> others;
+  std::vector<Game::SoldierView> upright; // those of `others` that are drawn as soldiers
 
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
   std::chrono::steady_clock::time_point lastFrame = start;
@@ -396,6 +444,10 @@ enum class RunEnd : std::uint8_t
     {
       server->SetDifficulty(static_cast<std::uint8_t>(server->Difficulty() + 1));
     }
+    if (mixKey.WasPressed(window))
+    {
+      server->SetMixedWaves(!server->HasMixedWaves());
+    }
     if (!connection->IsOpen())
     {
       throw std::runtime_error("The connection to the server was lost.");
@@ -447,6 +499,10 @@ enum class RunEnd : std::uint8_t
         {
           cast->Play(client.Events());
         }
+        if (pack.has_value())
+        {
+          pack->Play(client.Events());
+        }
         // What the server reports is old by the trip there and back, and the player's own soldier is not.
         effects.Play(client.Events(), {.own = client.Own(),
                                        .leadSeconds = static_cast<float>(client.LeadTicks()) * Game::TICK_SECONDS,
@@ -493,17 +549,35 @@ enum class RunEnd : std::uint8_t
                         .platingPoints = client.OwnVitals().platingPoints,
                         .weapon = controls.weapon,
                         .dashing = client.OwnMotion().dashTicksLeft > 0});
+      // Without its model a runner is a box, and a fallen one is gone. Zero plating is how a snapshot says a body has fallen.
+      upright.clear();
+      for (const Game::SoldierView& other : others)
+      {
+        if (other.kind == Game::BodyKind::Soldier)
+        {
+          upright.push_back(other);
+        }
+        else if (!pack.has_value() && other.platingPoints > 0.0f)
+        {
+          pipeline.Draw(commandList, other.windUp > 0.0f ? runnerStriking : runner, RunnerBoxWorld(other));
+        }
+      }
       if (cast.has_value() && soldiers.has_value())
       {
         // The cast reads the gait from how far the feet moved, so it gets the feet as drawn and the frame's real time.
-        cast->Advance(frameSeconds, others);
+        cast->Advance(frameSeconds, upright);
         soldiers->Draw(commandList, graphics.FrameIndex(), frame, *cast, client.Own());
+        if (pack.has_value() && runners.has_value())
+        {
+          // The pack takes its runners out of everyone shown. They share the soldiers' pipeline, which this frame has begun.
+          pack->Advance(frameSeconds, others);
+          runners->Draw(commandList, soldiers->Pipeline(), *pack);
+        }
       }
       else
       {
-        for (const Game::SoldierView& other : others)
+        for (const Game::SoldierView& other : upright)
         {
-          // Zero plating is how a snapshot says a soldier has fallen.
           if (other.platingPoints > 0.0f)
           {
             pipeline.Draw(commandList, soldier, MovedTo(other.feet));
@@ -532,7 +606,7 @@ enum class RunEnd : std::uint8_t
     graphics.EndFrame();
   }
 
-  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty());
+  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), server->HasMixedWaves());
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.
   graphics.WaitForGpu();
   return end;

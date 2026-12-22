@@ -33,12 +33,16 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
 | 19 | Backdrop | Scenery | 1 | Last |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
+| 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
+| 22 | SignOrders, SignMarket, SignWorks | On a Terminal | 1 on each | SignOrders 3, the others not in this outing |
 
-The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18 and 19 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it. The citizens (20) are described in section 13 and made by [citizens.py](Model/tools/citizens.py).
+The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18, 19, 21 and 22 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it. The citizens (20) are described in section 13 and made by [citizens.py](Model/tools/citizens.py).
 
 ![The pieces of the sites](Site/preview.png)
 
 ![The hub](Hub/preview.png)
+
+![A jump gate that is on and one that is off, and the terminal with its three signs](Hub/gate_preview.png)
 
 ![The fronts of the pieces, with the soldier for scale](Landscape/sizes.png)
 
@@ -71,6 +75,7 @@ Use these names exactly, on every model. The colors are sRGB hex values, as type
 | Pavement | `#56606C` | | The plaza |
 | Glow | `#6ED914` | `#8CFF1F` | **Whatever shows a side.** The game tints it in the color of the faction that holds the piece, the same for every player: green for the Canon, red for the Apocrypha, white for misprints. *Decided* for the two factions |
 | Lamp | `#F0B040` | `#F0B040` | Amber: ground lamps, windows, the inside of a doorway. Never tinted |
+| Archive | `#46C8FF` | `#46C8FF` | Cyan: the field in an open jump gate. Never tinted, and never on an edge or in a window |
 | Screen | `#2B343E` | `#483513` | The terminal's screen, a dim amber on which the game draws |
 | Rock | `#8F8C88` | | The backdrop |
 
@@ -216,6 +221,35 @@ The machine that gives orders, pays and sells modules. A cash dispenser as the C
 - **A Glow band** 8 cm high runs around the top so that it can be found from anywhere in the hub. It is the only Glow.
 - This is the one piece the player sees from one meter. It may have detail down to 1 cm.
 
+### SignOrders, SignMarket, SignWorks — 0.9 x 0.18 x 0.7 m, up to 400 triangles each
+The plate on top of a Terminal that says what it is for. **Every function uses the same Terminal,** so a new one costs a plate and not a machine. *Proposed.* The game places the plate at 2.1 m above the Terminal's origin and turns it the same way. It stops nothing.
+
+| Piece | Mark | Function |
+|---|---|---|
+| SignOrders | A list | The board, the pay and the quartermaster's modules, as in the first outing |
+| SignMarket | A pair of scales | The market, later |
+| SignWorks | A print head halfway along a layer | Production and research, later |
+
+The marks are Lamp blocks in squares of 8 cm on SlabDeep, on the front and the back, with Slab around the edge. Amber, because amber marks what can be used, and it ends at 2.8 m, below the 4 m of the guide. There are no letters, and each mark can be read in a mirror. The three differ in shape and not in color.
+
+### JumpGate — 10 x 3 x 8 m, up to 2,000 triangles
+The frame a player walks into to come out of another one. Two horns with a lintel between them, so that the outline is unlike any other piece. The front and the back are the same, because people come out on both sides.
+
+| Part | Solid size | From to |
+|---|---|---|
+| Two feet, their middles at 3.6 m left and right | 2.8 x 3.0 each | 0 to 2.5 m |
+| Two horns, narrowing, their middles at 3.35 m | 2.3 x 2.25 each | 2.5 to 8 m |
+| Lintel | 4.4 x 1.65 | 4.4 to 6.2 m |
+
+**The way through is 4.4 m wide and 4.4 m high, and open.** There is no sill to trip over, and nothing solid stands in it. Each horn has a Glow strip 25 cm wide, which reads from 125 m. The dark block in the lintel stands out 1 m from the middle and carries an Emblem on both sides, hung by the game with its lower edge at 5.0 m.
+
+**A gate leads only to another gate that the player's side holds, and nobody takes a Case or trade goods through.** *Decided,* in the [foundation](../00-foundation.md), section 6. So the strips and the emblem say whose gate it is, and the field says whether it is open.
+
+### JumpField — 4.1 x 1.6 x 3.6 m, up to 400 triangles
+What stands in an open gate, and only there. **A gate that is off has no field,** so on and off differ in shape and not only in light. Five hexagons, one behind the other and narrower toward whoever walks up from either side, all in the material Archive. The origin is the middle of the hexagons. The game places it 2.25 m above the gate's origin, can turn it slowly around the axis that runs through the gate, because it stays inside the opening at every angle, and can let it grow from nothing when the gate opens. It stops nothing.
+
+With the field on, about 9% of the front is lit, against about 5% without it. The guide's limit for a landmark is 5%, and the field is counted as an effect, as a shield is.
+
 ### Plaza — a disc of 34 m radius, 3 cm above the ground, up to 1,500 triangles
 Large square slabs of 4 m with joints 4 cm wide, in Pavement, cut off at the edge as an octagon, with a Glow line 15 cm wide along it. It has no solid size: people walk on the ground below, so it stays this thin. This is the exception to the 0.5 m below ground; 10 cm is enough.
 
@@ -226,7 +260,7 @@ The amber ground lamps of the concept: a SlabDeep box with two Lamp panes to the
 
 **A soldier's print gone wrong, running low on all fours.** That it looks like a failed print is Decided. The rest is a proposal.
 
-**What the player should see:** first something low and fast, then their own armor in it.
+**What the player should see:** first something low and fast, then the shape of their own armor in it.
 
 - **Waist high.** 0.8 m at the back and 0.9 m at the top of the head while running.
 - **Asymmetrical.** The left arm is a third longer than the right. The right shoulder plate is there three times, each shifted by 6 cm. The pack is fused into the back and points the wrong way.
@@ -234,7 +268,7 @@ The amber ground lamps of the concept: a SlabDeep box with two Lamp panes to the
 - **Weapons are its arms.** The long forearm ends in stacked, sharp plates.
 - **No flesh, no blood, no insect.** Every fault is a printing fault: repeated, stretched, mirrored, left out or fused.
 
-**Materials.** Slab, SlabLight and SlabDeep instead of the soldier's greens, because it belongs to neither side. ArmorGreen may appear on one single plate. Glow for the slivers on the helmet and one on the back, which the game makes a weak, flickering white.
+**Materials.** Slab, SlabLight and SlabDeep instead of the soldier's greens, because it belongs to neither side. **No green anywhere,** *Decided:* on a green soldier's side it would look like a friend, so the soldier shows in the shape of the armor and not in its color. The three shoulder plates are Slab, SlabLight and SlabDeep, so that each can be told from the next. Glow for the slivers on the helmet and one on the back. In this file it is the misprint's white, `#E8ECF0`, and the game makes it weak and flickering.
 
 **Solid size.** One upright block 1.2 x 1.2 x 0.9 m that does not turn with it. Torso and head stay inside it in every clip except the falls. Hands and feet may reach 30 cm outside. That makes the body short: about 1.2 m from head to hip, with the legs folded under it.
 

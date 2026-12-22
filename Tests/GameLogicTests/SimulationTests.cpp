@@ -335,6 +335,83 @@ public:
     Assert::AreEqual(0, hits);
   }
 
+  TEST_METHOD(ARunnerIsOneLowBoxOfPlatingThatEitherWeaponFellsInEightHits)
+  {
+    for (const Game::WeaponKind weapon : {Game::WeaponKind::Autorifle, Game::WeaponKind::PulseRifle})
+    {
+      Game::Simulation simulation(LevelArena());
+      const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+      const Game::SoldierId runner = simulation.Spawn(100.0f, 110.0f, 0.0f, Game::BodyKind::Runner);
+      Assert::AreEqual(0.0f, simulation.Find(runner)->vitals.shieldPoints, 0.0f);
+      Assert::AreEqual(Game::RUNNER_PLATING_POINTS, simulation.Find(runner)->vitals.platingPoints, 0.0f);
+
+      // A shot at the height a soldier's chest is at goes over it.
+      simulation.Command(shooter, Firing(weapon));
+      for (int tick = 0; tick < 30; ++tick)
+      {
+        simulation.Step();
+        Assert::AreEqual(0, CountEvents(simulation, Game::CombatEventKind::Hit));
+      }
+
+      // Aimed down at the middle of it, 0.45 meters up: eight hits, none of them to a head, in the design's
+      // 0.7 seconds for the autorifle and 1.2 for the pulse rifle.
+      simulation.Command(shooter, Firing(weapon, std::atan2(0.45f - Game::SHOT_ORIGIN_HEIGHT_METERS, 10.0f)));
+      int hits = 0;
+      int ticks = 0;
+      for (; ticks < 90 && Game::IsAlive(simulation.Find(runner)->vitals); ++ticks)
+      {
+        simulation.Step();
+        for (const Game::CombatEvent& event : simulation.Events())
+        {
+          if (event.kind == Game::CombatEventKind::Hit)
+          {
+            ++hits;
+            Assert::IsFalse(event.toHead);
+            Assert::IsTrue(event.target == runner);
+          }
+          Assert::IsTrue(event.kind != Game::CombatEventKind::ShieldBroke);
+        }
+      }
+      Assert::AreEqual(8, hits);
+      Assert::AreEqual(weapon == Game::WeaponKind::Autorifle ? 0.7f : 1.2f, static_cast<float>(ticks) * Game::TICK_SECONDS, 0.12f);
+
+      // It has no shield to come back, and it stands up with the part of its plating it is restored at.
+      simulation.Restore(runner, 0.5f);
+      for (int tick = 0; tick < 400; ++tick)
+      {
+        simulation.Step();
+      }
+      simulation.Command(shooter, {});
+      Assert::AreEqual(0.0f, simulation.Find(runner)->vitals.shieldPoints, 0.0f);
+    }
+  }
+
+  TEST_METHOD(ABlowReachesTwoMetersAndNoFurther)
+  {
+    for (const float apartMeters : {1.5f, 2.3f, 2.5f})
+    {
+      Game::Simulation simulation(LevelArena());
+      const Game::SoldierId runner = simulation.Spawn(100.0f, 100.0f, 0.0f, Game::BodyKind::Runner);
+      const Game::SoldierId target = simulation.Spawn(100.0f, 100.0f + apartMeters, 0.0f);
+      simulation.Command(runner, Firing(Game::WeaponKind::Strike));
+      simulation.Step();
+      Assert::AreEqual(1, CountEvents(simulation, Game::CombatEventKind::Fired));
+      // The reach is measured from the middle of the runner to the near side of the body it meets.
+      const bool reaches = apartMeters - Game::CHARACTER_RADIUS_METERS <= Game::STRIKE.reachMeters;
+      Assert::AreEqual(reaches ? 1 : 0, CountEvents(simulation, Game::CombatEventKind::Hit));
+      Assert::AreEqual(Game::LIGHT_SHIELD_POINTS - (reaches ? 15.0f : 0.0f), simulation.Find(target)->vitals.shieldPoints, 1.0e-4f);
+      // The blow leaves from the middle of the runner, and one follows another no sooner than a second later.
+      Assert::AreEqual(Game::RUNNER_STRIKE_HEIGHT_METERS, simulation.Events().front().position.y, 1.0e-5f);
+      int blows = 0;
+      for (int tick = 0; tick < 60; ++tick)
+      {
+        simulation.Step();
+        blows += CountEvents(simulation, Game::CombatEventKind::Fired);
+      }
+      Assert::AreEqual(2, blows);
+    }
+  }
+
   TEST_METHOD(APlacedSoldierStandsThereAndCannotBeShotWhereItWas)
   {
     Game::Simulation simulation(LevelArena());

@@ -3,6 +3,7 @@
 #include <DirectXMath.h>
 
 #include "Arena.h"
+#include "BodyKind.h"
 #include "CombatEvent.h"
 #include "Motion.h"
 #include "Vitals.h"
@@ -29,12 +30,17 @@ struct SoldierCommand
   // weapon is looks at the target along another line than the shot must take (ADR-017).
   float aimYawOffsetRadians = 0.0f;
   float aimPitchOffsetRadians = 0.0f;
+  // How far into the wind-up of a blow this is, from 0, not striking, to 1 as it lands. The simulation
+  // does nothing with it; it is what a client is told, so that the blow can be seen coming.
+  float windUp = 0.0f;
 };
 
-/// One combatant. The player and the AI soldiers are the same thing to the simulation.
+/// One combatant. The player and the AI soldiers are the same thing to the simulation, and a runner
+/// differs from them in its kind alone: its shape, its strength and the rule it moves by (ADR-031).
 struct Soldier
 {
   SoldierId id = 0;
+  BodyKind kind = BodyKind::Soldier;
   MotionState motion;
   Vitals vitals;
   SoldierCommand command;
@@ -60,11 +66,12 @@ class Simulation
 public:
   explicit Simulation(Arena _arena);
 
-  /// Add a soldier standing on the floor at a point, at full strength.
-  SoldierId Spawn(float _xMeters, float _zMeters, float _yawRadians);
+  /// Add a body standing on the floor at a point, at the full strength of its kind.
+  SoldierId Spawn(float _xMeters, float _zMeters, float _yawRadians, BodyKind _kind = BodyKind::Soldier);
 
   /// Put a soldier back at full strength where it stands. This is how the MVP's player reappears.
-  /// `_strength` is the part of the light frame's shield and plating that is full for this soldier.
+  /// `_strength` is the part of what its kind is built with, the light frame's shield and plating for a
+  /// soldier, that is full for this one.
   void Restore(SoldierId _id, float _strength = 1.0f);
 
   /// Stand a soldier on the floor at another point, at rest. It keeps its strength, and nobody can hit where it was.
@@ -111,8 +118,9 @@ private:
   [[nodiscard]] Soldier* FindMutable(SoldierId _id) noexcept;
   void StandAt(std::size_t _index, float _xMeters, float _zMeters);
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV FeetAgo(std::size_t _index, float _ticksAgo) const noexcept;
+  // `_sparesRunners` is for a runner's blow: it goes through the rest of its pack, which crowds the same target.
   [[nodiscard]] bool XM_CALLCONV Trace(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction, float _maxMeters, SoldierId _owner,
-                                       float _ticksAgo, Impact& _outImpact) noexcept;
+                                       float _ticksAgo, bool _sparesRunners, Impact& _outImpact) noexcept;
   void XM_CALLCONV Damage(SoldierId _source, Soldier& _target, WeaponKind _weapon, float _points, bool _toHead,
                           DirectX::FXMVECTOR _position, DirectX::FXMVECTOR _direction);
   void StepBolts();
@@ -127,7 +135,7 @@ private:
   SoldierId m_nextId = 1;
 };
 
-/// Where a soldier's shots start: a point at chest height.
+/// Where a soldier's shots start: a point at chest height. A runner's blows start in the middle of it.
 [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV ShotOriginOf(const Soldier& _soldier) noexcept;
 
 } // namespace Game

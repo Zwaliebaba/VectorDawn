@@ -4,6 +4,7 @@
 #include "Heightfield.h"
 #include "MeshVertex.h"
 
+#include <cstdint>
 #include <span>
 #include <vector>
 
@@ -17,5 +18,8 @@ namespace Game
 
 /// The cover as triangles: the six faces of every box, each facing out.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeCoverVertices(std::span<const Box> _cover);
+
+/// Boxes as triangles in one color, from `Neuron::PackColor`: what stands in for a body that has no model yet.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeBoxVertices(std::span<const Box> _boxes, std::uint32_t _colorSrgb);
 
 } // namespace Game

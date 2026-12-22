@@ -2,6 +2,7 @@
 
 #include "ChaseCamera.h"
 
+#include "BodyKind.h"
 #include "Box.h"
 #include "Motion.h"
 #include "SoldierShape.h"
@@ -84,7 +85,10 @@ CrosshairAim XM_CALLCONV AimThroughCrosshair(const Arena& _arena, const ChaseVie
       continue;
     }
     const XMVECTOR otherFeet = XMLoadFloat3(&other.feet);
-    for (const Box& box : {HeadAt(otherFeet), BodyAt(otherFeet)})
+    // The volumes the server tests a shot against, for whatever kind of body this is: a head if it has one, and a body.
+    const Box body = BodyOf(other.kind, otherFeet);
+    const Box head = HeadOf(other.kind, otherFeet).value_or(body);
+    for (const Box& box : {head, body})
     {
       const std::optional<float> hit = RayBoxMeters(from, look, meters, box);
       if (hit.has_value())
