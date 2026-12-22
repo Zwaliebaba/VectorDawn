@@ -18,8 +18,7 @@ public:
   TEST_METHOD(TheTexturesAreWhatTheDesignSaysTheyAre)
   {
     // The files themselves, read by the game's own reader: what Design/Art/Effect/README.md says of them.
-    const std::vector<Neuron::DdsImage> textures =
-      Game::LoadEffectTextures(Game::FindEffectTextureDirectory(FindGameAssetRoot()));
+    const std::vector<Neuron::DdsImage> textures = Game::LoadEffectTextures(Game::FindEffectTextureDirectory(FindGameAssetRoot()));
     Assert::IsTrue(textures.size() == Game::EFFECT_TEXTURE_COUNT);
     Assert::IsTrue(Neuron::SameShape(textures));
     for (const Neuron::DdsImage& texture : textures)
@@ -35,8 +34,7 @@ public:
 
   TEST_METHOD(ATextureIsDarkAtItsRimUnlessTheMuzzleIsThere)
   {
-    const std::vector<Neuron::DdsImage> textures =
-      Game::LoadEffectTextures(Game::FindEffectTextureDirectory(FindGameAssetRoot()));
+    const std::vector<Neuron::DdsImage> textures = Game::LoadEffectTextures(Game::FindEffectTextureDirectory(FindGameAssetRoot()));
     Assert::IsTrue(textures.size() == Game::EFFECT_TEXTURE_COUNT);
     // The first two bytes of a BC4 block are the two values its texels lie between. The corner blocks of
     // the largest mip are the first and the last, and no texture has light in a corner.

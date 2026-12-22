@@ -169,7 +169,8 @@ void TurnView(PlayerControls& _controls, Neuron::Window& _window) noexcept
 // What a run leaves behind for tuning: how the server kept its pace, how often the prediction was put
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
-void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks)
+void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
+                    const Game::ChaseRig& _rig)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -190,6 +191,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
   out << "wave reached: " << _client.FightStanding().wave << '\n';
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
+  out << "camera as it was left, meters: height " << _rig.pivotHeightMeters << ", to the right " << _rig.shoulderMeters << ", behind "
+      << _rig.distanceMeters << '\n';
 }
 
 void Run()
@@ -262,6 +265,9 @@ void Run()
 
   window.SetMouseGrab(true);
   PlayerControls controls;
+  // The camera's place, for setting by eye: the arrow keys raise and lower it and move it across,
+  // Page Up and Page Down move it away and closer, and Home puts it back. The run report says where it was left.
+  Game::ChaseRig chase;
   PressedKey styleKey(VK_F11);
   PressedKey linkKey(VK_F2);
   PressedKey earsKey(VK_F3);
@@ -310,6 +316,9 @@ void Run()
     lastFrame = now;
     link.Advance(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count()));
     TurnView(controls, window);
+    chase = window.IsKeyDown(VK_HOME) ? Game::ChaseRig{}
+                                      : Game::Adjusted(chase, Axis(window, VK_UP, VK_DOWN), Axis(window, VK_RIGHT, VK_LEFT),
+                                                       Axis(window, VK_PRIOR, VK_NEXT), frameSeconds);
     if (client.IsPlaying())
     {
       // The ears are the soldier's, turned the way the camera looks (ADR-026).
@@ -328,8 +337,9 @@ void Run()
         // The shot goes to what the crosshair is on, as the player sees it at this tick.
         const XMVECTOR feet = XMLoadFloat3(&client.OwnMotion().feet);
         client.Others(0.0f, others);
-        const Game::ChaseView view = Game::PlaceChaseCamera(arena, feet, controls.yawRadians, controls.pitchRadians);
+        const Game::ChaseView view = Game::PlaceChaseCamera(arena, feet, controls.yawRadians, controls.pitchRadians, chase);
         const Game::CrosshairAim aim = Game::AimThroughCrosshair(arena, view, feet, others);
+        hud.SetAimBlocked(aim.shotBlocked);
         input.aimYawOffsetRadians = aim.yawOffsetRadians;
         input.aimPitchOffsetRadians = aim.pitchOffsetRadians;
       }
@@ -363,7 +373,7 @@ void Run()
     const float stepFraction = secondsSinceTick / Game::TICK_SECONDS;
     XMFLOAT3 ownFeet;
     XMStoreFloat3(&ownFeet, client.OwnFeet(stepFraction));
-    const Game::ChaseView view = Game::PlaceChaseCamera(arena, XMLoadFloat3(&ownFeet), controls.yawRadians, controls.pitchRadians);
+    const Game::ChaseView view = Game::PlaceChaseCamera(arena, XMLoadFloat3(&ownFeet), controls.yawRadians, controls.pitchRadians, chase);
     Neuron::Camera camera;
     camera.positionMeters = view.eyeMeters;
     camera.yawRadians = view.yawRadians;
@@ -429,7 +439,7 @@ void Run()
     graphics.EndFrame();
   }
 
-  WriteRunReport(server->PaceSoFar(), client, clientTicks);
+  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase);
 }
 
 } // namespace

@@ -406,7 +406,7 @@ void Hud::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _
   }
   const CrosshairShape& shape = m_weapon == WeaponKind::PulseRifle ? PULSE_RIFLE_CROSSHAIR : AUTORIFLE_CROSSHAIR;
   AddCrosshair(_outVertices, layout, shape, OUTLINE_PIXELS * layout.scale, HUD_OUTLINE_COLOR);
-  AddCrosshair(_outVertices, layout, shape, 0.0f, HUD_CROSSHAIR_COLOR);
+  AddCrosshair(_outVertices, layout, shape, 0.0f, m_isAimBlocked ? HUD_CROSSHAIR_BLOCKED_COLOR : HUD_CROSSHAIR_COLOR);
 
   const float marker = ShareLeft(m_markerTicksLeft, TicksOf(m_marker), _stepFraction);
   if (marker > 0.0f)

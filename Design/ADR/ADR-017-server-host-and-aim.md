@@ -21,7 +21,7 @@ Accepted on 2026-12-21, with the code that implements it.
 - **The offset is at most an eighth of a turn each way**, on the wire and therefore on the server. A camera at the shoulder needs a few degrees.
 - **The client computes it** in `Game::AimThroughCrosshair`: the first thing on the line from the camera through the middle of the screen, among the ground, the cover and the soldiers as drawn, and the direction to it from where the soldier's shots start. Nothing between the camera and the soldier counts. With nothing on the line the shot goes to a point 150 meters out.
 - **The shape of a soldier lives in `GameCommon/SoldierShape.h`**, used by the server's hit test and the client's crosshair alike.
-- **`Game::PlaceChaseCamera` puts the camera** 3.2 meters behind a pivot that is 1.65 meters up and 0.45 meters to the soldier's right, and pulls it in when the ground or the cover is in the way.
+- **`Game::PlaceChaseCamera` puts the camera** 4 meters behind a pivot that is 2.5 meters up and 0.5 meters to the soldier's right (first 3.2, 1.65 and 0.45; raised on 2026-12-22 after the first run on a GPU, where the soldier stood in front of what was aimed at: the pivot is now above the head, so that the camera looks over it, as the owner's reference picture does). Cover beside the soldier pushes the pivot in toward the head. The three values are a `Game::ChaseRig` that the arrow keys, Page Up, Page Down and Home change while the game runs, and the run report says where they were left, and pulls it in when the ground or the cover is in the way.
 
 ## What it forecloses
 
@@ -32,5 +32,5 @@ Accepted on 2026-12-21, with the code that implements it.
 
 - The precision of the tick. The thread sleeps until its deadline with the standard library, which on Windows wakes up to a timer interrupt late. The average rate holds; the spacing of snapshots jitters by that much, and the client's view clock absorbs it. A high-resolution waitable timer is the fix if it shows.
 - More than one client, and a client that leaves and comes back.
-- Shots from the muzzle. They leave from chest height; the muzzle arrives with the skinned soldier, and so does showing when the line from it is blocked.
+- Shots from the muzzle. They leave from chest height; the muzzle arrives with the skinned soldier. That the line from the chest is blocked is shown since 2026-12-22: `CrosshairAim::shotBlocked` says so and the HUD draws the crosshair dim. The camera is a meter above the chest, so it sees over an edge the shot does not clear, and the player is told and not corrected.
 - The shoulder swap.

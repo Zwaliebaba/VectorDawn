@@ -34,6 +34,8 @@ inline constexpr std::uint8_t SHIELD_FLASH_TICKS = 15;
 // vertex says which part of the HUD it belongs to. The marks and the flash fade: their alpha is not fixed.
 inline constexpr std::uint32_t HUD_OUTLINE_COLOR = Neuron::PackColor(0, 0, 0, 150);
 inline constexpr std::uint32_t HUD_CROSSHAIR_COLOR = Neuron::PackColor(255, 255, 255, 235);
+// The crosshair when cover stands between the weapon and what the crosshair is on: dim, as a shot there is wasted.
+inline constexpr std::uint32_t HUD_CROSSHAIR_BLOCKED_COLOR = Neuron::PackColor(150, 152, 158, 130);
 inline constexpr std::uint32_t HUD_BAR_BACK_COLOR = Neuron::PackColor(12, 14, 18, 170);
 inline constexpr std::uint32_t HUD_SHIELD_COLOR = Neuron::PackColor(70, 200, 255, 235);
 inline constexpr std::uint32_t HUD_PLATING_COLOR = Neuron::PackColor(240, 176, 64, 235);
@@ -108,6 +110,16 @@ public:
     m_standing = _standing;
   }
 
+  /// Say whether a shot would stop short of what the crosshair is on: `CrosshairAim::shotBlocked`, once for each step of the client.
+  void SetAimBlocked(bool _isBlocked) noexcept
+  {
+    m_isAimBlocked = _isBlocked;
+  }
+  [[nodiscard]] bool IsAimBlocked() const noexcept
+  {
+    return m_isAimBlocked;
+  }
+
   /// The HUD as triangles for a picture of this size, `_stepFraction` of the way from the last step to
   /// the next, from 0 to 1. Replaces `_outVertices`.
   void Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, float _stepFraction,
@@ -145,6 +157,7 @@ private:
   HitMarker m_marker = HitMarker::None;
   std::uint8_t m_markerTicksLeft = 0;
   std::uint8_t m_shieldFlashTicksLeft = 0;
+  bool m_isAimBlocked = false;
 };
 
 } // namespace Game

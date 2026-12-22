@@ -21,21 +21,43 @@ namespace
 
 // Closer than this to where the shots start, a point gives no direction worth having.
 constexpr float NEAREST_AIM_METERS = 1.0f;
-constexpr XMVECTORF32 PIVOT_FROM_FEET = {{{0.0f, CHASE_PIVOT_HEIGHT_METERS, 0.0f, 0.0f}}};
+// How fast a held key moves the rig.
+constexpr float RIG_METERS_PER_SECOND = 1.0f;
+// A shot that ends this close to the point under the crosshair has reached it.
+constexpr float REACHED_METERS = 0.1f;
 
 } // namespace
 
-ChaseView XM_CALLCONV PlaceChaseCamera(const Arena& _arena, FXMVECTOR _feet, float _yawRadians, float _pitchRadians) noexcept
+ChaseRig Adjusted(const ChaseRig& _rig, float _higher, float _wider, float _farther, float _seconds) noexcept
 {
-  const XMVECTOR right = AcrossOf(FacingOf(_yawRadians));
-  const XMVECTOR pivot = XMVectorAdd(XMVectorAdd(_feet, PIVOT_FROM_FEET), XMVectorScale(right, CHASE_SHOULDER_METERS));
+  const float stepMeters = RIG_METERS_PER_SECOND * _seconds;
+  return {
+    .pivotHeightMeters = std::clamp(_rig.pivotHeightMeters + _higher * stepMeters, CHASE_LOWEST_PIVOT_METERS, CHASE_HIGHEST_PIVOT_METERS),
+    .shoulderMeters = std::clamp(_rig.shoulderMeters + _wider * stepMeters, -CHASE_WIDEST_SHOULDER_METERS, CHASE_WIDEST_SHOULDER_METERS),
+    .distanceMeters =
+      std::clamp(_rig.distanceMeters + _farther * stepMeters, CHASE_SHORTEST_DISTANCE_METERS, CHASE_LONGEST_DISTANCE_METERS)};
+}
+
+ChaseView XM_CALLCONV PlaceChaseCamera(const Arena& _arena, FXMVECTOR _feet, float _yawRadians, float _pitchRadians,
+                                       const ChaseRig& _rig) noexcept
+{
+  // Out from above the soldier's head to the side, as far as cover lets it.
+  const XMVECTOR overHead = XMVectorAdd(_feet, XMVectorSet(0.0f, _rig.pivotHeightMeters, 0.0f, 0.0f));
+  const XMVECTOR aside = XMVectorScale(AcrossOf(FacingOf(_yawRadians)), _rig.shoulderMeters < 0.0f ? -1.0f : 1.0f);
+  float shoulderMeters = std::abs(_rig.shoulderMeters);
+  const std::optional<float> besideIt = _arena.RayMeters(overHead, aside, shoulderMeters + CHASE_CLEARANCE_METERS);
+  if (besideIt.has_value())
+  {
+    shoulderMeters = std::clamp(besideIt.value_or(0.0f) - CHASE_CLEARANCE_METERS, 0.0f, shoulderMeters);
+  }
+  const XMVECTOR pivot = XMVectorAdd(overHead, XMVectorScale(aside, shoulderMeters));
 
   const XMVECTOR back = XMVectorNegate(AimOf(_yawRadians, _pitchRadians));
-  float distanceMeters = CHASE_DISTANCE_METERS;
-  const std::optional<float> blocked = _arena.RayMeters(pivot, back, CHASE_DISTANCE_METERS + CHASE_CLEARANCE_METERS);
+  float distanceMeters = _rig.distanceMeters;
+  const std::optional<float> blocked = _arena.RayMeters(pivot, back, _rig.distanceMeters + CHASE_CLEARANCE_METERS);
   if (blocked.has_value())
   {
-    distanceMeters = std::clamp(blocked.value_or(0.0f) - CHASE_CLEARANCE_METERS, CHASE_NEAREST_METERS, CHASE_DISTANCE_METERS);
+    distanceMeters = std::clamp(blocked.value_or(0.0f) - CHASE_CLEARANCE_METERS, CHASE_NEAREST_METERS, _rig.distanceMeters);
   }
 
   ChaseView view;
@@ -75,12 +97,15 @@ CrosshairAim XM_CALLCONV AimThroughCrosshair(const Arena& _arena, const ChaseVie
   const XMVECTOR point = XMVectorAdd(from, XMVectorScale(look, meters));
   XMStoreFloat3(&aim.pointMeters, point);
 
-  const XMVECTOR toPoint = XMVectorSubtract(point, ShotOriginAt(_feet));
-  if (XMVectorGetX(XMVector3Length(toPoint)) < NEAREST_AIM_METERS)
+  const XMVECTOR shotFrom = ShotOriginAt(_feet);
+  const XMVECTOR toPoint = XMVectorSubtract(point, shotFrom);
+  const float shotMeters = XMVectorGetX(XMVector3Length(toPoint));
+  if (shotMeters < NEAREST_AIM_METERS)
   {
     return aim;
   }
   const XMVECTOR toward = XMVector3Normalize(toPoint);
+  aim.shotBlocked = _arena.RayMeters(shotFrom, toward, shotMeters - REACHED_METERS).has_value();
   float yawOffsetRadians = std::fmod(std::atan2(XMVectorGetX(toward), XMVectorGetZ(toward)) - _view.yawRadians, XM_2PI);
   if (yawOffsetRadians > XM_PI)
   {
