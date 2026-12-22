@@ -534,9 +534,9 @@ enum class RunEnd : std::uint8_t
         input.move.right = 0.0f;
         input.move.buttons = 0;
       }
-      else if (holdsFire)
+      else if (holdsFire && (input.move.buttons & Game::Button::FIRE) != 0)
       {
-        input.move.buttons = static_cast<std::uint8_t>(input.move.buttons & ~Game::Button::FIRE);
+        input.move.buttons ^= Game::Button::FIRE;
       }
       if (client.IsPlaying())
       {
