@@ -433,6 +433,76 @@ public:
     // And it shoots by the new numbers: nearly all of these go wide.
     Assert::IsTrue(duel.shotsLanded - landedBefore < (duel.shotsFired - firedBefore) / 2);
   }
+
+  TEST_METHOD(ItShootsAtWhatShowsOverALowWall)
+  {
+    // The player stands behind a wall that hides it to the chest. The soldier has a line to the head
+    // and shoulders, so it fights: it does not walk up to the wall and stand there.
+    Duel duel(SteadyHands(), 25.0f, {Game::Box{.min = {97.0f, 0.0f, 101.0f}, .max = {103.0f, 1.3f, 102.2f}}});
+    for (int tick = 0; tick < 150; ++tick)
+    {
+      duel.simulation.Restore(duel.player);
+      duel.Step();
+      Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Engage);
+    }
+    Assert::IsTrue(duel.shotsFired >= 20);
+    Assert::IsTrue(duel.shotsLanded >= 10);
+    // And it is on its way around the wall while it shoots, not holding its place.
+    Assert::IsTrue(std::abs(duel.Soldier().motion.feet.x - 100.0f) > 5.0f);
+    Assert::IsTrue(duel.ApartMeters() > 10.0f);
+  }
+
+  TEST_METHOD(ALowWallStillMakesThePlayerHarderToHit)
+  {
+    // The same soldier with the default aim, on a player in the open and on one behind the wall, which
+    // it is kept from going around. One shot in eight against one in twenty-five when this was written.
+    int landed[2] = {0, 0};
+    for (const bool covered : {false, true})
+    {
+      std::vector<Game::Box> cover;
+      if (covered)
+      {
+        cover.push_back({.min = {40.0f, 0.0f, 101.0f}, .max = {160.0f, 1.3f, 102.2f}});
+      }
+      Game::SoldierAiTuning tuning;
+      tuning.restTicks = 0;
+      Duel duel(tuning, 25.0f, std::move(cover));
+      for (int tick = 0; tick < 900; ++tick)
+      {
+        duel.simulation.Restore(duel.player);
+        duel.Step();
+      }
+      Assert::IsTrue(duel.shotsFired > 60);
+      landed[covered ? 1 : 0] = duel.shotsLanded * 1000 / duel.shotsFired;
+    }
+    Assert::IsTrue(landed[1] > 0);
+    Assert::IsTrue(landed[1] * 2 < landed[0]);
+  }
+
+  TEST_METHOD(ItGoesAroundCoverItCannotSeeOverOnTheSideItWasGiven)
+  {
+    // A wall taller than a soldier, twelve meters wide, right in front of the player. Walking straight
+    // at the player ends against it. Each soldier goes around on its own side and comes to see the player.
+    float cameRoundAtX[2] = {0.0f, 0.0f};
+    int index = 0;
+    for (const float flank : {1.0f, -1.0f})
+    {
+      Duel duel(SteadyHands(), 30.0f, {Game::Box{.min = {94.0f, 0.0f, 103.0f}, .max = {106.0f, 2.6f, 104.2f}}});
+      duel.mind.SetFlank(flank);
+      duel.Step();
+      Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Advance);
+      int tick = 0;
+      for (; tick < 600 && duel.mind.Mode() != Game::SoldierAiMode::Engage; ++tick)
+      {
+        duel.simulation.Restore(duel.player);
+        duel.Step();
+      }
+      Assert::IsTrue(duel.mind.Mode() == Game::SoldierAiMode::Engage);
+      Assert::IsTrue(tick < 300);
+      cameRoundAtX[index++] = duel.Soldier().motion.feet.x - 100.0f;
+    }
+    Assert::IsTrue(cameRoundAtX[0] * cameRoundAtX[1] < 0.0f);
+  }
 };
 
 } // namespace GameLogicTests

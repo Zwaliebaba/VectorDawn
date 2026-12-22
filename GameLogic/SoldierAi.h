@@ -82,6 +82,18 @@ public:
   /// Fight by other numbers from the next tick on, keeping what it has seen.
   void Retune(const SoldierAiTuning& _tuning) noexcept;
 
+  /// Which way round it goes when cover is between it and its target: to its own right when positive.
+  /// Soldiers of one wave are given different sides, so that cover does not hide from all of them at once.
+  void SetFlank(float _sign) noexcept
+  {
+    m_flankSign = _sign < 0.0f ? -1.0f : 1.0f;
+  }
+  /// Whether cover hides the middle of its target and it shoots at what shows over it.
+  [[nodiscard]] bool TargetIsBehindCover() const noexcept
+  {
+    return m_targetBehindCover;
+  }
+
   /// The command for the next step. `_target` is null when there is nobody to fight.
   [[nodiscard]] SoldierCommand Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random) noexcept;
 
@@ -128,6 +140,9 @@ private:
   std::uint8_t m_burstTicksLeft = 0;
   std::uint8_t m_restTicksLeft = 0;
   float m_sidestepSign = 1.0f;
+  float m_flankSign = 1.0f;
+  float m_aimHeightMeters = 1.0f; // the part of the target it last had a line to, from the target's feet
+  bool m_targetBehindCover = false;
   bool m_wantedToMove = false;
   bool m_fellBack = false; // once for each time the shield breaks
 };

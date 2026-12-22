@@ -76,6 +76,16 @@ Measured by playing the real simulation against a scripted player with an aim er
 
 The last row is the script against the build of the second play test, where the player's run reports said 49% and 18%. The script is not a person: it never takes cover and never stops shooting.
 
+## Amended 2026-12-22, after the fourth play test: cover
+
+A player behind a wall 1.3 meters high felled 45 soldiers without a death: "the enemy does not do anything anymore and I can just kill them one by one". A soldier looked for its target along one line, to the middle of the body. The wall cut that line while the head and shoulders showed over it, so the soldier took its target for hidden, never fired, walked straight at it and stood against the wall.
+
+- **A soldier sees its target when it has a line to any of three parts of it**: the middle of the body, the shoulders, the head, at 1.0, 1.4 and 1.67 meters. It aims at the first of those it has a line to.
+- **With no line, or a line only to what shows over cover, it goes around**: its heading is turned 0.9 radians from the line to the target, so it closes on a curve. Unseen it closes to six meters and then circles; with a line to the head it shoots on the way and circles at its fighting distance. `WaveDirector` gives every other soldier the other side.
+- **Cover still protects.** At 25 meters the default soldier landed one shot in eight on a player in the open and one in twenty-five on one behind a low wall it could not get around. Against the scripted player of the last amendment, standing behind the arena's low wall for six waves, the old soldiers stalled in 82 fights of 100; these end 100 of 100, with 0.12 deaths a run against 0.2 in the open.
+
+This is still not path finding. A soldier turns one way and keeps turning; cover that is closed on that side holds it until the sidestep frees it.
+
 ## What it leaves open
 
 - Cover behavior, path finding and soldiers that work together, which the MVP defers.

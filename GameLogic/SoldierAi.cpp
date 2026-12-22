@@ -3,6 +3,7 @@
 #include "SoldierAi.h"
 
 #include "Motion.h"
+#include "SoldierShape.h"
 #include "Vitals.h"
 #include "Weapon.h"
 
@@ -18,15 +19,24 @@ namespace Game
 namespace
 {
 
-// The middle of the body volume: the place a player aims for when the head is not worth the risk.
+// Where it looks for its target and aims, from the target's feet, in the order it prefers them: the middle
+// of the body, which a player aims for when the head is not worth the risk, then the shoulders and the
+// head, which are what shows over a low wall.
 constexpr float AIM_HEIGHT_METERS = 1.0f;
+constexpr float SHOULDER_HEIGHT_METERS = 1.4f;
+constexpr float HEAD_HEIGHT_METERS = (HEAD_BASE_METERS + CHARACTER_HEIGHT_METERS) * 0.5f;
+constexpr float AIM_HEIGHTS_METERS[] = {AIM_HEIGHT_METERS, SHOULDER_HEIGHT_METERS, HEAD_HEIGHT_METERS};
+
+// Going around cover: the heading is turned this far from the line to the target, so that the soldier
+// closes in on a curve and comes to see what the cover hid. Nearer than the distance it stops closing and
+// circles; a soldier that has a line to the head circles at its fighting distance.
+constexpr float FLANK_TURN_RADIANS = 0.9f;
+constexpr float FLANK_NEAREST_UNSEEN_METERS = 6.0f;
 
 // A soldier that wants to walk and covers less than a quarter of a running step is against something.
 constexpr float BLOCKED_METERS_PER_TICK = LIGHT_RUN_METERS_PER_SECOND * TICK_SECONDS * 0.25f;
 constexpr std::uint8_t BLOCKED_TICKS = 6;
 constexpr std::uint8_t SIDESTEP_TICKS = 20;
-
-constexpr XMVECTORF32 AIM_FROM_FEET = {{{0.0f, AIM_HEIGHT_METERS, 0.0f, 0.0f}}};
 
 // A vector without its rise or fall.
 [[nodiscard]] XMVECTOR XM_CALLCONV Level(FXMVECTOR _a) noexcept
@@ -114,7 +124,9 @@ void SoldierAi::Retune(const SoldierAiTuning& _tuning) noexcept
 void SoldierAi::Reset() noexcept
 {
   const SoldierAiTuning tuning = m_tuning;
+  const float flankSign = m_flankSign;
   *this = SoldierAi(tuning);
+  m_flankSign = flankSign;
 }
 
 bool SoldierAi::HoldsTrigger(Random& _random) noexcept
@@ -171,9 +183,23 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   const XMVECTOR selfFeet = XMLoadFloat3(&_self.motion.feet);
   const XMVECTOR targetFeet = XMLoadFloat3(&_target->motion.feet);
   const XMVECTOR eye = ShotOriginOf(_self);
-  const XMVECTOR toChest = XMVectorSubtract(XMVectorAdd(targetFeet, AIM_FROM_FEET), eye);
-  const float sightMeters = LengthOf(toChest);
-  const bool sees = sightMeters < 1.0e-3f || !_arena.RayMeters(eye, XMVectorScale(toChest, 1.0f / sightMeters), sightMeters).has_value();
+  // It sees its target when it has a line to any part of it, and aims at the first part it has a line to.
+  // A target behind a low wall shows its head and shoulders, and those are small.
+  bool sees = false;
+  float sightMeters = LengthOf(XMVectorSubtract(XMVectorAdd(targetFeet, XMVectorSet(0.0f, m_aimHeightMeters, 0.0f, 0.0f)), eye));
+  for (const float heightMeters : AIM_HEIGHTS_METERS)
+  {
+    const XMVECTOR toPart = XMVectorSubtract(XMVectorAdd(targetFeet, XMVectorSet(0.0f, heightMeters, 0.0f, 0.0f)), eye);
+    const float partMeters = LengthOf(toPart);
+    if (partMeters < 1.0e-3f || !_arena.RayMeters(eye, XMVectorScale(toPart, 1.0f / partMeters), partMeters).has_value())
+    {
+      sees = true;
+      sightMeters = partMeters;
+      m_aimHeightMeters = heightMeters;
+      break;
+    }
+  }
+  m_targetBehindCover = sees && m_aimHeightMeters > AIM_HEIGHT_METERS;
   m_ticksSeen = sees ? static_cast<std::uint16_t>(std::min(m_ticksSeen + 1, 0xFFFF)) : std::uint16_t{0};
 
   // Fall back once for each time the shield breaks: until there is distance, or until it has taken too long.
@@ -247,7 +273,8 @@ XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _sel
   {
     m_ticksBlocked = 0;
     m_ticksSidestepping = SIDESTEP_TICKS;
-    m_sidestepSign = _random.Unit() < 0.5f ? -1.0f : 1.0f;
+    // Around cover it keeps to its own side; in the open either way is as good.
+    m_sidestepSign = m_mode == SoldierAiMode::Advance || m_targetBehindCover ? m_flankSign : (_random.Unit() < 0.5f ? -1.0f : 1.0f);
   }
 
   const XMVECTOR toTarget = Level(XMVectorSubtract(targetFeet, selfFeet));
@@ -260,9 +287,14 @@ XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _sel
   {
     heading = XMVectorNegate(toward);
   }
-  else if (m_mode == SoldierAiMode::Advance)
+  else if (m_mode == SoldierAiMode::Advance || m_targetBehindCover)
   {
-    heading = apartMeters > m_tuning.arriveMeters ? toward : XMVectorZero();
+    // Cover hides the target, or all of it but what shows over the top: go around the cover on its own
+    // side and not into it. While it has a line to the head it shoots on the way and keeps more distance.
+    const float nearestMeters = m_mode == SoldierAiMode::Advance ? FLANK_NEAREST_UNSEEN_METERS : m_tuning.engageMeters;
+    const float turnRadians = apartMeters > nearestMeters ? FLANK_TURN_RADIANS : XM_PIDIV2;
+    heading =
+      XMVectorAdd(XMVectorScale(toward, std::cos(turnRadians)), XMVectorScale(AcrossOf(toward), std::sin(turnRadians) * m_flankSign));
   }
   else
   {
@@ -303,7 +335,8 @@ void SoldierAi::Aim(const Soldier& _self, WeaponKind _weapon, Random& _random, M
   const WeaponSpec& spec = SpecOf(_weapon);
   // The command is acted on in the step after this one.
   const float staleSeconds = static_cast<float>(ticksAgo + 1) * TICK_SECONDS;
-  XMVECTOR mark = XMVectorAdd(XMVectorAdd(XMLoadFloat3(&seen.feet), XMVectorScale(seenVelocity, staleSeconds)), AIM_FROM_FEET);
+  XMVECTOR mark = XMVectorAdd(XMVectorAdd(XMLoadFloat3(&seen.feet), XMVectorScale(seenVelocity, staleSeconds)),
+                              XMVectorSet(0.0f, m_aimHeightMeters, 0.0f, 0.0f));
   if (spec.boltMetersPerSecond > 0.0f)
   {
     const float flightSeconds = LengthOf(XMVectorSubtract(mark, eye)) / spec.boltMetersPerSecond;
