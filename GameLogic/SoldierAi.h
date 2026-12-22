@@ -20,9 +20,10 @@ struct SoldierAiTuning
 {
   // How long the soldier has to see its target before its first shot, and how old the picture is that it
   // aims from. It leads its target from that picture, so a change of direction makes it miss for this long.
-  std::uint8_t reactionTicks = 9;
-  // The widest its aim strays to either side and up or down. 0.02 is half a meter at 25 meters.
-  float aimErrorRadians = 0.02f;
+  std::uint8_t reactionTicks = 14;
+  // The widest its aim strays to either side and up or down. 0.04 is a meter at 25 meters, which at that
+  // range puts a little over half of its shots on a soldier standing still.
+  float aimErrorRadians = 0.04f;
   // The stray is drawn again this often, so that a burst wanders and is not a spray.
   std::uint8_t aimErrorHoldTicks = 10;
   // The distance it fights from while its shield holds, and the one it falls back to when the shield breaks.
@@ -37,6 +38,10 @@ struct SoldierAiTuning
   float arriveMeters = 1.0f;
   // Changing weapons costs half a second without a shot, as it will cost the player.
   std::uint8_t weaponSwitchTicks = 15;
+  // It fires in bursts: this long on the trigger, then off it for between half and one and a half times
+  // the rest, drawn anew each time so that several soldiers do not fire as one. A rest of zero never lets go.
+  std::uint8_t burstTicks = 30;
+  std::uint8_t restTicks = 30;
 };
 
 enum class SoldierAiMode : std::uint8_t
@@ -76,6 +81,8 @@ private:
   };
 
   void Remember(const Soldier& _target) noexcept;
+  // Whether the finger is on the trigger this tick. Called only on ticks the soldier would fire.
+  [[nodiscard]] bool HoldsTrigger(Random& _random) noexcept;
   [[nodiscard]] const Sighting& Recall(std::size_t _ticksAgo) const noexcept;
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target,
                                                       Random& _random) noexcept;
@@ -98,6 +105,8 @@ private:
   std::uint8_t m_ticksUntilSwitched = 0;
   std::uint8_t m_ticksBlocked = 0;
   std::uint8_t m_ticksSidestepping = 0;
+  std::uint8_t m_burstTicksLeft = 0;
+  std::uint8_t m_restTicksLeft = 0;
   float m_sidestepSign = 1.0f;
   bool m_wantedToMove = false;
   bool m_fellBack = false; // once for each time the shield breaks

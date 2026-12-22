@@ -21,11 +21,14 @@ Game::Arena LevelArena(std::vector<Game::Box> _cover = {})
   return {Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), std::move(_cover)};
 }
 
-// A soldier that never misses by more than its own delay.
+// A soldier that never misses by more than its own delay, and never lets go of the trigger: what it can
+// do at its best, which the tests of its aim and its weapons measure.
 Game::SoldierAiTuning SteadyHands()
 {
   Game::SoldierAiTuning tuning;
   tuning.aimErrorRadians = 0.0f;
+  tuning.reactionTicks = 9;
+  tuning.restTicks = 0;
   return tuning;
 }
 
@@ -162,10 +165,38 @@ public:
     Assert::IsTrue(duel.shotsLanded >= duel.shotsFired - 2);
   }
 
+  TEST_METHOD(ItFiresInBurstsAndRestsBetweenThem)
+  {
+    // Ten seconds of a soldier that sees its target all the while. A second on the trigger and half a
+    // second to a second and a half off it: about half the shots of one that never lets go.
+    Game::SoldierAiTuning tuning = SteadyHands();
+    Duel always(tuning);
+    tuning.burstTicks = 30;
+    tuning.restTicks = 30;
+    Duel bursts(tuning);
+    int ticksWithoutAShot = 0;
+    int longestGapTicks = 0;
+    for (int tick = 0; tick < 300; ++tick)
+    {
+      always.simulation.Restore(always.player);
+      always.Step();
+      bursts.simulation.Restore(bursts.player);
+      const int before = bursts.shotsFired;
+      bursts.Step();
+      ticksWithoutAShot = bursts.shotsFired > before ? 0 : ticksWithoutAShot + 1;
+      longestGapTicks = tick > 30 ? std::max(longestGapTicks, ticksWithoutAShot) : 0;
+    }
+    Assert::IsTrue(bursts.shotsFired * 10 > always.shotsFired * 3);
+    Assert::IsTrue(bursts.shotsFired * 10 < always.shotsFired * 7);
+    // No rest is longer than one and a half times the tuning's, give or take the gap between two shots.
+    Assert::IsTrue(longestGapTicks >= 15 && longestGapTicks <= 51);
+  }
+
   TEST_METHOD(AimErrorMakesItMiss)
   {
     Game::SoldierAiTuning tuning;
     tuning.aimErrorRadians = 0.1f; // two and a half meters at this distance
+    tuning.restTicks = 0;
     Duel duel(tuning);
     for (int tick = 0; tick < 300; ++tick)
     {
