@@ -248,9 +248,12 @@ def build_soldier():
             Rg(1.412, .181, .034, .023, C, cz=.137),
             Rg(1.457, .141, .025, .014, C, cz=.123)], [K, G, G])
     m.cbox(K, C, (.092, 1.368, .169), (.086, .085, .014), .004)
-    m.add("Glow", C, (.092, 1.368, .177), (.020, .056, .004))
-    for sign in (-1, 1):
-        m.add("Glow", C, (.092 + .017 * sign, 1.368, .177), (.014, .023, .004))
+    # The stepped emblem (Design/Art/Style/Emblem.svg): bars of (squares wide, squares high) from the top, 8 by 11 in
+    # all. Never a plain cross: Glow is red on a red soldier, and a red cross is a protected emblem.
+    square, top = .0056, 1.368 + 5.5 * .0056
+    for wide, high in ((2, 2), (4, 2), (8, 2), (6, 2), (4, 1), (2, 2)):
+        m.add("Glow", C, (.092, top - high * square / 2, .177), (wide * square, high * square, .004))
+        top -= high * square
     m.cbox(BK, H, (0, 1.025, .125), (.106, .064, .025), .008)
     m.cbox(K, H, (0, 1.025, .139), (.076, .042, .012), .004)
     # Power pack. Keep the upper corners clear of the head as it turns.

@@ -54,7 +54,7 @@ public:
     Assert::IsTrue(rig.Soldier().bones.size() == 20);
     Assert::IsTrue(rig.Soldier().clips.size() == Game::SOLDIER_CLIP_COUNT);
     Assert::IsTrue(rig.Soldier().materials.size() == 6);
-    Assert::IsTrue(rig.Soldier().vertexBuffers.size() == 1 && rig.Soldier().vertexBuffers[0].size() == 10136);
+    Assert::IsTrue(rig.Soldier().vertexBuffers.size() == 1 && rig.Soldier().vertexBuffers[0].size() == 10208);
     Assert::IsTrue(rig.Rifle().bones.size() == 2);
     Assert::IsTrue(rig.Rifle().materials.size() == 4);
     Assert::IsNotNull(rig.RifleReload());
