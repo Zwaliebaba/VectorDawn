@@ -3,6 +3,7 @@
 #include <DirectXMath.h>
 
 #include "Box.h"
+#include "Fall.h"
 #include "GroundFile.h"
 #include "FacetGround.h"
 #include "Heightfield.h"
@@ -90,6 +91,16 @@ public:
   /// shore as the step goes without getting into water too deep to wade, or at `_from`. Whoever stands in
   /// deep water already goes where they like, so that nobody is ever held in it. The height is that of `_to`.
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV KeepOutOfTheDeep(DirectX::FXMVECTOR _from, DirectX::FXMVECTOR _to) const noexcept;
+
+  /// The falls of water (ADR-084), for what draws them.
+  [[nodiscard]] const std::vector<Fall>& Falls() const noexcept
+  {
+    return m_falls;
+  }
+  void SetFalls(std::vector<Fall> _falls) noexcept
+  {
+    m_falls = std::move(_falls);
+  }
 
   void SetPlants(std::vector<PlacedPlant> _plants) noexcept
   {
@@ -184,6 +195,7 @@ private:
   std::vector<Box> m_cover;
   std::vector<PlacedPlant> m_plants;
   std::optional<float> m_seaMeters;
+  std::vector<Fall> m_falls;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;
   StartDesc m_start;

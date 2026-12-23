@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Box.h"
+#include "Fall.h"
 #include "GroundFile.h"
 #include "Heightfield.h"
 #include "Plant.h"
@@ -30,7 +31,8 @@ enum class PackFault : std::uint8_t
   BadGround,  // the ground in it is refused as a ground file
   BadSolids,  // a part of solids is not a whole number of them, or holds one that is no solid
   BadPlants,  // the part of plants is not a whole number of them, or holds a kind, a place or a size that is none
-  BadSea      // the part of the sea is not one height
+  BadSea,     // the part of the sea is not one height
+  BadFalls    // the part of falls is not a whole number of them, or holds one that is none
 };
 
 /// What a part of a pack holds. A reader passes over a kind it does not know, so that a later pack can
@@ -44,7 +46,8 @@ enum class PackPart : std::uint32_t
   Textures = 5,    // kept for later; nothing reads it
   Facets = 6,      // the ground itself (ADR-074): for each of its triangles its three corners, nine floats
   Plants = 7,      // what grows (ADR-080): for each plant its kind as four bytes, then its place, its turn and its size, five floats
-  Sea = 8          // how high the sea stands (ADR-082): one float, in meters
+  Sea = 8,         // how high the sea stands (ADR-082): one float, in meters
+  Falls = 9        // the falls of water (ADR-084): ten floats each, as in Game::Fall
 };
 
 /// Where a square lies, counted in squares from the world's origin.
@@ -66,6 +69,7 @@ struct WorldPack
   std::vector<SolidTriangle> triangles;
   std::vector<PlacedPlant> plants; // trees and tufts of grass, where they stand
   std::optional<float> seaMeters;  // how high the sea stands, where there is one
+  std::vector<Fall> falls;         // the falls of water, which are drawn moving
 };
 
 /// What a pack is written from. The grid of heights is the bytes of a `.ground` file, or none.
@@ -79,6 +83,7 @@ struct WorldPackParts
   std::span<const SolidTriangle> triangles;
   std::span<const PlacedPlant> plants;
   std::optional<float> seaMeters;
+  std::span<const Fall> falls;
 };
 
 /// The bytes of a pack: the letters VDPK, the version, the square's X and Z, the number of parts, then
