@@ -54,7 +54,7 @@ The world is slate, stone and sky. Saturated color belongs to light.
 | Slate deep | `#2B343E` | `#293341` | `#313A44` | `#0B1422` | Recesses, plinths, machinery |
 | Paving | `#3A4759` | `#3A485F` | `#455164` | `#131F35` | Plaza, roads, pads. *Decided* |
 | Rock cool | `#8F8C88` | `#979293` | `#B0A49A` | `#3D4655` | Mountains, far ground |
-| Rock warm | `#A18A7C` | `#AA9086` | `#C6A28C` | `#45454D` | Near hills, contested land |
+| Rock warm | `#A18A7C` | `#AA9086` | `#C6A28C` | `#45454D` | Not used on the ground since 2026-12-23, when Stefan chose grey for steep rock too; kept for what may want it |
 | Sea | `#3E5568` | | | | The sea, one flat tone. *Proposed* |
 | River | `#4A7488`, some facets `#8FB0BC` | | | | Rivers and pools. *Proposed* |
 | White water | `#DDE7EA`, in shade `#A9C0CB` | | | | Falls. *Proposed* |
@@ -205,7 +205,7 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 
 ## 9. Terrain, props and aircraft
 
-- **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Warm rock near and on contested hills, cool rock far away. Slopes over 40° are walls and look like it. Ridgelines stay calm.
+- **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Rock is cool gray near and far (*Decided on 2026-12-23*; it was warm on slopes near the hub, and beside the far land that read as another land). Slopes over 40° are walls and look like it. Ridgelines stay calm.
 - **Nature is printed too.** *Decided.* Trees are stacks of flat slices, like everything else on Tessel. The Canon plants one tree again and again on an exact grid. Trees that grew on beside the river differ from each other. Around the abandoned fabricators the slices are shifted, missing or doubled. None are modeled yet: the woods wait for a frame time on the slowest PC.
 - **Plants never hide a player.** *Decided.* Trunks are solid and stop shots. Crowns start at 3 m, undergrowth stays under 0.3 m, and nothing soft stands between. A soldier run by the server sees through whatever is not solid, and a player does not.
 - **Leaves are blue-green, never the Canon's green.** *Decided.* Measured between surface colors (CIE76), they lie 51 to 53 from the Canon's armor and 67 to 74 from the Apocrypha's. A natural green lies 18 to 26 from the Canon's, which would hide one side only.

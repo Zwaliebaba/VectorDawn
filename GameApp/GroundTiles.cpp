@@ -188,11 +188,7 @@ struct TileShape
   const XMVECTOR first = corner(_first);
   const XMVECTOR normal =
     XMVector3Normalize(XMVector3Cross(XMVectorSubtract(corner(_second), first), XMVectorSubtract(corner(_third), first)));
-  const Heightfield& ground = *_shape.ground;
-  const float fromEdgeMeters = std::min({XMVectorGetX(first) - ground.MinXMeters(), ground.MaxXMeters() - XMVectorGetX(first),
-                                         XMVectorGetZ(first) - ground.MinZMeters(), ground.MaxZMeters() - XMVectorGetZ(first)});
-  const float slopeDegrees = XMConvertToDegrees(std::acos(std::clamp(XMVectorGetY(normal), -1.0f, 1.0f)));
-  return {.colorSrgb = RockColorOf(slopeDegrees, fromEdgeMeters),
+  return {.colorSrgb = RockColor(),
           .normalEast = static_cast<std::int16_t>(std::lround(XMVectorGetX(normal) * NORMAL_STEPS)),
           .normalNorth = static_cast<std::int16_t>(std::lround(XMVectorGetZ(normal) * NORMAL_STEPS))};
 }

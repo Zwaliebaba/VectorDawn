@@ -2,8 +2,6 @@
 
 #include "ArenaMesh.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -25,23 +23,10 @@ struct Rgb
   std::uint8_t green;
   std::uint8_t blue;
 };
-// Rock (ADR-046): cool gray where the ground is level, the gray of the far land around it, and a dusty
-// brown on the slopes of the hills. The brown is grayer than it looks here, because the sun warms it.
-constexpr Rgb COOL_ROCK_COLOR{143, 140, 136};
-constexpr Rgb WARM_ROCK_COLOR{161, 138, 124};
-// Ground flatter than the first is all cool, and steeper than the second all warm. Sites, ways and the
-// ground people fight on are flatter than the first.
-constexpr float COOL_BELOW_DEGREES = 7.0f;
-constexpr float WARM_ABOVE_DEGREES = 28.0f;
-// Toward the edge of the field the brown fades, because the far land that begins there is all cool.
-constexpr float EDGE_FADE_METERS = 40.0f;
+// Rock (ADR-046) is one cool gray, the gray of the far land around it. It was a dusty brown on slopes
+// until 2026-12-23, when the ground and the far land were seen beside each other.
+constexpr Rgb ROCK_COLOR{143, 140, 136};
 constexpr Rgb COVER_COLOR{196, 118, 62};
-
-[[nodiscard]] std::uint8_t Blend(std::uint8_t _from, std::uint8_t _to, float _amount) noexcept
-{
-  return static_cast<std::uint8_t>(
-    std::lround(static_cast<float>(_from) + (static_cast<float>(_to) - static_cast<float>(_from)) * _amount));
-}
 
 // One triangle, its corners given clockwise as seen from the side it faces.
 void XM_CALLCONV AddTriangle(std::vector<MeshVertex>& _vertices, FXMVECTOR _first, FXMVECTOR _second, FXMVECTOR _third,
@@ -67,18 +52,9 @@ void XM_CALLCONV AddFace(std::vector<MeshVertex>& _vertices, FXMVECTOR _first, F
 
 } // namespace
 
-std::uint32_t RockColorOf(float _slopeDegrees, float _fromEdgeMeters) noexcept
+std::uint32_t RockColor() noexcept
 {
-  // How much of something there is, from none at the first value to all at the second, eased at both ends.
-  const auto eased = [](float _none, float _all, float _value)
-  {
-    const float share = std::clamp((_value - _none) / (_all - _none), 0.0f, 1.0f);
-    return share * share * (3.0f - 2.0f * share);
-  };
-  const float warmth = eased(COOL_BELOW_DEGREES, WARM_ABOVE_DEGREES, _slopeDegrees) * eased(0.0f, EDGE_FADE_METERS, _fromEdgeMeters);
-  return Neuron::PackColor(Blend(COOL_ROCK_COLOR.red, WARM_ROCK_COLOR.red, warmth),
-                           Blend(COOL_ROCK_COLOR.green, WARM_ROCK_COLOR.green, warmth),
-                           Blend(COOL_ROCK_COLOR.blue, WARM_ROCK_COLOR.blue, warmth));
+  return Neuron::PackColor(ROCK_COLOR.red, ROCK_COLOR.green, ROCK_COLOR.blue);
 }
 
 std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
@@ -90,15 +66,7 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
     return XMVectorSet(desc.originXMeters + static_cast<float>(_sampleX) * desc.spacingMeters, _ground.SampleMeters(_sampleX, _sampleZ),
                        desc.originZMeters + static_cast<float>(_sampleZ) * desc.spacingMeters, 0.0f);
   };
-  // A triangle takes one color, by how steep it is.
-  const auto colorOf = [&](FXMVECTOR _first, FXMVECTOR _second, FXMVECTOR _third)
-  {
-    const XMVECTOR normal = XMVector3Normalize(XMVector3Cross(XMVectorSubtract(_second, _first), XMVectorSubtract(_third, _first)));
-    const float slopeDegrees = XMConvertToDegrees(std::acos(std::clamp(XMVectorGetY(normal), -1.0f, 1.0f)));
-    const float fromEdgeMeters = std::min({XMVectorGetX(_first) - _ground.MinXMeters(), _ground.MaxXMeters() - XMVectorGetX(_first),
-                                           XMVectorGetZ(_first) - _ground.MinZMeters(), _ground.MaxZMeters() - XMVectorGetZ(_first)});
-    return RockColorOf(slopeDegrees, fromEdgeMeters);
-  };
+  const std::uint32_t rock = RockColor();
 
   std::vector<MeshVertex> vertices;
   vertices.reserve(static_cast<std::size_t>(desc.cellsX) * static_cast<std::size_t>(desc.cellsZ) * 6);
@@ -111,8 +79,8 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
       const XMVECTOR farLeft = corner(cellX, cellZ + 1);
       const XMVECTOR farRight = corner(cellX + 1, cellZ + 1);
       // The diagonal runs from the near-left corner to the far-right one, as Heightfield::HeightMeters has it.
-      AddTriangle(vertices, nearLeft, farRight, nearRight, colorOf(nearLeft, farRight, nearRight));
-      AddTriangle(vertices, nearLeft, farLeft, farRight, colorOf(nearLeft, farLeft, farRight));
+      AddTriangle(vertices, nearLeft, farRight, nearRight, rock);
+      AddTriangle(vertices, nearLeft, farLeft, farRight, rock);
     }
   }
   return vertices;

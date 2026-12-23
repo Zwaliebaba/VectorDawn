@@ -30,3 +30,9 @@ Checked in the cloud, with g++ 13 against a stand-in for the test framework: the
 The distance between the armor colors and the ground's, in CIE76 and without light on either: hostile red is 59 from the gray and 52 from the brown, where it was 56 from the middle of the olive.
 
 Not checked: nothing was drawn by a GPU.
+
+## Changed on 2026-12-23: the rock is one gray
+
+Stefan saw the ground beside the far land in two flights and liked the far land's look most; asked whether the hub's steep rock should turn gray like it, he answered "grey indeed". So the ground is no longer colored by how steep it is: every triangle is the cool gray `#8F8C88`, and with the brown its fade toward the field's edge is gone. `Game::RockColor` holds the one color. The site glow and the rest of this record stand.
+
+The distances of the armor colors from the brown, above, no longer describe anything drawn. Checked in the cloud with g++ 13: the tests of `GameAppTests` for the ground's mesh and its tiles. Nothing was drawn by a GPU.
