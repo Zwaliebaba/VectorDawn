@@ -327,6 +327,7 @@ struct PlantMesh
   Neuron::FaceMesh model;
   Neuron::FaceCopies copies;
   Neuron::Bounds around; // every copy
+  bool shadowed = true;  // the far woods throw no shadow: the still map does not reach them (ADR-088)
 };
 
 // One kind of piece of the falls' water (ADR-084): its model, and where its copies are in this frame.
@@ -517,7 +518,8 @@ enum class RunEnd : std::uint8_t
     }
     Neuron::FaceMesh model(graphics, Neuron::MakeIndexedMesh(vertices));
     const Neuron::Bounds around = Neuron::BoundsOfCopies(model.Around(), copies);
-    plants.push_back({.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .around = around});
+    plants.push_back(
+      {.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .around = around, .shadowed = !Game::IsFarTree(kind)});
   }
   // The water of the falls (ADR-084) and of the river (ADR-086): a model for each kind of piece, and room for as many copies as a moment has.
   const Game::FallWater fallWater(arena.Falls(), arena.River());
@@ -900,20 +902,26 @@ enum class RunEnd : std::uint8_t
     // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map is drawn once.
     if (!shadows.HasStill())
     {
-      // The map is as wide as the buildings and what grows, and not as the land, which reaches a kilometer
+      // The map is as wide as the buildings and what grows near them, and not as the land, which reaches a kilometer
       // from the hub: its texels stay as small as they were. The land in it is drawn and is in its depth.
       std::vector<Neuron::Bounds> still{site.mesh.Around()};
       still.reserve(still.size() + plants.size());
       for (const PlantMesh& plant : plants)
       {
-        still.push_back(plant.around);
+        if (plant.shadowed)
+        {
+          still.push_back(plant.around);
+        }
       }
       shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still, groundVertices));
       shadows.Draw(commandList, ground.mesh, IDENTITY);
       shadows.Draw(commandList, site.mesh, IDENTITY);
       for (const PlantMesh& plant : plants)
       {
-        shadows.Draw(commandList, plant.model, plant.copies);
+        if (plant.shadowed)
+        {
+          shadows.Draw(commandList, plant.model, plant.copies);
+        }
       }
       shadows.End(commandList);
     }

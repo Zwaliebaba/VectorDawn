@@ -272,15 +272,21 @@ public:
       }
       // Its foot is at its origin, a little in the ground so that no gap shows on a slope.
       Assert::IsTrue(lowest <= 0.0f && lowest >= -0.6f);
-      // A tree is taller than a soldier by far and a tuft of grass stays under 0.3 m (style guide, section 9).
-      Assert::IsTrue(Game::IsTree(kind) ? highest > 5.0f && highest < 15.5f : highest <= 0.3f);
-      Assert::IsTrue(widest < (Game::IsTree(kind) ? 6.6f : 1.0f));
+      // A tree, near or far, is taller than a soldier by far and a tuft of grass stays under 0.3 m (style guide, section 9).
+      const bool tree = Game::IsTree(kind) || Game::IsFarTree(kind);
+      Assert::IsTrue(tree ? highest > 5.0f && highest < 15.5f : highest <= 0.3f);
+      Assert::IsTrue(widest < (tree ? 6.6f : 1.0f));
 
       const std::vector<Neuron::MeshCopy> copies = Game::MakePlantCopies(land->Plants(), kind);
       copiesInAll += copies.size();
+      // The far woods have many copies and stand beyond the ground that anything is asked of.
+      Assert::IsTrue(!Game::IsFarTree(kind) || copies.size() > 1000);
       for (const Neuron::MeshCopy& copy : copies)
       {
-        Assert::AreEqual(land->GroundMeters(copy.placeMeters.x, copy.placeMeters.z), copy.placeMeters.y, 0.02f);
+        if (!Game::IsFarTree(kind))
+        {
+          Assert::AreEqual(land->GroundMeters(copy.placeMeters.x, copy.placeMeters.z), copy.placeMeters.y, 0.02f);
+        }
       }
     }
     Assert::AreEqual(land->Plants().size(), copiesInAll);

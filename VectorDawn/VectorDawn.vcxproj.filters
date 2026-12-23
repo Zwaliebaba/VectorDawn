@@ -304,6 +304,12 @@
     <None Include="Assets\Sites\TreeWideC.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
+    <None Include="Assets\Sites\TreeFarTall.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeFarWide.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
     <None Include="Assets\Sites\TreeMisprintA.cmo">
       <Filter>Assets\Sites</Filter>
     </None>

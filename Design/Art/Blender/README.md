@@ -30,7 +30,7 @@ So choose for each piece: change the code, or open the `.blend` and never use `-
 
 ## The trees
 
-[make_trees.py](make_trees.py) models the trees and the grass of the brief, section 9, in the same way and with the same `--replace`. It also checks that nothing but the trunk stands lower than 3 m. The models go to `Design/Art/Nature` and, like every piece the game loads, to its `Assets/Sites`: the game draws each in as many copies as the landscape build placed ([ADR-080](../../ADR/ADR-080-what-grows-is-placed-by-the-build.md)). The two far trees go to `Design/Art/Nature` only: take their names out of `WAITING` in vectordawn.py when the game draws the far woods.
+[make_trees.py](make_trees.py) models the trees and the grass of the brief, section 9, in the same way and with the same `--replace`. It also checks that nothing but the trunk stands lower than 3 m. The models go to `Design/Art/Nature` and, like every piece the game loads, to its `Assets/Sites`: the game draws each in as many copies as the landscape build placed ([ADR-080](../../ADR/ADR-080-what-grows-is-placed-by-the-build.md)). The two far trees are deployed too, since the game draws the far woods ([ADR-088](../../ADR/ADR-088-woods-on-the-far-hills.md)).
 
 ```
 blender -b --factory-startup --python make_trees.py -- --replace TreeWideB

@@ -37,5 +37,5 @@ Accepted on 2026-12-23. Stefan decided that day that the walked land grows to a 
 - **Leading a way field fills the whole grid** each time, 4 million numbers. It is the 0.3 ms above, and it grows with the land.
 - **The minimap's relief is lighter the higher the ground,** over the whole land: with mountains in it the hub's own rises show less.
 - **A far fall comes down on walked land** and is still part of `FarLand.cmo`; its pool is not water anybody wades in.
-- **The far hills have no trees.** The woods are at the river, the fabricators and the orchard, all in the hub.
+- **The far hills** have woods by [ADR-088](ADR-088-woods-on-the-far-hills.md), beyond the walked land. The walked hills outside the hub have no trees: the woods there are at the river, the fabricators and the orchard, all in the hub.
 - **The edge is straight** and crosses mountains and shore where it happens to. Where the land ends for good is a question of the island (decision 1 of section 2), not of this square.

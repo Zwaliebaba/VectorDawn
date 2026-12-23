@@ -412,11 +412,23 @@ public:
     constexpr float STEEPEST_UNDER_A_TREE = 0.4453f;
     constexpr float CLEAR_OF_A_PAD_METERS = 10.0f;
     constexpr float ON_THE_GROUND_METERS = 0.02f;
+    constexpr float WALKED_METERS = 1000.0f;
     std::size_t trees = 0;
+    std::size_t farTrees = 0;
     for (const Game::PlacedPlant& plant : pack->plants)
     {
       const float x = plant.placeMeters.x;
       const float z = plant.placeMeters.z;
+      if (Game::IsFarTree(plant.kind))
+      {
+        // A tree of the far woods stands where nobody walks, over the sea, and is no smaller than modelled (ADR-088).
+        ++farTrees;
+        Assert::IsTrue(std::max(std::abs(x), std::abs(z)) > WALKED_METERS, L"A far tree stands on the land that is walked on.");
+        Assert::IsTrue(plant.placeMeters.y > arena->SeaMeters().value_or(0.0f) + 1.0f, L"A far tree stands in the sea.");
+        Assert::IsTrue(plant.scale >= 1.0f && plant.scale <= 1.5f);
+        continue;
+      }
+      Assert::IsTrue(std::max(std::abs(x), std::abs(z)) < WALKED_METERS);
       Assert::AreEqual(arena->GroundMeters(x, z), plant.placeMeters.y, ON_THE_GROUND_METERS);
       if (!Game::IsTree(plant.kind))
       {
@@ -434,6 +446,7 @@ public:
       }
     }
     Assert::IsTrue(trees > 0);
+    Assert::IsTrue(farTrees > 1000);
   }
 
   TEST_METHOD(OnTheDeployedLandscapeEverySiteAndTheLandAroundThemIsWalkedToAndTheBankIsNot)
