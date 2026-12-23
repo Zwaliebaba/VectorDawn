@@ -5,7 +5,6 @@
 #include "Motion.h"
 
 #include <algorithm>
-#include <cmath>
 
 using namespace DirectX;
 
@@ -125,28 +124,6 @@ Neuron::SoundListener XM_CALLCONV ListenerAt(FXMVECTOR _feet, FXMVECTOR _velocit
   // In a left-handed world up is front crossed with right.
   XMStoreFloat3(&listener.up, XMVector3Cross(front, right));
   return listener;
-}
-
-XMFLOAT3 CircleStopAt(const Neuron::SoundListener& _listener, std::size_t _stop) noexcept
-{
-  const XMVECTOR front = XMLoadFloat3(&_listener.front);
-  const XMVECTOR up = XMLoadFloat3(&_listener.up);
-  // In a left-handed world the right hand side is up crossed with front.
-  const XMVECTOR right = XMVector3Cross(up, front);
-  XMVECTOR toward = front;
-  if (_stop < CIRCLE_LEVEL_STOPS)
-  {
-    const float turnRadians = XM_2PI * static_cast<float>(_stop) / static_cast<float>(CIRCLE_LEVEL_STOPS);
-    toward = XMVectorAdd(XMVectorScale(front, std::cos(turnRadians)), XMVectorScale(right, std::sin(turnRadians)));
-  }
-  else if (_stop < CIRCLE_STOPS)
-  {
-    const float riseRadians = XM_PI * static_cast<float>(_stop - CIRCLE_LEVEL_STOPS) / static_cast<float>(CIRCLE_OVERHEAD_STOPS - 1);
-    toward = XMVectorAdd(XMVectorScale(front, std::cos(riseRadians)), XMVectorScale(up, std::sin(riseRadians)));
-  }
-  XMFLOAT3 place{};
-  XMStoreFloat3(&place, XMVectorAdd(XMLoadFloat3(&_listener.positionMeters), XMVectorScale(toward, CIRCLE_METERS)));
-  return place;
 }
 
 void CuesOf(std::span<const CombatEvent> _events, SoldierId _own, const Neuron::SoundListener& _listener, const SoundTable& _table,

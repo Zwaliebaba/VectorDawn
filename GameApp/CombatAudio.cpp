@@ -139,17 +139,6 @@ void CombatAudio::Update(const Neuron::SoundListener& _listener, float _secondsP
   m_secondsSinceFight = std::min(m_secondsSinceFight + _secondsPassed, MUSIC_CALM_AFTER_SECONDS);
   m_musicLevel = MusicLevelAfter(m_musicLevel, IsCalmAfter(m_secondsSinceFight), _secondsPassed);
   m_device->SetMusicVolume(m_musicLevel * m_table.Of(SoundUse::Music).volume);
-  if (m_circleStop < CIRCLE_STOPS)
-  {
-    m_secondsToNextStop -= _secondsPassed;
-    if (m_secondsToNextStop <= 0.0f)
-    {
-      m_device->PlayAt(NextClipOf(SoundUse::HitPlating),
-                       {.positionMeters = CircleStopAt(_listener, m_circleStop), .falloff = FALL_FALLOFF, .priority = FALL_PRIORITY});
-      ++m_circleStop;
-      m_secondsToNextStop = CIRCLE_STOP_SECONDS;
-    }
-  }
   m_device->Update(_secondsPassed);
 }
 
@@ -252,12 +241,6 @@ void CombatAudio::StopHums() noexcept
     m_device->Stop(hum.sound);
   }
   m_hums.clear();
-}
-
-void CombatAudio::StartCircle() noexcept
-{
-  m_circleStop = 0;
-  m_secondsToNextStop = 0.0f;
 }
 
 } // namespace Game
