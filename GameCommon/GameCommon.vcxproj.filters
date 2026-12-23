@@ -39,6 +39,9 @@
     <ClInclude Include="Solids.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="WorldPack.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="SiteKit.h">
       <Filter>World</Filter>
     </ClInclude>
@@ -79,6 +82,9 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Solids.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="WorldPack.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="SiteKit.cpp">

@@ -1,0 +1,278 @@
+#include "pch.h"
+
+#include "WorldPack.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <optional>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+
+namespace GameCommonTests
+{
+
+namespace
+{
+
+template <typename T> void Put(std::vector<std::byte>& _bytes, T _value)
+{
+  const std::size_t at = _bytes.size();
+  _bytes.resize(at + sizeof(T));
+  std::memcpy(_bytes.data() + at, &_value, sizeof(T));
+}
+
+template <typename T> void PutAt(std::vector<std::byte>& _bytes, std::size_t _at, T _value)
+{
+  std::memcpy(_bytes.data() + _at, &_value, sizeof(T));
+}
+
+// A ground file of three samples by two, two meters apart, whose steps count up from zero.
+[[nodiscard]] std::vector<std::byte> SmallGround()
+{
+  std::vector<std::byte> bytes;
+  for (const char letter : {'V', 'D', 'G', 'R'})
+  {
+    Put(bytes, letter);
+  }
+  Put(bytes, std::uint32_t{1});
+  Put(bytes, std::uint32_t{3});
+  Put(bytes, std::uint32_t{2});
+  Put(bytes, 2.0f);   // spacing
+  Put(bytes, -10.0f); // first X
+  Put(bytes, 40.0f);  // first Z
+  Put(bytes, -5.0f);  // the height of step 0
+  Put(bytes, 0.5f);   // the height of one step
+  for (std::uint16_t steps = 0; steps < 6; ++steps)
+  {
+    Put(bytes, steps);
+  }
+  return bytes;
+}
+
+constexpr std::array<Game::Box, 2> BOXES{
+  {{.min = {1.0f, 0.0f, 2.0f}, .max = {3.0f, 4.0f, 5.0f}}, {.min = {-9.0f, -1.0f, -8.0f}, .max = {-7.0f, 2.5f, -6.0f}}}};
+constexpr std::array<Game::TurnedBox, 1> TURNED_BOXES{
+  {{.centerMeters = {10.0f, 1.5f, 20.0f}, .halfMeters = {4.0f, 1.5f, 0.3f}, .yawRadians = 0.7f}}};
+constexpr std::array<Game::SolidTriangle, 1> TRIANGLES{
+  {{.first = {0.0f, 3.0f, 0.0f}, .second = {4.0f, 3.0f, 0.0f}, .third = {0.0f, 3.5f, 4.0f}}}};
+
+// The same point, to the bit of every number.
+[[nodiscard]] bool Same(const DirectX::XMFLOAT3& _one, const DirectX::XMFLOAT3& _other) noexcept
+{
+  return _one.x == _other.x && _one.y == _other.y && _one.z == _other.z;
+}
+
+// A pack of everything above, in the square (3, -2).
+[[nodiscard]] std::vector<std::byte> WholePack()
+{
+  const std::vector<std::byte> ground = SmallGround();
+  return Game::WritePack(
+    {.square = {.x = 3, .z = -2}, .groundBytes = ground, .boxes = BOXES, .turnedBoxes = TURNED_BOXES, .triangles = TRIANGLES});
+}
+
+[[nodiscard]] Game::PackFault FaultOf(const std::vector<std::byte>& _bytes)
+{
+  std::optional<Game::WorldPack> pack;
+  const Game::PackFault fault = Game::ParsePack(_bytes, pack);
+  Assert::AreEqual(fault == Game::PackFault::None, pack.has_value());
+  return fault;
+}
+
+// Where things lie in a pack of four parts.
+constexpr std::size_t PART_COUNT_AT = 16;
+constexpr std::size_t FIRST_ENTRY_AT = 20;
+constexpr std::size_t ENTRY_BYTES = 12;
+constexpr std::size_t PARTS_AT = FIRST_ENTRY_AT + 4 * ENTRY_BYTES;
+
+} // namespace
+
+TEST_CLASS(WorldPackTests)
+{
+public:
+  TEST_METHOD(WhatIsWrittenIsWhatIsRead)
+  {
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(WholePack(), read) == Game::PackFault::None);
+    Assert::IsTrue(read.has_value());
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::AreEqual(3, pack.square.x);
+    Assert::AreEqual(-2, pack.square.z);
+
+    Assert::IsTrue(pack.ground.has_value());
+    const Game::Heightfield ground = pack.ground.value_or(Game::Heightfield::Flat({}, 0.0f));
+    Assert::AreEqual(2U, ground.Description().cellsX);
+    Assert::AreEqual(1U, ground.Description().cellsZ);
+    Assert::AreEqual(-5.0f + 5.0f * 0.5f, ground.HeightMeters(-6.0f, 42.0f));
+
+    Assert::AreEqual(BOXES.size(), pack.boxes.size());
+    for (std::size_t box = 0; box < pack.boxes.size(); ++box)
+    {
+      Assert::IsTrue(Same(BOXES.at(box).min, pack.boxes.at(box).min) && Same(BOXES.at(box).max, pack.boxes.at(box).max));
+    }
+    Assert::AreEqual(TURNED_BOXES.size(), pack.turnedBoxes.size());
+    for (std::size_t box = 0; box < pack.turnedBoxes.size(); ++box)
+    {
+      Assert::IsTrue(Same(TURNED_BOXES.at(box).centerMeters, pack.turnedBoxes.at(box).centerMeters) &&
+                     Same(TURNED_BOXES.at(box).halfMeters, pack.turnedBoxes.at(box).halfMeters));
+      Assert::AreEqual(TURNED_BOXES.at(box).yawRadians, pack.turnedBoxes.at(box).yawRadians);
+    }
+    Assert::AreEqual(TRIANGLES.size(), pack.triangles.size());
+    for (std::size_t triangle = 0; triangle < pack.triangles.size(); ++triangle)
+    {
+      Assert::IsTrue(Same(TRIANGLES.at(triangle).first, pack.triangles.at(triangle).first) &&
+                     Same(TRIANGLES.at(triangle).second, pack.triangles.at(triangle).second) &&
+                     Same(TRIANGLES.at(triangle).third, pack.triangles.at(triangle).third));
+    }
+  }
+
+  TEST_METHOD(APackMayHoldSolidsOnlyOrNothing)
+  {
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(Game::WritePack({.square = {.x = -1, .z = 7}, .boxes = BOXES}), read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::IsFalse(pack.ground.has_value());
+    Assert::AreEqual(BOXES.size(), pack.boxes.size());
+    Assert::AreEqual(std::size_t{0}, pack.triangles.size());
+    Assert::AreEqual(-1, pack.square.x);
+
+    Assert::IsTrue(FaultOf(Game::WritePack({})) == Game::PackFault::None);
+  }
+
+  TEST_METHOD(WhatDoesNotStartAsAPackIsRefused)
+  {
+    Assert::IsTrue(FaultOf({}) == Game::PackFault::NotAPack);
+
+    std::vector<std::byte> otherLetters = WholePack();
+    PutAt(otherLetters, 3, 'R');
+    Assert::IsTrue(FaultOf(otherLetters) == Game::PackFault::NotAPack);
+
+    std::vector<std::byte> laterVersion = WholePack();
+    PutAt(laterVersion, 4, std::uint32_t{2});
+    Assert::IsTrue(FaultOf(laterVersion) == Game::PackFault::NotAPack);
+
+    std::vector<std::byte> cutInTheHeader = WholePack();
+    cutInTheHeader.resize(19);
+    Assert::IsTrue(FaultOf(cutInTheHeader) == Game::PackFault::NotAPack);
+  }
+
+  TEST_METHOD(AListOfPartsThatIsNotTheBytesIsRefused)
+  {
+    std::vector<std::byte> tooManyParts = WholePack();
+    PutAt(tooManyParts, PART_COUNT_AT, std::numeric_limits<std::uint32_t>::max());
+    Assert::IsTrue(FaultOf(tooManyParts) == Game::PackFault::BadParts);
+
+    std::vector<std::byte> cutInTheList = WholePack();
+    cutInTheList.resize(PARTS_AT - 1);
+    Assert::IsTrue(FaultOf(cutInTheList) == Game::PackFault::BadParts);
+
+    std::vector<std::byte> oneByteShort = WholePack();
+    oneByteShort.pop_back();
+    Assert::IsTrue(FaultOf(oneByteShort) == Game::PackFault::BadParts);
+
+    std::vector<std::byte> oneByteMore = WholePack();
+    oneByteMore.push_back(std::byte{0});
+    Assert::IsTrue(FaultOf(oneByteMore) == Game::PackFault::BadParts);
+
+    std::vector<std::byte> startsElsewhere = WholePack();
+    PutAt(startsElsewhere, FIRST_ENTRY_AT + 4, static_cast<std::uint32_t>(PARTS_AT + 1));
+    Assert::IsTrue(FaultOf(startsElsewhere) == Game::PackFault::BadParts);
+
+    std::vector<std::byte> lengthPastTheEnd = WholePack();
+    PutAt(lengthPastTheEnd, FIRST_ENTRY_AT + 3 * ENTRY_BYTES + 8, std::numeric_limits<std::uint32_t>::max());
+    Assert::IsTrue(FaultOf(lengthPastTheEnd) == Game::PackFault::BadParts);
+
+    // The second part says it is boxes, as the third is.
+    std::vector<std::byte> aKindTwice = WholePack();
+    PutAt(aKindTwice, FIRST_ENTRY_AT + 2 * ENTRY_BYTES, std::uint32_t{2});
+    Assert::IsTrue(FaultOf(aKindTwice) == Game::PackFault::BadParts);
+  }
+
+  TEST_METHOD(AGroundThatIsNoGroundIsRefused)
+  {
+    std::vector<std::byte> pack = WholePack();
+    PutAt(pack, PARTS_AT + 8, std::uint32_t{1}); // one sample along X
+    Assert::IsTrue(FaultOf(pack) == Game::PackFault::BadGround);
+  }
+
+  TEST_METHOD(ASolidThatIsNoSolidIsRefused)
+  {
+    const std::size_t boxesAt = PARTS_AT + SmallGround().size();
+
+    std::vector<std::byte> notANumber = WholePack();
+    PutAt(notANumber, boxesAt, std::numeric_limits<float>::quiet_NaN());
+    Assert::IsTrue(FaultOf(notANumber) == Game::PackFault::BadSolids);
+
+    std::vector<std::byte> insideOut = WholePack();
+    PutAt(insideOut, boxesAt, 100.0f); // the first box's least X, past its greatest
+    Assert::IsTrue(FaultOf(insideOut) == Game::PackFault::BadSolids);
+
+    const std::size_t turnedAt = boxesAt + BOXES.size() * 6 * sizeof(float);
+    std::vector<std::byte> lessThanNothingWide = WholePack();
+    PutAt(lessThanNothingWide, turnedAt + 3 * sizeof(float), -4.0f);
+    Assert::IsTrue(FaultOf(lessThanNothingWide) == Game::PackFault::BadSolids);
+
+    const std::size_t trianglesAt = turnedAt + TURNED_BOXES.size() * 7 * sizeof(float);
+    std::vector<std::byte> cornerNowhere = WholePack();
+    PutAt(cornerNowhere, trianglesAt + 8 * sizeof(float), std::numeric_limits<float>::infinity());
+    Assert::IsTrue(FaultOf(cornerNowhere) == Game::PackFault::BadSolids);
+
+    // A part of boxes that is not a whole number of them: the boxes are said to be the turned box too.
+    const std::vector<std::byte> ground = SmallGround();
+    std::vector<std::byte> notWhole = Game::WritePack({.groundBytes = ground, .boxes = BOXES, .turnedBoxes = TURNED_BOXES});
+    const std::size_t entriesEnd = FIRST_ENTRY_AT + 3 * ENTRY_BYTES;
+    PutAt(notWhole, PART_COUNT_AT, std::uint32_t{2});
+    notWhole.erase(notWhole.begin() + static_cast<std::ptrdiff_t>(entriesEnd - ENTRY_BYTES),
+                   notWhole.begin() + static_cast<std::ptrdiff_t>(entriesEnd));
+    PutAt(notWhole, FIRST_ENTRY_AT + 4, static_cast<std::uint32_t>(entriesEnd - ENTRY_BYTES));
+    PutAt(notWhole, FIRST_ENTRY_AT + ENTRY_BYTES + 4, static_cast<std::uint32_t>(entriesEnd - ENTRY_BYTES + ground.size()));
+    PutAt(notWhole, FIRST_ENTRY_AT + ENTRY_BYTES + 8, static_cast<std::uint32_t>((BOXES.size() * 6 + 7) * sizeof(float)));
+    Assert::IsTrue(FaultOf(notWhole) == Game::PackFault::BadSolids);
+  }
+
+  TEST_METHOD(APartOfAKindNobodyKnowsIsPassedOver)
+  {
+    // A pack of boxes, and after them eight bytes of textures and three of a kind from some later writer.
+    std::vector<std::byte> pack;
+    for (const char letter : {'V', 'D', 'P', 'K'})
+    {
+      Put(pack, letter);
+    }
+    Put(pack, std::uint32_t{1});
+    Put(pack, std::int32_t{0});
+    Put(pack, std::int32_t{0});
+    Put(pack, std::uint32_t{3});
+    const std::uint32_t partsAt = 20 + 3 * 12;
+    const auto boxBytes = static_cast<std::uint32_t>(BOXES.size() * sizeof(Game::Box));
+    Put(pack, std::uint32_t{2});
+    Put(pack, partsAt);
+    Put(pack, boxBytes);
+    Put(pack, std::uint32_t{5});
+    Put(pack, partsAt + boxBytes);
+    Put(pack, std::uint32_t{8});
+    Put(pack, std::uint32_t{4242});
+    Put(pack, partsAt + boxBytes + 8);
+    Put(pack, std::uint32_t{3});
+    for (const Game::Box& box : BOXES)
+    {
+      Put(pack, box);
+    }
+    pack.resize(pack.size() + 11);
+
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(pack, read) == Game::PackFault::None);
+    Assert::AreEqual(BOXES.size(), read.value_or(Game::WorldPack{}).boxes.size());
+  }
+
+  TEST_METHOD(AFileThatIsNotThereCannotBeOpened)
+  {
+    std::optional<Game::WorldPack> pack;
+    Assert::IsTrue(Game::LoadPack("NoSuchSquare.pack", pack) == Game::PackFault::CannotOpen);
+    Assert::IsFalse(pack.has_value());
+  }
+};
+
+} // namespace GameCommonTests
