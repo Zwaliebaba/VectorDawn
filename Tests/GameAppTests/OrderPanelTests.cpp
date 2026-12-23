@@ -281,6 +281,42 @@ public:
     Assert::IsTrue(CountOf(after, Game::ORDER_DIM_COLOR) + verticesOf("NEED 400 MORE") + verticesOf("NEED 800 MORE") ==
                    CountOf(before, Game::ORDER_DIM_COLOR) + verticesOf("NEED 50 MORE") + verticesOf("NEED 450 MORE"));
   }
+
+  TEST_METHOD(TheClickThatTakesAnOrderIsNotAlsoAShot)
+  {
+    Game::OrderPanel panel;
+    // Nothing is held back from a soldier who has not been at the panel.
+    Assert::IsTrue(panel.ButtonsFor(Game::Button::FIRE) == Game::Button::FIRE);
+
+    panel.Open(WIDTH_PIXELS, HEIGHT_PIXELS);
+    Assert::IsTrue(panel.ButtonsFor(0) == 0);
+    // The button goes down on an offer and the panel closes in the same frame, before any tick saw it down.
+    panel.Close();
+    for (int tick = 0; tick < 30; ++tick)
+    {
+      Assert::IsTrue(panel.ButtonsFor(Game::Button::FIRE) == 0);
+    }
+    // Let go and pressed again, it fires.
+    Assert::IsTrue(panel.ButtonsFor(0) == 0);
+    Assert::IsTrue(panel.ButtonsFor(Game::Button::FIRE) == Game::Button::FIRE);
+  }
+
+  TEST_METHOD(ButtonsHeldUnderThePanelWaitToBeLetGoAndSprintDoesNot)
+  {
+    Game::OrderPanel panel;
+    panel.Open(WIDTH_PIXELS, HEIGHT_PIXELS);
+    const std::uint8_t everything = 0xFF;
+    Assert::IsTrue(panel.ButtonsFor(everything) == 0);
+    panel.Close();
+    const auto held = static_cast<std::uint8_t>(Game::Button::SPRINT | Game::Button::DASH | Game::Button::JET);
+    // Sprint is the soldier's at once; the dash and the jet are not, each until it is let go.
+    Assert::IsTrue(panel.ButtonsFor(held) == Game::Button::SPRINT);
+    const auto withoutDash = static_cast<std::uint8_t>(Game::Button::SPRINT | Game::Button::JET);
+    Assert::IsTrue(panel.ButtonsFor(withoutDash) == Game::Button::SPRINT);
+    Assert::IsTrue(panel.ButtonsFor(held) == static_cast<std::uint8_t>(Game::Button::SPRINT | Game::Button::DASH));
+    // A button that was up when the panel closed is not held back when it is pressed afterwards.
+    Assert::IsTrue((panel.ButtonsFor(static_cast<std::uint8_t>(held | Game::Button::JUMP)) & Game::Button::JUMP) != 0);
+  }
 };
 
 } // namespace GameAppTests
