@@ -35,6 +35,7 @@
 #include "RunnerPack.h"
 #include "RunnerRenderer.h"
 #include "RunnerRig.h"
+#include "SeaSwell.h"
 #include "ServerHost.h"
 #include "ShadowMaps.h"
 #include "ShadowView.h"
@@ -303,6 +304,8 @@ struct GpuRecord
     std::uint64_t mostTriangles = 0;
   };
   Falls falls;
+  // The sea (ADR-090): the triangles that are made anew for every frame.
+  std::uint32_t seaTriangles = 0;
 };
 
 // A mesh that stands still, with its corners shared (ADR-068), and what the run report says of it.
@@ -412,6 +415,7 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
         << " triangles a frame, " << static_cast<double>(_gpu.plants.bytes) / BYTES_PER_MEGABYTE << " megabytes\n";
     out << "the water of the falls and the river, in copies that move: at most " << _gpu.falls.mostCopies << " in a frame, "
         << _gpu.falls.mostTriangles << " triangles\n";
+    out << "the sea, made anew for every frame: " << _gpu.seaTriangles << " triangles\n";
     out << '\n';
   }
   out << "client ticks: " << _clientTicks << '\n';
@@ -521,6 +525,10 @@ enum class RunEnd : std::uint8_t
     plants.push_back(
       {.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .around = around, .shadowed = !Game::IsFarTree(kind)});
   }
+  // The sea (ADR-090): its facets are the pack's, and how high their corners stand is a matter of the time.
+  Game::SeaSwell seaSwell(arena.SeaSurface(), arena.SeaMeters().value_or(0.0f));
+  std::vector<Neuron::MeshVertex> seaVertices;
+  Neuron::MovingMesh sea(graphics, static_cast<std::uint32_t>(seaSwell.VertexCount()));
   // The water of the falls (ADR-084) and of the river (ADR-086): a model for each kind of piece, and room for as many copies as a moment has.
   const Game::FallWater fallWater(arena.Falls(), arena.River());
   Game::FallCopies fallCopies;
@@ -947,6 +955,11 @@ enum class RunEnd : std::uint8_t
     {
       pipeline.Draw(commandList, *box.mesh, box.world);
     }
+    // The sea swells: its triangles are made for this moment and written where this frame reads them.
+    seaSwell.At(std::chrono::duration<double>(now - start).count(), seaVertices);
+    sea.Set(graphics.FrameIndex(), seaVertices);
+    pipeline.Draw(commandList, sea, IDENTITY);
+    gpu.seaTriangles = sea.VertexCount() / 3;
     // What stands still is drawn with shared corners (ADR-068), after everything the flat pipeline draws:
     // the face pipeline binds a pipeline of its own in the flat pipeline's light.
     facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline, shadows);

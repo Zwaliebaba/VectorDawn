@@ -30,4 +30,4 @@ Accepted on 2026-12-23. Stefan asked that day for water that moves, the falls fi
 - **A streak lies level,** because a copy turns only about the upright axis (ADR-078). Where the river comes down steeply, one end of it is a few centimeters in the water and the other over it.
 - **Where the line bends, a streak turns at once.** The line bends little between two points 4 m apart.
 - **The river ends at the edge of its model;** nothing carries it on to the sea.
-- **The sea's swell** is the last of the three, and not begun.
+- **The sea's swell** is [ADR-090](ADR-090-the-sea-swells.md).

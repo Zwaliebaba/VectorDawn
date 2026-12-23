@@ -334,7 +334,7 @@ The player only sees it in enemy hands, at 40 to 120 m, so its outline has to sa
 
 *Decided:* the land that is walked on stays 512 m wide for now, and is surrounded by land that is only looked at: the sea to the west, mountains to the north, and the Canon's capital on the skyline. It replaces the ring of peaks this brief first asked for, which stood behind a rim that hid it.
 
-**`FarLand` is one model of rock, sea, capital and the far fall,** up to 22,000 triangles. Rock goes out to 2.7 km and sea to 6 km. The facets grow with the distance, from 20 to 82 m. It shares every vertex of the ground's edge, so there is no gap, and it has to be built again when the edge of the ground is changed. It is written by build_landscape.py and not modeled. Its Glow is the capital's and belongs to the Canon. It uses 47,236 of the 65,535 vertices a file holds, so far woods need a file of their own.
+**`FarLand` is one model of rock and capital,** up to 22,000 triangles. Rock goes out to 2.7 km. The far fall and the sea are not in it: their water moves, and the game makes it from the pack (ADR-084, ADR-090). The facets grow with the distance, from 20 to 82 m. It shares every vertex of the ground's edge, so there is no gap, and it has to be built again when the edge of the ground is changed. It is written by build_landscape.py and not modeled. Its Glow is the capital's and belongs to the Canon. It uses 47,236 of the 65,535 vertices a file holds, so far woods need a file of their own.
 
 **The far fall** comes down a bluff of about 110 m, 970 m north of the hub, and stands right above the near one when seen from there. It is the landmark, and the near fall is the place to walk to.
 

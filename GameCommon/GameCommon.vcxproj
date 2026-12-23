@@ -89,6 +89,7 @@
     <ClInclude Include="Solids.h" />
     <ClInclude Include="WorldPack.h" />
     <ClInclude Include="Fall.h" />
+    <ClInclude Include="Sea.h" />
     <ClInclude Include="Plant.h" />
     <ClInclude Include="SiteKit.h" />
     <ClInclude Include="SitePiece.h" />

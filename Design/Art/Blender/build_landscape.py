@@ -537,19 +537,23 @@ PACK_PLANTS = 7  # and of the part that holds what grows (ADR-080)
 PACK_SEA = 8  # and of the part that says how high the sea stands (ADR-082)
 PACK_FALLS = 9  # and of the part that holds the falls (ADR-084)
 PACK_RIVER = 10  # and of the part that holds the middle of the river (ADR-086)
+PACK_SEA_FACETS = 11  # and of the part that holds the facets of the sea, which swell (ADR-090)
 
 
-def export_pack(corners, faces, plants, falls, river):
+def export_pack(corners, faces, plants, falls, river, sea):
     """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z,
     after them the plants, each as its number in PLANTS and its x, y, z, turn and size, then how high the sea stands, and
     then the falls as fall_rows gives them, and the middle of the river downstream as x, z, half its width and the height
-    of its water."""
+    of its water. Last the sea: how many corners it has, each corner as x, z and how much of the swell reaches it, and
+    its triangles as three numbers of corners each."""
     facets = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4").tobytes()
     rows = np.zeros(len(plants), np.dtype([("kind", "<u4"), ("place", "<f4", 3), ("turn", "<f4"), ("size", "<f4")]))
     rows["kind"], rows["place"], rows["turn"], rows["size"] = plants[:, 0], plants[:, (1, 3, 2)], plants[:, 4], plants[:, 5]
     parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes()), (PACK_SEA, struct.pack("<f", SEA_LEVEL)),
                                                   (PACK_FALLS, falls.tobytes()),
-                                                  (PACK_RIVER, np.asarray(river, "<f4").tobytes())) if part]
+                                                  (PACK_RIVER, np.asarray(river, "<f4").tobytes()),
+                                                  (PACK_SEA_FACETS, struct.pack("<I", len(sea[0])) + np.asarray(sea[0], "<f4").tobytes()
+                                                   + np.asarray(sea[1], "<u4").tobytes())) if part]
     header, start = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, len(parts)), 20 + 12 * len(parts)
     for kind, part in parts:
         header += struct.pack("<III", kind, start, len(part))
@@ -770,13 +774,11 @@ def start_piece(name):
 
 
 def export_far_land(corners, faces, on_foot, layout):
-    """FarLand: the rock that is only looked at, the sea and the capital in one model. The falls are not in it: their
-    water moves, and the game makes it (ADR-084)."""
+    """FarLand: the rock that is only looked at and the capital in one model. The falls and the sea are not in it:
+    their water moves, and the game makes it (ADR-084, ADR-090)."""
     stand = start_piece("FarLand")
     used, looked_at = np.unique(faces[~on_foot], return_inverse=True)
     stand("Rock", corners[used], looked_at.reshape(-1, 3), "Rock")
-    s = SEA_REACH
-    stand("Sea", np.array([(-s, -s, SEA_LEVEL), (s, -s, SEA_LEVEL), (s, s, SEA_LEVEL), (-s, s, SEA_LEVEL)]), np.array([(0, 1, 2), (0, 2, 3)]), "Sea")
     city = addon.shown_mesh("Capital", addon.pieces_module().MATERIALS)
     if city is None:
         raise SystemExit("Capital.cmo is missing: run make_pieces.py -- Capital first")
@@ -790,6 +792,32 @@ def export_far_land(corners, faces, on_foot, layout):
 
 
 # ---- the water
+
+
+SEA_RINGS = ((0.0, 1500.0, 45.0), (1500.0, 3000.0, 110.0), (3000.0, SEA_REACH, 420.0))  # from, to, and the size of a facet
+SEA_UNDER_LAND = 130.0  # how far the sea goes on under the land behind the line of the coast
+CALM_AT_SHORE = (60.0, 500.0)  # from where to where from the coast the swell grows from nothing to all of itself
+
+
+def make_sea(layout):
+    """The facets of the sea (ADR-090): large and flat, smaller toward the hub, out to where the sea ends and a little
+    way under the land. Gives corners as x, z and how much of the swell reaches each, none at the shore and all of it
+    out at sea, and triangles as numbers of corners. The game raises and lowers the corners."""
+    points = np.concatenate([scattered(step, low, high, seed_of("Sea") + n) for n, (low, high, step) in enumerate(SEA_RINGS)]
+                            + [square_line(SEA_REACH, SEA_RINGS[-1][2])])
+    x, z = points.T
+    shore, _ = line_distance(x, z, layout.coast)
+    wet = ~on_land(x, z, layout.coast)
+    # Where the land that is modelled ends, the sea lies level behind it, as far as anybody sees.
+    beyond = lambda px, pz: np.maximum(np.abs(px), np.abs(pz)) > FAR_REACH - SEA_UNDER_LAND
+    kept = wet | (shore < SEA_UNDER_LAND) | beyond(x, z)
+    points, shore, wet = points[kept], shore[kept], wet[kept]
+    share = np.where(wet, smooth(*CALM_AT_SHORE, shore), 0.0)
+    corners, faces = triangulate(np.column_stack([points, share]))
+    # Triangles that lie over land from corner to corner are the hull's, which closed the bays of what was kept.
+    middle = corners[faces][:, :, :2].mean(axis=1)
+    faces = faces[~on_land(*middle.T, layout.coast) | (line_distance(*middle.T, layout.coast)[0] < SEA_UNDER_LAND) | beyond(*middle.T)]
+    return corners, faces
 
 
 def walked(fall):
@@ -896,15 +924,16 @@ def main():
     edge = corners[np.maximum(np.abs(corners[:, 0]), np.abs(corners[:, 1])) == HALF]
     plants = place_plants(corners, faces, layout)
     around, around_faces, walked = make_land_around(edge, layout)
+    sea = make_sea(layout)
     far_trees = place_far_woods(around, around_faces[~walked], layout)
     plants = np.concatenate([plants, far_trees])
     # The facets of the heights first, as they always were, then those of the land around them out to where it is walked.
     faces = np.concatenate([faces, around_faces[walked] + len(corners)])
     corners = np.concatenate([corners, around])
-    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around, around_faces), water)
+    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around, around_faces), water, sea)
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
     print(f"Landscape.pack: {len(faces)} facets, {trees} trees, {len(plants) - trees - len(far_trees)} tufts of grass and "
-          f"{len(far_trees)} far trees; "
+          f"{len(far_trees)} far trees, {len(sea[1])} facets of sea; "
           + ("; ".join(found) or "the game's project lists it"))
     triangles, found = export_far_land(around, around_faces, walked, layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))

@@ -244,6 +244,12 @@ void FlatPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _me
   _mesh.Draw(_commandList);
 }
 
+void FlatPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const MovingMesh& _mesh, const XMFLOAT4X4& _world) const
+{
+  _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, WORLD_MATRIX_VALUES, &_world, 0);
+  _mesh.Draw(_commandList);
+}
+
 D3D12_GPU_VIRTUAL_ADDRESS FlatPipeline::FrameConstantsOnGpu(std::uint32_t _frameIndex) const noexcept
 {
   return m_frameConstants->GetGPUVirtualAddress() + FRAME_CONSTANTS_BYTES * (_frameIndex % GraphicsDevice::FRAME_COUNT);

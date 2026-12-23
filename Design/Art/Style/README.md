@@ -219,7 +219,7 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 - **Facets are small where people fight and large between:** 11 m at the hub and the sites, 20 to 44 m on open land, and up to 82 m on land that is only looked at. The top and the foot of a cliff are edges of facets. *Decided on 2026-12-23.*
 - **Haze ends in the color of the sky at the horizon,** never in a gray of its own. *In the game.* Lights fade less than rock, so that a tower still shows who holds it. *In the game,* at half the fog.
 - **The sky is a gradient,** deep blue above and pale at the horizon, with white clouds. *In the game.*
-- **The sea is dark, with a slow swell.** *Decided on 2026-12-23.* Its large facets rise and fall slowly, without breaking waves or reflections. It stands still in the game today, and moves after the falls and the river do. A river is lighter.
+- **The sea is dark, with a slow swell.** *Decided on 2026-12-23.* Its large facets rise and fall slowly, without breaking waves or reflections. The game moves it since 2026-12-23 ([ADR-090](../../ADR/ADR-090-the-sea-swells.md)), calm at the shore; nobody has judged the look yet. A river is lighter.
 - **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*
 - **Far buildings keep the rules of near ones,** drawn coarser: a line has the width that the table in section 5 gives for its distance. *Proposed.*
 - **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m, dark, with joints in slate light.
