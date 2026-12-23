@@ -1,0 +1,268 @@
+# Vector:Dawn — The Open World
+
+This document proposes how the world grows from today's 512 m of land to one island a player crosses on foot: out of the capital's plaza, through an industrial edge, over open country, past a military installation, across a mountain pass and into a crashed alien spacecraft, with each of those visible from the others. It is the short form of the architecture review of 2026-12-23, which was made against `main` at commit `fa2154d` and holds the comparisons, the worked examples and the sources: [VectorDawn open-world architecture review](https://claude.ai/artifact/V92kZbpv9JGpRzGdnf9L4g).
+
+It uses the same statuses as the [design foundation](00-foundation.md): **Decided**, **Proposed** and **Open**. **Everything here is *Proposed* unless marked otherwise.** Nothing in it is authority for code until its decision in section 2 is marked *Decided*, and no ADR is superseded by this document; each change to one is made by a new ADR with the code that implements it.
+
+Every number carries its kind. **Measured** was read from a run or from the code. **Calculated** follows by arithmetic from stated inputs. **Estimated** is a judgment. No benchmark was run for this document, and nothing in it was measured on the Snapdragon X that sets the floor.
+
+## 1. Where it stands
+
+The code today, checked in the tree:
+
+| Fact | Where | Kind |
+|---|---|---|
+| The walkable land is one height grid, 2 m between samples, two triangles per cell, at most 4,097 samples a side | `GameCommon/Heightfield.h`, `GroundFile.cpp` | Measured |
+| The landscape build already makes facets of about 11 m and then ray-casts them onto that grid | `Design/Art/Blender/build_landscape.py` (`FACET_METERS`, `delaunay_2d_cdt`, `ray_cast`) | Measured |
+| The far land and the skyline capital are separate hand-made models, never walked on | `FarLand.cmo`, `Capital.cmo` | Measured |
+| Nothing is culled, instanced or indexed, and no mesh has a distance version | `VectorDawn/WinMain.cpp`, `NeuronClient/Mesh.h`, `MeshVertex.h` | Measured |
+| A static buffer upload waits for the GPU to go idle | `NeuronClient/GraphicsDevice.cpp` (`CreateStaticBuffer`) | Measured |
+| Collision is axis-aligned boxes over the height grid, and every query scans every box | `GameCommon/Arena.cpp` | Measured |
+| The server serves one client and sends every soldier's position as three floats | `GameLogic/GameServer.cpp`, `GameCommon/Protocol.h` | Measured |
+| A player runs at 5.5 m/s, sprints at 7.5 and dashes at 22.5 for 8 ticks; the server steps 30 times a second | `GameCommon/Tuning.h` | Measured |
+| The longest weapon reach is 120 m | `GameCommon/Weapon.h` | Measured |
+| The far plane is 7,000 m with reversed depth | `NeuronClient/Camera.h` | Measured |
+
+Two things follow. The world is drawn today with vertex colors only and its triangles are meters wide, which keeps away the two costs that make other open worlds need virtual texturing, virtualized geometry and heavy streaming. Textures are wanted later (*Decided*, Stefan, 2026-12-23: "I do want textures also in the future"), so the first of those two holds only as far as section 4's *Textures* keeps it. And the gaps that do stand between this build and the journey are elsewhere: collision, the server, and the tools to make the content.
+
+## 2. Decisions
+
+Fifteen decisions were put to Stefan on 2026-12-23. All fifteen are answered. Three answers went against the recommendation (2, 5 and 14), and the sections below follow the answers. What a decision did not ask stays *Proposed*: the numbers, the formats and the order of work.
+
+| # | Decision | Recommended | Changes if taken | Status |
+|---|---|---|---|---|
+| 1 | World size and how it opens | A 6 × 6 km island, about 20 km² walkable, in a 16 km frame; territories open in stages | [Foundation](00-foundation.md) §3 and §7, changed with this answer | **Decided** on 2026-12-23: the 6 × 6 km island, opening in stages |
+| 2 | What the terrain is | The authored facets, drawn and collided with; the 2 m grid becomes a derived cache | ADR-008 and ADR-033 stay; the ground file's limits change | **Decided** on 2026-12-23, against the recommendation: the 2 m grid stays the truth |
+| 3 | Overhangs, bridges, turned buildings, mesh collision | Allow them | ADR-030, ADR-033 | **Decided** on 2026-12-23: allowed |
+| 4 | Collision and path code in-house or from a library | In-house; rule R14 stays | Nothing; confirms `AGENTS.md` R14 | **Decided** on 2026-12-23: in-house |
+| 5 | The sun | Keep it fixed | ADR-047, ADR-048 and the style guide's color table | **Decided** on 2026-12-23, against the recommendation: plan for time of day |
+| 6 | The hand-made far land and skyline capital | Retire them; all far geometry is generated from the real land and city | ADR-040; ArtBrief §12 | **Decided** on 2026-12-23: all far geometry is generated; `FarLand.cmo` and `Capital.cmo` go when the build makes their replacements |
+| 7 | The color of a site's lights | From a table by holder, while the game runs | ADR-046, ADR-049 | **Decided** on 2026-12-23: from a table, while the game runs |
+| 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Decided** on 2026-12-23: all four approved |
+| 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Decided** on 2026-12-23: the floor stays, no mesh shaders |
+| 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Decided** on 2026-12-23: a server of its own, bodies sent within 300 m |
+| 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Decided** on 2026-12-23: a rule |
+| 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §2, §3 and §5.1, changed with this answer; [first outing](04-first-outing.md) §5 keeps its rule for the outing | **Decided** on 2026-12-23: a few hand-built places, few interiors |
+| 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Decided** on 2026-12-23: Blender plus an edit mode in the game |
+| 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 and §7, changed with this answer | **Decided** on 2026-12-23, against the recommendation to record both plans: plan for the full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise |
+| 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md) §6, changed with this answer | **Decided** on 2026-12-23: shared tiling surface materials |
+
+Decision 14 is the one the others rest on, and it is decided for the full team, so sections 6 and 7 are sized for one. The foundation's other cuts for one developer (weapons, armor, modules, skills, the arena) stand for now, *Decided on 2026-12-23*, and are looked at again when the team exists. Until that team exists, the work one person can start is phase 1 and the first experiment.
+
+## 3. The world
+
+### Size
+
+Area follows from players. Half the players of a world are taken to be in the field, each noticing another within 240 m while moving at about 7 m/s, so a player meets someone every 1 / (density × 240 m × 7 m/s) seconds. *Calculated from an estimated model.*
+
+| Walkable | 50 players | 100 players | 200 players |
+|---|---|---|---|
+| 4 km² | 1.6 min | 48 s | 24 s |
+| 12 km² | 4.8 min | 2.4 min | 1.2 min |
+| 20 km² | 7.9 min | 4.0 min | 2.0 min |
+| 40 km² | 15.9 min | 7.9 min | 4.0 min |
+
+Twenty square kilometers is the largest land that still gives an encounter every few minutes across the foundation's 50 to 200 players. Sprinting the 6 km across takes 13 minutes. *Calculated.* The foundation's "growth means more worlds, not bigger ones" is untouched: this is the size of one world.
+
+### Frame and cells
+
+- **The frame** is 16,384 m square. The island of 6,144 m sits in it, with sea to the west and mountains that are looked at and never walked to the north.
+- **A cell** is 256 m. The frame is 64 × 64 cells and the island 24 × 24, which is 576 cells.
+- **A quadtree** of seven levels lies over the cells. Each node holds a generated far version of everything below it.
+- **Coordinates** stay single-precision meters from the frame's center, drawn relative to the camera. At 8 km a float resolves under a millimeter. *Calculated.*
+
+### The journey
+
+The route of about 5 km fixes the layout: the capital on the southern plain, its industrial edge to the north of it, open country with site sockets, a military installation below the range, one pass at about 520 m, and the spacecraft in the high valley behind it. The hull is about 1,200 m long, so its spine shows over the ridge from the plaza and the capital's towers show from the hull. The map is in section 5 of the review.
+
+## 4. Architecture
+
+The review compared four designs and scores them 4.35, 3.82, 3.35 and 3.05 on a weighted matrix (*Estimated*; its section 6). The recommended one is the **resident faceted world**: nearly everything the eye needs stays in memory, and only fine detail streams.
+
+```mermaid
+flowchart LR
+    subgraph Authoring
+        B[Blender regions] --> W[WorldBuild]
+        E[In-game edit mode] --> W
+    end
+    W --> P[World packs with one hash]
+    P --> S[Server: StaticWorld]
+    P --> C[Client: StaticWorld]
+    P --> R[Client: Residency]
+    S --> G[EntityGrid 32 m]
+    G --> I[InterestManager 300 m]
+    I --> N[Snapshots, delta and quantized]
+    N --> C
+    R --> Q[Quadtree visibility and LOD]
+    C --> Q
+    Q --> D[Draw list: instanced, culled]
+```
+
+### Terrain
+
+**The 2 m height grid is the terrain.** *Decided on 2026-12-23.* The facets remain what the artist shapes and the build casts onto the grid, as today. The grid is cut into one tile per cell, 129 × 129 samples, and is what is drawn, walked on and shot at. `Heightfield` and its tests stay.
+
+- **What had been recommended instead** was to draw and collide with the facets themselves. About 60% of grid cells cross a facet edge, so the grid cannot match the facets it was cast from, and the sawtooth creases along ridges come from there. *Calculated.* That stays so, and is accepted.
+- **What it costs.** A tile at full detail has 32,768 triangles, about five times the facets for the same land. With heights in 2 bytes and a record per face it is about 0.3 MB on the client, so about 170 MB if the whole island were kept at full detail, and 19 MB of heights on the server. *Calculated from an estimated layout.* All tiles share one index buffer per distance version, because the grid is regular.
+- **The ground file has to change.** Its heights span 131 m, and the pass lies at about 520 m. Each tile gets its own base height, or heights become wider; this is a new version of the format and an ADR with the code.
+- **Distance versions** of a grid are every second, fourth and eighth sample, which is cheap to build and needs skirts or stitched borders where two versions meet. Whether such a switch shows on flat-shaded ground is the first experiment (section 7).
+- **Beyond the island,** where nobody walks, the frame's land has no grid and is drawn from facets that the build generates from the same lines as the island.
+- **Flat shading** comes from a record per face (color, normal), read in the pixel shader by `SV_PrimitiveID`, so vertices are shared and indexed.
+- **Overhangs, bridges and holes are allowed.** *Decided on 2026-12-23.* A grid holds one height per point, so they are not terrain: a bridge, a cliff that leans out and a deck are triangle-mesh colliders standing on the grid, and an opening into the ground is a hole mask on the tile with a mesh behind it.
+- **Not chosen:** clipmaps and continuous distance morphing. Their vertices move with the camera, and on flat-shaded ground every move changes a triangle's brightness. That is an inference; no source on it was found.
+- **Not planned:** terrain that changes while the game runs, and generated terrain.
+
+### Distance
+
+Each terrain tile and each kit piece has four distance versions made by the build, and each quadtree node a merged far version of its buildings. A version is used when its error on screen is at most one pixel: error in pixels = error in meters × K ÷ distance, with K = 988 at 1080p, 1,318 at 1440p and 1,977 at 4K for the camera's 1.0 rad field of view. *Calculated.*
+
+| Band | Distance | What is drawn |
+|---|---|---|
+| Full | 0 to 256 m | Tiles and pieces at full detail, clutter, interiors, moving shadows |
+| Reduced | 256 to 1,024 m | Lower versions, no clutter, four shadow cascades of 2048² ending here |
+| Distant | 1 to 16 km | Node proxies, far shadows from horizon angles and a slow far shadow map, lights as instanced points |
+
+A landmark is one asset of the world, not of a cell, with its own chain of versions. The hull seen at 4 km and walked through at 1 m is the same asset by hash.
+
+### Textures
+
+**The world gets textures later.** *Decided, 2026-12-23.* The kind is **shared tiling materials**, the first row below. *Decided on 2026-12-23.* The other two rows are kept to show what was not chosen and what it would have cost. *Sizes calculated for BC7 with mips: 1.4 MB at 1024², 5.6 MB at 2048².*
+
+| Kind | What it asks of the architecture | Memory |
+|---|---|---|
+| **Shared tiling materials**: a palette of surfaces (plate, rock, paving) laid over the facets, tinted by vertex color | A material index in the face record, texture coordinates from position or in the vertex, one texture array. Stays resident. Streaming, far versions and the server are unchanged | 64 materials at 1024² are about 90 MB with color only and about 270 MB with normal and roughness maps |
+| **Unwrapped textures per model** | Texture coordinates in every vertex, mip streaming as a second residency tier, baked atlases for every proxy, a texture stage in the build | Hundreds of megabytes to gigabytes; the low tier's 1 GB of VRAM becomes the binding limit |
+| **Unique texture over the terrain** | Virtual texturing or a clipmap of texture, and painting tools | Set by the cache, about 250 to 500 MB; the largest engineering cost of the three |
+
+What holds for all three, and is therefore built in from phase 2 on whatever the answer:
+
+- **Formats leave room.** The static vertex format reserves texture coordinates, the face record a material index, and the pack format a texture section with mips stored smallest first.
+- **Far versions stay vertex-colored.** Beyond the reduced band a texture averages to one color per facet, which is what a proxy already stores. Proxies need no atlas unless models carry unique textures.
+- **Residency can carry mips.** The state machine of *Streaming* below is the same for a mip level as for a cell's detail, with its own budget.
+- **The fairness rule extends to them:** texture quality is a setting, and no texture decides whether a player is seen.
+
+So the palette is resident, about 90 to 270 MB on top of the geometry, and the low tier may hold it at half size. Had unwrapped or unique textures been chosen, three statements elsewhere in this document would have stopped holding: that only detail streams, the resident memory figure, and that virtual texturing and DirectStorage are left out. *Open:* how many surfaces and at what size. Whether they carry color only or also normal and roughness maps is decided from a mock-up of the plaza and a rock face drawn both ways (*Decided on 2026-12-23*); until then the formats leave room for all three maps.
+
+### Streaming
+
+Terrain in its lower versions, proxies, kit pieces and far lights are **resident**: about 170 MB on the client, an estimate made for facet terrain that has to be made again for the grid. Full-detail tiles are kept only near the player. Only detail streams: clutter, interiors, the nearest versions of landmarks.
+
+| Value | Start with |
+|---|---|
+| Detail loads within | 384 m |
+| Detail unloads beyond | 512 m |
+| Loads in flight | 4 |
+| GPU upload per frame | 4, 8 or 16 MB by tier |
+| Look-ahead along the player's motion | 4 s |
+
+A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Resident and Retiring, with Canceled and Failed beside them. Because the resident tier always holds a picture, a late load shows less detail and never a hole. A jump gate pins its destination before the jump. All of these are starting values to be replaced by measurement.
+
+### Rendering
+
+- **Groundwork.** *Decided on 2026-12-23.* One pool of geometry with uploads on a background queue; indexed meshes; one instance buffer; culling by frustum and quadtree on the CPU; one descriptor heap for the frame; command lists recorded as jobs.
+- **Later, only if measured.** The draw list is shaped so that it can move to `ExecuteIndirect` and a depth-hierarchy occlusion pass without changing its producers.
+- **Light.** Four cascades near. Fog gains a height term and ends at 16 km. Site lights carry a holder index and take their color from a table. The sun moves; see *Time of day*.
+- **Fairness.** *Decided on 2026-12-23.* No setting changes fog, how far a player is shown, or whether anything with a collider is drawn. Clutter above 0.3 m has a collider or does not exist, which is the plants rule already decided for the landscape.
+- **Left out on purpose:** mesh shaders, virtualized geometry and impostors. The style gives them nothing to do. Virtual texturing and DirectStorage are left out as well, since decision 15 chose shared materials.
+
+### Time of day
+
+**The sun moves, and the renderer is designed for it from phase 4.** *Decided on 2026-12-23.* The recommendation had been to keep ADR-047's fixed sun, because it lets far shadows be baked and keeps the sky cheap. What the decision changes:
+
+- **Nothing about the sun is baked.** A face record holds a normal and no sun term, and the shader lights it.
+- **Far shadows on the ground come from horizon angles.** Because the terrain is a height grid and the sun travels one arc, the build stores for each sample how high the horizon stands toward the sunrise and the sunset side. A point is lit when the sun is above that angle. Two bytes a sample, no shadow map, any distance. This works only for a height grid, so it rests on decision 2.
+- **Far shadows of buildings and the hull** come from one far shadow map over the proxies. The sun moves slowly, so it is redrawn in parts over many frames.
+- **Near cascades** are redrawn as now.
+- **Sky, fog and the color table follow the sun.** The style guide's table was calculated for a sun at 33 degrees. It becomes a set of tables for a few sun heights, or a rule, and that is art direction to be done with the first moving sun.
+- **There is dusk and never dark.** *Decided on 2026-12-23.* The sun runs from dawn to a deep dusk and back, and a player stays readable at every hour. Darkness that hid players would be defeated by a brighter screen, against the fairness rule. How low the light goes is art direction: the darkest hour is the one checked with the soldier at 40 m.
+- **Cost.** More GPU time on the floor machine than a baked sun, by an amount nobody has measured. It joins the first measurements of phase 4.
+
+**A day lasts about two hours.** *Decided on 2026-12-23.* A session sees the light change once, and shadows move too slowly to shift under a fight. *Proposed:* the server sets the time for everyone, or two players see different shadows, and the hub follows the same sun as the rest of the world.
+
+### Collision and places
+
+Collision gains boxes at any angle and triangle meshes (*Decided on 2026-12-23*), indexed per cell and standing on the height grid, in one `StaticWorld` that client and server build from the same pack. It is written in-house and covers static queries only: a capsule and a ray against triangles and boxes. Path finding becomes a portal graph over cells with layered grids where floors stack.
+
+*Decided on 2026-12-23:* the capital, the spacecraft and about five named places are built by hand, and interiors exist only in the spacecraft and about six capital buildings. The capital is built from one kit as prefabs on a street plan, about 600 buildings on 0.6 km², with citizens drawn by the client only. Sites stay system-placed in sockets. Interiors are shells that stream, confined to the spacecraft and a few capital buildings.
+
+### Server
+
+*Decided on 2026-12-23:* the server is a program of its own for many players, and a client is sent only the bodies within 300 m. One process holds one world: a session per connection, a grid of 32 m cells for bodies, and an interest manager that sends a client the bodies within 300 m, which is 2.5 times the longest reach in the code. Snapshots are deltas of quantized values. Regions with no player near go dormant. A client whose pack hash differs is refused at the welcome. From a ridge a player sees the capital and its lights, and not the players in it.
+
+## 5. Budgets
+
+Targets, not results. *Estimated,* to be replaced by phase 1's measurements.
+
+| | Low tier (Snapdragon X, 1080p scaled) | Medium | High |
+|---|---|---|---|
+| Frame | 16.7 ms | 8.3 ms | 6.9 ms |
+| Draws in a dense district | 1,500 | — | — |
+| Triangles in a dense district | 1.0 million | — | — |
+| VRAM in use | 1 GB | 1.5 GB | 2.5 GB |
+
+The server's targets are a step under 20 ms at the 99th percentile with 200 players and 600 awake AI, and under 35 KB/s down per client. The only measured inputs are the x64 laptop run of 2026-12-22 (empty hub, picture 0.70 ms of GPU time at 1080p) and the MVP's server step in [the MVP](03-mvp.md).
+
+## 6. Order of work
+
+Eleven phases, about 100 engineering person-months, with the game playable after each. *Estimated.* Content is not in these figures. The review's 95 months were adjusted for the decisions: keeping the grid takes about two months out of phase 3, time of day adds about four to phase 4, and the material palette adds about three to phase 2.
+
+| Phase | What | Needs | Months |
+|---|---|---|---|
+| 1 | Baseline and instrumentation on the floor machine; Release and ARM64 in CI | — | 1.5 |
+| 2 | Renderer groundwork, with the material palette | 1 | 11 |
+| 3 | World grid, packs, terrain in tiles, general collision | 2 | 10 |
+| 4 | Distance versions, proxies, shadows for a moving sun, sky, far lights | 3 | 14 |
+| 5 | Server for many players, interest management | 3 in part; runs beside 2 to 4 | 12 |
+| 6 | Residency and detail streaming | 3, 4 | 5 |
+| 7 | Authoring at scale | 3 | 14 |
+| 8 | Dense city | 4, 6, 7 | 6 |
+| 9 | The spacecraft | 4, 6, 7 | 8 |
+| 10 | Navigation and AI across the world | 5, 7 | 8 |
+| 11 | Optimization and validation | all | 10 |
+
+The renderer comes before the grid because tiles, proxies and streaming all need pooled buffers, instancing and culling. Collision changes together with the grid because both live in `Arena`. The server starts early because it is the longest chain and touches no rendering.
+
+**The team** (*Decided on 2026-12-23* as the planning assumption) is about 12 engineers for 10 to 12 months to the proof below, and 16 to 19 person-years of world content for the whole island. *Estimated, from the proposal and not from production rates.* The content figure does not yet hold the material palette or the color tables for a moving sun.
+
+## 7. Proof
+
+### First experiment
+
+**Do distance versions of flat-shaded ground switch without being seen, on the floor machine, and what does the grid cost there?** Take the landscape build's grid, extend it to 2 × 2 km, emit 64 tiles with four versions each, and draw them through one added path: indexed tiles with a record per face, the version chosen at one pixel of error. Record a walk and a sprint toward a ridge on the Snapdragon X. It measures the frame time of 2 m terrain at this size on the machine that sets the floor, and whether `SV_PrimitiveID` is usable on that driver. About two engineer-weeks, no gameplay code. *Estimated.* If the switches show, the answers are a dithered fade between versions, or longer distances at more triangles.
+
+### Vertical slice
+
+A strip of the real map 1.5 km wide and 5 km long, from the plaza to the hull, inside the full frame: one city district at shipping density, the pass, and 600 m of hull with two decks. It passes when, on the low and medium tiers:
+
+- a scripted sprint along the route keeps the 99th percentile frame under 16.7 ms with no missing ground or building;
+- reviewers cannot point to the switches in a recording, in a blind test;
+- from the pass, the capital and the hull are identifiable and site lights show their holder's color;
+- 30 against 30 with 60 AI keeps the server step under 20 ms and the client's traffic under 35 KB/s;
+- 50 gate jumps each arrive within 2 s into complete detail;
+- a throttled disk and a VRAM budget forced to 60% change detail and never frame time;
+- four hours of bots leave memory flat;
+- a client with a changed pack is refused;
+- the lowest and highest settings show the same bodies and the same cover.
+
+The full list of fourteen tests with their fail conditions is in section 18 of the review.
+
+## 8. Risks
+
+1. **Content outruns the team and the island ships thin.** Open territories in stages, and measure hours per finished cell on the slice before committing to the rest.
+2. **The many-player server takes longer than planned.** Start it beside phase 2, with bot clients and real links from the first week.
+3. **Mesh colliders on bridges and decks change how movement feels there.** The ground itself keeps today's collision; replay recorded input before and after for the rest.
+4. **Distance versions pop on flat facets.** The first experiment.
+5. **The floor GPU's driver handles a needed feature badly.** Phase 1 and the experiment run on that machine, and each feature has a fallback.
+6. **Time of day costs more on the floor machine than its budget allows.** Measure horizon-angle shadows and the far shadow map there before the art depends on them.
+7. **Twenty square kilometers is empty at 50 players.** World size is content and not code, so part of it can stay closed.
+
+The review's section 19 lists fifteen.
+
+## 9. Where documents and code differed
+
+Found during the review. The first is corrected with this document; the others are recorded and left, because an ADR is a record of its day and is changed only by a later ADR.
+
+- The [style guide](Art/Style/README.md) gave the bolt 120 m/s. The game has used 240 m/s since play showed 120 too slow (`GameCommon/Weapon.h`). *Corrected.*
+- ADR-040 gives the fog a density of 0.0005; the game uses 0.0003 (`VectorDawn/WinMain.cpp`).
+- There is no ADR-013, and two files carry the number ADR-042.
+- CI builds Debug for x64 only, while `AGENTS.md` names Release and ARM64 as platforms that must build. Phase 1 proposes adding them.

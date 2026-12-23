@@ -1,6 +1,6 @@
 # Vector:Dawn — Design Foundation
 
-This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md), [combat and the arena](02-combat-and-arena.md), [the MVP](03-mvp.md), [the first outing](04-first-outing.md) and [the HUD](05-hud.md). Ideas kept for later, which settle nothing, are in [later ideas](later-ideas.md).
+This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md), [combat and the arena](02-combat-and-arena.md), [the MVP](03-mvp.md), [the first outing](04-first-outing.md) and [the HUD](05-hud.md). [The open world](06-open-world.md) is a proposal for how the world grows, with its decisions still open. Ideas kept for later, which settle nothing, are in [later ideas](later-ideas.md).
 
 This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under [`Design/ADR/`](ADR/).
 
@@ -25,7 +25,7 @@ Everything in this table is **Decided**.
 | Area | Decision |
 |---|---|
 | Ambition | One developer, with the intent to ship a public release |
-| Team | One person |
+| Team | One person today. Since 2026-12-23 the open world is planned for a full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise ([the open world](06-open-world.md), decision 14) |
 | First-release scope | The cut in section 7, as a ceiling |
 | Population | Must already be fun at 50–200 concurrent players per world |
 | Life outside the war | Tessel must be worth an evening to a player who has no interest in winning the current Dawn (section 4) |
@@ -37,7 +37,7 @@ Everything in this table is **Decided**.
 | Fiction | Everything is a print. A vector is the stored pattern a person or object is rebuilt from (section 5.1) |
 | Names | The island is Tessel. The regime is the Canon. The resistance is the Apocrypha |
 | World model | Dawn cycles: campaigns of eight weeks with a week of Dusk between them. Territory resets; characters, skills, blueprints, one vault and one capped purse cross ([the Dawn cycle](01-dawn-cycle.md)) |
-| The land | The wilderness's sites are placed by the system, never built by hand. No authored bosses and no underground routes (section 5.1) |
+| The land | The wilderness's sites are placed by the system, never built by hand. No authored bosses and no underground routes (section 5.1). Since 2026-12-23 the capital, the crashed spacecraft and about five named places are built by hand, with interiors only in the spacecraft and about six capital buildings ([the open world](06-open-world.md)) |
 | Faction model | Earned standing, with no faction choice at character creation: a permanent reputation and a per-Dawn contribution record (section 5.2) |
 | Skill acquisition | Experience is earned from any activity and spent on skills |
 | Skill ceiling | A character cannot learn everything. Permanent specialization exists only in fabrication and salvage; a combat role is always a loadout (section 5.5) |
@@ -51,11 +51,11 @@ Everything in this table is **Decided**.
 
 **One world is one server process.** At 200 concurrent players the whole island fits in a single authoritative simulation. That removes zone servers, server meshing and load-shedding instances from scope, which is the largest saving available to one developer. It only holds while the population target stays small. Growth means more worlds, not bigger ones: one capped world per region, with a queue when it is full, starting in Europe.
 
-**World size follows from density, not from lore.** A full-loot world is only tense if you actually meet people. Hosting guides for Rust, a full-loot game at the same population, recommend square maps of 3.5–4.5 km for roughly 100–250 players. Proposed: Tessel grows toward 15–20 km² of playable land, crossable on foot in about ten minutes. The first release is smaller (section 7).
+**World size follows from density, not from lore.** A full-loot world is only tense if you actually meet people. Hosting guides for Rust, a full-loot game at the same population, recommend square maps of 3.5–4.5 km for roughly 100–250 players. Tessel is one island of 6 × 6 km with about 20 km² of playable land, crossable at a sprint in about thirteen minutes. *Decided on 2026-12-23;* see [the open world](06-open-world.md). Its territories open in stages (section 7).
 
 **True aim caps and shapes warfare.** Aimed combat needs a high server tick rate and lag compensation, so fights are designed for 5v5 up to about 30v30. Territory objectives must be sized so that 8–15 defenders can hold one. It also means a world serves one geographic region, because latency above roughly 120 ms makes aimed combat unfair.
 
-**Content must be systemic, not authored.** A custom engine and one developer cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small.
+**Content must be systemic, not authored.** A custom engine and one developer cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small. The exception, *Decided on 2026-12-23*, is a short list of places: the capital, the crashed spacecraft and about five named locations ([the open world](06-open-world.md), decision 12).
 
 **Cheating is economically motivated.** True aim on PC combined with full loot means an aimbot or wallhack steals real player time. Server authority, server-side visibility filtering (never send what the client should not see) and an anti-cheat plan are design requirements from the first milestone, not a later operations task.
 
@@ -104,7 +104,7 @@ One similarity remains and was accepted knowingly: a regime that controls resurr
 
 **The wilderness is where the reconstruction failed.** *Proposed.* Between the settlements lie districts that the system began to rebuild and then abandoned, and fabricators that kept printing with nobody to stop them. Misprints come from there. So does salvage: printed matter that can be broken down and fed to a fabricator again.
 
-**The land is placed, not authored.** *Decided.* The sites where salvage is found are put there by the system, and none is built by hand. Authored bosses and underground routes were considered and not adopted. *Proposed:* a site runs dry and another appears somewhere else, during a Dawn and again when the next one opens, and a rare, stronger misprint is a variant the system places, as the target of a Hunt order already is. The wilderness gets its own document (section 9).
+**The land is placed, not authored.** *Decided.* The sites where salvage is found are put there by the system, and none is built by hand. The places that are built by hand since 2026-12-23 (the capital, the crashed spacecraft and about five named locations) are landmarks and not sites, and this rule is unchanged for sites. Authored bosses and underground routes were considered and not adopted. *Proposed:* a site runs dry and another appears somewhere else, during a Dawn and again when the next one opens, and a rare, stronger misprint is a variant the system places, as the target of a Hunt order already is. The wilderness gets its own document (section 9).
 
 ### 5.2 Open-world, high-stakes PvP
 
@@ -203,7 +203,7 @@ The scope first drafted for this document was cut to roughly half for a team of 
 
 | Area | First public release | Grown over later Dawns |
 |---|---|---|
-| World | Tessel at about 4 km² (2 km square); the capital and one unlicensed haven; three contestable territories | About 9 km² and six territories first, then toward 15–20 km² and about ten; a separate Apocrypha haven and black market |
+| World | Tessel as one island of about 20 km² (*Decided on 2026-12-23*), of which the capital, one unlicensed haven and three contestable territories are open; how much land that is, is *Open* | The rest of the island in stages, toward about ten territories; a separate Apocrypha haven and black market |
 | Weapons | Four families in three tiers | Six families |
 | Armor | Two frames (light, heavy) in three tiers | Three frames |
 | Modules | About ten | About twenty |
@@ -215,16 +215,16 @@ The scope first drafted for this document was cut to roughly half for a team of 
 | Blueprints | Fixed blueprints; chassis-and-parts assembly | Originals, copies and research |
 | Player vehicles | None | None |
 
-**The cut for one developer.** *Decided.* Sizing the cut for one person changed the rows that follow from who builds the world and who is there to test it. The table above carries the new world; the arena's numbers are in the build order below and in [combat and the arena](02-combat-and-arena.md).
+**The cut for one developer.** *Decided.* Since 2026-12-23 the world is planned for a full team and is no longer cut for one (the first row below). The other rows, and every other cut in this document that was sized for one person, stand for now (*Decided on 2026-12-23*) and are looked at again when the team exists. Sizing the cut for one person changed the rows that follow from who builds the world and who is there to test it. The table above carries the new world; the arena's numbers are in the build order below and in [combat and the arena](02-combat-and-arena.md).
 
 | What | Sized for two to three | For one |
 |---|---|---|
-| World at first release | About 9 km² (3 km square) | About 4 km² (2 km square), growing to about 9 km² |
+| World at first release | About 9 km² (3 km square) | About 4 km² (2 km square), growing to about 9 km². Replaced on 2026-12-23 by the island of about 20 km² that opens in stages |
 | Contestable territories at first release | Five or six | Three, growing to six |
 | Arena | Up to sixteen players | Up to eight players |
 | The arena's focused group fight | Five against five, all players | Three against three players, and five against five with AI soldiers in the seats no player fills |
 
-**The population target does not move.** *Decided.* A world must still be fun at 50–200 concurrent players. Pillar zero, the market sizes and the guild sizes hang on it, and a thinner target would thin the thing section 4 says a sandbox dies of. What shrinks is what one person has to build, not how many people it is built for. A world of 4 km² is denser at the same population, which suits a full-loot game; whether 200 players crowd three territories is watched from the first Dawn.
+**The population target does not move.** *Decided.* A world must still be fun at 50–200 concurrent players. Pillar zero, the market sizes and the guild sizes hang on it, and a thinner target would thin the thing section 4 says a sandbox dies of. What shrinks is what one person has to build, not how many people it is built for. A world of 4 km² is denser at the same population, which suits a full-loot game; whether 200 players crowd three territories is watched from the first Dawn. The island decided on 2026-12-23 is five times that, so how much of it is open at once is what keeps this true: at 50 players all 20 km² give an encounter about every eight minutes, and 4 km² of it about every minute and a half ([the open world](06-open-world.md), section 3). Who builds 20 km² is that document's decision 14, still *Open*.
 
 Three against three is a weaker test than five against five: three attackers take about 1.25 seconds to kill a heavy frame on paper, where five take 0.75. That is why the fight of five keeps its place with AI soldiers making up the numbers, and it only holds if AI soldiers focus fire as players do.
 
