@@ -35,6 +35,7 @@ struct PixelInput
 {
   float4 clipPosition : SV_Position;
   float3 worldPosition : WORLDPOSITION;
+  nointerpolation float2 turn : TURN; // the cosine and sine of a copy's turn around +Y; (1, 0) without one
   uint triangleNumber : SV_PrimitiveID; // within this draw
 };
 
@@ -134,7 +135,10 @@ float4 main(PixelInput _input) : SV_Target
     float2 side = float2(square.x >= 0.0f ? 1.0f : -1.0f, square.y >= 0.0f ? 1.0f : -1.0f);
     square = (1.0f - abs(square.yx)) * side;
   }
-  float3 normal = mul(normalize(float3(square.x, height, square.y)), (float3x3)g_world);
+  float3 made = normalize(float3(square.x, height, square.y));
+  // A copy of a mesh is turned around +Y (ADR-078), and its faces with it, as Neuron::TurnedInCopy does it.
+  float3 turned = float3(made.x * _input.turn.x + made.z * _input.turn.y, made.y, made.z * _input.turn.x - made.x * _input.turn.y);
+  float3 normal = mul(turned, (float3x3)g_world);
 
   // Colors are authored as sRGB and lit in linear light. The render target encodes on write.
   float3 albedo = pow(abs(color.rgb), 2.2f);
