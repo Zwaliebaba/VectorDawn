@@ -29,7 +29,8 @@ enum class PackFault : std::uint8_t
   BadParts,   // the list of parts is not the bytes that follow it: a gap, an overlap, a part twice, too many
   BadGround,  // the ground in it is refused as a ground file
   BadSolids,  // a part of solids is not a whole number of them, or holds one that is no solid
-  BadPlants   // the part of plants is not a whole number of them, or holds a kind, a place or a size that is none
+  BadPlants,  // the part of plants is not a whole number of them, or holds a kind, a place or a size that is none
+  BadSea      // the part of the sea is not one height
 };
 
 /// What a part of a pack holds. A reader passes over a kind it does not know, so that a later pack can
@@ -42,7 +43,8 @@ enum class PackPart : std::uint32_t
   Triangles = 4,   // for each its three corners, nine floats
   Textures = 5,    // kept for later; nothing reads it
   Facets = 6,      // the ground itself (ADR-074): for each of its triangles its three corners, nine floats
-  Plants = 7       // what grows (ADR-080): for each plant its kind as four bytes, then its place, its turn and its size, five floats
+  Plants = 7,      // what grows (ADR-080): for each plant its kind as four bytes, then its place, its turn and its size, five floats
+  Sea = 8          // how high the sea stands (ADR-082): one float, in meters
 };
 
 /// Where a square lies, counted in squares from the world's origin.
@@ -63,6 +65,7 @@ struct WorldPack
   std::vector<TurnedBox> turnedBoxes;
   std::vector<SolidTriangle> triangles;
   std::vector<PlacedPlant> plants; // trees and tufts of grass, where they stand
+  std::optional<float> seaMeters;  // how high the sea stands, where there is one
 };
 
 /// What a pack is written from. The grid of heights is the bytes of a `.ground` file, or none.
@@ -75,6 +78,7 @@ struct WorldPackParts
   std::span<const TurnedBox> turnedBoxes;
   std::span<const SolidTriangle> triangles;
   std::span<const PlacedPlant> plants;
+  std::optional<float> seaMeters;
 };
 
 /// The bytes of a pack: the letters VDPK, the version, the square's X and Z, the number of parts, then

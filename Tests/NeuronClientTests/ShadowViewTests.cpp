@@ -89,6 +89,40 @@ public:
     }
   }
 
+  TEST_METHOD(TheStillMapIsAsWideAsItsBoxesAndAsDeepAsTheLandInIt)
+  {
+    const XMFLOAT3 sun = Sun();
+    const std::array<Neuron::Bounds, 1> boxes{{{.least = {-200.0f, 0.0f, -200.0f}, .most = {200.0f, 30.0f, 200.0f}}}};
+    const XMFLOAT4X4 narrow = Neuron::MakeStillShadowView(sun, boxes);
+    const auto seenIn = [](const XMFLOAT4X4& _view, const XMFLOAT3& _place)
+    {
+      XMFLOAT3 seen{};
+      XMStoreFloat3(&seen, XMVector3Transform(XMLoadFloat3(&_place), XMLoadFloat4x4(&_view)));
+      return seen;
+    };
+    // A place far along the sun from the middle of the boxes is in line with them, and one far beside them is not.
+    const XMFLOAT3 inLine{sun.x * 900.0f, 15.0f + sun.y * 900.0f, sun.z * 900.0f};
+    const XMFLOAT3 behind{-sun.x * 700.0f, 15.0f - sun.y * 700.0f, -sun.z * 700.0f};
+    const XMFLOAT3 beside{sun.z * 900.0f, 15.0f, -sun.x * 900.0f};
+    Assert::IsTrue(seenIn(narrow, inLine).z > 1.0f);
+    Assert::IsTrue(seenIn(narrow, behind).z < 0.0f);
+    Assert::IsTrue(std::abs(seenIn(narrow, beside).x) > 1.0f || std::abs(seenIn(narrow, beside).y) > 1.0f);
+
+    const std::array<Neuron::MeshVertex, 3> land{{{.position = inLine}, {.position = behind}, {.position = beside}}};
+    const XMFLOAT4X4 deep = Neuron::MakeStillShadowView(sun, boxes, land);
+    for (const XMFLOAT3& place : {inLine, behind})
+    {
+      const XMFLOAT3 seen = seenIn(deep, place);
+      Assert::IsTrue(seen.z >= 0.0f && seen.z <= 1.0f);
+    }
+    // As wide as before: the land beside it changed nothing, and across the map every place is where it was.
+    for (const XMFLOAT3& place : {boxes[0].least, boxes[0].most, beside})
+    {
+      Assert::AreEqual(seenIn(narrow, place).x, seenIn(deep, place).x, 1.0e-5f);
+      Assert::AreEqual(seenIn(narrow, place).y, seenIn(deep, place).y, 1.0e-5f);
+    }
+  }
+
   TEST_METHOD(WhatStandsTowardTheSunLiesOverWhatItShades)
   {
     const XMFLOAT3 sun = Sun();

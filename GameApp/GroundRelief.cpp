@@ -58,26 +58,31 @@ struct HeightRange
 
 } // namespace
 
+std::uint32_t GroundReliefSideTexels(const Heightfield& _ground) noexcept
+{
+  const float sideMeters = std::max(_ground.MaxXMeters() - _ground.MinXMeters(), _ground.MaxZMeters() - _ground.MinZMeters());
+  const auto blocks = static_cast<std::uint32_t>(std::ceil(std::max(sideMeters, 1.0f) / static_cast<float>(Neuron::BLOCK_SIDE_TEXELS)));
+  return std::clamp(blocks * Neuron::BLOCK_SIDE_TEXELS, LEAST_GROUND_RELIEF_SIDE_TEXELS, Neuron::MAX_TEXTURE_SIDE_TEXELS);
+}
+
 Neuron::DdsImage MakeGroundRelief(const Heightfield& _ground)
 {
-  constexpr std::uint32_t BLOCKS = GROUND_RELIEF_SIDE_TEXELS / Neuron::BLOCK_SIDE_TEXELS;
+  const std::uint32_t sideTexels = GroundReliefSideTexels(_ground);
+  const std::uint32_t blocks = sideTexels / Neuron::BLOCK_SIDE_TEXELS;
   constexpr std::size_t BLOCK_BYTES = Neuron::BlockBytesOf(Neuron::TextureFormat::Bc4Unorm);
-  Neuron::DdsImage image{.widthTexels = GROUND_RELIEF_SIDE_TEXELS,
-                         .heightTexels = GROUND_RELIEF_SIDE_TEXELS,
-                         .mipCount = 1,
-                         .format = Neuron::TextureFormat::Bc4Unorm};
-  image.blocks.resize(std::size_t{BLOCKS} * BLOCKS * BLOCK_BYTES);
+  Neuron::DdsImage image{.widthTexels = sideTexels, .heightTexels = sideTexels, .mipCount = 1, .format = Neuron::TextureFormat::Bc4Unorm};
+  image.blocks.resize(std::size_t{blocks} * blocks * BLOCK_BYTES);
 
   const HeightRange range = RangeOf(_ground);
-  const float metersPerTexelX = (_ground.MaxXMeters() - _ground.MinXMeters()) / static_cast<float>(GROUND_RELIEF_SIDE_TEXELS);
-  const float metersPerTexelZ = (_ground.MaxZMeters() - _ground.MinZMeters()) / static_cast<float>(GROUND_RELIEF_SIDE_TEXELS);
-  for (std::uint32_t block = 0; block < BLOCKS * BLOCKS; ++block)
+  const float metersPerTexelX = (_ground.MaxXMeters() - _ground.MinXMeters()) / static_cast<float>(sideTexels);
+  const float metersPerTexelZ = (_ground.MaxZMeters() - _ground.MinZMeters()) / static_cast<float>(sideTexels);
+  for (std::uint32_t block = 0; block < blocks * blocks; ++block)
   {
     float amounts[16] = {};
     for (std::uint32_t texel = 0; texel < 16; ++texel)
     {
-      const std::uint32_t across = block % BLOCKS * Neuron::BLOCK_SIDE_TEXELS + texel % Neuron::BLOCK_SIDE_TEXELS;
-      const std::uint32_t down = block / BLOCKS * Neuron::BLOCK_SIDE_TEXELS + texel / Neuron::BLOCK_SIDE_TEXELS;
+      const std::uint32_t across = block % blocks * Neuron::BLOCK_SIDE_TEXELS + texel % Neuron::BLOCK_SIDE_TEXELS;
+      const std::uint32_t down = block / blocks * Neuron::BLOCK_SIDE_TEXELS + texel / Neuron::BLOCK_SIDE_TEXELS;
       amounts[texel] = AmountAt(_ground, range, _ground.MinXMeters() + (static_cast<float>(across) + 0.5f) * metersPerTexelX,
                                 _ground.MaxZMeters() - (static_cast<float>(down) + 0.5f) * metersPerTexelZ);
     }

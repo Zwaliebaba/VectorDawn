@@ -209,12 +209,15 @@ public:
   {
     const std::vector<Neuron::MeshVertex> vertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(FindGameAssetRoot()));
     Assert::IsTrue(vertices.size() >= std::size_t{3} * 10000);
+    // The material named Rock: the land itself, without the sea, the far falls and the capital.
+    constexpr std::uint32_t ROCK_COLOR = Neuron::PackColor(143, 140, 136);
     Assert::AreEqual(std::size_t{0}, vertices.size() % 3);
     for (const Neuron::MeshVertex& vertex : vertices)
     {
-      // Around the 512 meters that are walked on and not over them, and out to the sea's end at six kilometers.
+      // Around the two kilometers that are walked on and not over them, and out to the sea's end at six kilometers.
+      // Only the sea lies under all of it, and a far fall may come down on land that is walked on.
       const float fromMiddleMeters = std::max(std::abs(vertex.position.x), std::abs(vertex.position.z));
-      Assert::IsTrue(fromMiddleMeters >= 256.0f - 0.01f);
+      Assert::IsTrue(fromMiddleMeters >= 1000.0f - 0.01f || vertex.colorSrgb != ROCK_COLOR);
       Assert::IsTrue(fromMiddleMeters <= 6000.0f + 0.01f);
     }
   }
@@ -229,17 +232,18 @@ public:
       Assert::Fail(L"The landscape is not deployed.");
       return;
     }
+    constexpr std::uint32_t ROCK_COLOR = Neuron::PackColor(143, 140, 136);
     std::size_t onTheEdge = 0;
     for (const Neuron::MeshVertex& vertex : Game::MakeFarLandVertices(Game::FindSiteModelDirectory(FindGameAssetRoot())))
     {
-      if (std::max(std::abs(vertex.position.x), std::abs(vertex.position.z)) <= 256.0f + 0.01f)
+      if (std::max(std::abs(vertex.position.x), std::abs(vertex.position.z)) <= 1000.0f + 0.01f && vertex.colorSrgb == ROCK_COLOR)
       {
         ++onTheEdge;
         Assert::AreEqual(land->GroundMeters(vertex.position.x, vertex.position.z), vertex.position.y, 0.02f);
       }
     }
-    // Every corner the facets have on all four sides, 4 m apart, at the least.
-    Assert::IsTrue(onTheEdge >= std::size_t{4} * 128);
+    // Every corner the facets have on all four sides, 44 m apart, at the least.
+    Assert::IsTrue(onTheEdge >= std::size_t{4} * 45);
   }
 
   TEST_METHOD(EveryPlantHasAModelThatStandsOnItsFootAndACopyWhereItGrows)

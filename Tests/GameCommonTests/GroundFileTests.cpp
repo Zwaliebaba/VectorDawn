@@ -342,7 +342,7 @@ public:
       Assert::Fail(L"The deployed landscape was refused.");
       return;
     }
-    Assert::AreEqual(512.0f, arena->Ground().MaxXMeters() - arena->Ground().MinXMeters(), 1.0e-3f);
+    Assert::AreEqual(2000.0f, arena->Ground().MaxXMeters() - arena->Ground().MinXMeters(), 1.0e-3f);
     Assert::IsFalse(arena->Pieces().empty());
 
     // Under every corner of every block that stands on the ground, the ground is within the half meter
@@ -436,7 +436,7 @@ public:
     Assert::IsTrue(trees > 0);
   }
 
-  TEST_METHOD(OnTheDeployedLandscapeEverySiteIsWalkedToAndTheBankIsNot)
+  TEST_METHOD(OnTheDeployedLandscapeEverySiteAndTheLandAroundThemIsWalkedToAndTheBankIsNot)
   {
     // From the hub over every square meter, with the rule a body is held off steep ground by: no step up
     // ground steeper than it may climb. The ground asked is the one bodies stand on, facets when it has them (ADR-074).
@@ -488,6 +488,11 @@ public:
         {
           continue;
         }
+        // Nor into water too deep to wade (ADR-082).
+        if (arena->IsTooDeep(ground.MinXMeters() + static_cast<float>(toX) + 0.5f, ground.MinZMeters() + static_cast<float>(toZ) + 0.5f))
+        {
+          continue;
+        }
         reached[to] = true;
         open.push_back(to);
       }
@@ -497,20 +502,38 @@ public:
     {
       Assert::IsTrue(reached[cellOf(site.xMeters, site.zMeters)], L"A site cannot be walked to from the hub.");
     }
-    // The bank stands 12 m before the edge. Behind it nobody is to stand.
+    // The land around the heights is walked on as well, a kilometer out from the middle (06-open-world.md,
+    // section 6), and nothing but the sea closes any of it off: six tenths of the square are reached from the hub.
+    Assert::AreEqual(2000, across);
+    Assert::AreEqual(2000, along);
+    const auto reachedInAll = static_cast<std::size_t>(std::ranges::count(reached, true));
+    Assert::IsTrue(reachedInAll * 10 > reached.size() * 6);
+    Assert::AreEqual(-24.0f, arena->SeaMeters().value_or(0.0f));
+    // The land ends in a bank that stands 12 m before the edge (style guide, section 7). Behind it nobody is
+    // to stand. Where the land ends in the sea there is none, and nobody comes around its end through the water.
     constexpr std::int32_t BEHIND_THE_BANK = 6;
+    constexpr float SEA_LEVEL_METERS = -24.0f;
+    std::size_t behindTheBank = 0;
+    std::size_t dryBehindTheBank = 0;
     for (std::int32_t z = 0; z < along; ++z)
     {
       for (std::int32_t x = 0; x < across; ++x)
       {
         const bool behind = x < BEHIND_THE_BANK || z < BEHIND_THE_BANK || x >= across - BEHIND_THE_BANK || z >= along - BEHIND_THE_BANK;
-        if (behind)
+        if (!behind)
         {
-          Assert::IsFalse(reached[static_cast<std::size_t>(z) * static_cast<std::size_t>(across) + static_cast<std::size_t>(x)],
-                          L"The bank can be walked over.");
+          continue;
         }
+        ++behindTheBank;
+        const bool dry = arena->GroundMeters(ground.MinXMeters() + static_cast<float>(x) + 0.5f,
+                                             ground.MinZMeters() + static_cast<float>(z) + 0.5f) > SEA_LEVEL_METERS;
+        dryBehindTheBank += dry ? 1 : 0;
+        Assert::IsFalse(reached[static_cast<std::size_t>(z) * static_cast<std::size_t>(across) + static_cast<std::size_t>(x)],
+                        L"The bank can be walked over.");
       }
     }
+    // And most of the edge is land.
+    Assert::IsTrue(dryBehindTheBank * 2 > behindTheBank);
   }
 
   TEST_METHOD(TheHubHidesOneTowerAtMost)

@@ -41,11 +41,17 @@ constexpr std::uint32_t WALL_COLOR = Neuron::PackColor(140, 255, 31);
   return vertices;
 }
 
-// The light on the sample nearest to a place.
+// The light on the sample nearest to a place. Outside the grid there is none, as the shaders have it.
 [[nodiscard]] XMFLOAT3 LightAt(const Neuron::GroundLight& _light, float _x, float _z)
 {
-  const auto column = static_cast<std::size_t>(std::lround((_x - _light.firstMeters.x) / _light.spacingMeters));
-  const auto row = static_cast<std::size_t>(std::lround((_z - _light.firstMeters.y) / _light.spacingMeters));
+  const long across = std::lround((_x - _light.firstMeters.x) / _light.spacingMeters);
+  const long along = std::lround((_z - _light.firstMeters.y) / _light.spacingMeters);
+  if (across < 0 || along < 0 || across >= static_cast<long>(_light.sideSamples) || along >= static_cast<long>(_light.sideSamples))
+  {
+    return {};
+  }
+  const auto column = static_cast<std::size_t>(across);
+  const auto row = static_cast<std::size_t>(along);
   return Neuron::UnpackGroundLight(_light.samples.at(row * _light.sideSamples + column));
 }
 
@@ -86,13 +92,22 @@ public:
     Assert::IsTrue(LightAt(Game::MakeGroundLight(Door(GREEN_LIGHT), LevelArena({roof})), 0.0f, 2.0f).y > 0.0f);
   }
 
-  TEST_METHOD(TheGridCoversTheWholeField)
+  TEST_METHOD(TheGridCoversWhatTheLampsReachAndNoMore)
   {
-    const Neuron::GroundLight light = Game::MakeGroundLight({}, LevelArena());
-    Assert::AreEqual(-20.0f, light.firstMeters.x);
-    Assert::AreEqual(-20.0f, light.firstMeters.y);
-    Assert::AreEqual(40.0f, static_cast<float>(light.sideSamples - 1) * light.spacingMeters);
+    // Without a lamp there is no light and no grid, however wide the land is.
+    const Neuron::GroundLight none = Game::MakeGroundLight({}, LevelArena());
+    Assert::AreEqual(0U, none.sideSamples);
+    Assert::IsTrue(none.samples.empty());
+
+    // A door in the middle of a field of 40 m: the grid starts on a sample of the field and holds the
+    // ground the door lights, and not the whole field.
+    const Neuron::GroundLight light = Game::MakeGroundLight(Door(GREEN_LIGHT), LevelArena());
     Assert::AreEqual(static_cast<std::size_t>(light.sideSamples) * light.sideSamples, light.samples.size());
+    const float sideMeters = static_cast<float>(light.sideSamples - 1) * light.spacingMeters;
+    Assert::IsTrue(light.firstMeters.x >= -20.0f && light.firstMeters.y >= -20.0f);
+    Assert::IsTrue(sideMeters < 40.0f);
+    Assert::AreEqual(0.0f, std::remainder(light.firstMeters.x + 20.0f, light.spacingMeters), 1.0e-4f);
+    Assert::IsTrue(LightAt(light, 0.0f, 2.0f).y > 0.0f);
   }
 
   TEST_METHOD(APackedLightComesBackNearlyTheSame)

@@ -147,6 +147,23 @@ public:
     Assert::IsTrue(FaultOf(Game::WritePack({})) == Game::PackFault::None);
   }
 
+  TEST_METHOD(TheSeaIsAPartOfItsOwnAndAHeightThatIsNoneIsRefused)
+  {
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(Game::WritePack({.boxes = BOXES}), read) == Game::PackFault::None);
+    Assert::IsFalse(read.value_or(Game::WorldPack{}).seaMeters.has_value());
+
+    std::vector<std::byte> bytes = Game::WritePack({.boxes = BOXES, .seaMeters = -24.0f});
+    Assert::IsTrue(Game::ParsePack(bytes, read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::AreEqual(BOXES.size(), pack.boxes.size());
+    Assert::AreEqual(-24.0f, pack.seaMeters.value_or(0.0f));
+
+    // The height is the file's last four bytes.
+    PutAt(bytes, bytes.size() - 4, std::numeric_limits<float>::infinity());
+    Assert::IsTrue(FaultOf(bytes) == Game::PackFault::BadSea);
+  }
+
   TEST_METHOD(WhatGrowsIsAPartOfItsOwnAndAPlantThatIsNoneIsRefused)
   {
     const std::array<Game::PlacedPlant, 2> plants{

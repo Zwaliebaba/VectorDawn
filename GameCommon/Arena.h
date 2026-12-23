@@ -10,6 +10,7 @@
 #include "SiteKit.h"
 #include "SitePiece.h"
 #include "Solids.h"
+#include "Tuning.h"
 #include "WorldHash.h"
 
 #include <filesystem>
@@ -69,6 +70,27 @@ public:
   {
     return m_plants;
   }
+  /// How high the sea stands, where the land has one (ADR-082).
+  [[nodiscard]] std::optional<float> SeaMeters() const noexcept
+  {
+    return m_seaMeters;
+  }
+  void SetSea(float _seaMeters) noexcept
+  {
+    m_seaMeters = _seaMeters;
+  }
+
+  /// Whether the sea is deeper at a place than anybody wades: nobody swims (06-open-world.md, section 6).
+  [[nodiscard]] bool IsTooDeep(float _xMeters, float _zMeters) const noexcept
+  {
+    return m_seaMeters.has_value() && GroundMeters(_xMeters, _zMeters) < *m_seaMeters - DEEPEST_WADE_METERS;
+  }
+
+  /// Where a step from `_from` to `_to` ends when the sea may be in its way: at `_to`, or as far along the
+  /// shore as the step goes without getting into water too deep to wade, or at `_from`. Whoever stands in
+  /// deep water already goes where they like, so that nobody is ever held in it. The height is that of `_to`.
+  [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV KeepOutOfTheDeep(DirectX::FXMVECTOR _from, DirectX::FXMVECTOR _to) const noexcept;
+
   void SetPlants(std::vector<PlacedPlant> _plants) noexcept
   {
     m_plants = std::move(_plants);
@@ -161,6 +183,7 @@ private:
   std::optional<FacetGround> m_facets;
   std::vector<Box> m_cover;
   std::vector<PlacedPlant> m_plants;
+  std::optional<float> m_seaMeters;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;
   StartDesc m_start;

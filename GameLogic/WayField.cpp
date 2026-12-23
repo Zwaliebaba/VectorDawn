@@ -107,6 +107,21 @@ WayField::WayField(const Arena& _arena)
       }
     }
   }
+  // Nor where the sea is too deep to wade (ADR-082): no way leads through it.
+  if (const std::optional<float> seaMeters = _arena.SeaMeters(); seaMeters.has_value())
+  {
+    const float deepestMeters = *seaMeters - DEEPEST_WADE_METERS;
+    for (std::uint32_t sampleZ = 0; sampleZ < m_samplesZ; ++sampleZ)
+    {
+      for (std::uint32_t sampleX = 0; sampleX < m_samplesX; ++sampleX)
+      {
+        if (m_ground.SampleMeters(sampleX, sampleZ) < deepestMeters)
+        {
+          gentle[NodeOf(sampleX, sampleZ)] = 0;
+        }
+      }
+    }
+  }
   m_open.assign(nodeCount, 0);
   m_meters.assign(nodeCount, NO_WAY);
   // The corners to search from, by how far they are from the place: a ring for every step of the grid out to the reach.

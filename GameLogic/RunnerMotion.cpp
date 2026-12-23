@@ -169,7 +169,8 @@ void StepRunnerMotion(MotionState& _state, const MoveInput& _input, const Arena&
   }
 
   const float fromMeters = XMVectorGetY(feet);
-  feet = KeepOutOfHighCover(_arena, _arena.KeepInside(XMVectorAdd(feet, XMVectorScale(velocity, TICK_SECONDS))));
+  feet =
+    KeepOutOfHighCover(_arena, _arena.KeepInside(_arena.KeepOutOfTheDeep(feet, XMVectorAdd(feet, XMVectorScale(velocity, TICK_SECONDS)))));
 
   // Land on what is under it, or stay on it while it falls away gently. Cover it could have leapt onto and
   // did not get above in time it is put on top of: such cover never stops a runner, and it is never inside a box.

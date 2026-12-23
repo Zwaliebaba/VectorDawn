@@ -96,12 +96,24 @@ public:
   TEST_METHOD(TheReliefIsOneWholeImage)
   {
     const Neuron::DdsImage relief = Game::MakeGroundRelief(Game::Heightfield::Flat(FIELD, 3.0f));
-    Assert::IsTrue(relief.widthTexels == Game::GROUND_RELIEF_SIDE_TEXELS && relief.heightTexels == Game::GROUND_RELIEF_SIDE_TEXELS);
+    Assert::IsTrue(relief.widthTexels == Game::LEAST_GROUND_RELIEF_SIDE_TEXELS &&
+                   relief.heightTexels == Game::LEAST_GROUND_RELIEF_SIDE_TEXELS);
     Assert::IsTrue(relief.mipCount == 1);
-    Assert::IsTrue(Neuron::MipOf(relief, 0).size() == std::size_t{Game::GROUND_RELIEF_SIDE_TEXELS} * Game::GROUND_RELIEF_SIDE_TEXELS / 2);
+    Assert::IsTrue(Neuron::MipOf(relief, 0).size() ==
+                   std::size_t{Game::LEAST_GROUND_RELIEF_SIDE_TEXELS} * Game::LEAST_GROUND_RELIEF_SIDE_TEXELS / 2);
     // Level ground is the same everywhere, and it is not nothing.
     Assert::IsTrue(TexelOf(relief, 5, 5) > 0.02f);
     Assert::AreEqual(TexelOf(relief, 5, 5), TexelOf(relief, 500, 300), 0.0f);
+  }
+
+  TEST_METHOD(AWiderGroundHasATexelForEveryMeter)
+  {
+    const auto sideOf = [](std::uint32_t _cells)
+    { return Game::GroundReliefSideTexels(Game::Heightfield::Flat({.cellsX = _cells, .cellsZ = 8, .spacingMeters = 2.0f}, 0.0f)); };
+    Assert::AreEqual(Game::LEAST_GROUND_RELIEF_SIDE_TEXELS, sideOf(32));
+    Assert::AreEqual(512U, sideOf(256));
+    Assert::AreEqual(2000U, sideOf(1000));
+    Assert::AreEqual(Neuron::MAX_TEXTURE_SIDE_TEXELS, sideOf(4000));
   }
 
   TEST_METHOD(NorthIsUpAndTheLightComesFromTheNorthwest)

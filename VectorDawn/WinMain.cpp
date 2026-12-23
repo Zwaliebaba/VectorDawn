@@ -839,13 +839,15 @@ enum class RunEnd : std::uint8_t
     // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map is drawn once.
     if (!shadows.HasStill())
     {
-      std::vector<Neuron::Bounds> still{ground.mesh.Around(), site.mesh.Around()};
+      // The map is as wide as the buildings and what grows, and not as the land, which reaches a kilometer
+      // from the hub: its texels stay as small as they were. The land in it is drawn and is in its depth.
+      std::vector<Neuron::Bounds> still{site.mesh.Around()};
       still.reserve(still.size() + plants.size());
       for (const PlantMesh& plant : plants)
       {
         still.push_back(plant.around);
       }
-      shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still));
+      shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still, groundVertices));
       shadows.Draw(commandList, ground.mesh, IDENTITY);
       shadows.Draw(commandList, site.mesh, IDENTITY);
       for (const PlantMesh& plant : plants)

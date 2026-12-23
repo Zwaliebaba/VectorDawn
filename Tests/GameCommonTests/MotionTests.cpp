@@ -89,6 +89,53 @@ public:
     Assert::AreEqual(0.0f, state.velocity.x, 1.0e-4f);
   }
 
+  TEST_METHOD(TheSeaIsWadedToTheAnklesAndNoDeeper)
+  {
+    // Level ground to x 100, then a bed that falls a meter over ten, and a sea as high as the level ground:
+    // at x 104 the water is as deep as anybody wades.
+    Game::Arena arena = RampArena(-0.1f);
+    arena.SetSea(0.0f);
+    Assert::IsFalse(arena.IsTooDeep(103.0f, 100.0f));
+    Assert::IsTrue(arena.IsTooDeep(105.0f, 100.0f));
+    const float shoreMeters = 100.0f + Game::DEEPEST_WADE_METERS * 10.0f;
+
+    // Straight in: to the ankles and no farther, however long.
+    Game::MotionState straight = StandingAt(90.0f, 100.0f);
+    for (int tick = 0; tick < 400; ++tick)
+    {
+      Game::StepMotion(straight, {.forward = 1.0f, .yawRadians = EAST_RADIANS, .buttons = Game::Button::SPRINT}, arena);
+      Assert::IsTrue(straight.feet.x <= shoreMeters + 1.0e-3f);
+    }
+    Assert::IsTrue(straight.feet.x > shoreMeters - 0.5f);
+
+    // At a slant: along the shore, and not into it.
+    Game::MotionState slanted = StandingAt(90.0f, 100.0f);
+    for (int tick = 0; tick < 200; ++tick)
+    {
+      Game::StepMotion(slanted, {.forward = 1.0f, .yawRadians = EAST_RADIANS * 0.5f}, arena);
+    }
+    Assert::IsTrue(slanted.feet.x <= shoreMeters + 1.0e-3f);
+    Assert::IsTrue(slanted.feet.z > 120.0f);
+
+    // Whoever is in the deep all the same is not held there.
+    Game::MotionState deep = StandingAt(150.0f, 100.0f);
+    deep.feet.y = -1.0f;
+    for (int tick = 0; tick < 400; ++tick)
+    {
+      Game::StepMotion(deep, {.forward = 1.0f, .yawRadians = -EAST_RADIANS, .buttons = Game::Button::SPRINT}, arena);
+    }
+    Assert::IsTrue(deep.feet.x < 100.0f);
+
+    // Without a sea the same bed is walked down.
+    const Game::Arena dry = RampArena(-0.1f);
+    Game::MotionState walker = StandingAt(90.0f, 100.0f);
+    for (int tick = 0; tick < 400; ++tick)
+    {
+      Game::StepMotion(walker, {.forward = 1.0f, .yawRadians = EAST_RADIANS, .buttons = Game::Button::SPRINT}, dry);
+    }
+    Assert::IsTrue(walker.feet.x > 120.0f);
+  }
+
   TEST_METHOD(RunIsSlowerThanSprintAndYawTurnsRight)
   {
     const Game::Arena arena = LevelArena();

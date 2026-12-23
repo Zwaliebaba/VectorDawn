@@ -32,6 +32,8 @@ inline constexpr float GROUND_ACCELERATION_METERS_PER_SECOND_SQUARED = 30.0f;
 inline constexpr float GRAVITY_METERS_PER_SECOND_SQUARED = 9.81f;
 inline constexpr float JUMP_METERS_PER_SECOND = 4.5f;
 inline constexpr float STEP_HEIGHT_METERS = 0.3f;
+// Water deeper than this is not waded into: the 0.35 m that reaches the ankles, and a little for a bed that is not level.
+inline constexpr float DEEPEST_WADE_METERS = 0.4f;
 // Ground that rises more than this for each meter along it cannot be walked up: 40 degrees (ADR-034).
 inline constexpr float STEEPEST_CLIMB_RISE_PER_METER = 0.839f;
 inline constexpr float CHARACTER_RADIUS_METERS = 0.35f;

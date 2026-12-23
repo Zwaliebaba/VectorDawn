@@ -220,12 +220,19 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
     PackPart kind = PackPart::Ground;
     std::span<const std::byte> bytes;
   };
-  const std::array<Part, 6> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
+  std::vector<std::byte> sea;
+  if (_parts.seaMeters.has_value())
+  {
+    Neuron::ByteWriter writer(sea);
+    writer.WriteFloat(*_parts.seaMeters);
+  }
+  const std::array<Part, 7> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
                                  {.kind = PackPart::Boxes, .bytes = boxes},
                                  {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
                                  {.kind = PackPart::Triangles, .bytes = triangles},
                                  {.kind = PackPart::Facets, .bytes = facets},
-                                 {.kind = PackPart::Plants, .bytes = plants}}};
+                                 {.kind = PackPart::Plants, .bytes = plants},
+                                 {.kind = PackPart::Sea, .bytes = sea}}};
   const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
 
   std::vector<std::byte> bytes;
@@ -338,6 +345,17 @@ PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>&
         return PackFault::BadPlants;
       }
       break;
+    case std::to_underlying(PackPart::Sea):
+    {
+      Neuron::ByteReader reader(part);
+      const float seaMeters = reader.ReadFloat();
+      if (!reader.OkAndDone() || !std::isfinite(seaMeters))
+      {
+        return PackFault::BadSea;
+      }
+      pack.seaMeters = seaMeters;
+      break;
+    }
     default:
       break; // textures, kept for later, or a kind from a later writer: passed over
     }

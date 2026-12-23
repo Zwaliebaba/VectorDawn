@@ -116,9 +116,30 @@ struct SampleRange
 
 Neuron::GroundLight MakeGroundLight(std::span<const Neuron::MeshVertex> _site, const Arena& _arena)
 {
+  // The grid is a square around what the lamps reach, on the ground and no farther: land without lamps
+  // has no samples, however wide it is.
+  const std::vector<Lamp> lamps = LampsOf(_site);
+  if (lamps.empty())
+  {
+    return {.spacingMeters = SAMPLE_SPACING_METERS};
+  }
   const Heightfield& ground = _arena.Ground();
-  const float sideMeters = std::max(ground.MaxXMeters() - ground.MinXMeters(), ground.MaxZMeters() - ground.MinZMeters());
-  Neuron::GroundLight light{.firstMeters = {ground.MinXMeters(), ground.MinZMeters()},
+  XMFLOAT2 first{ground.MaxXMeters(), ground.MaxZMeters()};
+  XMFLOAT2 last{ground.MinXMeters(), ground.MinZMeters()};
+  for (const Lamp& lamp : lamps)
+  {
+    first.x = std::min(first.x, lamp.position.x - REACH_METERS);
+    first.y = std::min(first.y, lamp.position.z - REACH_METERS);
+    last.x = std::max(last.x, lamp.position.x + REACH_METERS);
+    last.y = std::max(last.y, lamp.position.z + REACH_METERS);
+  }
+  // On whole steps from the ground's corner, so that the samples do not move when a lamp is added.
+  const auto stepDown = [](float _meters, float _from)
+  { return _from + std::floor(std::max(_meters - _from, 0.0f) / SAMPLE_SPACING_METERS) * SAMPLE_SPACING_METERS; };
+  first = {stepDown(first.x, ground.MinXMeters()), stepDown(first.y, ground.MinZMeters())};
+  last = {std::min(last.x, ground.MaxXMeters()), std::min(last.y, ground.MaxZMeters())};
+  const float sideMeters = std::max({last.x - first.x, last.y - first.y, SAMPLE_SPACING_METERS});
+  Neuron::GroundLight light{.firstMeters = first,
                             .spacingMeters = SAMPLE_SPACING_METERS,
                             .sideSamples = static_cast<std::uint32_t>(std::ceil(sideMeters / SAMPLE_SPACING_METERS)) + 1};
   const std::size_t side = light.sideSamples;
@@ -134,7 +155,7 @@ Neuron::GroundLight MakeGroundLight(std::span<const Neuron::MeshVertex> _site, c
       heights.push_back(_arena.GroundMeters(light.firstMeters.x + static_cast<float>(column) * SAMPLE_SPACING_METERS, z));
     }
   }
-  for (const Lamp& lamp : LampsOf(_site))
+  for (const Lamp& lamp : lamps)
   {
     const SampleRange rows =
       SamplesBetween(lamp.position.z - REACH_METERS, lamp.position.z + REACH_METERS, light.firstMeters.y, light.sideSamples);

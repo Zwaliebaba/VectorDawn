@@ -52,6 +52,8 @@ The width of the river is the radius of its points: select one in Edit Mode and 
 
 Moving a line changes the land near it and leaves the rest as it was.
 
+The land is walked on out to a kilometer from the middle (`WALKED` in the script, [ADR-082](../../ADR/ADR-082-the-walked-land-reaches-a-kilometer.md)). The heights that can be sculpted are the 512 m around the hub; beyond them the land is made from the lines alone, and what lies past the kilometer is only looked at. The land ends in a bank 12 m before that edge, and in the sea without one.
+
 **To correct by hand,** sculpt in [Landscape.blend](../Landscape/Landscape.blend). It holds the built ground, the markers, rings for the flat areas, and the buildings. Sculpting is locked to up and down. The script remembers the heights it made, so your corrections stay when the land is built again. A correction stays where it is, also when the ridge under it was moved away. Move markers in Layout.blend, because the script puts them back.
 
 After sculpting, run the script, or use the buttons:

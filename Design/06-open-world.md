@@ -250,7 +250,7 @@ The renderer comes before the grid because tiles, proxies and streaming all need
 *Decided on 2026-12-23 (19:14Z),* by Stefan, on two cards:
 
 1. **Many copies of one model, so that the trees stand.** The renderer learns to draw many copies of a model in one draw, and the trees and tufts of grass of `Design/Art/Nature` are placed in the hub. The walked land stays 512 m meanwhile. This is the instancing of phase 2, taken first because it is the smallest step that can be seen and because larger land without it would be bare rock.
-2. **Then the walked land grows to a square of 2 km around the hub,** from the lines that are already drawn, with facets of 20 to 44 m between the places where people fight ([ADR-074](ADR/ADR-074-facets-are-the-ground.md)). It sets aside the rule of 2026-12-22 that 2 km come "when the outing is fun"; the card said so. The 2 km hold no new places until sites are put there, and the journey's first leg toward the pass was the choice not taken.
+2. **Then the walked land grows to a square of 2 km around the hub,** from the lines that are already drawn, with facets of 20 to 44 m between the places where people fight ([ADR-074](ADR/ADR-074-facets-are-the-ground.md)). It sets aside the rule of 2026-12-22 that 2 km come "when the outing is fun"; the card said so. The 2 km hold no new places until sites are put there, and the journey's first leg toward the pass was the choice not taken. *Built on 2026-12-23* ([ADR-082](ADR/ADR-082-the-walked-land-reaches-a-kilometer.md)): the bank that ended the land at 512 m stands at the new edge, and the sea is waded to the ankles and no deeper. Nobody has walked it yet.
 
 ### Asked for, and not yet in a phase
 

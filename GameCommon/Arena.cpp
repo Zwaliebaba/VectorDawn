@@ -138,7 +138,17 @@ Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<TurnedBox
 
 void Arena::SetFacets(FacetGround _facets)
 {
-  m_ground = _facets.OnGrid(m_ground.Description());
+  // The grid reaches as far as the facets do, on the lines it had: the land can be wider than the heights it
+  // was built around (06-open-world.md, section 6).
+  Heightfield::Desc desc = m_ground.Description();
+  const float spacing = desc.spacingMeters;
+  const float stepsWest = std::floor((_facets.MinXMeters() - desc.originXMeters) / spacing);
+  const float stepsSouth = std::floor((_facets.MinZMeters() - desc.originZMeters) / spacing);
+  desc.originXMeters += stepsWest * spacing;
+  desc.originZMeters += stepsSouth * spacing;
+  desc.cellsX = static_cast<std::uint32_t>(std::max(1.0f, std::ceil((_facets.MaxXMeters() - desc.originXMeters) / spacing)));
+  desc.cellsZ = static_cast<std::uint32_t>(std::max(1.0f, std::ceil((_facets.MaxZMeters() - desc.originZMeters) / spacing)));
+  m_ground = _facets.OnGrid(desc);
   m_facets.emplace(std::move(_facets));
 }
 
@@ -274,6 +284,28 @@ XMVECTOR XM_CALLCONV Arena::KeepClear(FXMVECTOR _feet) const noexcept
   return KeepInside(feet);
 }
 
+XMVECTOR XM_CALLCONV Arena::KeepOutOfTheDeep(FXMVECTOR _from, FXMVECTOR _to) const noexcept
+{
+  const float toX = XMVectorGetX(_to);
+  const float toZ = XMVectorGetZ(_to);
+  const float fromX = XMVectorGetX(_from);
+  const float fromZ = XMVectorGetZ(_from);
+  if (!IsTooDeep(toX, toZ) || IsTooDeep(fromX, fromZ))
+  {
+    return _to;
+  }
+  // The part of the step along one axis, then along the other: one of them is along the shore more than into it.
+  if (!IsTooDeep(toX, fromZ))
+  {
+    return XMVectorSetZ(_to, fromZ);
+  }
+  if (!IsTooDeep(fromX, toZ))
+  {
+    return XMVectorSetX(_to, fromX);
+  }
+  return XMVectorSetZ(XMVectorSetX(_to, fromX), fromZ);
+}
+
 XMVECTOR XM_CALLCONV Arena::KeepInside(FXMVECTOR _feet) const noexcept
 {
   const float feetMeters = XMVectorGetY(_feet);
@@ -389,6 +421,7 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   // that cannot be read is no land at all, because what would be stood on is not what was built.
   std::optional<FacetGround> facets;
   std::vector<PlacedPlant> plants;
+  std::optional<float> seaMeters;
   std::vector<std::filesystem::path> files{_directory / GROUND_FILE, _directory / PLACES_FILE};
   std::error_code ignored;
   if (std::filesystem::is_regular_file(_directory / PACK_FILE, ignored))
@@ -403,8 +436,9 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
       facets.emplace(std::move(pack->facets));
     }
     plants = std::move(pack->plants);
+    seaMeters = pack->seaMeters;
     // What the pack adds to the land is part of what both sides must have the same.
-    if (facets.has_value() || !plants.empty())
+    if (facets.has_value() || !plants.empty() || seaMeters.has_value())
     {
       files.push_back(_directory / PACK_FILE);
     }
@@ -417,6 +451,10 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   }
   Arena arena = MakeLandscapeArena(std::move(*ground), places, std::move(facets), plants);
   arena.SetHash(*hash);
+  if (seaMeters.has_value())
+  {
+    arena.SetSea(*seaMeters);
+  }
   return arena;
 }
 
