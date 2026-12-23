@@ -6,14 +6,14 @@ Accepted on 2026-12-23. Stefan decided on that day where trees stand (style guid
 
 - **The landscape build places every plant** (`place_plants` in `Design/Art/Blender/build_landscape.py`), from the same lines the land is made from and with its own seeds, so a build gives the same wood every time. Nobody places a tree by hand yet.
 - **Grown trees stand at the river,** within 36 m of its bank, thick at the water and thinning outward. **Misprinted trees stand around each abandoned fabricator,** from 12 to 40 m. Around each tree are two to four tufts of grass.
-- **Where nothing stands:** on a path or within 4 m of its paving, within 14 m of the rim of a pad or the hub, in the river or on its banks, within 14 m of a fall, on the bank around the land, and for a tree on a facet steeper than 24 degrees (35 for a tuft). Two trunks are never nearer than 4.5 m, so there is a way between any two.
+- **Where nothing stands:** on a path or within 4 m of its paving, within 14 m of the rim of a pad or the hub, in the river or on its banks, within 14 m of a fall, on the bank around the land, and for a tree on a facet steeper than 24 degrees (35 for a tuft) or on a ridge, where one would stand alone against the sky. Two trunks are never nearer than 4.5 m, so there is a way between any two.
 - **A tree stands on the facet under it,** at that facet's height. A grown tree is turned freely and is 1 to 1.2 times its size; a misprint is as it came out.
 - **The Canon's orchard is a part of its own** (`place_orchard`, `ORCHARD`): 36 trees on a grid of 8 m in the south-east corner of the hub's land, each at the same size and turn. Setting `ORCHARD` to `None` takes it out and moves no other plant. **Its place is proposed, not decided:** the layout has no place marked for an orchard, the project's coordinator picked this corner so that all three woods can be seen, and Stefan decides from the pictures.
 - **The pack carries them** as a part of its own, kind 7: for each plant its kind as four bytes, then its place, its turn and its size as five floats. `Game::PlantKind` numbers the kinds in the build's order. A plant of a kind the game does not know, at a place that is nowhere, or of no size refuses the whole pack (`PackFault::BadPlants`).
 
 ## What was measured
 
-On 2026-12-23, on the hub's land as built: 160 trees (55 grown, 69 misprinted, 36 in the orchard) and 344 tufts, 12,096 bytes in the pack. The facets in the pack are the bytes they were. A test holds the deployed plants to the rules: each stands on the ground to 2 cm, no tree on a slope over 24 degrees or within 30 m of the middle of a site.
+On 2026-12-23, on the hub's land as built: 156 trees (53 grown, 67 misprinted, 36 in the orchard) and 330 tufts, 11,664 bytes in the pack. The facets in the pack are the bytes they were. A test holds the deployed plants to the rules: each stands on the ground to 2 cm, no tree on a slope over 24 degrees or within 30 m of the middle of a site.
 
 ## What it leaves open
 

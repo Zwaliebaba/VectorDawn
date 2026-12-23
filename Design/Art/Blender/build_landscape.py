@@ -634,6 +634,9 @@ def place_plants(corners, faces, layout):
             kept[second] = False
     height, rise = facet_under(x, z, corners, faces)
     kept &= (rise >= 0) & (rise <= TREE_SLOPE)
+    # No tree on a ridge: on its crest one stands against the sky, alone, and its flanks are too steep anyway.
+    for line in layout.ridges.values():
+        kept &= line_distance(x, z, line[:, :2])[0] > line[:, 2].max() / math.tan(math.radians(FLANK_DEGREES)) + 4
     x, z, height, at_river = x[kept], z[kept], height[kept], at_river[kept]
     names = np.where(at_river, dice.choice(GROWN, len(x)), dice.choice(MISPRINTED, len(x)))
     # A grown tree is turned freely and up to a fifth larger, never smaller. A misprint is as it came out.
