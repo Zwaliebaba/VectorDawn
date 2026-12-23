@@ -21,6 +21,9 @@ struct Bounds
 /// The smallest box around some vertices. Without any it is a point at the origin.
 [[nodiscard]] Bounds BoundsOf(std::span<const MeshVertex> _vertices) noexcept;
 
+/// The smallest box around some places. Without any it is a point at the origin.
+[[nodiscard]] Bounds BoundsOf(std::span<const DirectX::XMFLOAT3> _places) noexcept;
+
 /// How much ground the map of what moves covers, along each side, and how far ahead of the camera its
 /// middle is (ADR-048).
 inline constexpr float MOVING_SHADOW_METERS = 70.0f;

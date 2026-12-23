@@ -2,6 +2,7 @@
 
 #include "ShadowMaps.h"
 
+#include "FacePipeline.h"
 #include "GraphicsFault.h"
 
 #include "CompiledShader/ShadowMeshVS.h"
@@ -295,6 +296,14 @@ void ShadowMaps::Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _mesh
   _commandList->SetPipelineState(m_meshState.Get());
   _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, MATRIX_VALUES, &_world, 0);
   _mesh.Draw(_commandList);
+}
+
+void ShadowMaps::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const XMFLOAT4X4& _world)
+{
+  // The mesh state reads a place and nothing else, which is all a mesh with shared corners has for a vertex.
+  _commandList->SetPipelineState(m_meshState.Get());
+  _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, MATRIX_VALUES, &_world, 0);
+  _mesh.DrawPlaces(_commandList);
 }
 
 bool ShadowMaps::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette)

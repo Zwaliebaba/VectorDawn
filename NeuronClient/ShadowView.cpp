@@ -64,6 +64,26 @@ Bounds BoundsOf(std::span<const MeshVertex> _vertices) noexcept
   return bounds;
 }
 
+Bounds BoundsOf(std::span<const XMFLOAT3> _places) noexcept
+{
+  if (_places.empty())
+  {
+    return {};
+  }
+  XMVECTOR least = XMLoadFloat3(&_places.front());
+  XMVECTOR most = least;
+  for (const XMFLOAT3& place : _places)
+  {
+    const XMVECTOR position = XMLoadFloat3(&place);
+    least = XMVectorMin(least, position);
+    most = XMVectorMax(most, position);
+  }
+  Bounds bounds;
+  XMStoreFloat3(&bounds.least, least);
+  XMStoreFloat3(&bounds.most, most);
+  return bounds;
+}
+
 XMFLOAT4X4 MakeStillShadowView(const XMFLOAT3& _towardSun, std::span<const Bounds> _boxes) noexcept
 {
   const XMMATRIX axes = SunAxes(_towardSun);

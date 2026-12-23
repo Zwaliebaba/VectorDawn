@@ -25,6 +25,16 @@ public:
     return m_triangleCount;
   }
 
+  /// The box around every place, in the mesh's own space.
+  [[nodiscard]] const Bounds& Around() const noexcept
+  {
+    return m_bounds;
+  }
+
+  /// Draw every triangle by its places alone, with whatever pipeline the command list has bound: what a
+  /// shadow map needs of a mesh.
+  void DrawPlaces(ID3D12GraphicsCommandList* _commandList) const;
+
   /// How many bytes it takes on the GPU.
   [[nodiscard]] std::uint64_t Bytes() const noexcept
   {
@@ -39,6 +49,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12Resource> m_faces;
   D3D12_VERTEX_BUFFER_VIEW m_placesView{};
   D3D12_INDEX_BUFFER_VIEW m_indicesView{};
+  Bounds m_bounds;
   std::uint64_t m_bytes = 0;
   std::uint32_t m_triangleCount = 0;
 };
