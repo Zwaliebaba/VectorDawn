@@ -48,10 +48,19 @@ struct PlaceBitsHash
   return static_cast<std::int16_t>(std::lround(std::clamp(_side, -1.0f, 1.0f) * PACKED_ONE));
 }
 
+// Two normals of one flat face that went through an export and a turn differ in their last bits: the
+// models' corners disagree by up to 0.07 degrees (ADR-066). Less than this apart they are the same normal.
+constexpr float SAME_NORMAL_DEGREES = 0.5f;
+
 [[nodiscard]] bool SameLight(const MeshVertex& _one, const MeshVertex& _other) noexcept
 {
-  return _one.colorSrgb == _other.colorSrgb && _one.normal.x == _other.normal.x && _one.normal.y == _other.normal.y &&
-         _one.normal.z == _other.normal.z;
+  // The sine of the angle between two normals of length one is the length of their cross product. The
+  // cosine would not tell so small an angle from none.
+  const XMVECTOR one = XMLoadFloat3(&_one.normal);
+  const XMVECTOR other = XMLoadFloat3(&_other.normal);
+  const float sine = XMVectorGetX(XMVector3Length(XMVector3Cross(one, other)));
+  return _one.colorSrgb == _other.colorSrgb && XMVectorGetX(XMVector3Dot(one, other)) > 0.0f &&
+         sine < std::sin(XMConvertToRadians(SAME_NORMAL_DEGREES));
 }
 
 } // namespace

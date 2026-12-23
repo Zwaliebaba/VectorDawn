@@ -77,6 +77,24 @@ public:
     Assert::AreEqual(1U, Neuron::MakeIndexedMesh(vertices).mixedFaces);
   }
 
+  TEST_METHOD(NormalsThatDifferInTheirLastBitsAreTheSame)
+  {
+    // What an export and a turn do to the normal of a flat face: a tenth of a degree is no other face, and one degree is.
+    std::vector<Neuron::MeshVertex> vertices = Square(0.0f, 0.0f, Neuron::PackColor(200, 10, 10));
+    const auto leaning = [](float _degrees)
+    {
+      const float angle = XMConvertToRadians(_degrees);
+      return XMFLOAT3{std::sin(angle), std::cos(angle), 0.0f};
+    };
+    vertices[1].normal = leaning(0.1f);
+    Assert::AreEqual(0U, Neuron::MakeIndexedMesh(vertices).mixedFaces);
+    vertices[1].normal = leaning(1.0f);
+    Assert::AreEqual(1U, Neuron::MakeIndexedMesh(vertices).mixedFaces);
+    // And a normal turned right around is another, though its sine is none.
+    vertices[1].normal = {0.0f, -1.0f, 0.0f};
+    Assert::AreEqual(1U, Neuron::MakeIndexedMesh(vertices).mixedFaces);
+  }
+
   TEST_METHOD(NothingAndLeftOversMakeNoFaces)
   {
     Assert::IsTrue(Neuron::MakeIndexedMesh({}).faces.empty());
