@@ -222,7 +222,7 @@ public:
   TEST_METHOD(TheFarLandMeetsTheEdgeOfTheGround)
   {
     // It is built to the ground's edge and has to be built again when the edge is changed: a gap here
-    // is a far land older than the ground.
+    // is a far land older than the ground. The ground is the one that is drawn, its facets (ADR-074).
     const std::optional<Game::Arena> land = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(FindGameAssetRoot()));
     if (!land.has_value())
     {
@@ -235,11 +235,11 @@ public:
       if (std::max(std::abs(vertex.position.x), std::abs(vertex.position.z)) <= 256.0f + 0.01f)
       {
         ++onTheEdge;
-        Assert::AreEqual(land->Ground().HeightMeters(vertex.position.x, vertex.position.z), vertex.position.y, 0.02f);
+        Assert::AreEqual(land->GroundMeters(vertex.position.x, vertex.position.z), vertex.position.y, 0.02f);
       }
     }
-    // Every grid step of all four sides, at the least.
-    Assert::IsTrue(onTheEdge >= std::size_t{4} * 256);
+    // Every corner the facets have on all four sides, 4 m apart, at the least.
+    Assert::IsTrue(onTheEdge >= std::size_t{4} * 128);
   }
 
   TEST_METHOD(WithoutItsFileThereIsNoFarLand)

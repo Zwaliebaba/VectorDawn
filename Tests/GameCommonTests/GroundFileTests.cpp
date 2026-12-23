@@ -4,7 +4,11 @@
 #include "GroundFile.h"
 #include "Order.h"
 #include "SiteKit.h"
+#include "Tuning.h"
+#include "WorldPack.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -255,6 +259,29 @@ public:
     Assert::IsTrue(hashWith("Hub 0 0 0\nPad.001 2 1 0\n") != hash);
     Assert::IsTrue(hashWith("Hub 0 0 0 \nPad.001 1 1 0\n") != hash);
     Assert::IsTrue(hashWith(places) == hash);
+    // A pack beside them gives the ground its facets (ADR-074), and is one more file the land was read from.
+    const Game::SolidTriangle facet{.first = {-10.0f, 3.0f, 40.0f}, .second = {-10.0f, 3.0f, 44.0f}, .third = {-4.0f, 3.0f, 40.0f}};
+    Game::WorldPackParts parts;
+    parts.facets = std::span(&facet, 1);
+    write("Landscape.pack", Game::WritePack(parts));
+    const std::optional<Game::Arena> faceted = Game::LoadLandscapeArena(directory);
+    if (!faceted.has_value())
+    {
+      Assert::Fail(L"Land with a pack was not read.");
+      return;
+    }
+    Assert::IsTrue(faceted->Facets().has_value());
+    Assert::AreEqual(3.0f, faceted->GroundMeters(-9.0f, 40.5f), 1.0e-4f);
+    Assert::AreEqual(3.0f, faceted->Ground().SampleMeters(0, 0), 1.0e-4f);
+    Assert::IsTrue(faceted->Hash() != hash);
+    // A pack that is refused is no land, and one without facets leaves the land its grid.
+    const std::string_view noPack = "VDPX";
+    write("Landscape.pack", std::as_bytes(std::span(noPack)));
+    Assert::IsFalse(Game::LoadLandscapeArena(directory).has_value());
+    write("Landscape.pack", Game::WritePack({}));
+    const std::optional<Game::Arena> plain = Game::LoadLandscapeArena(directory);
+    Assert::IsTrue(plain.has_value() && !plain->Facets().has_value() && plain->Hash() == hash);
+    std::filesystem::remove(directory / "Landscape.pack");
     Assert::IsFalse(loadsWith("Pad.001 1 1 0\n"));
     Assert::IsFalse(loadsWith("Hub 0 0 0\n"));
     Assert::IsFalse(loadsWith(""));
@@ -334,6 +361,83 @@ public:
         for (const float zMeters : {foot.min.z, foot.max.z})
         {
           Assert::AreEqual(piece.baseMeters, arena->Ground().HeightMeters(xMeters, zMeters), 0.45f);
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(OnTheDeployedLandscapeEverySiteIsWalkedToAndTheBankIsNot)
+  {
+    // From the hub over every square meter, with the rule a body is held off steep ground by: no step up
+    // ground steeper than it may climb. The ground asked is the one bodies stand on, facets when it has them (ADR-074).
+    const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
+    if (!arena.has_value())
+    {
+      Assert::Fail(L"The deployed landscape was refused.");
+      return;
+    }
+    Assert::IsTrue(arena->Facets().has_value(), L"The deployed landscape has no facets.");
+    const Game::Heightfield& ground = arena->Ground();
+    const auto across = static_cast<std::int32_t>(ground.MaxXMeters() - ground.MinXMeters());
+    const auto along = static_cast<std::int32_t>(ground.MaxZMeters() - ground.MinZMeters());
+    const auto cellOf = [&](float _xMeters, float _zMeters)
+    {
+      const auto x = std::clamp(static_cast<std::int32_t>(_xMeters - ground.MinXMeters()), 0, across - 1);
+      const auto z = std::clamp(static_cast<std::int32_t>(_zMeters - ground.MinZMeters()), 0, along - 1);
+      return static_cast<std::size_t>(z) * static_cast<std::size_t>(across) + static_cast<std::size_t>(x);
+    };
+    constexpr float STEEPEST_SQUARED = Game::STEEPEST_CLIMB_RISE_PER_METER * Game::STEEPEST_CLIMB_RISE_PER_METER;
+    constexpr std::array<std::array<std::int32_t, 2>, 4> STEPS{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
+
+    std::vector<bool> reached(static_cast<std::size_t>(across) * static_cast<std::size_t>(along), false);
+    std::vector<std::size_t> open;
+    open.reserve(reached.size());
+    open.push_back(cellOf(arena->Hub().xMeters, arena->Hub().zMeters));
+    reached[open.front()] = true;
+    for (std::size_t next = 0; next < open.size(); ++next)
+    {
+      const auto x = static_cast<std::int32_t>(open[next] % static_cast<std::size_t>(across));
+      const auto z = static_cast<std::int32_t>(open[next] / static_cast<std::size_t>(across));
+      for (const std::array<std::int32_t, 2>& step : STEPS)
+      {
+        const std::int32_t toX = x + step[0];
+        const std::int32_t toZ = z + step[1];
+        if (toX < 0 || toZ < 0 || toX >= across || toZ >= along)
+        {
+          continue;
+        }
+        const std::size_t to = static_cast<std::size_t>(toZ) * static_cast<std::size_t>(across) + static_cast<std::size_t>(toX);
+        if (reached[to])
+        {
+          continue;
+        }
+        const DirectX::XMFLOAT2 slope =
+          arena->GroundSlopeAt(ground.MinXMeters() + static_cast<float>(toX) + 0.5f, ground.MinZMeters() + static_cast<float>(toZ) + 0.5f);
+        const float climb = static_cast<float>(step[0]) * slope.x + static_cast<float>(step[1]) * slope.y;
+        if (slope.x * slope.x + slope.y * slope.y > STEEPEST_SQUARED && climb > 0.0f)
+        {
+          continue;
+        }
+        reached[to] = true;
+        open.push_back(to);
+      }
+    }
+
+    for (const Game::Arena::SiteDesc& site : arena->Sites())
+    {
+      Assert::IsTrue(reached[cellOf(site.xMeters, site.zMeters)], L"A site cannot be walked to from the hub.");
+    }
+    // The bank stands 12 m before the edge. Behind it nobody is to stand.
+    constexpr std::int32_t BEHIND_THE_BANK = 6;
+    for (std::int32_t z = 0; z < along; ++z)
+    {
+      for (std::int32_t x = 0; x < across; ++x)
+      {
+        const bool behind = x < BEHIND_THE_BANK || z < BEHIND_THE_BANK || x >= across - BEHIND_THE_BANK || z >= along - BEHIND_THE_BANK;
+        if (behind)
+        {
+          Assert::IsFalse(reached[static_cast<std::size_t>(z) * static_cast<std::size_t>(across) + static_cast<std::size_t>(x)],
+                          L"The bank can be walked over.");
         }
       }
     }

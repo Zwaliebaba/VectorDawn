@@ -555,11 +555,9 @@ def export_facets(corners, faces):
 # ---- the far land
 
 
-def make_far_land(heights, layout):
-    """The land around the ground, which it touches at every height along the edge. Gives corners and faces as triangulate does."""
-    axis = np.linspace(-HALF, HALF, land.CELLS + 1)
-    x, z = np.meshgrid(axis, axis)
-    border = np.maximum(np.abs(x), np.abs(z)) == HALF
+def make_far_land(edge, layout):
+    """The land around the ground, which it touches at every corner the ground's facets have on its edge: points of x, z
+    and height. Gives corners and faces as triangulate does."""
     shore = along(layout.coast, 45.0)
     shore = shore + np.random.default_rng(seed_of("Coast")).uniform(-14, 14, shore.shape)
     outside = np.maximum(np.abs(shore[:, 0]), np.abs(shore[:, 1]))
@@ -577,7 +575,6 @@ def make_far_land(heights, layout):
         points = np.concatenate([points[away(points, 24.0)], line[:, :2] - across * FAR_BRINK, line[:, :2] + across * FAR_BRINK])
     height = height_at(*points.T, layout) + lifted(*points.T, layout, 2 * FAR_BRINK)
     height[np.hypot(points[:, 0] - layout.capital[0], points[:, 1] - layout.capital[1]) < CITY_RADIUS] = CITY_LEVEL
-    edge = np.column_stack([x[border], z[border], heights[border]])
     corners, faces = triangulate(np.concatenate([edge, np.column_stack([points, height])]))
     middle = corners[faces].mean(axis=1)
     return corners, faces[np.maximum(np.abs(middle[:, 0]), np.abs(middle[:, 1])) > HALF]
@@ -743,9 +740,10 @@ def main():
     _, _, found = addon.export_ground()
     print("Landscape.ground: " + ("; ".join(found) or "everything is as the brief asks"))
     corners, faces = make_facets(heights, layout)
+    edge = corners[np.maximum(np.abs(corners[:, 0]), np.abs(corners[:, 1])) == HALF]
     found = export_facets(corners, faces)
     print(f"Landscape.pack: {len(faces)} facets; " + ("; ".join(found) or "the game's project lists it"))
-    triangles, found = export_far_land(*make_far_land(heights, layout), layout)
+    triangles, found = export_far_land(*make_far_land(edge, layout), layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
     triangles, found = make_river(heights, water, layout)
     print(f"River.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))

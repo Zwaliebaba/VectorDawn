@@ -18,7 +18,7 @@ namespace
 // Ground too steep to climb in the way of a step from `_from`: the part of the step that goes up it is
 // taken out, and the same part of the speed, so that a character slides along the foot of a ridge and never
 // up it, straight, in turns or in hops. Going down or across steep ground is free, and so is flying over it.
-void XM_CALLCONV HoldOffSteepGround(const Heightfield& _ground, FXMVECTOR _from, XMVECTOR& _to, XMVECTOR& _velocity) noexcept
+void XM_CALLCONV HoldOffSteepGround(const Arena& _arena, FXMVECTOR _from, XMVECTOR& _to, XMVECTOR& _velocity) noexcept
 {
   constexpr float STEEPEST_SQUARED = STEEPEST_CLIMB_RISE_PER_METER * STEEPEST_CLIMB_RISE_PER_METER;
   const float fromX = XMVectorGetX(_from);
@@ -28,11 +28,11 @@ void XM_CALLCONV HoldOffSteepGround(const Heightfield& _ground, FXMVECTOR _from,
   {
     const float toX = XMVectorGetX(_to);
     const float toZ = XMVectorGetZ(_to);
-    if (XMVectorGetY(_to) > _ground.HeightMeters(toX, toZ) + STEP_HEIGHT_METERS)
+    if (XMVectorGetY(_to) > _arena.GroundMeters(toX, toZ) + STEP_HEIGHT_METERS)
     {
       return; // in the air over it
     }
-    const XMFLOAT2 slope = _ground.SlopeAt(toX, toZ);
+    const XMFLOAT2 slope = _arena.GroundSlopeAt(toX, toZ);
     const float steepSquared = slope.x * slope.x + slope.y * slope.y;
     const float climb = (toX - fromX) * slope.x + (toZ - fromZ) * slope.y;
     if (steepSquared <= STEEPEST_SQUARED || climb <= 0.0f)
@@ -134,7 +134,7 @@ void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _aren
     feet = XMVectorAdd(feet, XMVectorScale(velocity, TICK_SECONDS));
   }
 
-  HoldOffSteepGround(_arena.Ground(), feetBefore, feet, velocity);
+  HoldOffSteepGround(_arena, feetBefore, feet, velocity);
   feet = _arena.KeepClear(feet);
 
   // Land on the floor, or stay on it when it falls away by less than a step, so that running downhill is not a string of small falls.
@@ -189,7 +189,7 @@ void StepFallen(MotionState& _state, float _gravityMetersPerSecondSquared, const
   velocity = XMVectorSetY(velocity, XMVectorGetY(velocity) - _gravityMetersPerSecondSquared * TICK_SECONDS);
 
   XMVECTOR feet = XMVectorAdd(feetBefore, XMVectorScale(velocity, TICK_SECONDS));
-  HoldOffSteepGround(_arena.Ground(), feetBefore, feet, velocity);
+  HoldOffSteepGround(_arena, feetBefore, feet, velocity);
   feet = _arena.KeepClear(feet);
 
   const float floorMeters = _arena.FloorMeters(feet);

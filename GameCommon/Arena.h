@@ -4,6 +4,7 @@
 
 #include "Box.h"
 #include "GroundFile.h"
+#include "FacetGround.h"
 #include "Heightfield.h"
 #include "SiteKit.h"
 #include "SitePiece.h"
@@ -30,10 +31,23 @@ public:
   Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<TurnedBox> _turnedCover, std::vector<SolidTriangle> _decks,
         std::vector<SitePlacement> _pieces = {});
 
+  /// The ground as a grid of heights. When the ground has facets, this is derived from them (ADR-074): path
+  /// finding and the map read it, and nothing stands on it.
   [[nodiscard]] const Heightfield& Ground() const noexcept
   {
     return m_ground;
   }
+  /// The facets the ground is made of, when it was given any: what is drawn, stood on and shot at (ADR-074).
+  [[nodiscard]] const std::optional<FacetGround>& Facets() const noexcept
+  {
+    return m_facets;
+  }
+  /// Makes the ground these facets, and the grid the heights they have at its samples.
+  void SetFacets(FacetGround _facets);
+  /// The height of the ground under a point: of its facets when it has any, and of the grid when not.
+  [[nodiscard]] float GroundMeters(float _xMeters, float _zMeters) const noexcept;
+  /// How the ground under a point rises, as `Heightfield::SlopeAt` has it, of the same surface as `GroundMeters`.
+  [[nodiscard]] DirectX::XMFLOAT2 GroundSlopeAt(float _xMeters, float _zMeters) const noexcept;
   /// Every box that stops people and shots.
   [[nodiscard]] const std::vector<Box>& Cover() const noexcept
   {
@@ -134,6 +148,7 @@ public:
 private:
   WorldHash m_hash = NO_WORLD_HASH;
   Heightfield m_ground;
+  std::optional<FacetGround> m_facets;
   std::vector<Box> m_cover;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;
@@ -145,10 +160,14 @@ private:
 /// A sculpted piece of land with what its markers say stands on it (ADR-033): the hub, a site on every
 /// pad, and the fabricators in the wild. The player starts in the middle of the hub. `_places` names a
 /// hub and at least one pad, or there is nowhere to take an order and nothing to take one for.
-[[nodiscard]] Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places);
+/// With `_facets` the ground is those (ADR-074), and `_ground` says only where the grid derived from them has its samples.
+[[nodiscard]] Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places,
+                                       std::optional<FacetGround> _facets = std::nullopt);
 
 /// The arena of the `Landscape.ground` and `Landscape.places` in a directory, or nothing when the ground
 /// is not there or is refused, or when the places name no hub or no pad.
+/// When a `Landscape.pack` lies beside them, its facets are the ground (ADR-074), and a pack that is refused
+/// is nothing as well.
 [[nodiscard]] std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory);
 
 /// The directory the landscape is in: `Assets/Landscape` under `_start` or under the nearest directory

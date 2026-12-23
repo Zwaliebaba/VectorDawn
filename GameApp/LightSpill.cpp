@@ -131,7 +131,7 @@ Neuron::GroundLight MakeGroundLight(std::span<const Neuron::MeshVertex> _site, c
     const float z = light.firstMeters.y + static_cast<float>(row) * SAMPLE_SPACING_METERS;
     for (std::uint32_t column = 0; column < light.sideSamples; ++column)
     {
-      heights.push_back(ground.HeightMeters(light.firstMeters.x + static_cast<float>(column) * SAMPLE_SPACING_METERS, z));
+      heights.push_back(_arena.GroundMeters(light.firstMeters.x + static_cast<float>(column) * SAMPLE_SPACING_METERS, z));
     }
   }
   for (const Lamp& lamp : LampsOf(_site))
@@ -175,7 +175,7 @@ Neuron::GroundLight MakeGroundLight(std::span<const Neuron::MeshVertex> _site, c
   {
     const float middleX = (block.min.x + block.max.x) * 0.5f;
     const float middleZ = (block.min.z + block.max.z) * 0.5f;
-    if (block.min.y > ground.HeightMeters(middleX, middleZ) + COVERS_GROUND_BELOW_METERS)
+    if (block.min.y > _arena.GroundMeters(middleX, middleZ) + COVERS_GROUND_BELOW_METERS)
     {
       continue;
     }

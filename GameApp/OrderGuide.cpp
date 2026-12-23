@@ -85,14 +85,14 @@ std::optional<XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _bo
   if (_board.stage == OrderStage::Homeward)
   {
     const Arena::HubDesc& hub = _arena.Hub();
-    return XMFLOAT3{hub.xMeters, _arena.Ground().HeightMeters(hub.xMeters, hub.zMeters) + DESTINATION_ABOVE_GROUND_METERS, hub.zMeters};
+    return XMFLOAT3{hub.xMeters, _arena.GroundMeters(hub.xMeters, hub.zMeters) + DESTINATION_ABOVE_GROUND_METERS, hub.zMeters};
   }
   return std::nullopt;
 }
 
 XMFLOAT3 MarkPlaceOver(const Arena& _arena, float _xMeters, float _zMeters, float _radiusMeters) noexcept
 {
-  XMFLOAT3 place{_xMeters, _arena.Ground().HeightMeters(_xMeters, _zMeters), _zMeters};
+  XMFLOAT3 place{_xMeters, _arena.GroundMeters(_xMeters, _zMeters), _zMeters};
   for (const Box& block : _arena.Cover())
   {
     const float x = (block.min.x + block.max.x) * 0.5f;
