@@ -41,7 +41,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Decided** on 2026-12-23: all four approved |
 | 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Decided** on 2026-12-23: the floor stays, no mesh shaders |
 | 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Decided** on 2026-12-23: a server of its own, bodies sent within 300 m |
-| 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Open** |
+| 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Decided** on 2026-12-23: a rule |
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §3; [first outing](04-first-outing.md) §5 | **Open** |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Open** |
 | 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 if replaced | **Open** |
@@ -162,7 +162,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 - **Groundwork.** *Decided on 2026-12-23.* One pool of geometry with uploads on a background queue; indexed meshes; one instance buffer; culling by frustum and quadtree on the CPU; one descriptor heap for the frame; command lists recorded as jobs.
 - **Later, only if measured.** The draw list is shaped so that it can move to `ExecuteIndirect` and a depth-hierarchy occlusion pass without changing its producers.
 - **Light.** Four cascades near. Fog gains a height term and ends at 16 km. Site lights carry a holder index and take their color from a table. The sun moves; see *Time of day*.
-- **Fairness.** No setting changes fog, how far a player is shown, or whether anything with a collider is drawn. Clutter above 0.3 m has a collider or does not exist, which is the plants rule already decided for the landscape.
+- **Fairness.** *Decided on 2026-12-23.* No setting changes fog, how far a player is shown, or whether anything with a collider is drawn. Clutter above 0.3 m has a collider or does not exist, which is the plants rule already decided for the landscape.
 - **Left out on purpose:** mesh shaders, virtualized geometry and impostors. The style gives them nothing to do. Virtual texturing and DirectStorage are left out only under the recommended answer to decision 15.
 
 ### Time of day
@@ -174,7 +174,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 - **Far shadows of buildings and the hull** come from one far shadow map over the proxies. The sun moves slowly, so it is redrawn in parts over many frames.
 - **Near cascades** are redrawn as now.
 - **Sky, fog and the color table follow the sun.** The style guide's table was calculated for a sun at 33 degrees. It becomes a set of tables for a few sun heights, or a rule, and that is art direction to be done with the first moving sun.
-- **Night is a fairness matter.** If darkness hides players, a brighter screen must not defeat it. How dark night is, and whether it is the same at every setting, belongs under decision 11.
+- **Night is a fairness matter.** If darkness hides players, a brighter screen must not defeat it. The fairness rule is decided and says visibility is the same at every setting; how dark night is, and how a brightened screen is kept from defeating it, is *Open*.
 - **Cost.** More GPU time on the floor machine than a baked sun, by an amount nobody has measured. It joins the first measurements of phase 4.
 
 *Open:* how long a day lasts, whether there is night at all or only a low sun, whether the server sets the time for everyone (it should, or two players see different shadows), and whether the hub keeps a fixed light.
