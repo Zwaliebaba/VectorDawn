@@ -29,10 +29,16 @@ struct Town
   std::vector<Game::SolidTriangle> triangles;
 };
 
+// A random sequence that is the same every time, so that a failure can be had again.
+[[nodiscard]] std::mt19937 SameEveryTime(std::uint32_t _seed)
+{
+  return std::mt19937(_seed);
+}
+
 // Solids scattered over a field, the same ones every time.
 [[nodiscard]] Town MakeTown(std::uint32_t _seed)
 {
-  std::mt19937 chance(_seed);
+  std::mt19937 chance = SameEveryTime(_seed);
   std::uniform_real_distribution<float> place(-FIELD_METERS, FIELD_METERS);
   std::uniform_real_distribution<float> size(0.5f, 14.0f);
   std::uniform_real_distribution<float> turn(-3.1f, 3.1f);
@@ -141,7 +147,7 @@ public:
   {
     const Town town = MakeTown(7);
     const Game::Solids solids(town.boxes, town.turnedBoxes, town.triangles);
-    std::mt19937 chance(11);
+    std::mt19937 chance = SameEveryTime(11);
     std::uniform_real_distribution<float> place(-FIELD_METERS * 1.3f, FIELD_METERS * 1.3f);
     std::uniform_real_distribution<float> height(-3.0f, 30.0f);
     std::uniform_real_distribution<float> part(-1.0f, 1.0f);
@@ -184,7 +190,7 @@ public:
   {
     const Town town = MakeTown(3);
     const Game::Solids solids(town.boxes, town.turnedBoxes, town.triangles);
-    std::mt19937 chance(5);
+    std::mt19937 chance = SameEveryTime(5);
     std::uniform_real_distribution<float> place(-FIELD_METERS * 1.2f, FIELD_METERS * 1.2f);
     constexpr float REACH_METERS = 0.6f;
     for (std::uint32_t look = 0; look < 5000; ++look)

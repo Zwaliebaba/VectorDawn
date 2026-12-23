@@ -17,6 +17,17 @@ using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 namespace GameCommonTests
 {
 
+namespace
+{
+
+// A random sequence that is the same every time, so that a failure can be had again.
+[[nodiscard]] std::mt19937 SameEveryTime(std::uint32_t _seed)
+{
+  return std::mt19937(_seed);
+}
+
+} // namespace
+
 TEST_CLASS(ArenaTests)
 {
 public:
@@ -83,7 +94,7 @@ public:
     }
     Game::Heightfield ground({.cellsX = CELLS, .cellsZ = CELLS, .spacingMeters = 2.0f, .originXMeters = -150.0f, .originZMeters = -150.0f},
                              std::move(heights));
-    std::mt19937 scatter(41);
+    std::mt19937 scatter = SameEveryTime(41);
     std::uniform_real_distribution<float> where(-120.0f, 120.0f);
     std::uniform_real_distribution<float> size(0.2f, 9.0f);
     std::vector<Game::Box> cover;
@@ -174,7 +185,7 @@ public:
     };
 
     Assert::IsTrue(arena.Cover().size() > 10);
-    std::mt19937 chance(23);
+    std::mt19937 chance = SameEveryTime(23);
     std::uniform_real_distribution<float> spread(-1.0f, 1.0f);
     std::uint32_t pushed = 0;
     std::uint32_t stopped = 0;
