@@ -502,7 +502,6 @@ enum class RunEnd : std::uint8_t
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
   PressedKey useKey('E');
   PressedKey clickKey(VK_LBUTTON);
-  bool holdsFire = false;
   std::vector<Game::SoldierView> others;
   std::vector<Game::SoldierView> upright; // those of `others` that are drawn as soldiers
   std::vector<BoxedBody> boxes;           // and those that have no model
@@ -594,8 +593,6 @@ enum class RunEnd : std::uint8_t
     {
       TurnView(controls, window, mouse);
     }
-    // The click that took an order, or one made on the panel as it closed, is not also a shot.
-    holdsFire = (holdsFire || panel.IsOpen()) && window.IsKeyDown(VK_LBUTTON);
     chase = window.IsKeyDown(VK_HOME) ? Game::ChaseRig{}
                                       : Game::Adjusted(chase, Axis(window, VK_UP, VK_DOWN), Axis(window, VK_RIGHT, VK_LEFT),
                                                        Axis(window, VK_PRIOR, VK_NEXT), frameSeconds);
@@ -614,15 +611,13 @@ enum class RunEnd : std::uint8_t
       Game::PlayerInput input{.move = ReadMove(controls, window), .weapon = controls.weapon};
       if (panel.IsOpen())
       {
-        // At the terminal the keys and the button are the panel's: the soldier stands and holds its fire.
+        // At the terminal the keys are the panel's: the soldier stands.
         input.move.forward = 0.0f;
         input.move.right = 0.0f;
-        input.move.buttons = 0;
       }
-      else if (holdsFire && (input.move.buttons & Game::Button::FIRE) != 0)
-      {
-        input.move.buttons ^= Game::Button::FIRE;
-      }
+      // So are the buttons, and one that is still down when the panel closes stays the panel's until
+      // it is let go: the click that takes an order is not also a burst.
+      input.move.buttons = panel.ButtonsFor(input.move.buttons);
       if (client.IsPlaying())
       {
         // The shot goes to what the crosshair is on, as the player sees it at this tick.

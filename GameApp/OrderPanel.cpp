@@ -127,6 +127,19 @@ void OrderPanel::MovePointer(float _xCounts, float _yCounts, std::uint32_t _widt
   m_pointerY = std::clamp(m_pointerY + _yCounts, 0.0f, std::max(static_cast<float>(_heightPixels) - 1.0f, 0.0f));
 }
 
+std::uint8_t OrderPanel::ButtonsFor(std::uint8_t _down) noexcept
+{
+  constexpr std::uint8_t ACT_ON_PRESS = Button::FIRE | Button::JUMP | Button::DASH | Button::JET | Button::OVERCHARGE;
+  if (m_isOpen)
+  {
+    // Whichever of them are down when it closes were pressed for the panel, or under it.
+    m_heldButtons = ACT_ON_PRESS;
+    return 0;
+  }
+  m_heldButtons = static_cast<std::uint8_t>(m_heldButtons & _down);
+  return static_cast<std::uint8_t>(_down & ~m_heldButtons);
+}
+
 std::optional<std::size_t> OrderPanel::Pointed(std::uint32_t _widthPixels, std::uint32_t _heightPixels,
                                                const OrderBoard& _board) const noexcept
 {
