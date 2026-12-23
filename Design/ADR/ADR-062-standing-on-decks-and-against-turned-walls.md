@@ -21,7 +21,7 @@ On 2026-12-23, with g++ 13 on Linux; no Windows build was made here. Four new te
 ## What it does not do
 
 - **Nothing in the game has a turned box or a deck yet.** Site pieces still stand square, and no file carries either. That comes with the packs.
-- **The way search does not know them.** `WayField` reads the boxes along the axes, so a soldier would walk into a turned wall and slide along it. It has to learn them before a turned building stands where soldiers walk.
+- **The way search does not know them.** `WayField` reads the boxes along the axes, so a soldier would walk into a turned wall and slide along it. It has to learn them before a turned building stands where soldiers walk. It learned turned boxes in [ADR-070](ADR-070-ways-around-turned-walls.md).
 - **No headroom.** A character can walk under a deck lower than it is tall. The one who places a deck keeps it above 1.84 m or closes the gap with a box.
 - **One pass.** A character pushed out of a turned box into a box is put right on the next tick, as it is between two boxes today.
 

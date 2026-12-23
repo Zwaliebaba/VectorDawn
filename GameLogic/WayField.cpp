@@ -61,6 +61,23 @@ WayField::WayField(const Arena& _arena)
     }
   }
 
+  for (const TurnedBox& box : _arena.TurnedCover())
+  {
+    const float groundMeters = m_ground.HeightMeters(box.centerMeters.x, box.centerMeters.z);
+    if (box.centerMeters.y + box.halfMeters.y > groundMeters + STEP_HEIGHT_METERS &&
+        box.centerMeters.y - box.halfMeters.y < groundMeters + CHARACTER_HEIGHT_METERS)
+    {
+      const float halfRight = box.halfMeters.x + WALL_MARGIN_METERS;
+      const float halfFront = box.halfMeters.z + WALL_MARGIN_METERS;
+      m_turnedWalls.push_back({.seen = {.minX = -halfRight, .minZ = -halfFront, .maxX = halfRight, .maxZ = halfFront},
+                               .centerX = box.centerMeters.x,
+                               .centerZ = box.centerMeters.z,
+                               .sine = std::sin(box.yawRadians),
+                               .cosine = std::cos(box.yawRadians),
+                               .reachMeters = std::hypot(halfRight, halfFront)});
+    }
+  }
+
   // A corner can be stood on when none of the faces of the ground that meet in it is steep. A step
   // between two such corners runs between gentle faces only, and so does a step a little beside it.
   const std::size_t nodeCount = static_cast<std::size_t>(m_samplesX) * m_samplesZ;
@@ -116,28 +133,38 @@ WayField::WayField(const Arena& _arena)
   }
 
   // Then every step through a wall is closed. Only the corners around a wall can have one.
+  for (const Wall& wall : m_walls)
+  {
+    CloseStepsThrough(wall, wall.minX, wall.minZ, wall.maxX, wall.maxZ);
+  }
+  for (const TurnedWall& wall : m_turnedWalls)
+  {
+    CloseStepsThrough(wall, wall.centerX - wall.reachMeters, wall.centerZ - wall.reachMeters, wall.centerX + wall.reachMeters,
+                      wall.centerZ + wall.reachMeters);
+  }
+}
+
+template <typename WallType> void WayField::CloseStepsThrough(const WallType& _wall, float _minX, float _minZ, float _maxX, float _maxZ)
+{
   const auto sampleOf = [this](float _meters, float _first, std::uint32_t _samples, float _shift)
   {
     return static_cast<std::uint32_t>(
       std::clamp(std::floor((_meters - _first) / m_spacing) + _shift, 0.0f, static_cast<float>(_samples - 1)));
   };
-  for (const Wall& wall : m_walls)
+  const std::uint32_t lastX = sampleOf(_maxX, m_firstX, m_samplesX, 2.0f);
+  const std::uint32_t lastZ = sampleOf(_maxZ, m_firstZ, m_samplesZ, 2.0f);
+  for (std::uint32_t sampleZ = sampleOf(_minZ, m_firstZ, m_samplesZ, -1.0f); sampleZ <= lastZ; ++sampleZ)
   {
-    const std::uint32_t lastX = sampleOf(wall.maxX, m_firstX, m_samplesX, 2.0f);
-    const std::uint32_t lastZ = sampleOf(wall.maxZ, m_firstZ, m_samplesZ, 2.0f);
-    for (std::uint32_t sampleZ = sampleOf(wall.minZ, m_firstZ, m_samplesZ, -1.0f); sampleZ <= lastZ; ++sampleZ)
+    for (std::uint32_t sampleX = sampleOf(_minX, m_firstX, m_samplesX, -1.0f); sampleX <= lastX; ++sampleX)
     {
-      for (std::uint32_t sampleX = sampleOf(wall.minX, m_firstX, m_samplesX, -1.0f); sampleX <= lastX; ++sampleX)
+      const std::size_t node = NodeOf(sampleX, sampleZ);
+      for (std::size_t way = 0; way < NEIGHBORS.size(); ++way)
       {
-        const std::size_t node = NodeOf(sampleX, sampleZ);
-        for (std::size_t way = 0; way < NEIGHBORS.size(); ++way)
+        const float toX = XOf(node) + static_cast<float>(NEIGHBORS[way].x) * m_spacing;
+        const float toZ = ZOf(node) + static_cast<float>(NEIGHBORS[way].z) * m_spacing;
+        if (Crosses(_wall, XOf(node), ZOf(node), toX, toZ))
         {
-          const float toX = XOf(node) + static_cast<float>(NEIGHBORS[way].x) * m_spacing;
-          const float toZ = ZOf(node) + static_cast<float>(NEIGHBORS[way].z) * m_spacing;
-          if (Crosses(wall, XOf(node), ZOf(node), toX, toZ))
-          {
-            m_open[node] = static_cast<std::uint8_t>(m_open[node] & ~(1U << way));
-          }
+          m_open[node] = static_cast<std::uint8_t>(m_open[node] & ~(1U << way));
         }
       }
     }
@@ -164,9 +191,21 @@ bool WayField::Crosses(const Wall& _wall, float _fromX, float _fromZ, float _toX
   return narrow(_fromX, _toX - _fromX, _wall.minX, _wall.maxX) && narrow(_fromZ, _toZ - _fromZ, _wall.minZ, _wall.maxZ) && enters < leaves;
 }
 
+bool WayField::Crosses(const TurnedWall& _wall, float _fromX, float _fromZ, float _toX, float _toZ) noexcept
+{
+  // Both ends as the wall sees them (ADR-007: its right is (cos yaw, 0, -sin yaw) and its front (sin yaw, 0, cos yaw)).
+  const float fromX = _fromX - _wall.centerX;
+  const float fromZ = _fromZ - _wall.centerZ;
+  const float toX = _toX - _wall.centerX;
+  const float toZ = _toZ - _wall.centerZ;
+  return Crosses(_wall.seen, fromX * _wall.cosine - fromZ * _wall.sine, fromX * _wall.sine + fromZ * _wall.cosine,
+                 toX * _wall.cosine - toZ * _wall.sine, toX * _wall.sine + toZ * _wall.cosine);
+}
+
 bool WayField::CrossesWall(float _fromX, float _fromZ, float _toX, float _toZ) const noexcept
 {
-  return std::ranges::any_of(m_walls, [=](const Wall& _wall) noexcept { return Crosses(_wall, _fromX, _fromZ, _toX, _toZ); });
+  return std::ranges::any_of(m_walls, [=](const Wall& _wall) noexcept { return Crosses(_wall, _fromX, _fromZ, _toX, _toZ); }) ||
+         std::ranges::any_of(m_turnedWalls, [=](const TurnedWall& _wall) noexcept { return Crosses(_wall, _fromX, _fromZ, _toX, _toZ); });
 }
 
 bool WayField::IsSteepAt(float _x, float _z) const noexcept

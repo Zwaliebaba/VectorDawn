@@ -28,6 +28,11 @@ Game::Arena LevelArena(std::vector<Game::Box> _cover = {})
   return {Game::Heightfield::Flat(FIELD, 0.0f), std::move(_cover)};
 }
 
+Game::Arena LevelArenaWithTurnedCover(std::vector<Game::TurnedBox> _turnedCover)
+{
+  return {Game::Heightfield::Flat(FIELD, 0.0f), {}, std::move(_turnedCover), {}};
+}
+
 // Level ground with a ridge across it along X at z 100: ten meters high, six meters from foot to crest,
 // far too steep to climb, from the western edge to `_untilXMeters`. East of that the ground is level.
 Game::Arena RidgeArena(float _untilXMeters)
@@ -124,6 +129,52 @@ public:
 
     Walker walker(arena, 100.0f, 90.0f);
     Assert::IsTrue(walker.Follow(ways, 100.0f, 110.0f, 15 * Game::TICKS_PER_SECOND) < 0.5f);
+  }
+
+  TEST_METHOD(ATurnedWallIsWalkedAround)
+  {
+    // The same wall, forty meters long and 1.2 thick, turned an eighth of a circle about (100, 0, 100): it
+    // runs from about (86, 114) to (114, 86), across the straight line between the two places.
+    const Game::Arena arena =
+      LevelArenaWithTurnedCover({{.centerMeters = {100.0f, 1.25f, 100.0f}, .halfMeters = {20.0f, 1.75f, 0.6f}, .yawRadians = XM_PIDIV4}});
+    Game::WayField ways(arena);
+    ways.LeadTo(At(110.0f, 110.0f));
+    const float wayMeters = ways.MetersFrom(At(90.0f, 90.0f));
+    // Straight through would be 28.3 m. Around either end is to the end of the wall and back.
+    Assert::IsTrue(wayMeters > 2.0f * std::hypot(20.0f, std::hypot(10.0f, 10.0f)) - 1.0f);
+    Assert::IsTrue(wayMeters < 60.0f);
+
+    Walker walker(arena, 90.0f, 90.0f);
+    Assert::IsTrue(walker.Follow(ways, 110.0f, 110.0f, 15 * Game::TICKS_PER_SECOND) < 0.5f);
+  }
+
+  TEST_METHOD(ATurnedWallThatIsNotTurnedIsTheSameAsAWall)
+  {
+    // Every corner within reach is as far by one as by the other.
+    const Game::Arena straight = LevelArena({{.min = {80.0f, -0.5f, 100.4f}, .max = {120.0f, 3.0f, 101.6f}}});
+    const Game::Arena turned =
+      LevelArenaWithTurnedCover({{.centerMeters = {100.0f, 1.25f, 101.0f}, .halfMeters = {20.0f, 1.75f, 0.6f}, .yawRadians = 0.0f}});
+    Game::WayField straightWays(straight);
+    Game::WayField turnedWays(turned);
+    straightWays.LeadTo(At(100.0f, 110.0f));
+    turnedWays.LeadTo(At(100.0f, 110.0f));
+    for (std::uint32_t sampleZ = 0; sampleZ <= FIELD.cellsZ; ++sampleZ)
+    {
+      for (std::uint32_t sampleX = 0; sampleX <= FIELD.cellsX; ++sampleX)
+      {
+        const XMVECTOR corner = At(static_cast<float>(sampleX) * FIELD.spacingMeters, static_cast<float>(sampleZ) * FIELD.spacingMeters);
+        Assert::AreEqual(straightWays.MetersFrom(corner), turnedWays.MetersFrom(corner));
+      }
+    }
+  }
+
+  TEST_METHOD(ATurnedBoxLowEnoughToStepOntoIsNoWall)
+  {
+    const Game::Arena arena = LevelArenaWithTurnedCover(
+      {{.centerMeters = {100.0f, 0.0f, 100.0f}, .halfMeters = {20.0f, Game::STEP_HEIGHT_METERS * 0.5f, 0.6f}, .yawRadians = XM_PIDIV4}});
+    Game::WayField ways(arena);
+    ways.LeadTo(At(110.0f, 110.0f));
+    Assert::IsTrue(ways.MetersFrom(At(90.0f, 90.0f)) < 30.0f);
   }
 
   TEST_METHOD(ARidgeIsWalkedAroundAndNeverOnto)

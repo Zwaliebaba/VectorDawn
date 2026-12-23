@@ -47,6 +47,16 @@ private:
     float maxX = 0.0f;
     float maxZ = 0.0f;
   };
+  // The same for something that stands turned: its footprint seen from itself, and how it is turned.
+  struct TurnedWall
+  {
+    Wall seen;
+    float centerX = 0.0f;
+    float centerZ = 0.0f;
+    float sine = 0.0f;
+    float cosine = 1.0f;
+    float reachMeters = 0.0f; // from its center to its farthest corner
+  };
   struct Entry
   {
     std::size_t node = 0;
@@ -72,6 +82,9 @@ private:
     return std::min(static_cast<std::size_t>(_meters / m_spacing), m_rings.size() - 1);
   }
   [[nodiscard]] static bool Crosses(const Wall& _wall, float _fromX, float _fromZ, float _toX, float _toZ) noexcept;
+  [[nodiscard]] static bool Crosses(const TurnedWall& _wall, float _fromX, float _fromZ, float _toX, float _toZ) noexcept;
+  // Closes every step between corners of the grid, inside these samples, that the wall is crossed by.
+  template <typename WallType> void CloseStepsThrough(const WallType& _wall, float _minX, float _minZ, float _maxX, float _maxZ);
   [[nodiscard]] bool CrossesWall(float _fromX, float _fromZ, float _toX, float _toZ) const noexcept;
   [[nodiscard]] bool IsSteepAt(float _x, float _z) const noexcept;
   // Whether a straight line can be walked: through no wall and over no steep ground.
@@ -81,6 +94,7 @@ private:
 
   Heightfield m_ground;
   std::vector<Wall> m_walls;
+  std::vector<TurnedWall> m_turnedWalls;
   std::vector<std::uint8_t> m_open;                // for each corner, a bit for each of its eight neighbors that can be walked to
   std::vector<float> m_meters;                     // for each corner, how far it is on foot to the place
   std::vector<std::vector<std::uint32_t>> m_rings; // the corners to search from, by `RingOf` their distance
