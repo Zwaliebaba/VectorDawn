@@ -180,6 +180,7 @@ void GraphicsDevice::CreateDevice()
     {
       if (RunsOurShaders(m_device.Get()))
       {
+        m_adapter = adapter;
         return;
       }
       m_device.Reset();
@@ -199,6 +200,38 @@ void GraphicsDevice::CreateDevice()
   {
     throw GraphicsFault(SHADER_MODEL_MISSING, DXGI_ERROR_UNSUPPORTED);
   }
+  m_adapter = adapter;
+}
+
+std::string GraphicsDevice::AdapterName() const
+{
+  DXGI_ADAPTER_DESC1 adapterDesc{};
+  if (FAILED(m_adapter->GetDesc1(&adapterDesc)))
+  {
+    return "unknown";
+  }
+  // The report is plain text, so a letter outside ASCII is written as a question mark.
+  std::string name;
+  for (const wchar_t letter : adapterDesc.Description)
+  {
+    if (letter == L'\0')
+    {
+      break;
+    }
+    name.push_back(letter >= L' ' && letter <= L'~' ? static_cast<char>(letter) : '?');
+  }
+  return name;
+}
+
+GraphicsDevice::VideoMemory GraphicsDevice::VideoMemoryNow() const noexcept
+{
+  ComPtr<IDXGIAdapter3> adapter;
+  DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+  if (FAILED(m_adapter.As(&adapter)) || FAILED(adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info)))
+  {
+    return {};
+  }
+  return {.usedBytes = info.CurrentUsage, .budgetBytes = info.Budget};
 }
 
 void GraphicsDevice::CreateSwapChain(HWND _window)

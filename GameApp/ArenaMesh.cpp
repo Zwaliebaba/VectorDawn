@@ -67,6 +67,20 @@ void XM_CALLCONV AddFace(std::vector<MeshVertex>& _vertices, FXMVECTOR _first, F
 
 } // namespace
 
+std::uint32_t RockColorOf(float _slopeDegrees, float _fromEdgeMeters) noexcept
+{
+  // How much of something there is, from none at the first value to all at the second, eased at both ends.
+  const auto eased = [](float _none, float _all, float _value)
+  {
+    const float share = std::clamp((_value - _none) / (_all - _none), 0.0f, 1.0f);
+    return share * share * (3.0f - 2.0f * share);
+  };
+  const float warmth = eased(COOL_BELOW_DEGREES, WARM_ABOVE_DEGREES, _slopeDegrees) * eased(0.0f, EDGE_FADE_METERS, _fromEdgeMeters);
+  return Neuron::PackColor(Blend(COOL_ROCK_COLOR.red, WARM_ROCK_COLOR.red, warmth),
+                           Blend(COOL_ROCK_COLOR.green, WARM_ROCK_COLOR.green, warmth),
+                           Blend(COOL_ROCK_COLOR.blue, WARM_ROCK_COLOR.blue, warmth));
+}
+
 std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
 {
   const Heightfield::Desc& desc = _ground.Description();
@@ -76,12 +90,6 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
     return XMVectorSet(desc.originXMeters + static_cast<float>(_sampleX) * desc.spacingMeters, _ground.SampleMeters(_sampleX, _sampleZ),
                        desc.originZMeters + static_cast<float>(_sampleZ) * desc.spacingMeters, 0.0f);
   };
-  // How much of something there is, from none at the first value to all at the second, eased at both ends.
-  const auto eased = [](float _none, float _all, float _value)
-  {
-    const float share = std::clamp((_value - _none) / (_all - _none), 0.0f, 1.0f);
-    return share * share * (3.0f - 2.0f * share);
-  };
   // A triangle takes one color, by how steep it is.
   const auto colorOf = [&](FXMVECTOR _first, FXMVECTOR _second, FXMVECTOR _third)
   {
@@ -89,10 +97,7 @@ std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
     const float slopeDegrees = XMConvertToDegrees(std::acos(std::clamp(XMVectorGetY(normal), -1.0f, 1.0f)));
     const float fromEdgeMeters = std::min({XMVectorGetX(_first) - _ground.MinXMeters(), _ground.MaxXMeters() - XMVectorGetX(_first),
                                            XMVectorGetZ(_first) - _ground.MinZMeters(), _ground.MaxZMeters() - XMVectorGetZ(_first)});
-    const float warmth = eased(COOL_BELOW_DEGREES, WARM_ABOVE_DEGREES, slopeDegrees) * eased(0.0f, EDGE_FADE_METERS, fromEdgeMeters);
-    return Neuron::PackColor(Blend(COOL_ROCK_COLOR.red, WARM_ROCK_COLOR.red, warmth),
-                             Blend(COOL_ROCK_COLOR.green, WARM_ROCK_COLOR.green, warmth),
-                             Blend(COOL_ROCK_COLOR.blue, WARM_ROCK_COLOR.blue, warmth));
+    return RockColorOf(slopeDegrees, fromEdgeMeters);
   };
 
   std::vector<MeshVertex> vertices;

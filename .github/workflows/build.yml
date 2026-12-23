@@ -22,18 +22,17 @@ name: Build
 #
 # ── What this builds, and what it deliberately does not ────────────────────────────────────
 #
-# DEBUG ONLY. The Windows build is the slow half of the pipeline and a second configuration
-# roughly doubles it, for a tree where Debug and Release differ in exactly four things:
-# Optimization, _DEBUG vs NDEBUG, FunctionLevelLinking/IntrinsicFunctions, and the linker's
-# folding and LTCG switches. What stands in for the missing build is the "Check the build shape"
-# step in checks.yml: the checker fails when Debug and Release drift apart on any setting that is not
-# about optimisation, so the Release nobody compiles here still cannot quietly lose an include
-# directory or sit on an older language standard. Before a release, somebody builds Release for
-# real -- see AGENTS.md §3.
+# THREE BUILDS, side by side (ADR-054): Debug|x64 and Release|x64 with their tests, and Release|ARM64,
+# which is compiled and linked and not run, because the machine that builds it is an x64 one. Release
+# is what a player runs and what every frame time is measured in, and ARM64 is the machine that sets
+# the floor; the code that draws the open world is written against both, so both are compiled where a
+# pull request can see them fail. Each is a machine of its own and none waits for another.
 #
-# X64 ONLY, of the two platforms the tree carries (ADR-003). ARM64 is not built here; the same
-# checker holds it to x64 on every setting but the instruction set, and whoever relies on an ARM64
-# build runs one.
+# Debug|ARM64 is not built. What it could lose that the other three keep is a setting of the project
+# files, and the "Check the build shape" step in checks.yml holds the four to one another on every
+# setting that is not about optimisation or the instruction set.
+#
+# clang-tidy reads the tree as Debug|x64, as before.
 #
 # ── Why the toolchain is not pinned to an image ────────────────────────────────────────────
 #
@@ -68,6 +67,7 @@ concurrency:
 permissions:
   contents: read
 
+# What clang-tidy reads the tree as. Each build names its own.
 env:
   CONFIGURATION: Debug
   PLATFORM: x64
@@ -97,9 +97,23 @@ env:
 
 jobs:
   build:
-    name: Debug|x64
+    name: ${{ matrix.configuration }}|${{ matrix.platform }}
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      # All three report, so that one push shows what each of them has to say.
+      fail-fast: false
+      matrix:
+        include:
+          - configuration: Debug
+            platform: x64
+          - configuration: Release
+            platform: x64
+          - configuration: Release
+            platform: ARM64
+    env:
+      CONFIGURATION: ${{ matrix.configuration }}
+      PLATFORM: ${{ matrix.platform }}
 
     steps:
       - uses: actions/checkout@v4
@@ -171,8 +185,10 @@ jobs:
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
       # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
       # that passed. No suites at all is a state this repository is still legitimately in.
+      #
+      # Not for ARM64: this machine is an x64 one and cannot load what it has just built.
       - name: Run the tests
-        if: steps.solution.outputs.path != ''
+        if: steps.solution.outputs.path != '' && matrix.platform == 'x64'
         shell: pwsh
         run: |
           $projects = @(Get-ChildItem -Path . -Recurse -Filter '*Tests.vcxproj' -File)
@@ -196,7 +212,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log-${{ matrix.configuration }}-${{ matrix.platform }}
           path: build.log
           if-no-files-found: ignore
 
@@ -204,7 +220,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.configuration }}-${{ matrix.platform }}
           path: TestResults
           if-no-files-found: ignore
 

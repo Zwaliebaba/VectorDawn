@@ -32,3 +32,13 @@ The report names the difficulty as it was left and the soldier of that difficult
 - A history of runs. Each run overwrites the last; comparing two is copying a file.
 - Shown on screen. The HUD has no text, and the wave and the deaths can be drawn as pips from `FightStanding`.
 - Whether shots land where they are aimed, the MVP's second test. The run does not measure it; a person with the latency switched on does.
+
+## Amended on 2026-12-23: the frame as the player has it, and the machine
+
+For the baseline that [the open world](../06-open-world.md) asks of the machine that sets its floor (section 6, phase 1), the report says three more things. They are what its budgets are written in, and the GPU's own time is only part of each.
+
+- **The build and the graphics card**: Debug or Release, x64 or ARM64, and the adapter by the name its driver gives (`GraphicsDevice::AdapterName`). Two reports could not be told apart by machine before.
+- **The frame**: how long it was from one drawn frame's start to the next, and how much of that the CPU was at work before it handed the frame over (`GraphicsDevice::EndFrame`). The rest is the wait for the screen. Both are a `StepRecord`, so anything past 50 milliseconds counts as one step in the last bucket and shows in the longest.
+- **Video memory at the end of the run**: what the process holds and what the system grants it (`GraphicsDevice::VideoMemoryNow`, the local segment group of `IDXGIAdapter3::QueryVideoMemoryInfo`). On a machine whose graphics card shares the system's memory, that is the shared memory.
+
+Not in it: how many draws and triangles a frame has. Each pipeline issues its own draws today, and the count belongs with the one draw list that the renderer's groundwork brings (phase 2).

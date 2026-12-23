@@ -17,6 +17,10 @@ namespace Game
 /// and one color for its rock: cool gray on level ground, warm brown on slopes (ADR-046).
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeGroundVertices(const Heightfield& _ground);
 
+/// The color of rock (ADR-046), from Neuron::PackColor: cool gray on ground that is level or near the edge of
+/// the field, warm brown where it is steep and `_fromEdgeMeters` inside the field.
+[[nodiscard]] std::uint32_t RockColorOf(float _slopeDegrees, float _fromEdgeMeters) noexcept;
+
 /// The cover as triangles: the six faces of every box, each facing out.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeCoverVertices(std::span<const Box> _cover);
 

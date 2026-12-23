@@ -44,6 +44,7 @@
 #include "SoundTable.h"
 #include "SplashPicture.h"
 #include "StepRecord.h"
+#include "TiledGround.h"
 #include "Tuning.h"
 #include "Weapon.h"
 #include "Window.h"
@@ -63,6 +64,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -256,6 +258,11 @@ struct BoxedBody
   XMFLOAT4X4 world{};
 };
 
+// The ways F4 goes through to draw the ground (ADR-056): as one mesh, which is how the game is played, and
+// in tiles whose versions may be this many pixels off on screen.
+constexpr std::uint32_t GROUND_WAY_COUNT = 4;
+constexpr std::array<float, GROUND_WAY_COUNT> GROUND_WAY_PIXELS{0.0f, 1.0f, 2.0f, 4.0f};
+
 // How long the GPU was at work on the frames of a run, and how large the last of them was.
 struct GpuRecord
 {
@@ -264,7 +271,37 @@ struct GpuRecord
   Game::StepRecord screen;
   std::uint32_t widthPixels = 0;
   std::uint32_t heightPixels = 0;
+  // The frame as the player has it (ADR-023): from one frame's start to the next, and the part of that
+  // the CPU was at work before it handed the frame over. The rest is waiting for the screen.
+  Game::StepRecord frameInterval;
+  Game::StepRecord cpuWork;
+  std::string adapterName;
+  Neuron::GraphicsDevice::VideoMemory videoMemory;
+  // The experiment with the ground in tiles (ADR-056): the picture's time on the GPU and what was drawn of
+  // the ground, for each way the ground was drawn in this run.
+  struct GroundWay
+  {
+    Game::StepRecord picture;
+    std::uint64_t frames = 0;
+    std::uint64_t tiles = 0;
+    std::uint64_t triangles = 0;
+  };
+  std::array<GroundWay, GROUND_WAY_COUNT> groundWays;
+  std::uint32_t tileCount = 0;
 };
+
+// Which build this is: a time measured in Debug says nothing about Release.
+#if defined(_DEBUG)
+constexpr std::string_view BUILD_CONFIGURATION = "Debug";
+#else
+constexpr std::string_view BUILD_CONFIGURATION = "Release";
+#endif
+#if defined(_M_ARM64)
+constexpr std::string_view BUILD_PLATFORM = "ARM64";
+#else
+constexpr std::string_view BUILD_PLATFORM = "x64";
+#endif
+constexpr double BYTES_PER_MEGABYTE = 1024.0 * 1024.0;
 
 // What a run leaves behind for tuning: how the server kept its pace, how often the prediction was put
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
@@ -286,7 +323,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   }
   // When the run ended, and the soldiers it was fought against: together they say which build this was.
   out << "Vector:Dawn, the last run, ended "
-      << std::format("{:%Y-%m-%d %H:%M} UTC", std::chrono::floor<std::chrono::minutes>(std::chrono::system_clock::now())) << "\n\n";
+      << std::format("{:%Y-%m-%d %H:%M} UTC", std::chrono::floor<std::chrono::minutes>(std::chrono::system_clock::now())) << '\n';
+  out << "the build: " << BUILD_CONFIGURATION << " for " << BUILD_PLATFORM << ", drawn by " << _gpu.adapterName << "\n\n";
   const Game::SoldierAiTuning soldier = Game::SoldierTuningFor(_difficulty);
   out << "difficulty as it was left: " << static_cast<int>(_difficulty) << " of " << static_cast<int>(Game::HARDEST_DIFFICULTY)
       << " (F5 easier, F6 harder)\n";
@@ -309,7 +347,39 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << _gpu.shadows.QuantileMilliseconds(0.99) << '\n';
   out << "  the picture: mean " << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << '\n';
   out << "  the halo and the HUD: mean " << _gpu.screen.MeanMilliseconds() << ", 99% within " << _gpu.screen.QuantileMilliseconds(0.99)
-      << "\n\n";
+      << '\n';
+  // What the player has of it. With the screen waited for, a frame cannot be shorter than the screen's own.
+  out << "frames, milliseconds from one to the next: mean " << _gpu.frameInterval.MeanMilliseconds() << ", 99% within "
+      << _gpu.frameInterval.QuantileMilliseconds(0.99) << ", longest " << _gpu.frameInterval.LongestMilliseconds() << '\n';
+  out << "of that, the CPU at work before the frame was handed over: mean " << _gpu.cpuWork.MeanMilliseconds() << ", 99% within "
+      << _gpu.cpuWork.QuantileMilliseconds(0.99) << ", longest " << _gpu.cpuWork.LongestMilliseconds() << '\n';
+  out << "video memory at the end, megabytes: " << static_cast<double>(_gpu.videoMemory.usedBytes) / BYTES_PER_MEGABYTE << " in use of "
+      << static_cast<double>(_gpu.videoMemory.budgetBytes) / BYTES_PER_MEGABYTE << " granted\n\n";
+  if (_gpu.tileCount > 0)
+  {
+    out << "the ground in tiles (F4), of " << _gpu.tileCount << " tiles, and the GPU's milliseconds for the picture:\n";
+    for (std::uint32_t way = 0; way < GROUND_WAY_COUNT; ++way)
+    {
+      const GpuRecord::GroundWay& record = _gpu.groundWays[way];
+      if (record.frames == 0)
+      {
+        continue;
+      }
+      const double frames = static_cast<double>(record.frames);
+      if (way == 0)
+      {
+        out << "  as one mesh with the far land: ";
+      }
+      else
+      {
+        out << "  in tiles within " << GROUND_WAY_PIXELS[way] << " pixels: a frame drew " << static_cast<double>(record.tiles) / frames
+            << " tiles and " << static_cast<double>(record.triangles) / frames << " triangles of ground; ";
+      }
+      out << record.frames << " frames, mean " << record.picture.MeanMilliseconds() << ", 99% within "
+          << record.picture.QuantileMilliseconds(0.99) << '\n';
+    }
+    out << '\n';
+  }
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
   const Game::OrderBoard& board = _client.Board();
@@ -391,6 +461,9 @@ enum class RunEnd : std::uint8_t
   const Neuron::Mesh farLand(graphics, Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory())));
   // The water of the sculpted land, in the bed that was cut for it (ADR-053).
   const Neuron::Mesh river(graphics, Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory())));
+  // The land for 1,024 m around, in tiles (ADR-056). An experiment: F4 draws it in place of the ground and the far land.
+  const std::optional<Game::TiledGround> tiledGround =
+    Game::TiledGround::Load(graphics, Game::FindLandscapeDirectory(ExecutableDirectory()) / Game::WIDE_GROUND_FILE);
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -493,6 +566,9 @@ enum class RunEnd : std::uint8_t
   // F9 reads the ground from its files again and starts the session over, for sculpting: export, press, walk.
   // It ends this session, and its run report is written first.
   PressedKey reloadKey(VK_F9);
+  // F4 goes through the ways to draw the ground (ADR-056).
+  PressedKey groundKey(VK_F4);
+  std::uint32_t groundWay = 0;
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
@@ -508,6 +584,7 @@ enum class RunEnd : std::uint8_t
   std::uint64_t clientTicks = 0;
   Game::FightTally tally;
   GpuRecord gpu;
+  bool hasDrawn = false;
   while (window.PumpMessages())
   {
     if (window.IsKeyDown(VK_ESCAPE))
@@ -518,6 +595,10 @@ enum class RunEnd : std::uint8_t
     {
       end = RunEnd::Again;
       break;
+    }
+    if (groundKey.WasPressed(window) && tiledGround.has_value())
+    {
+      groundWay = (groundWay + 1) % GROUND_WAY_COUNT;
     }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
@@ -549,7 +630,8 @@ enum class RunEnd : std::uint8_t
     }
 
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    const float frameSeconds = std::min(std::chrono::duration<float>(now - lastFrame).count(), LONGEST_FRAME_SECONDS);
+    const std::chrono::nanoseconds sinceLastFrame = now - lastFrame;
+    const float frameSeconds = std::min(std::chrono::duration<float>(sinceLastFrame).count(), LONGEST_FRAME_SECONDS);
     secondsSinceTick += frameSeconds;
     lastFrame = now;
     link.Advance(static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now - start).count()));
@@ -751,13 +833,30 @@ enum class RunEnd : std::uint8_t
 
     graphics.BeginPicture();
     pipeline.Begin(commandList, graphics.FrameIndex(), frame, shadows);
-    pipeline.Draw(commandList, ground, IDENTITY);
+    if (groundWay == 0)
+    {
+      pipeline.Draw(commandList, ground, IDENTITY);
+      pipeline.Draw(commandList, farLand, IDENTITY);
+    }
     pipeline.Draw(commandList, site, IDENTITY);
-    pipeline.Draw(commandList, farLand, IDENTITY);
     pipeline.Draw(commandList, river, IDENTITY);
     for (const BoxedBody& box : boxes)
     {
       pipeline.Draw(commandList, *box.mesh, box.world);
+    }
+    GpuRecord::GroundWay& groundRecord = gpu.groundWays[groundWay];
+    ++groundRecord.frames;
+    if (groundWay != 0 && tiledGround.has_value())
+    {
+      // After everything the flat pipeline draws, because the tiles bind a pipeline of their own in its light.
+      const Game::TiledGround::Drawn drawn =
+        tiledGround->Draw(commandList, graphics.FrameIndex(), pipeline, shadows,
+                          {.viewProjection = frame.viewProjection,
+                           .cameraPositionMeters = camera.positionMeters,
+                           .pixelsPerMeter = Game::PixelsPerMeterAtOneMeter(camera.verticalFovRadians, graphics.HeightPixels()),
+                           .pixelsAllowed = GROUND_WAY_PIXELS[groundWay]});
+      groundRecord.tiles += drawn.tiles;
+      groundRecord.triangles += drawn.triangles;
     }
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
@@ -805,16 +904,27 @@ enum class RunEnd : std::uint8_t
       panel.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena, hudVertices);
       overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     }
+    // Only frames that were drawn are counted, and the first has no frame before it.
+    if (std::exchange(hasDrawn, true))
+    {
+      gpu.frameInterval.Add(sinceLastFrame);
+    }
+    gpu.cpuWork.Add(std::chrono::steady_clock::now() - now);
     graphics.EndFrame();
     if (const std::optional<Neuron::GraphicsDevice::GpuTime> time = graphics.TakeGpuTime())
     {
       gpu.shadows.Add(time->beforePicture);
       gpu.picture.Add(time->picture);
+      // The time is of a frame or two ago, which a press of F4 in between puts with the wrong way: a frame in thousands.
+      groundRecord.picture.Add(time->picture);
       gpu.screen.Add(time->afterPicture);
     }
   }
   gpu.widthPixels = graphics.WidthPixels();
   gpu.heightPixels = graphics.HeightPixels();
+  gpu.adapterName = graphics.AdapterName();
+  gpu.tileCount = tiledGround.has_value() ? tiledGround->TileCount() : 0;
+  gpu.videoMemory = graphics.VideoMemoryNow();
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), gpu, soundProblems);
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.

@@ -56,6 +56,14 @@ After sculpting, run the script, or use the buttons:
 
 `Landscape.ground` is little-endian: the letters `VDGR`, the version (1), the number of samples along X and Z as 32-bit integers, then as floats the spacing, the first X, the first Z, the height of step 0 and the height of one step, all in meters. The heights follow as 16-bit steps, in rows along X from south to north. A line of `Landscape.places` is a name, X, Z, and the quarter turns of its front: 0 looks north and 1 east. The game reads both ([ADR-033](../../ADR/ADR-033-sculpted-ground.md)).
 
+## The wide ground
+
+[build_wide_ground.py](build_wide_ground.py) writes `WideGround.ground` beside `Landscape.ground`: 2,048 m of land on the 2 m grid, for the experiment that draws the ground in tiles ([ADR-056](../../ADR/ADR-056-the-ground-in-tiles.md)). In the middle it is Landscape.ground, and around it the far land in facets of 11 m. Nobody walks on it. Run it after `build_landscape.py` whenever the ground or a far line has changed:
+
+```
+blender -b --factory-startup --python build_wide_ground.py
+```
+
 ## Without a window
 
 ```
