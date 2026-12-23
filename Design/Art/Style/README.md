@@ -56,6 +56,9 @@ The world is slate, stone and sky. Saturated color belongs to light.
 | Rock cool | `#8F8C88` | `#979293` | `#B0A49A` | `#3D4655` | Mountains, far ground |
 | Rock warm | `#A18A7C` | `#AA9086` | `#C6A28C` | `#45454D` | Near hills, contested land |
 | Sea | `#3E5568` | | | | The sea, one flat tone. *Proposed* |
+| River | `#4A7488`, some facets `#8FB0BC` | | | | Rivers and pools. *Proposed* |
+| White water | `#DDE7EA`, in shade `#A9C0CB` | | | | Falls. *Proposed* |
+| Leaves | `#86A79A`, `#658A80`, `#4B6E68` | | | | Light, middle and deep parts of a crown. Blue-green is *Decided*, the tones are *Proposed* |
 
 **The sun stands at 33 degrees,** in the west and a little to the south. *Decided* for the height; the direction is [ADR-047](../../ADR/ADR-047-the-sky-and-the-light.md)'s. The sun is warm and the shade is lit blue by the sky, so facets show the shape of the land. The three calculated columns hold for this light, and are calculated again when it changes.
 
@@ -202,12 +205,16 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 
 ## 9. Terrain, props and aircraft
 
-- **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Warm rock near and on contested hills, cool rock far away. Slopes over 40° are walls and look like it. Ridgelines stay calm. No plants in the first set.
+- **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Warm rock near and on contested hills, cool rock far away. Slopes over 40° are walls and look like it. Ridgelines stay calm.
+- **Nature is printed too.** *Decided.* Trees are stacks of flat slices, like everything else on Tessel. The Canon plants one tree again and again on an exact grid. Trees that grew on beside the river differ from each other. Around the abandoned fabricators the slices are shifted, missing or doubled. None are modeled yet: the woods wait for a frame time on the slowest PC.
+- **Plants never hide a player.** *Decided.* Trunks are solid and stop shots. Crowns start at 3 m, undergrowth stays under 0.3 m, and nothing soft stands between. A soldier run by the server sees through whatever is not solid, and a player does not.
+- **Leaves are blue-green, never the Canon's green.** *Decided.* Measured between surface colors (CIE76), they lie 51 to 53 from the Canon's armor and 67 to 74 from the Apocrypha's. A natural green lies 18 to 26 from the Canon's, which would hide one side only.
+- **Water that can be reached is ankle-deep,** 0.35 m. Nobody swims. A fall is upright slabs of white water at uneven depths, with shards where they land, and the rock stands close behind it so that nobody can hide there. *Proposed.*
 - **The skyline is planned.** Each direction has one shape that is known at once, such as a pointed peak, a level table or the capital. *Proposed.*
 - **Facets grow with distance:** about 11 m on walked ground, 20 to 80 m beyond it. The game's 2 m grid makes the edges of the large facets slightly jagged up close. *Proposed.*
 - **Haze ends in the color of the sky at the horizon,** never in a gray of its own. *In the game.* Lights fade less than rock, so that a tower still shows who holds it. *In the game,* at half the fog.
 - **The sky is a gradient,** deep blue above and pale at the horizon, with white clouds. *In the game.*
-- **The sea is still, flat and dark.** No waves and no reflections. *Proposed.*
+- **The sea is still, flat and dark.** No waves and no reflections. *Proposed.* A river is lighter, and is meant to move when the engine can do it.
 - **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*
 - **Far buildings keep the rules of near ones,** drawn coarser: a line has the width that the table in section 5 gives for its distance. *Proposed.*
 - **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m, dark, with joints in slate light.

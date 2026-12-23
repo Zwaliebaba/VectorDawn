@@ -2,7 +2,7 @@
 
     python3 preview.py [output directory]
 
-Needs numpy and Pillow. Left-handed like the game: +X right, +Y up, +Z forward (north on the map).
+The water is read from River.cmo. Needs numpy and Pillow. Left-handed like the game: +X right, +Y up, +Z forward (north on the map).
 """
 
 import sys
@@ -13,20 +13,37 @@ from PIL import Image, ImageDraw
 
 from landform import HALF, HUB_RADIUS, PAD_RADIUS, TOWER_METERS, corner, read_ground, read_places, sees, surface, walk_meters, walkable
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Model" / "tools"))
+import cmo_io  # noqa: E402
+
+RIVER = Path(__file__).resolve().parents[2] / "Site" / "River.cmo"
 SUN = np.array([-0.5, 0.72, 0.48]) / np.linalg.norm([-0.5, 0.72, 0.48])  # from the upper left, as maps have it
 SIZE = 1024
 SCALE = SIZE / (2 * HALF)
 
 
+def water_levels():
+    """How high the river stands at every pixel of the map, and very low where there is none. Upright faces are left out."""
+    levels = Image.new("F", (SIZE, SIZE), -1000.0)
+    model, draw = cmo_io.read_cmo(str(RIVER))[0], ImageDraw.Draw(levels)
+    index = model["ibs"][0].astype(int)
+    points, up = model["vbs"][0]["p"][index].reshape(-1, 3, 3), model["vbs"][0]["n"][index].reshape(-1, 3, 3)[:, 0, 1]
+    for corners, facing in zip(points, up):
+        if facing > 0.8:
+            draw.polygon([((HALF - x) * SCALE, (HALF - z) * SCALE) for x, _, z in corners], fill=float(corners[:, 1].mean()))
+    return np.array(levels)
+
+
 def draw_map(path, heights, places, open_corners):
     axis = (np.arange(SIZE) + 0.5) / SCALE - HALF
     x, z = np.meshgrid(axis, axis[::-1])
-    _, gx, gz = surface(x, z, heights)
+    level, gx, gz = surface(x, z, heights)
     lit = np.clip((-gx * SUN[0] + SUN[1] - gz * SUN[2]) / np.sqrt(gx * gx + gz * gz + 1), 0, 1)
     color = np.array([143, 140, 136.0]) * (0.3 + 0.8 * lit)[..., None]
     row, column = np.rint((z + HALF) * (len(heights) - 1) / (2 * HALF)).astype(int), np.rint((x + HALF) * (len(heights) - 1) / (2 * HALF)).astype(int)
     blocked = ~open_corners[row, column]
     color[blocked] = color[blocked] * 0.55 + np.array([110, 40, 34.0]) * 0.45
+    color[water_levels() > level] = (74, 130, 160)
     picture = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8))
     draw = ImageDraw.Draw(picture)
     for name, (px, pz, _) in places.items():

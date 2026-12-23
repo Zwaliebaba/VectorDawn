@@ -32,6 +32,7 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 17 | Runner | Creature, rigged | Up to 5 | 5 |
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
 | 19 | FarLand | Scenery | 1 | *Made* |
+| 24 | River | Scenery | 1 | *Made.* The game does not draw it yet |
 | 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
 | 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
@@ -105,7 +106,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 
 ## 4. The landscape
 
-**The land is drawn as lines, and a script builds it.** *Decided.* [Layout.blend](Landscape/Layout.blend) holds the lines and is the source. [build_landscape.py](Blender/build_landscape.py) makes three things from it: the ground of 512 by 512 meters that is walked on, the far land around it (section 9), and `Landscape.blend`, where the ground can be corrected by sculpting. [How to work with it](Blender/README.md).
+**The land is drawn as lines, and a script builds it.** *Decided.* [Layout.blend](Landscape/Layout.blend) holds the lines and is the source. [build_landscape.py](Blender/build_landscape.py) makes four things from it: the ground of 512 by 512 meters that is walked on, the water on it, the far land around it (section 9), and `Landscape.blend`, where the ground can be corrected by sculpting. [How to work with it](Blender/README.md).
 
 ![Six views at eye level, a mock-up and not the game](Landscape/views.jpg)
 
@@ -114,6 +115,9 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | `Ridge.*` | The line of a crest. The height of each point is the height of the crest above the ground around it |
 | `Path.*` | The middle of a path. It has to touch the hub or a pad |
 | `Coast` | Land to the east of it, sea to the west |
+| `River` | The middle of the river, from the fall down. The radius of a point is half the width of the bed there, and the line is drawn that wide |
+| `Bluff.*` | The brink of a cliff. The height of each point is the height of the brink above the land before it. The land behind it, seen from the hub, is lifted, stays level for `depth_meters` and is gone at twice that |
+| `Fall.*` | A waterfall on the nearest bluff. Its size is half its width |
 | `Peak.*` | A far mountain: a circle at the height of its top, as wide as its foot. `flat_top_meters` cuts it off level |
 | `Hub`, `Pad.*`, `Fabricator.*` | The markers below. The height of a pad is its lift |
 | `Capital` | Where the Canon's capital stands |
@@ -133,6 +137,10 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | Open ground | Rolling, 2 to 4 m from hollow to crest, below 30 degrees | Hides a crouch, not a standing soldier |
 | Ridges | 11 to 19 m high, 40 to 52 m wide at the foot, steeper than 45 degrees | They stop people and hide one approach from the other |
 | Edge | A steep bank, 2.6 m high in the west and 5.4 m elsewhere, between 244 and 248 m from the middle | The end of the land. It stops people, and the view goes over it to the sea and the mountains. *Decided.* In the west the ground lies lower and the bank is lower, because the sea is below eye level |
+
+**The river** comes down a fall of about 18 m on the northern edge, runs 150 m west and ends in a lagoon behind the western bank. It is 435 m on foot from the hub, crosses no path, and leaves every way to a pad as long as it was. The water never climbs and is 0.35 m deep. The cliff cannot be walked up, and its ends turn to the edge so that nobody gets onto it from the side.
+
+**`River` is one model of the water and the near fall,** up to 2,000 triangles and four materials: River, RiverLight, WhiteWater and WhiteWaterShade. It stops nothing. **The game has to draw it at the origin of the world, without a turn,** as it draws the far land. Until it does, the bed is dry and the cliff has no fall. The file lies in [Site](Site) and is not in the game's `Assets` yet.
 
 **Stay out of the range from 35 to 45 degrees.** Up to 40 a soldier can walk and beyond it not, so a slope in between looks climbable and is not. 40 degrees is a rise of 1.7 m from one vertex to the next.
 
@@ -322,7 +330,9 @@ The player only sees it in enemy hands, at 40 to 120 m, so its outline has to sa
 
 *Decided:* the land that is walked on stays 512 m wide for now, and is surrounded by land that is only looked at: the sea to the west, mountains to the north, and the Canon's capital on the skyline. It replaces the ring of peaks this brief first asked for, which stood behind a rim that hid it.
 
-**`FarLand` is one model of rock, sea and capital,** up to 22,000 triangles. Rock goes out to 2.7 km and sea to 6 km. The facets grow with the distance, from 20 to 82 m. It shares every vertex of the ground's edge, so there is no gap, and it has to be built again when the edge of the ground is changed. It is written by build_landscape.py and not modeled. Its Glow is the capital's and belongs to the Canon.
+**`FarLand` is one model of rock, sea, capital and the far fall,** up to 22,000 triangles. Rock goes out to 2.7 km and sea to 6 km. The facets grow with the distance, from 20 to 82 m. It shares every vertex of the ground's edge, so there is no gap, and it has to be built again when the edge of the ground is changed. It is written by build_landscape.py and not modeled. Its Glow is the capital's and belongs to the Canon. It uses 47,236 of the 65,535 vertices a file holds, so far woods need a file of their own.
+
+**The far fall** comes down a bluff of about 110 m, 970 m north of the hub, and stands right above the near one when seen from there. It is the landmark, and the near fall is the place to walk to.
 
 **The game draws it at the origin of the world, without a turn,** by the same path as a building. It needed three things of the engine, which it has since [ADR-040](../ADR/ADR-040-the-far-land.md): a far plane at 7 km, reversed depth so that distant faces do not flicker, and fog that ends in the color of the sky at the horizon.
 
@@ -352,7 +362,7 @@ The clips are in the existing file with its bones unchanged, because the game fi
 
 ## 12. Not needed
 
-Interiors, a quartermaster, textures, signs, trees or plants, water, vehicles and aircraft, the light beam and hologram of the concept (an effect in code, if it comes), jump-jet flames and other effects, simpler versions for distance, a separate marksman body, and the heavy, the brute, the scatter caster and the heavy frame, which belong to the rest of the arena.
+Interiors, a quartermaster, textures, signs, trees or plants (they come after the water, see the style guide, section 9), vehicles and aircraft, the light beam and hologram of the concept (an effect in code, if it comes), jump-jet flames and other effects, simpler versions for distance, a separate marksman body, and the heavy, the brute, the scatter caster and the heavy frame, which belong to the rest of the arena.
 
 ## 13. Citizens
 
