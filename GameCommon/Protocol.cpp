@@ -202,13 +202,15 @@ bool PeekKind(std::span<const std::byte> _bytes, MessageKind& _outKind) noexcept
   }
   const auto wire = static_cast<std::uint8_t>(_bytes.front());
   _outKind = static_cast<MessageKind>(wire);
-  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::BuyModule);
+  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::Refused);
 }
 
 void Encode(const HelloMessage& _message, std::vector<std::byte>& _outBytes)
 {
   Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::Hello);
   writer.WriteU8(_message.version);
+  writer.WriteU32(static_cast<std::uint32_t>(_message.world & 0xFFFFFFFFULL));
+  writer.WriteU32(static_cast<std::uint32_t>(_message.world >> 32U));
 }
 
 bool Decode(std::span<const std::byte> _bytes, HelloMessage& _outMessage)
@@ -219,7 +221,54 @@ bool Decode(std::span<const std::byte> _bytes, HelloMessage& _outMessage)
     return false;
   }
   _outMessage.version = reader.ReadU8();
+  if (!reader.Ok())
+  {
+    return false;
+  }
+  if (_outMessage.version != PROTOCOL_VERSION)
+  {
+    // What follows is another version's, and only that version knows what it is.
+    _outMessage.world = NO_WORLD_HASH;
+    return true;
+  }
+  const WorldHash low = reader.ReadU32();
+  _outMessage.world = low | (static_cast<WorldHash>(reader.ReadU32()) << 32U);
   return reader.OkAndDone();
+}
+
+void Encode(const RefusedMessage& _message, std::vector<std::byte>& _outBytes)
+{
+  Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::Refused);
+  writer.WriteU8(static_cast<std::uint8_t>(_message.reason));
+  writer.WriteU8(_message.serverVersion);
+}
+
+bool Decode(std::span<const std::byte> _bytes, RefusedMessage& _outMessage)
+{
+  Neuron::ByteReader reader(_bytes);
+  if (!IsKind(reader, MessageKind::Refused))
+  {
+    return false;
+  }
+  const std::uint8_t reason = reader.ReadU8();
+  _outMessage.serverVersion = reader.ReadU8();
+  if (!reader.Ok())
+  {
+    return false;
+  }
+  if (_outMessage.serverVersion != PROTOCOL_VERSION)
+  {
+    // A server of another version: whatever else it says, that is the reason this client understands.
+    _outMessage.reason = RefusalReason::OtherVersion;
+    return true;
+  }
+  if (!reader.OkAndDone() || reason < static_cast<std::uint8_t>(RefusalReason::OtherVersion) ||
+      reason > static_cast<std::uint8_t>(LAST_REFUSAL_REASON))
+  {
+    return false;
+  }
+  _outMessage.reason = static_cast<RefusalReason>(reason);
+  return true;
 }
 
 void Encode(const WelcomeMessage& _message, std::vector<std::byte>& _outBytes)

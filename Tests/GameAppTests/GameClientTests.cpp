@@ -189,6 +189,33 @@ constexpr Neuron::LinkConditions HUNDRED_MILLISECONDS_ROUND_TRIP{.delayMilliseco
 TEST_CLASS(GameClientTests)
 {
 public:
+  TEST_METHOD(ItSaysWhichWorldItHoldsAndKeepsWhyItWasRefused)
+  {
+    Game::Arena land = LevelArena();
+    land.SetHash(0xA1B2C3D4E5F60718ULL);
+    Game::GameClient client(std::move(land));
+    Neuron::LoopbackTransport::Pair wire = Neuron::LoopbackTransport::MakePair();
+    client.Attach(*wire.first);
+    client.Step({});
+
+    Neuron::Message message;
+    Assert::IsTrue(wire.second->Receive(message));
+    Game::HelloMessage hello;
+    Assert::IsTrue(Game::Decode(message.bytes, hello));
+    Assert::IsTrue(hello.world == 0xA1B2C3D4E5F60718ULL);
+    Assert::IsFalse(client.Refusal().has_value());
+
+    std::vector<std::byte> bytes;
+    Game::Encode(Game::RefusedMessage{.reason = Game::RefusalReason::OtherWorld}, bytes);
+    wire.second->Send(Neuron::Delivery::Reliable, bytes);
+    client.Step({});
+    Assert::IsTrue(client.Refusal() == Game::RefusalReason::OtherWorld);
+    Assert::IsFalse(client.IsPlaying());
+    // It does not say hello again, and sends nothing while it does not play.
+    client.Step({});
+    Assert::IsFalse(wire.second->Receive(message));
+  }
+
   TEST_METHOD(ItSaysHelloOnceAndPlaysWhenShownTheFight)
   {
     Table table(HUNDRED_MILLISECONDS_ROUND_TRIP);

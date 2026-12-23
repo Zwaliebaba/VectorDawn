@@ -235,8 +235,17 @@ XMFLOAT3 GameServer::FreeSpotAtStart() const noexcept
 
 void GameServer::TakeHello(Session& _session, const HelloMessage& _hello)
 {
-  if (_session.player != 0 || _hello.version != PROTOCOL_VERSION)
+  if (_session.player != 0 || _session.refused)
   {
+    return;
+  }
+  // A client of another version or on other ground is told so once, and is not let in (ADR-063).
+  if (_hello.version != PROTOCOL_VERSION || _hello.world != m_simulation.World().Hash())
+  {
+    const RefusalReason reason = _hello.version != PROTOCOL_VERSION ? RefusalReason::OtherVersion : RefusalReason::OtherWorld;
+    Encode(RefusedMessage{.reason = reason}, m_bytes);
+    _session.link->Send(Neuron::Delivery::Reliable, m_bytes);
+    _session.refused = true;
     return;
   }
   const XMFLOAT3 spot = FreeSpotAtStart();

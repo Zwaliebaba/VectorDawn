@@ -99,6 +99,7 @@
     <ClInclude Include="SnapshotRecord.h" />
     <ClInclude Include="SnapshotEncoder.h" />
     <ClInclude Include="SnapshotDecoder.h" />
+    <ClInclude Include="WorldHash.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -115,6 +116,7 @@
     <ClCompile Include="SnapshotRecord.cpp" />
     <ClCompile Include="SnapshotEncoder.cpp" />
     <ClCompile Include="SnapshotDecoder.cpp" />
+    <ClCompile Include="WorldHash.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">

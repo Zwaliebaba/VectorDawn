@@ -38,13 +38,55 @@ template <typename T> bool EveryCutIsRefused(const std::vector<std::byte>& _byte
 TEST_CLASS(ProtocolTests)
 {
 public:
+  TEST_METHOD(AHelloOfAnotherVersionIsReadAsFarAsItsVersion)
+  {
+    // Whatever another version says after its number, short or long, this one hears the number.
+    for (const std::size_t tail : {std::size_t{0}, std::size_t{3}, std::size_t{8}, std::size_t{40}})
+    {
+      std::vector<std::byte> bytes{std::byte{static_cast<unsigned char>(Game::MessageKind::Hello)},
+                                   std::byte{static_cast<unsigned char>(Game::PROTOCOL_VERSION + 1)}};
+      bytes.resize(bytes.size() + tail, std::byte{0x5A});
+      Game::HelloMessage hello;
+      Assert::IsTrue(Game::Decode(bytes, hello));
+      Assert::AreEqual(Game::PROTOCOL_VERSION + 1, static_cast<int>(hello.version));
+    }
+    // A kind and no version is nothing.
+    Game::HelloMessage hello;
+    Assert::IsFalse(Game::Decode(std::vector<std::byte>{std::byte{static_cast<unsigned char>(Game::MessageKind::Hello)}}, hello));
+  }
+
+  TEST_METHOD(ARefusalRoundTripsAndOneOfAnotherVersionSaysSo)
+  {
+    std::vector<std::byte> bytes;
+    Game::Encode(Game::RefusedMessage{.reason = Game::RefusalReason::OtherWorld}, bytes);
+    Game::RefusedMessage refused;
+    Assert::IsTrue(Game::Decode(bytes, refused));
+    Assert::IsTrue(refused.reason == Game::RefusalReason::OtherWorld);
+    Assert::AreEqual(static_cast<int>(Game::PROTOCOL_VERSION), static_cast<int>(refused.serverVersion));
+    Assert::IsTrue(EveryCutIsRefused<Game::RefusedMessage>(bytes));
+
+    // A reason this version does not know, from a server of this version, is refused.
+    std::vector<std::byte> unknown = bytes;
+    unknown[1] = std::byte{200};
+    Assert::IsFalse(Game::Decode(unknown, refused));
+
+    // From a server of another version it is that the versions differ, whatever else it holds.
+    std::vector<std::byte> other = unknown;
+    other[2] = std::byte{static_cast<unsigned char>(Game::PROTOCOL_VERSION + 1)};
+    other.resize(other.size() + 7, std::byte{0x33});
+    Assert::IsTrue(Game::Decode(other, refused));
+    Assert::IsTrue(refused.reason == Game::RefusalReason::OtherVersion);
+    Assert::AreEqual(Game::PROTOCOL_VERSION + 1, static_cast<int>(refused.serverVersion));
+  }
+
   TEST_METHOD(HelloAndWelcomeRoundTrip)
   {
     std::vector<std::byte> bytes;
-    Game::Encode(Game::HelloMessage{}, bytes);
+    Game::Encode(Game::HelloMessage{.world = 0x0123456789ABCDEFULL}, bytes);
     Game::HelloMessage hello{.version = 0};
     Assert::IsTrue(Game::Decode(bytes, hello));
     Assert::AreEqual(static_cast<int>(Game::PROTOCOL_VERSION), static_cast<int>(hello.version));
+    Assert::IsTrue(hello.world == 0x0123456789ABCDEFULL);
     Assert::IsTrue(EveryCutIsRefused<Game::HelloMessage>(bytes));
 
     Game::Encode(Game::WelcomeMessage{.soldier = 513, .serverTick = 70000}, bytes);
@@ -227,7 +269,9 @@ public:
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::TakeOrder);
     Game::Encode(Game::BuyModuleMessage{}, bytes);
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::BuyModule);
-    bytes[0] = std::byte{9};
+    Game::Encode(Game::RefusedMessage{}, bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Refused);
+    bytes[0] = std::byte{10};
     Assert::IsFalse(Game::PeekKind(bytes, kind));
   }
 

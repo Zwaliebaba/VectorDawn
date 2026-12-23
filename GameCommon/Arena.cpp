@@ -6,8 +6,11 @@
 #include "Tuning.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
+#include <optional>
 #include <iterator>
 #include <string_view>
 #include <system_error>
@@ -217,7 +220,16 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   {
     return std::nullopt;
   }
-  return MakeLandscapeArena(std::move(*ground), places);
+  // The same two files, read once more: what is hashed is what lies on the disk, not what was made of it.
+  const std::array<std::filesystem::path, 2> files{_directory / GROUND_FILE, _directory / PLACES_FILE};
+  const std::optional<WorldHash> hash = HashFiles(files);
+  if (!hash.has_value())
+  {
+    return std::nullopt;
+  }
+  Arena arena = MakeLandscapeArena(std::move(*ground), places);
+  arena.SetHash(*hash);
+  return arena;
 }
 
 std::filesystem::path FindLandscapeDirectory(const std::filesystem::path& _start)

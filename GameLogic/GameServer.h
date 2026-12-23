@@ -108,6 +108,7 @@ private:
 
     std::unique_ptr<Neuron::Transport> link;
     SoldierId player = 0;
+    bool refused = false;                // it said hello and was turned away, and nothing it says after is heard
     std::optional<OrderDirector> orders; // from the moment it has a player
     std::deque<WaitingInput> waiting;
     InputFrame lastFrame;

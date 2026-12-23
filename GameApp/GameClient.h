@@ -66,6 +66,11 @@ public:
   {
     return !m_snapshots.empty();
   }
+  /// Why the server did not let this client in, when it did not (ADR-063). Nothing follows a refusal.
+  [[nodiscard]] const std::optional<RefusalReason>& Refusal() const noexcept
+  {
+    return m_refusal;
+  }
   [[nodiscard]] SoldierId Own() const noexcept
   {
     return m_own;
@@ -173,6 +178,7 @@ private:
   std::uint32_t m_clientTick = 0;
   std::uint32_t m_corrections = 0;
   bool m_saidHello = false;
+  std::optional<RefusalReason> m_refusal;
   bool m_viewStarted = false;
 };
 

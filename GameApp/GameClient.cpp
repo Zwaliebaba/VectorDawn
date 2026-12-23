@@ -54,7 +54,7 @@ void GameClient::Step(const PlayerInput& _input)
   }
   if (!m_saidHello)
   {
-    Encode(HelloMessage{}, m_bytes);
+    Encode(HelloMessage{.world = m_arena.Hash()}, m_bytes);
     m_server->Send(Neuron::Delivery::Reliable, m_bytes);
     m_saidHello = true;
   }
@@ -135,6 +135,14 @@ void GameClient::TakeMessages()
       if (Decode(message.bytes, welcome))
       {
         m_own = welcome.soldier;
+      }
+    }
+    else if (kind == MessageKind::Refused)
+    {
+      RefusedMessage refused;
+      if (Decode(message.bytes, refused))
+      {
+        m_refusal = refused.reason;
       }
     }
   }

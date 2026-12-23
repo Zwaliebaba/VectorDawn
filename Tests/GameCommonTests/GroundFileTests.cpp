@@ -234,6 +234,27 @@ public:
 
     write("Landscape.ground", SmallGround());
     Assert::IsTrue(loadsWith("Hub 0 0 0\nPad.001 1 1 0\n"));
+
+    // The land says which files it was read from (ADR-063): the ground and then the places, byte for byte.
+    const std::string_view places = "Hub 0 0 0\nPad.001 1 1 0\n";
+    const std::optional<Game::Arena> read = Game::LoadLandscapeArena(directory);
+    if (!read.has_value())
+    {
+      Assert::Fail(L"Land that loads was not read.");
+      return;
+    }
+    const Game::WorldHash hash = read->Hash();
+    Assert::IsTrue(hash == Game::HashFile(std::as_bytes(std::span(places)), Game::HashFile(SmallGround())));
+    // A place moved by a meter is other land, and so is the same land with a blank at the end of a line.
+    const auto hashWith = [&](std::string_view _places)
+    {
+      write("Landscape.places", std::as_bytes(std::span(_places)));
+      const std::optional<Game::Arena> other = Game::LoadLandscapeArena(directory);
+      return other.has_value() ? other->Hash() : hash;
+    };
+    Assert::IsTrue(hashWith("Hub 0 0 0\nPad.001 2 1 0\n") != hash);
+    Assert::IsTrue(hashWith("Hub 0 0 0 \nPad.001 1 1 0\n") != hash);
+    Assert::IsTrue(hashWith(places) == hash);
     Assert::IsFalse(loadsWith("Pad.001 1 1 0\n"));
     Assert::IsFalse(loadsWith("Hub 0 0 0\n"));
     Assert::IsFalse(loadsWith(""));

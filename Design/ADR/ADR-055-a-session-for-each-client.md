@@ -28,7 +28,7 @@ How orders work for several players is a question of the game's design that nobo
 ## What it forecloses
 
 - A caller that keeps a connection after handing it over. The tests keep the other end of a loopback wire and nothing else.
-- Telling a client why it was turned away. A full server closes the connection, and a hello of another protocol version is still met with silence.
+- Telling a client why it was turned away. A full server closes the connection, and a hello of another protocol version is still met with silence. *Since [ADR-063](ADR-063-a-client-says-which-world-it-holds.md) a client of another version or on other ground is told so; a full server still only closes.*
 
 ## What it leaves open
 

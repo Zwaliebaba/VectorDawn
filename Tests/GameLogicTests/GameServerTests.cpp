@@ -152,6 +152,12 @@ struct Table
         Assert::IsTrue(Game::Decode(message.bytes, board));
         ++boards;
       }
+      else if (kind == Game::MessageKind::Refused)
+      {
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
+        Assert::IsTrue(Game::Decode(message.bytes, refused));
+        ++refusals;
+      }
       else
       {
         Game::EventsMessage batch;
@@ -165,6 +171,8 @@ struct Table
   Neuron::LoopbackTransport::Pair wire;
   Game::GameServer server;
   Game::WelcomeMessage welcome;
+  Game::RefusedMessage refused;
+  int refusals = 0;
   Game::SnapshotDecoder decoder;
   Game::SnapshotMessage snapshot;
   Game::BoardMessage board;
@@ -322,6 +330,40 @@ public:
     table.Take();
     Assert::AreEqual(0, table.welcomes);
     Assert::IsTrue(table.server.Orders() == nullptr);
+    // It is told why, once, and by a server that says which version it is.
+    Assert::AreEqual(1, table.refusals);
+    Assert::IsTrue(table.refused.reason == Game::RefusalReason::OtherVersion);
+    Assert::AreEqual(static_cast<int>(Game::PROTOCOL_VERSION), static_cast<int>(table.refused.serverVersion));
+  }
+
+  TEST_METHOD(AClientOnOtherGroundIsToldSoAndNotLetIn)
+  {
+    Game::Arena land = Table::OrderLand();
+    land.SetHash(0x1111222233334444ULL);
+    Table table(std::move(land));
+    table.Send(Neuron::Delivery::Reliable, Game::HelloMessage{.world = 0x1111222233334445ULL});
+    table.server.Step();
+    table.Take();
+    Assert::AreEqual(0, table.welcomes);
+    Assert::AreEqual(1, table.refusals);
+    Assert::IsTrue(table.refused.reason == Game::RefusalReason::OtherWorld);
+    Assert::AreEqual(0, static_cast<int>(table.server.Players()));
+    Assert::IsTrue(table.server.Fight().Soldiers().empty());
+
+    // Whatever it says next is not heard, also a hello that would have been let in: it has to come again.
+    table.Send(Neuron::Delivery::Reliable, Game::HelloMessage{.world = 0x1111222233334444ULL});
+    table.server.Step();
+    table.Take();
+    Assert::AreEqual(0, table.welcomes);
+    Assert::AreEqual(1, table.refusals);
+
+    // Somebody else with the same files is let in beside it.
+    Guest guest(table.server);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{.world = 0x1111222233334444ULL});
+    table.server.Step();
+    guest.Take();
+    Assert::AreEqual(1, guest.welcomes);
+    Assert::AreEqual(1, static_cast<int>(table.server.Players()));
   }
 
   TEST_METHOD(TheServerPlaysWhatTheClientPredicted)
