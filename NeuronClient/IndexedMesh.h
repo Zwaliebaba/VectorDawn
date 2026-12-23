@@ -34,8 +34,9 @@ struct IndexedMesh
   std::vector<DirectX::XMFLOAT3> positions; // each place once
   std::vector<std::uint32_t> indices;       // three to a triangle, into `positions`, clockwise seen from the front
   std::vector<MeshFace> faces;              // one to a triangle, in the triangles' order
-  // How many triangles had corners that did not agree on the normal or the color. Such a triangle is
-  // drawn with what its first corner says, so a mesh that counts any is not drawn as it was made.
+  // How many triangles had corners that did not agree on the color, or on the normal by half a degree
+  // or more. Such a triangle is drawn with what its first corner says, so a mesh that counts any is not
+  // drawn as it was made.
   std::uint32_t mixedFaces = 0;
 };
 

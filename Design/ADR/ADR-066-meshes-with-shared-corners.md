@@ -13,7 +13,7 @@ ADR-056 drew the tiles of the ground with shared corners and a record for each f
 - **`Neuron::MakeIndexedMesh` turns a list of vertices into places, indices and faces.** Two corners are one when their places are equal to the last bit. Nothing that builds vertices changes.
 - **A face is 8 bytes** (`Neuron::MeshFace`): its color as before, and its normal as two numbers of 16 bits.
 - **The normal is folded onto an octahedron and from there onto a square** (`PackNormal`, `UnpackNormal`). Every direction has a place, also those that point down, which the tiles' two numbers for a normal that always points up do not have.
-- **A triangle whose corners disagree on normal or color is counted** (`IndexedMesh::mixedFaces`) and takes what its first corner says. A mesh that counts any cannot be drawn this way as it was made.
+- **A triangle whose corners disagree on normal or color is counted** (`IndexedMesh::mixedFaces`) and takes what its first corner says. A mesh that counts any cannot be drawn this way as it was made. *Changed on 2026-12-23:* normals less than half a degree apart count as the same. The first run with the count, on the x64 laptop, refused the sites, the far land and the river for 7,968 triangles. *Measured* over the 18 models in `Assets/Sites`: 5,172 of 36,582 triangles have corners whose normals are not equal to the bit, and none of them differ by more than 0.07 degrees. That is what the export and a turn leave of one flat face, and no light that fades across it.
 
 ## What was measured
 
