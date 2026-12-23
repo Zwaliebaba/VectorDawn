@@ -103,6 +103,8 @@
     <ClCompile Include="SaveTests.cpp" />
     <ClCompile Include="OrderDirectorTests.cpp" />
     <ClCompile Include="WayFieldTests.cpp" />
+    <ClCompile Include="EntityGridTests.cpp" />
+    <ClCompile Include="InterestTests.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\GameLogic\GameLogic.vcxproj">

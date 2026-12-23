@@ -2,10 +2,13 @@
 
 #include <DirectXMath.h>
 
+#include "EntityGrid.h"
+#include "Interest.h"
 #include "OrderDirector.h"
 #include "Protocol.h"
 #include "Save.h"
 #include "Simulation.h"
+#include "SnapshotEncoder.h"
 #include "Transport.h"
 
 #include <cstddef>
@@ -14,6 +17,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace Game
@@ -26,7 +30,8 @@ inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
 /// The most clients the server holds at once. One more is turned away at the door.
 inline constexpr std::size_t MAX_SESSIONS = 250;
 
-/// The server: the fight, what the fight is about, and the clients that play in it. Each connection has a
+/// The server: the fight, what the fight is about, and the clients that play in it. A client is told of
+/// the bodies within `INTEREST_METERS` of its own and of nobody else (ADR-061). Each connection has a
 /// session of its own (ADR-055): its player, the inputs that wait for it, and its orders (ADR-037): every
 /// player has a board and a garrison of their own. The server talks to a client through the
 /// transport seam and by no other path, so it runs the same whether a client is in this process or not (ADR-015).
@@ -63,6 +68,11 @@ public:
   {
     return m_sessions.size();
   }
+  /// The bodies a client was told of in the last step, the nearest first, and none for one that does not play.
+  [[nodiscard]] std::span<const Interest::Held> ToldOf(std::size_t _session = 0) const noexcept
+  {
+    return _session < m_sessions.size() ? m_sessions[_session]->interest.Bodies() : std::span<const Interest::Held>{};
+  }
   /// How many of them play.
   [[nodiscard]] std::size_t Players() const noexcept;
   /// The soldier a client plays, or zero while it does not play. Sessions are counted from zero in the
@@ -98,23 +108,27 @@ private:
 
     std::unique_ptr<Neuron::Transport> link;
     SoldierId player = 0;
+    bool refused = false;                // it said hello and was turned away, and nothing it says after is heard
     std::optional<OrderDirector> orders; // from the moment it has a player
     std::deque<WaitingInput> waiting;
     InputFrame lastFrame;
     std::uint32_t newestClientTickTaken = 0;
     std::uint32_t lastClientTickApplied = 0;
+    std::uint32_t newestServerTickSeen = 0; // the newest snapshot the client has said it holds
+    SnapshotEncoder snapshots;              // what it was sent, to send the next as what changed since
     std::uint32_t boardRevisionSent = 0;
     bool keepsSave = false; // the one player whose money goes to the file
+    Interest interest;      // whom it is told of this tick
   };
 
   void LetGoOfTheClosed();
   void TakeMessages(Session& _session);
   void TakeHello(Session& _session, const HelloMessage& _hello);
-  static void TakeInput(Session& _session, const InputMessage& _input);
+  void TakeInput(Session& _session, const InputMessage& _input) const;
   [[nodiscard]] SoldierCommand NextCommand(Session& _session) const;
   void StepFightOf(Session& _session);
   [[nodiscard]] DirectX::XMFLOAT3 FreeSpotAtStart() const noexcept;
-  void SendSnapshot(const Session& _session);
+  void SendSnapshot(Session& _session);
   void SendEvents(const Session& _session);
   void SendBoard(Session& _session);
 
@@ -125,6 +139,7 @@ private:
   Save m_save; // as it is in the file
   bool m_saveTaken = false;
   std::vector<std::unique_ptr<Session>> m_sessions; // in the order they connected
+  EntityGrid m_grid;                                // every body by its index among the fight's soldiers, as of the last step
   std::vector<std::byte> m_bytes;                   // kept between sends so that a tick allocates nothing once it has grown
 };
 

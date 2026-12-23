@@ -30,9 +30,9 @@ Accepted on 2026-12-21, with the code that implements it.
 
 - A big-endian platform, without byte-swapping in `ByteWriter` and `ByteReader`.
 - More than 40 other soldiers in view of one client, without splitting a snapshot across datagrams or sending deltas.
-- Mixing protocol versions. The version is checked at hello and nothing negotiates.
+- Mixing protocol versions. The version is checked at hello and nothing negotiates. *Since [ADR-063](ADR-063-a-client-says-which-world-it-holds.md) the client is told that the versions differ.*
 
 ## What it leaves open
 
-- Delta compression, and sending only what a client can see. The line-of-sight filter waits for the arena.
+- Delta compression, and sending only what a client can see. *Since [ADR-059](ADR-059-snapshots-of-what-changed.md), protocol version 12, a snapshot is what changed in rounded values, and carries up to 255 soldiers.* The line-of-sight filter waits for the arena.
 - How many soldiers and how many bytes a second the real path carries. Nothing has been measured.

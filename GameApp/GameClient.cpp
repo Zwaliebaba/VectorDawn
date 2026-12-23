@@ -54,7 +54,7 @@ void GameClient::Step(const PlayerInput& _input)
   }
   if (!m_saidHello)
   {
-    Encode(HelloMessage{}, m_bytes);
+    Encode(HelloMessage{.world = m_arena.Hash()}, m_bytes);
     m_server->Send(Neuron::Delivery::Reliable, m_bytes);
     m_saidHello = true;
   }
@@ -117,7 +117,7 @@ void GameClient::TakeMessages()
     if (kind == MessageKind::Snapshot)
     {
       SnapshotMessage snapshot;
-      if (Decode(message.bytes, snapshot))
+      if (m_decoder.Decode(message.bytes, snapshot))
       {
         TakeSnapshot(snapshot);
       }
@@ -144,6 +144,14 @@ void GameClient::TakeMessages()
       if (Decode(message.bytes, welcome))
       {
         m_own = welcome.soldier;
+      }
+    }
+    else if (kind == MessageKind::Refused)
+    {
+      RefusedMessage refused;
+      if (Decode(message.bytes, refused))
+      {
+        m_refusal = refused.reason;
       }
     }
   }
@@ -262,23 +270,56 @@ void GameClient::Others(float _stepFraction, std::vector<SoldierView>& _outSoldi
   }
   const KeptSnapshot& from = m_snapshots[later > 0 ? later - 1 : 0];
   _outSoldiers = from.others;
-  if (later == 0 || later == m_snapshots.size())
+  if (later == 0)
   {
     return;
   }
-  const KeptSnapshot& to = m_snapshots[later];
-  const auto part =
-    static_cast<float>((viewTicks - static_cast<double>(from.serverTick)) / static_cast<double>(to.serverTick - from.serverTick));
+
+  // Who is drawn is who that snapshot holds. Where each is drawn comes from its own samples: a body that
+  // is far off, or that did not fit, is not told of in every snapshot, and a snapshot then still holds
+  // it as an earlier tick had it (ADR-059). So each is drawn between the last sample at or before the
+  // moment drawn and the first one after it, wherever among the snapshots those two are.
   for (SoldierView& soldier : _outSoldiers)
   {
-    const auto next = std::ranges::find(to.others, soldier.id, &SoldierView::id);
-    if (next == to.others.end())
+    const SoldierView* before = nullptr;
+    const SoldierView* after = nullptr;
+    for (const KeptSnapshot& kept : m_snapshots)
+    {
+      const auto found = std::ranges::lower_bound(kept.others, soldier.id, {}, &SoldierView::id);
+      if (found == kept.others.end() || found->id != soldier.id)
+      {
+        continue;
+      }
+      if (static_cast<double>(found->sampleTick) <= viewTicks)
+      {
+        if (before == nullptr || found->sampleTick > before->sampleTick)
+        {
+          before = &*found;
+        }
+      }
+      else if (after == nullptr || found->sampleTick < after->sampleTick)
+      {
+        after = &*found;
+      }
+    }
+    if (before == nullptr)
     {
       continue;
     }
-    XMStoreFloat3(&soldier.feet, XMVectorLerp(XMLoadFloat3(&soldier.feet), XMLoadFloat3(&next->feet), part));
-    soldier.yawRadians = BlendYaw(soldier.yawRadians, next->yawRadians, part);
-    soldier.pitchRadians = soldier.pitchRadians + (next->pitchRadians - soldier.pitchRadians) * part;
+    // How hurt it is, and what it holds, is as the snapshot says. Where it stands is as its samples say.
+    soldier.feet = before->feet;
+    soldier.yawRadians = before->yawRadians;
+    soldier.pitchRadians = before->pitchRadians;
+    soldier.sampleTick = before->sampleTick;
+    if (after == nullptr)
+    {
+      continue; // nothing later is known of it, and guessing ahead is not done
+    }
+    const auto part = static_cast<float>((viewTicks - static_cast<double>(before->sampleTick)) /
+                                         static_cast<double>(after->sampleTick - before->sampleTick));
+    XMStoreFloat3(&soldier.feet, XMVectorLerp(XMLoadFloat3(&before->feet), XMLoadFloat3(&after->feet), part));
+    soldier.yawRadians = BlendYaw(before->yawRadians, after->yawRadians, part);
+    soldier.pitchRadians = before->pitchRadians + (after->pitchRadians - before->pitchRadians) * part;
   }
 }
 

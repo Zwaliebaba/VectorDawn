@@ -99,8 +99,32 @@
     <ClInclude Include="Protocol.h">
       <Filter>Protocol</Filter>
     </ClInclude>
+    <ClInclude Include="SnapshotRecord.h">
+      <Filter>Protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="SnapshotEncoder.h">
+      <Filter>Protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="SnapshotDecoder.h">
+      <Filter>Protocol</Filter>
+    </ClInclude>
+    <ClInclude Include="WorldHash.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClCompile Include="Protocol.cpp">
       <Filter>Protocol</Filter>
+    </ClCompile>
+    <ClCompile Include="SnapshotRecord.cpp">
+      <Filter>Protocol</Filter>
+    </ClCompile>
+    <ClCompile Include="SnapshotEncoder.cpp">
+      <Filter>Protocol</Filter>
+    </ClCompile>
+    <ClCompile Include="SnapshotDecoder.cpp">
+      <Filter>Protocol</Filter>
+    </ClCompile>
+    <ClCompile Include="WorldHash.cpp">
+      <Filter>World</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

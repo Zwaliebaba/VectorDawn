@@ -8,6 +8,7 @@
 #include "Order.h"
 #include "Vitals.h"
 #include "Weapon.h"
+#include "WorldHash.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +21,7 @@ namespace Game
 // The wire protocol of the MVP (ADR-009). Every message starts with one byte that says what it is.
 // Decoding trusts nothing: a message that is cut short, too long, or out of range is refused whole.
 
-inline constexpr std::uint8_t PROTOCOL_VERSION = 11;
+inline constexpr std::uint8_t PROTOCOL_VERSION = 13;
 
 enum class MessageKind : std::uint8_t
 {
@@ -32,16 +33,35 @@ enum class MessageKind : std::uint8_t
   Board,     // server to client, reliable: the offers and the order taken, whenever they change
   TakeOrder, // client to server, reliable: the player asks for an offer at the terminal
   BuyModule, // client to server, reliable: the player asks to buy a module at the terminal
-  PressOn    // client to server, reliable: the player takes the further order, from the field
+  PressOn,   // client to server, reliable: the player takes the further order, from the field
+  Refused    // server to client, reliable: instead of a welcome, and why
 };
 
 /// What one tick's input becomes on the wire, and back. The client predicts with what comes back from
 /// `Quantized`, not with what it read from the mouse, so that it steps the same input the server will.
 [[nodiscard]] MoveInput Quantized(const MoveInput& _input) noexcept;
 
+// The kind, the version and nothing before them: that much of a hello, and all of a refusal, stay as they
+// are in every version to come, so that two ends of different versions can still say so (ADR-063). A hello
+// of another version is read as far as its version and no further.
 struct HelloMessage
 {
   std::uint8_t version = PROTOCOL_VERSION;
+  WorldHash world = NO_WORLD_HASH; // the files the client's world was read from
+};
+
+/// Why a server did not welcome a client.
+enum class RefusalReason : std::uint8_t
+{
+  OtherVersion = 1, // the client's program speaks another version of the protocol
+  OtherWorld        // the client's world was read from other files than the server's
+};
+inline constexpr RefusalReason LAST_REFUSAL_REASON = RefusalReason::OtherWorld;
+
+struct RefusedMessage
+{
+  RefusalReason reason = RefusalReason::OtherVersion;
+  std::uint8_t serverVersion = PROTOCOL_VERSION;
 };
 
 struct WelcomeMessage
@@ -78,7 +98,7 @@ inline constexpr std::size_t MAX_INPUT_FRAMES = 4;
 struct InputMessage
 {
   std::uint32_t clientTick = 0;
-  std::uint32_t lastServerTickSeen = 0; // the newest snapshot the client had when it sent this
+  std::uint32_t lastServerTickSeen = 0; // the newest snapshot the client held when it sent this: the server builds the next on it
   std::vector<InputFrame> frames;       // one to MAX_INPUT_FRAMES
 };
 
@@ -97,13 +117,15 @@ struct SoldierView
   // How far a runner is into the wind-up of a blow: 0 while it is not striking, rising to 1 as the blow
   // lands, in steps of 1/256. It is what lets a player see a blow coming and dash away from it.
   float windUp = 0.0f;
+  // The server tick these values are of. A snapshot's own tick, except for a body that is far off or
+  // that did not fit: such a one is told of less often, and is then still as an earlier tick had it (ADR-059).
+  std::uint32_t sampleTick = 0;
 };
 
-/// The most soldiers one snapshot carries besides the client's own. It keeps the datagram under `Neuron::MAX_DATAGRAM_BYTES`.
-inline constexpr std::size_t MAX_SNAPSHOT_SOLDIERS = 40;
-
 /// The world at one server tick, for one client: its own body exactly, for prediction to be corrected
-/// against, and everyone else roughly, for drawing.
+/// against, and everyone else roughly, for drawing. It is not written to the wire as it stands here: a
+/// `SnapshotEncoder` writes it as what changed since a snapshot the client holds, and a `SnapshotDecoder`
+/// puts it together again (ADR-059).
 struct SnapshotMessage
 {
   std::uint32_t serverTick = 0;
@@ -115,7 +137,7 @@ struct SnapshotMessage
   // player has fallen.
   std::uint8_t standing = 0;
   std::uint16_t playerDeaths = 0;
-  std::vector<SoldierView> others; // at most MAX_SNAPSHOT_SOLDIERS
+  std::vector<SoldierView> others; // everybody the client is told of
 };
 
 inline constexpr std::size_t MAX_EVENTS_PER_MESSAGE = 64;
@@ -160,8 +182,8 @@ struct PressOnMessage
 // Encode replaces the contents of `_outBytes`. A message that holds more than its limit is cut to the limit.
 void Encode(const HelloMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const WelcomeMessage& _message, std::vector<std::byte>& _outBytes);
+void Encode(const RefusedMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const InputMessage& _message, std::vector<std::byte>& _outBytes);
-void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const EventsMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes);
 void Encode(const TakeOrderMessage& _message, std::vector<std::byte>& _outBytes);
@@ -171,8 +193,8 @@ void Encode(const PressOnMessage& _message, std::vector<std::byte>& _outBytes);
 // Decode returns false, and leaves `_outMessage` in no particular state, unless the buffer is exactly one valid message of that kind.
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, HelloMessage& _outMessage);
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, WelcomeMessage& _outMessage);
+[[nodiscard]] bool Decode(std::span<const std::byte> _bytes, RefusedMessage& _outMessage);
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, InputMessage& _outMessage);
-[[nodiscard]] bool Decode(std::span<const std::byte> _bytes, SnapshotMessage& _outMessage);
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, EventsMessage& _outMessage);
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage);
 [[nodiscard]] bool Decode(std::span<const std::byte> _bytes, TakeOrderMessage& _outMessage);

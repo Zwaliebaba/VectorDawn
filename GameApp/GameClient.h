@@ -7,6 +7,7 @@
 #include "Motion.h"
 #include "Order.h"
 #include "Protocol.h"
+#include "SnapshotDecoder.h"
 #include "Transport.h"
 #include "Vitals.h"
 #include "Weapon.h"
@@ -64,6 +65,11 @@ public:
   [[nodiscard]] bool IsPlaying() const noexcept
   {
     return !m_snapshots.empty();
+  }
+  /// Why the server did not let this client in, when it did not (ADR-063). Nothing follows a refusal.
+  [[nodiscard]] const std::optional<RefusalReason>& Refusal() const noexcept
+  {
+    return m_refusal;
   }
   [[nodiscard]] SoldierId Own() const noexcept
   {
@@ -148,7 +154,7 @@ private:
   struct KeptSnapshot
   {
     std::uint32_t serverTick = 0;
-    std::vector<SoldierView> others;
+    std::vector<SoldierView> others; // in the order of their numbers
   };
 
   /// Move the player's own body by the tick `_frame` was the input of, as the server will.
@@ -169,12 +175,14 @@ private:
   std::deque<PlayedInput> m_unconfirmed; // oldest first
   std::deque<InputFrame> m_recent;       // newest first, the frames the next datagram repeats
   std::deque<KeptSnapshot> m_snapshots;  // oldest first
+  SnapshotDecoder m_decoder;             // puts each snapshot together from what changed since one it holds
   std::vector<CombatEvent> m_events;
   std::vector<std::byte> m_bytes;
   double m_viewTicks = 0.0;
   std::uint32_t m_clientTick = 0;
   std::uint32_t m_corrections = 0;
   bool m_saidHello = false;
+  std::optional<RefusalReason> m_refusal;
   bool m_viewStarted = false;
 };
 
