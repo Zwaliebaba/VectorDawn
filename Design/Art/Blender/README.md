@@ -38,7 +38,9 @@ blender -b --factory-startup --python build_landscape.py
 
 1. Open Layout.blend. The collection `Built` shows the land as it was built last, and cannot be selected.
 2. Move, add or delete lines. [The art brief](../ArtBrief.md), section 4, says what each kind means. A new line has to be a poly curve in the right collection.
-3. Save, and run the script. It takes a few seconds, writes the ground and the far land for the game, and says what differs from the brief. Open Layout.blend again to see the result.
+3. Save, and run the script. It takes a few seconds, writes the ground and the far land for the game and the water beside the far land in `Design/Art/Site`, and says what differs from the brief. Open Layout.blend again to see the result.
+
+The width of the river is the radius of its points: select one in Edit Mode and press Alt+S.
 
 Moving a line changes the land near it and leaves the rest as it was.
 

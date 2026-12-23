@@ -27,6 +27,7 @@ using Neuron::MeshVertex;
 constexpr std::wstring_view MODEL_DIRECTORY = L"Assets/Sites";
 constexpr std::wstring_view MODEL_EXTENSION = L".cmo";
 constexpr std::wstring_view FAR_LAND_FILE = L"FarLand.cmo";
+constexpr std::wstring_view RIVER_FILE = L"River.cmo";
 
 [[nodiscard]] std::filesystem::path FileOf(SitePieceKind _kind)
 {
@@ -84,6 +85,20 @@ void AppendModel(const Neuron::CmoMesh& _mesh, const SitePlacement& _piece, std:
       vertex.colorSrgb = color;
     }
   }
+}
+
+// A model that was built where it stands: at the origin of the world, without a turn.
+[[nodiscard]] std::vector<MeshVertex> MakeStandingVertices(const std::filesystem::path& _directory, std::wstring_view _file)
+{
+  std::vector<MeshVertex> vertices;
+  Neuron::CmoModel model;
+  if (_directory.empty() || Neuron::LoadCmo(_directory / _file, model) != Neuron::CmoFault::None || model.meshes.empty())
+  {
+    return vertices;
+  }
+  Neuron::MirrorX(model.meshes.front());
+  AppendModel(model.meshes.front(), SitePlacement{}, vertices);
+  return vertices;
 }
 
 } // namespace
@@ -162,15 +177,12 @@ std::vector<MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<co
 
 std::vector<MeshVertex> MakeFarLandVertices(const std::filesystem::path& _directory)
 {
-  std::vector<MeshVertex> vertices;
-  Neuron::CmoModel model;
-  if (_directory.empty() || Neuron::LoadCmo(_directory / FAR_LAND_FILE, model) != Neuron::CmoFault::None || model.meshes.empty())
-  {
-    return vertices;
-  }
-  Neuron::MirrorX(model.meshes.front());
-  AppendModel(model.meshes.front(), SitePlacement{}, vertices);
-  return vertices;
+  return MakeStandingVertices(_directory, FAR_LAND_FILE);
+}
+
+std::vector<MeshVertex> MakeRiverVertices(const std::filesystem::path& _directory)
+{
+  return MakeStandingVertices(_directory, RIVER_FILE);
 }
 
 } // namespace Game

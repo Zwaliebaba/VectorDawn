@@ -1,9 +1,9 @@
-"""Builds the land from the lines in Layout.blend: the ground that is walked on, and the far land that is only looked at.
+"""Builds the land from the lines in Layout.blend: the ground that is walked on, its water, and the far land that is only looked at.
 
     blender -b --factory-startup --python build_landscape.py
 
-Move a line in Layout.blend, save, and run this again. It writes Landscape.blend and FarLand.blend, and the files the game
-loads. What was sculpted in Landscape.blend since the last run is kept: the script remembers the heights it made, takes the
+Move a line in Layout.blend, save, and run this again. It writes Landscape.blend, River.blend and FarLand.blend, and the files
+the game loads. What was sculpted in Landscape.blend since the last run is kept: the script remembers the heights it made, takes the
 difference as the correction, and puts that on the new heights.
 
 It also runs without Blender's own program, in a Python that has the bpy package. In here X is east, Z is north and Y is up,
@@ -24,7 +24,8 @@ from mathutils.geometry import delaunay_2d_cdt
 
 sys.dont_write_bytecode = True
 ART = Path(__file__).resolve().parent.parent
-LAYOUT, LANDSCAPE, FAR_LAND = ART / "Landscape" / "Layout.blend", ART / "Landscape" / "Landscape.blend", ART / "Site" / "FarLand.blend"
+LAYOUT, LANDSCAPE = ART / "Landscape" / "Layout.blend", ART / "Landscape" / "Landscape.blend"
+FAR_LAND, RIVER = ART / "Site" / "FarLand.blend", ART / "Site" / "River.blend"
 
 
 def load(path):
@@ -50,6 +51,10 @@ SEA_REACH = 6000.0
 FAR_REACH = 2700.0
 RINGS = ((268, 480, 20.0), (480, 1100, 44.0), (1100, FAR_REACH, 82.0))  # from, to, and the size of a facet
 CITY_LEVEL, CITY_RADIUS = 34.0, 330.0
+FAR_BRINK = 7.0  # half the way from the foot of a far bluff to its brink
+WATER_DEPTH = 0.35  # ankle-deep everywhere, so that nobody has to swim
+WATER_BELOW_BANKS = 0.35  # how far the water stays under the lowest ground beside it
+BANK_METERS = 7.0  # from the edge of the riverbed to the land as it was
 
 
 @dataclass
@@ -63,6 +68,20 @@ class Peak:
 
 
 @dataclass
+class Bluff:
+    line: np.ndarray  # points of x, z and how high the brink stands above the land before it
+    depth: float  # how far back the high land stays level. It is gone at twice that
+
+
+@dataclass
+class Fall:
+    bluff: Bluff
+    x: float
+    z: float
+    half_width: float
+
+
+@dataclass
 class Layout:
     ridges: dict  # name to points of x, z and the height of the crest
     paths: list
@@ -72,6 +91,9 @@ class Layout:
     fabricators: dict
     hub: tuple
     capital: tuple
+    river: np.ndarray  # points of x, z and half the width, from the fall down
+    bluffs: list
+    falls: list
 
 
 def seed_of(name):
@@ -93,9 +115,17 @@ def read_layout(path):
         x, z, height = thing.matrix_world.translation
         peaks.append(Peak(x, z, height, thing.empty_display_size * thing.matrix_world.to_scale().x, float(thing.get("flat_top_meters", 0.0)),
                           seed_of(thing.name) % 628 / 100))
+    river = bpy.data.collections["Water"].objects["River"]
+    river = np.column_stack([lines("Water")["River"][:, :2], [point.radius for point in river.data.splines[0].points]])
+    bluffs = {name: Bluff(points, float(bpy.data.objects[name]["depth_meters"])) for name, points in lines("Bluffs").items()}
+    falls = []
+    for thing in sorted(bpy.data.collections["Falls"].objects, key=lambda t: t.name):
+        x, z, _ = thing.matrix_world.translation
+        nearest = min(bluffs.values(), key=lambda bluff: line_distance(np.array([x]), np.array([z]), bluff.line[:, :2])[0][0])
+        falls.append(Fall(nearest, x, z, thing.empty_display_size * thing.matrix_world.to_scale().x))
     kind = lambda word: {name: (*places[name], turns[name]) for name in sorted(places) if name.startswith(word)}
     return Layout(lines("Ridges"), [points[:, :2] for points in lines("Paths").values()], lines("Coast")["Coast"][:, :2], peaks, kind("Pad"),
-                  kind("Fabricator"), kind("Hub")["Hub"], tuple(places["Capital"])[:2])
+                  kind("Fabricator"), kind("Hub")["Hub"], tuple(places["Capital"])[:2], river, list(bluffs.values()), falls)
 
 
 # ---- the shape of the land
@@ -128,6 +158,42 @@ def on_land(x, z, coast):
     return inside
 
 
+def behind(x, z, bluff, hub):
+    """How far a point lies behind the brink of a bluff, seen from the hub, and the height of the brink there. Before it is less than 0."""
+    line = bluff.line
+    away, part = line_distance(x, z, line[:, :2])
+    first = np.clip(part.astype(int), 0, len(line) - 2)
+    (ax, az), (bx, bz) = line[first, :2].T, line[first + 1, :2].T
+    side = lambda px, pz: np.sign((bx - ax) * (pz - az) - (bz - az) * (px - ax))
+    return np.where(side(x, z) == side(hub[0], hub[1]), -away, away), np.interp(part, np.arange(len(line)), line[:, 2])
+
+
+def lifted(x, z, layout, rise):
+    """How much the bluffs lift the land. A brink rises over this many meters. The water has cut a notch in it."""
+    total = np.zeros(np.shape(x))
+    for bluff in layout.bluffs:
+        back, height = behind(x.ravel(), z.ravel(), bluff, layout.hub)
+        back, height = back.reshape(x.shape), height.reshape(x.shape)
+        for fall in layout.falls:
+            if fall.bluff is bluff:
+                (tx, tz), _ = fall_axes(fall, layout.hub)
+                beside = np.abs((x - fall.x) * tx + (z - fall.z) * tz)
+                height = height - 0.07 * height * (1 - smooth(fall.half_width, fall.half_width * 1.5, beside))
+        total = total + height * np.clip(back / rise + 0.5, 0, 1) * (1 - smooth(bluff.depth, 2 * bluff.depth, back))
+    return total
+
+
+def fall_axes(fall, hub):
+    """Along the brink at a fall, and away from the hub across it, as x and z."""
+    line = fall.bluff.line
+    _, part = line_distance(np.array([fall.x]), np.array([fall.z]), line[:, :2])
+    first = min(int(part[0]), len(line) - 2)
+    along_x, along_z = (line[first + 1, :2] - line[first, :2]) / np.hypot(*(line[first + 1, :2] - line[first, :2]))
+    if -along_z * (hub[0] - fall.x) + along_x * (hub[1] - fall.z) > 0:
+        along_x, along_z = -along_x, -along_z
+    return (along_x, along_z), (-along_z, along_x)
+
+
 def far_height(x, z, layout):
     height = np.zeros(np.shape(x))
     for peak in layout.peaks:
@@ -144,9 +210,23 @@ def far_height(x, z, layout):
 
 
 def height_at(x, z, layout):
-    """The land without ridges, pads and paths: open ground in the middle, which runs over into the far land."""
+    """The land without bluffs, ridges, pads and paths: open ground in the middle, which runs over into the far land."""
     weight = smooth(HALF + 6, 400, np.maximum(np.abs(x), np.abs(z)))
     return open_ground(x, z) * (1 - weight) + far_height(x, z, layout) * weight
+
+
+def river_levels(height, x, z, layout):
+    """The river in steps of 4 m: x, z, half the width, and the height of the water, which never climbs."""
+    points = along(layout.river, 4.0)
+    lowest = np.array([height[np.hypot(x - px, z - pz) <= half + BANK_METERS + land.SPACING].min() for px, pz, half in points])
+    return np.column_stack([points, np.minimum.accumulate(lowest - WATER_BELOW_BANKS)])
+
+
+def cut_river(height, x, z, water):
+    away, part = line_distance(x, z, water[:, :2])
+    half, level = (np.interp(part, np.arange(len(water)), water[:, column]) for column in (2, 3))
+    weight = 1 - smooth(half, half + BANK_METERS, away)
+    return np.minimum(height, height * (1 - weight) + (level - WATER_DEPTH) * weight)
 
 
 def along(points, step):
@@ -234,10 +314,15 @@ def make_heights(layout):
         weight = 1 - smooth(land.FABRICATOR_RADIUS, land.FABRICATOR_RADIUS + 8, np.hypot(x - px, z - pz))
         height = height * (1 - weight) + height[land.corner(px, pz)] * weight
 
+    water = river_levels(height, x, z, layout)
+    height = cut_river(height, x, z, water)
+    lift = lifted(x, z, layout, 2 * land.SPACING)
+
     west = -x >= np.abs(z)
     bank = np.where(west, WEST_BANK, OTHER_BANK) * (1 + 0.08 * np.sin(x * 0.09 + z * 0.07))
+    bank = np.where(lift > OTHER_BANK, 0, bank)  # nobody gets onto a bluff, and the view stays open there
     out = np.maximum(np.abs(x), np.abs(z)) - FOOT_OF_BANK
-    return height + bank * np.clip(out / np.where(west, land.SPACING, 2 * land.SPACING), 0, 1)
+    return height + lift + bank * np.clip(out / np.where(west, land.SPACING, 2 * land.SPACING), 0, 1), water
 
 
 def ground_mesh():
@@ -361,7 +446,16 @@ def make_far_land(heights, layout):
     parts = [shore[(outside > RINGS[0][0] + 6) & (outside < FAR_REACH)], np.array([(peak.x, peak.z) for peak in layout.peaks])]
     parts += [scattered(step, low, high, 20 + n) for n, (low, high, step) in enumerate(RINGS)]
     points = np.concatenate(parts)
-    height = height_at(*points.T, layout)
+    for bluff in layout.bluffs:
+        # The brink and the foot of a far bluff become edges of its facets.
+        line = along(bluff.line, 28.0)
+        away = lambda place, reach: line_distance(*place.T, bluff.line[:, :2])[0] > reach
+        if np.maximum(np.abs(line[:, 0]), np.abs(line[:, 1])).min() < RINGS[0][1]:
+            continue
+        forward = np.gradient(line[:, :2], axis=0)
+        across = np.stack([-forward[:, 1], forward[:, 0]], axis=1) / np.linalg.norm(forward, axis=1, keepdims=True)
+        points = np.concatenate([points[away(points, 24.0)], line[:, :2] - across * FAR_BRINK, line[:, :2] + across * FAR_BRINK])
+    height = height_at(*points.T, layout) + lifted(*points.T, layout, 2 * FAR_BRINK)
     height[np.hypot(points[:, 0] - layout.capital[0], points[:, 1] - layout.capital[1]) < CITY_RADIUS] = CITY_LEVEL
     edge = np.column_stack([x[border], z[border], heights[border]])
     corners, faces = triangulate(np.concatenate([edge, np.column_stack([points, height])]))
@@ -369,34 +463,135 @@ def make_far_land(heights, layout):
     return corners, faces[np.maximum(np.abs(middle[:, 0]), np.abs(middle[:, 1])) > HALF]
 
 
-def export_far_land(corners, faces, layout):
-    """FarLand: rock, sea and the capital in one model, which the game draws at the world's origin without a turn."""
+def start_piece(name):
+    """An empty scene for a model that the game draws at the world's origin without a turn. Gives what adds triangles to it."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    pieces = addon.pieces_module()
-    addon.set_up_piece("FarLand")
-    target = bpy.data.collections["FarLand"]
+    addon.set_up_piece(name)
+    target = bpy.data.collections[name]
 
-    def stand(name, points, triangles, material):
+    def stand(part, points, triangles, material):
         # A piece looks along -Y and the world's north is +Y, so everything is turned by half a turn here and by the game again.
-        mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata((points * (-1, -1, 1)).tolist(), [], triangles.tolist())
+        mesh = bpy.data.meshes.new(part)
+        mesh.from_pydata((np.asarray(points) * (-1, -1, 1)).tolist(), [], np.asarray(triangles).tolist())
         mesh.materials.append(bpy.data.materials[material])
         mesh.shade_flat()
-        target.objects.link(bpy.data.objects.new(name, mesh))
+        target.objects.link(bpy.data.objects.new(part, mesh))
 
+    return stand
+
+
+def export_far_land(corners, faces, layout):
+    """FarLand: rock, sea, the far falls and the capital in one model."""
+    stand = start_piece("FarLand")
     stand("Rock", corners, faces, "Rock")
     s = SEA_REACH
     stand("Sea", np.array([(-s, -s, SEA_LEVEL), (s, -s, SEA_LEVEL), (s, s, SEA_LEVEL), (-s, s, SEA_LEVEL)]), np.array([(0, 1, 2), (0, 2, 3)]), "Sea")
-    city = addon.shown_mesh("Capital", pieces.MATERIALS)
+    tree = BVHTree.FromPolygons(corners.tolist(), faces.tolist())
+    for number, fall in enumerate(layout.falls):
+        if not walked(fall):
+            stand_far_fall(stand, f"Fall {number}", fall, layout, tree)
+    city = addon.shown_mesh("Capital", addon.pieces_module().MATERIALS)
     if city is None:
         raise SystemExit("Capital.cmo is missing: run make_pieces.py -- Capital first")
     capital = bpy.data.objects.new("Capital", city)
     capital.location = (-layout.capital[0], -layout.capital[1], CITY_LEVEL)
-    target.objects.link(capital)
+    bpy.data.collections["FarLand"].objects.link(capital)
     bpy.context.view_layer.update()
     save(FAR_LAND)
     _, triangles, remarks = addon.export_piece()
     return triangles, remarks
+
+
+# ---- the water
+
+
+def walked(fall):
+    """Whether a fall comes down on the ground that is walked on."""
+    return max(abs(fall.x), abs(fall.z)) < HALF
+
+
+def stand_far_fall(stand, name, fall, layout, tree):
+    """Upright bands of water that lie on the face of a far bluff."""
+    (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
+    count = max(4, round(fall.half_width / 1.6))
+    edges, dice = np.linspace(-fall.half_width, fall.half_width, count + 1), np.random.default_rng(seed_of(name))
+    for band, (left, right) in enumerate(zip(edges, edges[1:])):
+        points, steps, off = [], np.linspace(-FAR_BRINK - 2, FAR_BRINK + 5, 9), dice.uniform(0.8, 2.2)
+        for step in steps:
+            for u in (left, right):
+                x, z = fall.x + tx * u + nx * step, fall.z + tz * u + nz * step
+                points.append((x - nx * off, z - nz * off, tree.ray_cast((x, z, 2000.0), (0, 0, -1))[0].z + 0.8))
+        faces = [face for k in range(len(steps) - 1) for face in ((2 * k, 2 * k + 1, 2 * k + 3), (2 * k, 2 * k + 3, 2 * k + 2))]
+        stand(f"{name} band {band}", points, faces, ("WhiteWater", "WhiteWaterShade")[band % 2])
+
+
+def make_river(heights, water, layout):
+    """River: the water on the walked ground, with the falls that feed it. It stops nothing and nobody."""
+    stand, dice = start_piece("River"), np.random.default_rng(seed_of("River"))
+    middle, forward = water[:, :2], np.gradient(water[:, :2], axis=0)
+    forward /= np.linalg.norm(forward, axis=1, keepdims=True)
+    across, reach = np.stack([-forward[:, 1], forward[:, 0]], axis=1), water[:, 2:3] + BANK_METERS - 0.5
+    # Five lines along the river. The outer two lie under the banks.
+    rows = [np.column_stack([middle + across * (reach * share + (dice.uniform(-1, 1, (len(water), 1)) if abs(share) < 1 else 0)), water[:, 3]])
+            for share in (-1.0, -0.36, 0.0, 0.36, 1.0)]
+    ends = [np.column_stack([middle[n:][:1] + way * forward[n] * (reach[n] * 0.8), water[n:, 3][:1]]) for n, way in ((0, -1), (-1, 1))]
+    corners, faces = triangulate(np.concatenate([*rows, *ends]))
+    # Only what is not wholly under the ground is kept.
+    inside = np.clip(corners[faces], -HALF, HALF)
+    shares = np.array([(a, b, 4 - a - b) for a in range(5) for b in range(5 - a)]) / 4
+    spots = np.einsum("sk,fkc->fsc", shares, inside)
+    shown = (land.surface(spots[..., 0].ravel(), spots[..., 1].ravel(), heights)[0].reshape(spots.shape[:2]) < spots[..., 2]).any(axis=1)
+    away, part = line_distance(*corners[faces].mean(axis=1)[:, :2].T, middle)
+    faces = faces[shown & (away < np.interp(part, np.arange(len(water)), reach[:, 0]))]
+    pale = dice.random(len(faces)) < 0.18
+    stand("Water", corners, faces[~pale], "River")
+    stand("Pale water", corners, faces[pale], "RiverLight")
+    for number, fall in enumerate(layout.falls):
+        if walked(fall):
+            stand_near_fall(stand, f"Fall {number}", fall, heights, water[0, 3], layout)
+    bpy.context.view_layer.update()
+    save(RIVER)
+    _, triangles, remarks = addon.export_piece(RIVER.with_suffix(".cmo"))
+    return triangles, remarks
+
+
+def stand_near_fall(stand, name, fall, heights, pool, layout):
+    """Upright slabs of water at uneven depths before the bluff, the stream that feeds them, and shards where they land."""
+    (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
+    dice = np.random.default_rng(seed_of(name))
+    place = lambda u, v, y: (fall.x + tx * u + nx * v, fall.z + tz * u + nz * v, y)
+    level = lambda u, v: float(land.surface(*np.clip(np.array(place(u, v, 0))[:2, None], -HALF, HALF), heights)[0][0])
+    brink = max(level(u, 3.5) for u in (-fall.half_width, 0, fall.half_width)) + 0.25
+    foot, back = pool - WATER_DEPTH, 4.0
+    parts = {"WhiteWater": ([], []), "WhiteWaterShade": ([], []), "RiverLight": ([], [])}
+
+    def add(material, points, faces):
+        corners, triangles = parts[material]
+        triangles += [tuple(n + len(corners) for n in face) for face in faces]
+        corners += points
+
+    count = round(2 * fall.half_width)
+    for left in np.linspace(-fall.half_width, fall.half_width, count, endpoint=False):
+        right = left + 2 * fall.half_width / count + 0.02
+        cuts = np.linspace(foot, brink, 6) + [0, *dice.uniform(-1.2, 1.2, 4), 0]
+        for step, (low, high) in enumerate(zip(cuts, cuts[1:])):
+            # The rock climbs from 2 m before the brink to 2 m behind it, and the water steps down just before it.
+            # The lowest step touches the rock, so that nobody can stand behind the water.
+            v = land.SPACING * (2 * (low - foot) / (brink - foot) - 1) - (dice.uniform(0.4, 1.0) if step else dice.uniform(0.0, 0.15))
+            material = str(dice.choice(list(parts), p=(0.5, 0.32, 0.18)))
+            points = [place(left, v, low), place(right, v, low), place(right, v, high), place(left, v, high),
+                      place(left, back, low), place(right, back, low), place(right, back, high), place(left, back, high)]
+            add(material, points, [(0, 1, 2), (0, 2, 3), (3, 2, 6), (3, 6, 7), (0, 3, 7), (0, 7, 4), (1, 5, 6), (1, 6, 2)])
+    edge = (HALF - fall.z) / nz if abs(nz) > 0.5 else 12.0
+    wide = fall.half_width
+    add("RiverLight", [place(-wide, 3, brink), place(wide, 3, brink), place(wide, edge, brink), place(-wide, edge, brink)], [(0, 1, 2), (0, 2, 3)])
+    for _ in range(round(5 * fall.half_width)):
+        u, v, size = dice.uniform(-1.15, 1.15) * wide, -land.SPACING - dice.uniform(0.8, 3.8), dice.uniform(0.25, 0.7)
+        turn, tip = dice.uniform(0, math.tau), dice.uniform(-0.3, 0.3, 2) * size
+        ring = [place(u + size * math.cos(turn + k * math.tau / 5), v + size * math.sin(turn + k * math.tau / 5), foot) for k in range(5)]
+        add("WhiteWater", [*ring, place(u + tip[0], v + tip[1], pool + 0.75 * size)], [(k, (k + 1) % 5, 5) for k in range(5)])
+    for material, (corners, faces) in parts.items():
+        stand(f"{name} {material}", corners, faces, material)
 
 
 # ---- showing the result among the lines
@@ -405,10 +600,12 @@ def export_far_land(corners, faces, layout):
 def show_in_layout():
     """Layout.blend shows the land as it was built last, linked from the files it was built into."""
     bpy.ops.wm.open_mainfile(filepath=str(LAYOUT))
-    if "Built" in bpy.data.collections:
-        return
     shown = addon.collection("Built")
-    for path, name, turn in ((LANDSCAPE, "Land", 0.0), (FAR_LAND, "FarLand", math.pi)):
+    missing = [part for part in ((LANDSCAPE, "Land", 0.0), (FAR_LAND, "FarLand", math.pi), (RIVER, "River", math.pi))
+               if f"Built {part[1]}" not in shown.objects]
+    if not missing:
+        return
+    for path, name, turn in missing:
         with bpy.data.libraries.load(str(path), link=True, relative=True) as (_, wanted):
             wanted.collections = [name]
         thing = bpy.data.objects.new(f"Built {name}", None)
@@ -421,11 +618,14 @@ def show_in_layout():
 
 def main():
     layout = read_layout(LAYOUT)
-    heights = update_ground(make_heights(layout), layout)
+    built, water = make_heights(layout)
+    heights = update_ground(built, layout)
     _, _, found = addon.export_ground()
     print("Landscape.ground: " + ("; ".join(found) or "everything is as the brief asks"))
     triangles, found = export_far_land(*make_far_land(heights, layout), layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
+    triangles, found = make_river(heights, water, layout)
+    print(f"River.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
     show_in_layout()
 
 

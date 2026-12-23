@@ -247,6 +247,50 @@ public:
     Assert::IsTrue(Game::MakeFarLandVertices({}).empty());
     Assert::IsTrue(Game::MakeFarLandVertices(FindGameAssetRoot() / L"Assets" / L"Models").empty());
   }
+
+  TEST_METHOD(TheRiverLiesInItsBed)
+  {
+    // The water is built into the bed that was cut in the ground: a river that stands above the ground,
+    // or in it from end to end, is older than the ground or mirrored the wrong way.
+    const std::optional<Game::Arena> land = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(FindGameAssetRoot()));
+    if (!land.has_value())
+    {
+      Assert::Fail(L"The landscape is not deployed.");
+      return;
+    }
+    // The material named River: still water, without the fall and its foam.
+    constexpr std::uint32_t WATER_COLOR = Neuron::PackColor(74, 116, 136);
+    constexpr float DEEPEST_METERS = 0.4f;
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeRiverVertices(Game::FindSiteModelDirectory(FindGameAssetRoot()));
+    Assert::IsFalse(vertices.empty());
+    Assert::AreEqual(std::size_t{0}, vertices.size() % 3);
+    std::size_t wet = 0;
+    for (std::size_t first = 0; first < vertices.size(); first += 3)
+    {
+      XMFLOAT3 middle{};
+      for (std::size_t corner = first; corner < first + 3; ++corner)
+      {
+        const XMFLOAT3& at = vertices[corner].position;
+        // Inside the 512 meters that are walked on; the far land has a fall of its own.
+        Assert::IsTrue(std::max(std::abs(at.x), std::abs(at.z)) <= 256.0f + 0.01f);
+        middle = XMFLOAT3(middle.x + at.x / 3.0f, middle.y + at.y / 3.0f, middle.z + at.z / 3.0f);
+      }
+      if (vertices[first].colorSrgb != WATER_COLOR)
+      {
+        continue;
+      }
+      const float deepMeters = middle.y - land->Ground().HeightMeters(middle.x, middle.z);
+      Assert::IsTrue(deepMeters <= DEEPEST_METERS);
+      wet += deepMeters > 0.0f ? 1 : 0;
+    }
+    Assert::IsTrue(wet >= 100);
+  }
+
+  TEST_METHOD(WithoutItsFileThereIsNoRiver)
+  {
+    Assert::IsTrue(Game::MakeRiverVertices({}).empty());
+    Assert::IsTrue(Game::MakeRiverVertices(FindGameAssetRoot() / L"Assets" / L"Models").empty());
+  }
 };
 
 } // namespace GameAppTests

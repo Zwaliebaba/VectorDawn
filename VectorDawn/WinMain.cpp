@@ -388,6 +388,9 @@ enum class RunEnd : std::uint8_t
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
   const Neuron::Mesh farLand(graphics, sculpted ? Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()))
                                                 : std::vector<Neuron::MeshVertex>{});
+  // The water of the sculpted land, in the bed that was cut for it (ADR-053).
+  const Neuron::Mesh river(graphics, sculpted ? Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()))
+                                              : std::vector<Neuron::MeshVertex>{});
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -762,6 +765,7 @@ enum class RunEnd : std::uint8_t
     pipeline.Draw(commandList, cover, IDENTITY);
     pipeline.Draw(commandList, site, IDENTITY);
     pipeline.Draw(commandList, farLand, IDENTITY);
+    pipeline.Draw(commandList, river, IDENTITY);
     for (const BoxedBody& box : boxes)
     {
       pipeline.Draw(commandList, *box.mesh, box.world);

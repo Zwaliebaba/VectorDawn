@@ -41,4 +41,8 @@ private:
 /// without a turn, as the same kind of triangles. Empty when the file is not there or is refused.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeFarLandVertices(const std::filesystem::path& _directory);
 
+/// The river and the fall it comes down (ADR-053): `River.cmo` of `_directory`, read and placed as the
+/// far land is. It stops nothing. Empty when the file is not there or is refused.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeRiverVertices(const std::filesystem::path& _directory);
+
 } // namespace Game
