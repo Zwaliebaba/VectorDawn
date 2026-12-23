@@ -135,7 +135,7 @@ void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _aren
   }
 
   HoldOffSteepGround(_arena, feetBefore, feet, velocity);
-  feet = _arena.KeepClear(feet);
+  feet = _arena.KeepClear(_arena.KeepOutOfTheDeep(feetBefore, feet));
 
   // Land on the floor, or stay on it when it falls away by less than a step, so that running downhill is not a string of small falls.
   const float floorMeters = _arena.FloorMeters(feet);
@@ -190,7 +190,7 @@ void StepFallen(MotionState& _state, float _gravityMetersPerSecondSquared, const
 
   XMVECTOR feet = XMVectorAdd(feetBefore, XMVectorScale(velocity, TICK_SECONDS));
   HoldOffSteepGround(_arena, feetBefore, feet, velocity);
-  feet = _arena.KeepClear(feet);
+  feet = _arena.KeepClear(_arena.KeepOutOfTheDeep(feetBefore, feet));
 
   const float floorMeters = _arena.FloorMeters(feet);
   if (XMVectorGetY(feet) <= floorMeters)

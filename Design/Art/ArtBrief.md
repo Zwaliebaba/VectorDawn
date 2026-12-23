@@ -140,7 +140,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | Paths | About 10 m wide, below 20 degrees, from the hub to every pad | Soldiers and the case carrier walk here |
 | Open ground | Rolling, 2 to 4 m from hollow to crest, below 30 degrees | Hides a crouch, not a standing soldier |
 | Ridges | 11 to 19 m high, 40 to 52 m wide at the foot, steeper than 45 degrees | They stop people and hide one approach from the other |
-| Edge | A steep bank, 2.6 m high in the west and 5.4 m elsewhere, between 244 and 248 m from the middle | The end of the land. It stops people, and the view goes over it to the sea and the mountains. *Decided.* In the west the ground lies lower and the bank is lower, because the sea is below eye level |
+| Edge | A steep bank, 5.4 m high, between 988 and 992 m from the middle, where the land does not end in the sea ([ADR-082](../ADR/ADR-082-the-walked-land-reaches-a-kilometer.md)). Until 2026-12-23 it stood between 244 and 248 m, and 2.6 m high in the west | The end of the land. It stops people, and the view goes over it to the sea and the mountains. *Decided.* In the west the ground lies lower and the bank is lower, because the sea is below eye level |
 
 **The river** comes down a fall of about 18 m on the northern edge, runs 150 m west and ends in a lagoon behind the western bank. It is 435 m on foot from the hub, crosses no path, and leaves every way to a pad as long as it was. The water never climbs and is 0.35 m deep. The cliff cannot be walked up, and its ends turn to the edge so that nobody gets onto it from the side.
 

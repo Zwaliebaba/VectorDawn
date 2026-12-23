@@ -86,6 +86,11 @@ Bounds BoundsOf(std::span<const XMFLOAT3> _places) noexcept
 
 XMFLOAT4X4 MakeStillShadowView(const XMFLOAT3& _towardSun, std::span<const Bounds> _boxes) noexcept
 {
+  return MakeStillShadowView(_towardSun, _boxes, {});
+}
+
+XMFLOAT4X4 MakeStillShadowView(const XMFLOAT3& _towardSun, std::span<const Bounds> _boxes, std::span<const MeshVertex> _land) noexcept
+{
   const XMMATRIX axes = SunAxes(_towardSun);
   const XMMATRIX toAxes = XMMatrixTranspose(axes);
   XMVECTOR least = g_XMFltMax;
@@ -106,7 +111,26 @@ XMFLOAT4X4 MakeStillShadowView(const XMFLOAT3& _towardSun, std::span<const Bound
     least = XMVectorZero();
     most = XMVectorZero();
   }
+  // How deep the map is, is asked of the land that is seen in it as well.
   const XMVECTOR margin = XMVectorReplicate(STILL_SHADOW_MARGIN_METERS);
+  XMFLOAT3 leastSeen{};
+  XMFLOAT3 mostSeen{};
+  XMStoreFloat3(&leastSeen, XMVectorSubtract(least, margin));
+  XMStoreFloat3(&mostSeen, XMVectorAdd(most, margin));
+  float nearest = XMVectorGetZ(least);
+  float farthest = XMVectorGetZ(most);
+  for (const MeshVertex& vertex : _land)
+  {
+    XMFLOAT3 seen{};
+    XMStoreFloat3(&seen, XMVector3Transform(XMLoadFloat3(&vertex.position), toAxes));
+    if (seen.x >= leastSeen.x && seen.x <= mostSeen.x && seen.y >= leastSeen.y && seen.y <= mostSeen.y)
+    {
+      nearest = std::min(nearest, seen.z);
+      farthest = std::max(farthest, seen.z);
+    }
+  }
+  least = XMVectorSetZ(least, nearest);
+  most = XMVectorSetZ(most, farthest);
   return ViewOf(XMVectorSubtract(least, margin), XMVectorAdd(most, margin), axes);
 }
 

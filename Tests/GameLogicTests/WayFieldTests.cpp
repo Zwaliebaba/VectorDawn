@@ -118,6 +118,37 @@ struct Walker
 TEST_CLASS(WayFieldTests)
 {
 public:
+  TEST_METHOD(NoWayLeadsThroughWaterTooDeepToWade)
+  {
+    // Level ground with a channel across it along X at z 100: a meter deep and twenty wide, with the sea as
+    // high as the ground, from the western edge to x 80. East of that the ground is dry.
+    std::vector<float> heightsMeters;
+    for (std::uint32_t sampleZ = 0; sampleZ <= FIELD.cellsZ; ++sampleZ)
+    {
+      for (std::uint32_t sampleX = 0; sampleX <= FIELD.cellsX; ++sampleX)
+      {
+        const bool inChannel = static_cast<float>(sampleX) * FIELD.spacingMeters <= 80.0f &&
+                               std::abs(static_cast<float>(sampleZ) * FIELD.spacingMeters - 100.0f) <= 10.0f;
+        heightsMeters.push_back(inChannel ? -1.0f : 0.0f);
+      }
+    }
+    Game::Arena arena{Game::Heightfield(FIELD, std::move(heightsMeters)), {}};
+    const XMVECTOR place = XMVectorSet(60.0f, 0.0f, 130.0f, 0.0f);
+    const XMVECTOR across = XMVectorSet(60.0f, 0.0f, 70.0f, 0.0f);
+
+    // Dry, it is walked through: 60 m straight across.
+    Game::WayField dry(arena);
+    dry.LeadTo(place);
+    Assert::IsTrue(dry.MetersFrom(across) < 70.0f);
+
+    // With the sea in it the way leads around its end, which is a quarter as far again at the least.
+    arena.SetSea(0.0f);
+    Game::WayField wet(arena);
+    wet.LeadTo(place);
+    Assert::IsTrue(wet.MetersFrom(across) > 75.0f);
+    Assert::IsTrue(wet.MetersFrom(across) < Game::WayField::NO_WAY);
+  }
+
   TEST_METHOD(OverOpenGroundTheWayIsAboutTheStraightLine)
   {
     const Game::Arena arena = LevelArena();

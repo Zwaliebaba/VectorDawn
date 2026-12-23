@@ -48,8 +48,11 @@ EDGE_STEP = 4.0  # how far apart the corners stand along an edge that the facets
 NO_NEARER = 2.0  # corners nearer to each other than this become one, so that no facet is a sliver
 FLANK_DEGREES = 57.0  # the sides of a ridge
 PAVED_METERS = 5.0  # half the width of the level part of a path
-FOOT_OF_BANK = 244.0  # a line of the grid, so that the whole bank rises between two lines and is steep everywhere
-WEST_BANK, OTHER_BANK = 2.6, 5.4  # low in the west, because the sea lies below eye level
+WALKED = 1000.0  # how far from the middle the land is walked on (06-open-world.md, section 6): a square of 2 km
+WALKED_STEP = 44.0  # how far apart the corners stand on the edge of it
+BANK = 5.4  # how high the bank is that the land ends in (style guide, section 7), where it is not the sea it ends in
+FOOT_OF_BANK, TOP_OF_BANK = WALKED - 12.0, WALKED - 8.0  # steep everywhere between the two
+EDGE_OF_WOODS = 236.0  # nothing grows nearer to the edge of the heights than this
 SEA_LEVEL = -24.0
 SEA_REACH = 6000.0
 FAR_REACH = 2700.0
@@ -322,11 +325,7 @@ def make_heights(layout):
     height = cut_river(height, x, z, water)
     lift = lifted(x, z, layout, 2 * land.SPACING)
 
-    west = -x >= np.abs(z)
-    bank = np.where(west, WEST_BANK, OTHER_BANK) * (1 + 0.08 * np.sin(x * 0.09 + z * 0.07))
-    bank = np.where(lift > OTHER_BANK, 0, bank)  # nobody gets onto a bluff, and the view stays open there
-    out = np.maximum(np.abs(x), np.abs(z)) - FOOT_OF_BANK
-    return height + lift + bank * np.clip(out / np.where(west, land.SPACING, 2 * land.SPACING), 0, 1), water
+    return height + lift, water
 
 
 def ground_mesh():
@@ -496,12 +495,6 @@ def slope_points(layout):
     return np.concatenate(parts)
 
 
-def bank_points():
-    """The corners of the bank around the ground: a row before its foot, its foot, and rows up it and behind it."""
-    rows = (-land.SPACING, 0, land.SPACING, 2 * land.SPACING, 4 * land.SPACING)
-    return np.concatenate([square_line(HALF, EDGE_STEP)] + [square_line(FOOT_OF_BANK + out, EDGE_STEP) for out in rows])
-
-
 def make_facets(heights, layout):
     """The ground as facets: large between the things that shape it, and with an edge where one of them does.
 
@@ -511,7 +504,7 @@ def make_facets(heights, layout):
     level, slopes = level_points(layout), slope_points(layout)
     # Between them, the same points that make_heights spread its facets over, so that a crease stays where it was.
     between = scattered(FACET_METERS, 0, HALF + 3 * FACET_METERS, 11)
-    between = between[np.maximum(np.abs(between[:, 0]), np.abs(between[:, 1])) < HALF - 1.0]
+    between = between[np.maximum(np.abs(between[:, 0]), np.abs(between[:, 1])) < HALF - 0.45 * FACET_METERS]
     between = between[cKDTree(np.concatenate([level, slopes])).query(between)[0] > 0.45 * FACET_METERS]
     loose = np.concatenate([slopes, between])
     # A ridge is its crest and its foot and nothing between them, or its flank breaks into wedges.
@@ -519,14 +512,12 @@ def make_facets(heights, layout):
         foot = line[:, 2].max() / math.tan(math.radians(FLANK_DEGREES)) + 8
         loose = loose[line_distance(*loose.T, line[:, :2])[0] > foot]
     ridges = [ridge_points(name, line)[:, :2] for name, line in layout.ridges.items()]
-    # Of two corners that stand too near each other the earlier one stays: the bank, which a ridge that runs into it
-    # must not open, then what has to stay level.
-    # Nothing else stands within two rows of the bank, or a facet would reach across its foot and let somebody up.
+    # Of two corners that stand too near each other the earlier one stays: the edge, where the land around these
+    # heights takes over, then what has to stay level.
     inside = np.concatenate([level, *ridges, loose])
-    inside = inside[np.maximum(np.abs(inside[:, 0]), np.abs(inside[:, 1])) < FOOT_OF_BANK - 2 * land.SPACING]
-    points = np.concatenate([bank_points(), inside])
+    inside = inside[np.maximum(np.abs(inside[:, 0]), np.abs(inside[:, 1])) < HALF - NO_NEARER]
+    points = np.concatenate([square_line(HALF, EDGE_STEP), inside])
     kept = np.ones(len(points), bool)
-    # A little under it, so that the rows around the bank, which stand exactly that far apart, all stay.
     for first, second in sorted(cKDTree(points).query_pairs(0.99 * NO_NEARER)):
         if kept[first]:
             kept[second] = False
@@ -543,15 +534,16 @@ def make_facets(heights, layout):
 
 PACK_FACETS = 6  # the kind of the part that holds the facets (ADR-072)
 PACK_PLANTS = 7  # and of the part that holds what grows (ADR-080)
+PACK_SEA = 8  # and of the part that says how high the sea stands (ADR-082)
 
 
 def export_pack(corners, faces, plants):
     """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z,
-    and after them the plants, each as its number in PLANTS and its x, y, z, turn and size."""
+    after them the plants, each as its number in PLANTS and its x, y, z, turn and size, and then how high the sea stands."""
     facets = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4").tobytes()
     rows = np.zeros(len(plants), np.dtype([("kind", "<u4"), ("place", "<f4", 3), ("turn", "<f4"), ("size", "<f4")]))
     rows["kind"], rows["place"], rows["turn"], rows["size"] = plants[:, 0], plants[:, (1, 3, 2)], plants[:, 4], plants[:, 5]
-    parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes())) if part]
+    parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes()), (PACK_SEA, struct.pack("<f", SEA_LEVEL))) if part]
     header, start = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, len(parts)), 20 + 12 * len(parts)
     for kind, part in parts:
         header += struct.pack("<III", kind, start, len(part))
@@ -598,7 +590,7 @@ def facet_under(x, z, corners, faces):
 
 def free_ground(x, z, layout):
     """Where a plant may stand at all: not on a path, a pad or the hub, not in the river, at a fall or on the bank."""
-    free = np.maximum(np.abs(x), np.abs(z)) < FOOT_OF_BANK - 4 * land.SPACING
+    free = np.maximum(np.abs(x), np.abs(z)) < EDGE_OF_WOODS
     for line in layout.paths:
         free &= line_distance(x, z, line)[0] > CLEAR_OF_PATH
     for place, radius in ((layout.hub, land.HUB_RADIUS), *((pad, land.PAD_RADIUS) for pad in layout.pads.values())):
@@ -674,9 +666,10 @@ def place_orchard(corners, faces, layout):
 # ---- the far land
 
 
-def make_far_land(edge, layout):
-    """The land around the ground, which it touches at every corner the ground's facets have on its edge: points of x, z
-    and height. Gives corners and faces as triangulate does."""
+def make_land_around(edge, layout):
+    """The land around the heights, which it touches at every corner their facets have on their edge: points of x, z
+    and height. Gives corners and faces as triangulate does, and which of the faces are walked on. The others are only
+    looked at. No facet lies across the line between the two."""
     shore = along(layout.coast, 45.0)
     shore = shore + np.random.default_rng(seed_of("Coast")).uniform(-14, 14, shore.shape)
     outside = np.maximum(np.abs(shore[:, 0]), np.abs(shore[:, 1]))
@@ -692,11 +685,31 @@ def make_far_land(edge, layout):
         forward = np.gradient(line[:, :2], axis=0)
         across = np.stack([-forward[:, 1], forward[:, 0]], axis=1) / np.linalg.norm(forward, axis=1, keepdims=True)
         points = np.concatenate([points[away(points, 24.0)], line[:, :2] - across * FAR_BRINK, line[:, :2] + across * FAR_BRINK])
+    # The line between what is walked on and what is looked at is a row of corners, and before it stand the rows of
+    # the bank, its foot and its top. Nothing else stands so near to any of them that a facet would rather reach across.
+    out = np.maximum(np.abs(points[:, 0]), np.abs(points[:, 1]))
+    points = points[(out < FOOT_OF_BANK - 0.55 * WALKED_STEP) | (out > WALKED + 0.55 * WALKED_STEP)]
+    # Beside each corner of the foot the top has a corner of its own, and the edge one behind that, or the facet at
+    # the corner would lean from the foot to the top over the long way and let somebody up.
+    turns = [(FOOT_OF_BANK, reach) for reach in (TOP_OF_BANK, WALKED)] + [(reach, FOOT_OF_BANK) for reach in (TOP_OF_BANK, WALKED)]
+    turns += [(TOP_OF_BANK, WALKED), (WALKED, TOP_OF_BANK)]
+    corners = np.array([(east * x, north * z) for x, z in turns for east in (-1, 1) for north in (-1, 1)])
+    points = np.concatenate([square_line(reach, WALKED_STEP) for reach in (WALKED, TOP_OF_BANK, FOOT_OF_BANK)] + [corners, points])
     height = height_at(*points.T, layout) + lifted(*points.T, layout, 2 * FAR_BRINK)
+    # The bank lifts its top and the edge behind it. Where the land ends in the sea there is none, and it goes on into
+    # the water until the bed is so deep that between two of its corners nobody wades around its end.
+    out = np.maximum(np.abs(points[:, 0]), np.abs(points[:, 1]))
+    banked = (out > TOP_OF_BANK - 0.01) & (out < WALKED + 0.01) & (height > SEA_LEVEL - 12.0)
+    height = height + banked * BANK * (1 + 0.08 * np.sin(points[:, 0] * 0.09 + points[:, 1] * 0.07))
     height[np.hypot(points[:, 0] - layout.capital[0], points[:, 1] - layout.capital[1]) < CITY_RADIUS] = CITY_LEVEL
     corners, faces = triangulate(np.concatenate([edge, np.column_stack([points, height])]))
     middle = corners[faces].mean(axis=1)
-    return corners, faces[np.maximum(np.abs(middle[:, 0]), np.abs(middle[:, 1])) > HALF]
+    faces = faces[np.maximum(np.abs(middle[:, 0]), np.abs(middle[:, 1])) > HALF]
+    reach = np.maximum(np.abs(corners[faces][:, :, 0]), np.abs(corners[faces][:, :, 1]))
+    walked = reach.max(axis=1) <= WALKED + 0.01
+    if np.any(~walked & (reach.min(axis=1) < WALKED - 0.01)):
+        raise SystemExit("a facet lies across the edge of the land that is walked on")
+    return corners, faces, walked
 
 
 def start_piece(name):
@@ -716,10 +729,12 @@ def start_piece(name):
     return stand
 
 
-def export_far_land(corners, faces, layout):
-    """FarLand: rock, sea, the far falls and the capital in one model."""
+def export_far_land(corners, faces, on_foot, layout):
+    """FarLand: the rock that is only looked at, the sea, the far falls and the capital in one model. A far fall can
+    come down on land that is walked on."""
     stand = start_piece("FarLand")
-    stand("Rock", corners, faces, "Rock")
+    used, looked_at = np.unique(faces[~on_foot], return_inverse=True)
+    stand("Rock", corners[used], looked_at.reshape(-1, 3), "Rock")
     s = SEA_REACH
     stand("Sea", np.array([(-s, -s, SEA_LEVEL), (s, -s, SEA_LEVEL), (s, s, SEA_LEVEL), (-s, s, SEA_LEVEL)]), np.array([(0, 1, 2), (0, 2, 3)]), "Sea")
     tree = BVHTree.FromPolygons(corners.tolist(), faces.tolist())
@@ -861,11 +876,15 @@ def main():
     corners, faces = make_facets(heights, layout)
     edge = corners[np.maximum(np.abs(corners[:, 0]), np.abs(corners[:, 1])) == HALF]
     plants = place_plants(corners, faces, layout)
+    around, around_faces, walked = make_land_around(edge, layout)
+    # The facets of the heights first, as they always were, then those of the land around them out to where it is walked.
+    faces = np.concatenate([faces, around_faces[walked] + len(corners)])
+    corners = np.concatenate([corners, around])
     found = export_pack(corners, faces, plants)
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
     print(f"Landscape.pack: {len(faces)} facets, {trees} trees and {len(plants) - trees} tufts of grass; "
           + ("; ".join(found) or "the game's project lists it"))
-    triangles, found = export_far_land(*make_far_land(edge, layout), layout)
+    triangles, found = export_far_land(around, around_faces, walked, layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
     triangles, found = make_river(heights, water, layout)
     print(f"River.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
