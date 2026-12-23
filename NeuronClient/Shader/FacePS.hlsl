@@ -1,5 +1,5 @@
-// The face pipeline's pixel stage (ADR-068): the flat pipeline's light (FlatPS.hlsl and TilePS.hlsl, and the
-// three are kept the same by hand), on a triangle whose color and normal come from a record of its own and
+// The face pipeline's pixel stage (ADR-068): the flat pipeline's light (FlatPS.hlsl, and the
+// two are kept the same by hand), on a triangle whose color and normal come from a record of its own and
 // not from its vertices. That is what lets the corners of a mesh be shared and its faces still be flat.
 
 cbuffer Frame : register(b0)

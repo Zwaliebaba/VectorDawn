@@ -66,14 +66,6 @@ After sculpting, run the script, or use the buttons:
 
 `Landscape.pack` is the same ground as the facets the game is to draw and stand on ([ADR-074](../../ADR/ADR-074-facets-are-the-ground.md)): a pack of [ADR-072](../../ADR/ADR-072-the-world-pack.md) with one part, the facets, each three corners of x, y and z as floats, clockwise seen from above. `build_landscape.py` writes it from the heights as they are after corrections by hand, so sculpting still works as before. The game does not read it yet.
 
-## The wide ground
-
-[build_wide_ground.py](build_wide_ground.py) writes `WideGround.ground` beside `Landscape.ground`: 2,048 m of land on the 2 m grid, for the experiment that draws the ground in tiles ([ADR-056](../../ADR/ADR-056-the-ground-in-tiles.md)). In the middle it is Landscape.ground, and around it the far land in facets of 11 m. Nobody walks on it. Run it after `build_landscape.py` whenever the ground or a far line has changed:
-
-```
-blender -b --factory-startup --python build_wide_ground.py
-```
-
 ## Without a window
 
 ```

@@ -27,12 +27,6 @@
     <ClCompile Include="ArenaMeshTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
-    <ClCompile Include="GroundTilesTests.cpp">
-      <Filter>Suites</Filter>
-    </ClCompile>
-    <ClCompile Include="GroundFlightTests.cpp">
-      <Filter>Suites</Filter>
-    </ClCompile>
     <ClCompile Include="LightSpillTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
