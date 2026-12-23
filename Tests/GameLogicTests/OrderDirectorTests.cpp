@@ -499,6 +499,33 @@ public:
     Assert::IsTrue(outing.simulation.Find(outing.player)->vitals.platingPoints > hurt);
   }
 
+  TEST_METHOD(ComingHomeDoesNotStopAPlayerWhoWalksIn)
+  {
+    // The player's client predicts each step from the speed it had. A server that stopped the player to
+    // pay would be seen to: the player jolts back as the next snapshot puts the prediction right.
+    Outing outing;
+    (void)outing.TakeAtTerminal();
+    outing.FellGarrison();
+    outing.Run(1);
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub();
+    outing.simulation.Place(outing.player, hub.xMeters + Game::HUB_RADIUS_METERS + 6.0f, hub.zMeters);
+    Game::SoldierCommand walkIn;
+    walkIn.move.forward = 1.0f;
+    walkIn.move.yawRadians = -XM_PIDIV2; // toward -X, where the hub is
+    outing.simulation.Command(outing.player, walkIn);
+
+    float speedBefore = 0.0f;
+    for (int tick = 0; tick < 90 && outing.director.Board().completed == 0; ++tick)
+    {
+      speedBefore = std::fabs(outing.simulation.Find(outing.player)->motion.velocity.x);
+      outing.Run(1);
+    }
+    Assert::IsTrue(outing.director.Board().lastEnding == Game::OrderEnding::Completed);
+    Assert::IsTrue(speedBefore > 0.9f * Game::LIGHT_RUN_METERS_PER_SECOND);
+    // The step in which it was paid was walked at the speed of the one before.
+    Assert::IsTrue(std::fabs(outing.simulation.Find(outing.player)->motion.velocity.x) >= speedBefore - 0.01f);
+  }
+
   TEST_METHOD(DyingFailsTheOrderAndThePlayerReappearsAtTheHub)
   {
     Outing outing;

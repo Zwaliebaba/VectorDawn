@@ -27,6 +27,12 @@ The first report that came back could not say which soldiers it was fought again
 
 The report names the difficulty as it was left and the soldier of that difficulty, the bolt's speed, and how many of the player's shots were bolts and how many of those landed. A bolt has to be led and a slug does not: two runs with the same aim gave 18% with the pulse rifle and 39% with the autorifle, and one number for both hid which weapon had been in hand.
 
+## Amended 2026-12-23: what the corrected snapshots were
+
+Two reports of one morning, a debug and a release build, each counted one snapshot that corrected the prediction for every order brought home (5 with 4 orders, 3 with 3). The server stopped the player to make it whole (`Simulation::Restore`, made for a player that reappears), the client had predicted the step at the speed it had, and the player saw a jolt as the money arrived. Coming home now uses `Simulation::Mend`, which fills shield, plating and energy and leaves the rest of the body as it moves.
+
+The debug report also had 52 steps longer than a tick where the release report had none (mean step 1.85 against 0.20 milliseconds). The ways to the player (ADR-034), worked out every tenth tick of a fight, are what a debug build is slow at; nothing was changed for it.
+
 ## What it leaves open
 
 - A history of runs. Each run overwrites the last; comparing two is copying a file.
