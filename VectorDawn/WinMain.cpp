@@ -13,6 +13,7 @@
 #include "EffectPipeline.h"
 #include "FightTally.h"
 #include "EffectTexture.h"
+#include "FacePipeline.h"
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
@@ -21,6 +22,7 @@
 #include "HaloPipeline.h"
 #include "Hud.h"
 #include "HudIcon.h"
+#include "IndexedMesh.h"
 #include "LightSpill.h"
 #include "Mesh.h"
 #include "Order.h"
@@ -296,8 +298,43 @@ struct GpuRecord
   std::array<GroundWay, GROUND_WAY_COUNT> groundWays;
   // The same for the frames of the flights F7 started, which are not in the above.
   std::array<GroundWay, GROUND_WAY_COUNT> flightWays;
+  // The meshes that stand still, as lists of vertices and with shared corners (ADR-068): what each takes
+  // on the GPU, and the picture's time with F8 off and on, on the frames of the ground as one mesh.
+  struct SharedMeshes
+  {
+    std::uint64_t listedBytes = 0;
+    std::uint64_t sharedBytes = 0;
+    std::uint32_t meshes = 0;
+    std::uint32_t meshesShared = 0;
+    std::uint32_t mixedFaces = 0;
+    Game::StepRecord listedPicture;
+    Game::StepRecord sharedPicture;
+    std::uint64_t listedFrames = 0;
+    std::uint64_t sharedFrames = 0;
+  };
+  SharedMeshes sharedMeshes;
   std::uint32_t tileCount = 0;
 };
+
+// A still mesh a second time, with its corners shared (ADR-068), when none of its triangles has corners
+// that disagree; and what it would take either way.
+struct SharedMesh
+{
+  std::optional<Neuron::FaceMesh> mesh;
+  std::uint64_t listedBytes = 0;
+  std::uint32_t mixedFaces = 0;
+};
+
+[[nodiscard]] SharedMesh MakeSharedMesh(Neuron::GraphicsDevice& _graphics, std::span<const Neuron::MeshVertex> _vertices)
+{
+  const Neuron::IndexedMesh indexed = Neuron::MakeIndexedMesh(_vertices);
+  SharedMesh shared{.mesh = std::nullopt, .listedBytes = Neuron::ListedBytes(_vertices.size()), .mixedFaces = indexed.mixedFaces};
+  if (indexed.mixedFaces == 0 && !indexed.faces.empty())
+  {
+    shared.mesh.emplace(_graphics, indexed);
+  }
+  return shared;
+}
 
 // Which build this is: a time measured in Debug says nothing about Release.
 #if defined(_DEBUG)
@@ -399,6 +436,23 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       writeWays(_gpu.flightWays);
     }
   }
+  if (const GpuRecord::SharedMeshes& shared = _gpu.sharedMeshes; shared.meshes > 0)
+  {
+    out << "meshes with shared corners (F8): " << shared.meshesShared << " of " << shared.meshes << " still meshes can be drawn so, "
+        << shared.mixedFaces << " triangles have corners that disagree; " << static_cast<double>(shared.listedBytes) / BYTES_PER_MEGABYTE
+        << " megabytes as lists, " << static_cast<double>(shared.sharedBytes) / BYTES_PER_MEGABYTE << " shared\n";
+    if (shared.listedFrames > 0)
+    {
+      out << "  the picture as lists: " << shared.listedFrames << " frames, mean " << shared.listedPicture.MeanMilliseconds()
+          << ", 99% within " << shared.listedPicture.QuantileMilliseconds(0.99) << '\n';
+    }
+    if (shared.sharedFrames > 0)
+    {
+      out << "  the picture with shared corners: " << shared.sharedFrames << " frames, mean " << shared.sharedPicture.MeanMilliseconds()
+          << ", 99% within " << shared.sharedPicture.QuantileMilliseconds(0.99) << '\n';
+    }
+    out << '\n';
+  }
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
   const Game::OrderBoard& board = _client.Board();
@@ -469,17 +523,25 @@ enum class RunEnd : std::uint8_t
   const Neuron::SkyPipeline sky(graphics);
   Neuron::ShadowMaps shadows(graphics);
   Neuron::HaloPipeline halo(graphics);
-  const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
+  const Neuron::FacePipeline facePipeline(graphics);
+  const std::vector<Neuron::MeshVertex> groundVertices = Game::MakeGroundVertices(arena.Ground());
+  const Neuron::Mesh ground(graphics, groundVertices);
+  const SharedMesh groundShared = MakeSharedMesh(graphics, groundVertices);
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
   // blocks that stop a shot, so the fight is never against something unseen.
   const std::vector<Neuron::MeshVertex> siteVertices =
     Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces());
   const Neuron::Mesh site(graphics, siteVertices);
+  const SharedMesh siteShared = MakeSharedMesh(graphics, siteVertices);
   pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
-  const Neuron::Mesh farLand(graphics, Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory())));
+  const std::vector<Neuron::MeshVertex> farLandVertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
+  const Neuron::Mesh farLand(graphics, farLandVertices);
+  const SharedMesh farLandShared = MakeSharedMesh(graphics, farLandVertices);
   // The water of the sculpted land, in the bed that was cut for it (ADR-053).
-  const Neuron::Mesh river(graphics, Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory())));
+  const std::vector<Neuron::MeshVertex> riverVertices = Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
+  const Neuron::Mesh river(graphics, riverVertices);
+  const SharedMesh riverShared = MakeSharedMesh(graphics, riverVertices);
   // The land for 1,024 m around, in tiles (ADR-056). An experiment: F4 draws it in place of the ground and the far land.
   const std::optional<Game::TiledGround> tiledGround =
     Game::TiledGround::Load(graphics, Game::FindLandscapeDirectory(ExecutableDirectory()) / Game::WIDE_GROUND_FILE);
@@ -591,6 +653,9 @@ enum class RunEnd : std::uint8_t
   // F7 starts a flight around the ground in tiles, once in every way (ADR-056), and ends one that is under
   // way. The game goes on meanwhile.
   PressedKey flightKey(VK_F7);
+  // F8 draws the meshes that stand still with their corners shared (ADR-068), and back. The picture is meant to be the same.
+  PressedKey sharedKey(VK_F8);
+  bool drawsShared = false;
   std::optional<std::uint32_t> flightFrame;
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
@@ -622,6 +687,10 @@ enum class RunEnd : std::uint8_t
     if (groundKey.WasPressed(window) && tiledGround.has_value())
     {
       groundWay = (groundWay + 1) % GROUND_WAY_COUNT;
+    }
+    if (sharedKey.WasPressed(window))
+    {
+      drawsShared = !drawsShared;
     }
     if (flightKey.WasPressed(window) && tiledGround.has_value())
     {
@@ -876,16 +945,39 @@ enum class RunEnd : std::uint8_t
 
     graphics.BeginPicture();
     pipeline.Begin(commandList, graphics.FrameIndex(), frame, shadows);
+    // A still mesh is drawn as a list here, or with shared corners after everything the flat pipeline draws.
+    std::array<const Neuron::FaceMesh*, 4> sharedToDraw{};
+    std::size_t sharedCount = 0;
+    const auto drawStill = [&](const Neuron::Mesh& _listed, const SharedMesh& _shared)
+    {
+      if (drawsShared && _shared.mesh.has_value())
+      {
+        sharedToDraw[sharedCount++] = &*_shared.mesh;
+      }
+      else
+      {
+        pipeline.Draw(commandList, _listed, IDENTITY);
+      }
+    };
     if (drawnWay == 0)
     {
-      pipeline.Draw(commandList, ground, IDENTITY);
-      pipeline.Draw(commandList, farLand, IDENTITY);
+      drawStill(ground, groundShared);
+      drawStill(farLand, farLandShared);
     }
-    pipeline.Draw(commandList, site, IDENTITY);
-    pipeline.Draw(commandList, river, IDENTITY);
+    drawStill(site, siteShared);
+    drawStill(river, riverShared);
     for (const BoxedBody& box : boxes)
     {
       pipeline.Draw(commandList, *box.mesh, box.world);
+    }
+    if (sharedCount > 0)
+    {
+      // It binds a pipeline of its own in the flat pipeline's light.
+      facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline, shadows);
+      for (std::size_t index = 0; index < sharedCount; ++index)
+      {
+        facePipeline.Draw(commandList, *sharedToDraw[index], IDENTITY);
+      }
     }
     // A flight's frames are kept apart, and those right after a change are in neither record.
     GpuRecord::GroundWay uncounted;
@@ -967,6 +1059,20 @@ enum class RunEnd : std::uint8_t
       gpu.picture.Add(time->picture);
       // The time is of a frame or two ago, which a press of F4 in between puts with the wrong way: a frame in thousands.
       groundRecord.picture.Add(time->picture);
+      if (drawnWay == 0 && !flight.has_value())
+      {
+        GpuRecord::SharedMeshes& record = gpu.sharedMeshes;
+        if (drawsShared)
+        {
+          record.sharedPicture.Add(time->picture);
+          ++record.sharedFrames;
+        }
+        else
+        {
+          record.listedPicture.Add(time->picture);
+          ++record.listedFrames;
+        }
+      }
       gpu.screen.Add(time->afterPicture);
     }
   }
@@ -975,6 +1081,17 @@ enum class RunEnd : std::uint8_t
   gpu.adapterName = graphics.AdapterName();
   gpu.tileCount = tiledGround.has_value() ? tiledGround->TileCount() : 0;
   gpu.videoMemory = graphics.VideoMemoryNow();
+  for (const SharedMesh* shared : {&groundShared, &siteShared, &farLandShared, &riverShared})
+  {
+    ++gpu.sharedMeshes.meshes;
+    gpu.sharedMeshes.listedBytes += shared->listedBytes;
+    gpu.sharedMeshes.mixedFaces += shared->mixedFaces;
+    if (shared->mesh.has_value())
+    {
+      ++gpu.sharedMeshes.meshesShared;
+      gpu.sharedMeshes.sharedBytes += shared->mesh->Bytes();
+    }
+  }
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), gpu, soundProblems);
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.

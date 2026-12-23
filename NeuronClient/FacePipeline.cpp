@@ -1,0 +1,225 @@
+#include "pch.h"
+
+#include "FacePipeline.h"
+
+#include "GraphicsFault.h"
+
+#include "CompiledShader/FacePS.h"
+#include "CompiledShader/FaceVS.h"
+
+#include <cstddef>
+#include <iterator>
+#include <span>
+#include <vector>
+
+using namespace DirectX;
+
+using Microsoft::WRL::ComPtr;
+
+namespace Neuron
+{
+
+namespace
+{
+
+constexpr UINT FRAME_PARAMETER = 0;
+constexpr UINT WORLD_PARAMETER = 1;
+constexpr UINT SHADOW_MAPS_PARAMETER = 2;
+constexpr UINT GROUND_LIGHT_PARAMETER = 3;
+constexpr UINT FACES_PARAMETER = 4;
+constexpr UINT WORLD_MATRIX_VALUES = 16;
+static_assert(sizeof(XMFLOAT4X4) == WORLD_MATRIX_VALUES * sizeof(float));
+
+constexpr UINT CORNERS_PER_TRIANGLE = 3;
+// With more places than this an index needs four bytes.
+constexpr std::size_t MOST_PLACES_IN_TWO_BYTES = 65536;
+
+constexpr D3D12_RENDER_TARGET_BLEND_DESC OPAQUE_TARGET{.BlendEnable = FALSE,
+                                                       .LogicOpEnable = FALSE,
+                                                       .SrcBlend = D3D12_BLEND_ONE,
+                                                       .DestBlend = D3D12_BLEND_ZERO,
+                                                       .BlendOp = D3D12_BLEND_OP_ADD,
+                                                       .SrcBlendAlpha = D3D12_BLEND_ONE,
+                                                       .DestBlendAlpha = D3D12_BLEND_ZERO,
+                                                       .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+                                                       .LogicOp = D3D12_LOGIC_OP_NOOP,
+                                                       .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL};
+
+constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_OP_KEEP,
+                                                .StencilDepthFailOp = D3D12_STENCIL_OP_KEEP,
+                                                .StencilPassOp = D3D12_STENCIL_OP_KEEP,
+                                                .StencilFunc = D3D12_COMPARISON_FUNC_ALWAYS};
+
+[[nodiscard]] ComPtr<ID3D12RootSignature> CreateRootSignature(ID3D12Device* _device)
+{
+  // The flat pipeline's frame constants, shadow maps and light on the ground, in the registers it has them,
+  // and of the mesh's own: its world matrix as values in the signature itself, for both stages because the
+  // pixel stage turns the face's normal by it, and the records of its faces for the pixel stage.
+  D3D12_ROOT_PARAMETER parameters[5] = {};
+  parameters[FRAME_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  parameters[FRAME_PARAMETER].Descriptor.ShaderRegister = 0;
+  parameters[FRAME_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  parameters[WORLD_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  parameters[WORLD_PARAMETER].Constants.ShaderRegister = 1;
+  parameters[WORLD_PARAMETER].Constants.Num32BitValues = WORLD_MATRIX_VALUES;
+  parameters[WORLD_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  parameters[SHADOW_MAPS_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.pDescriptorRanges = &ShadowMaps::MAPS_RANGE;
+  parameters[SHADOW_MAPS_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[GROUND_LIGHT_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  parameters[GROUND_LIGHT_PARAMETER].Descriptor.ShaderRegister = 2;
+  parameters[GROUND_LIGHT_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[FACES_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  parameters[FACES_PARAMETER].Descriptor.ShaderRegister = 3;
+  parameters[FACES_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = static_cast<UINT>(std::size(parameters)),
+                                                .pParameters = parameters,
+                                                .NumStaticSamplers = 1,
+                                                .pStaticSamplers = &ShadowMaps::SAMPLER,
+                                                .Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
+  ComPtr<ID3DBlob> serialized;
+  ComPtr<ID3DBlob> errors;
+  RequireSuccess(D3D12SerializeRootSignature(&signatureDesc, D3D_ROOT_SIGNATURE_VERSION_1_0, &serialized, &errors),
+                 "The face pipeline's root signature could not be serialized.");
+
+  ComPtr<ID3D12RootSignature> rootSignature;
+  RequireSuccess(_device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&rootSignature)),
+                 "The face pipeline's root signature could not be created.");
+  return rootSignature;
+}
+
+[[nodiscard]] ComPtr<ID3D12PipelineState> CreatePipelineState(ID3D12Device* _device, ID3D12RootSignature* _rootSignature)
+{
+  // A corner is a place and nothing more.
+  const D3D12_INPUT_ELEMENT_DESC inputElements[] = {
+    {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+  };
+
+  // Every state is spelled out. Several of these enumerations have no zero value, so a field left to
+  // default would hold a value that names nothing.
+  const D3D12_GRAPHICS_PIPELINE_STATE_DESC pipelineDesc{
+    .pRootSignature = _rootSignature,
+    .VS = {.pShaderBytecode = g_FaceVS, .BytecodeLength = sizeof(g_FaceVS)},
+    .PS = {.pShaderBytecode = g_FacePS, .BytecodeLength = sizeof(g_FacePS)},
+    .BlendState = {.AlphaToCoverageEnable = FALSE,
+                   .IndependentBlendEnable = FALSE,
+                   .RenderTarget = {OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET,
+                                    OPAQUE_TARGET}},
+    .SampleMask = 0xFFFFFFFFU, // every sample; there is one
+    // A triangle is seen from the side on which its corners run clockwise, and its other side is not drawn.
+    .RasterizerState = {.FillMode = D3D12_FILL_MODE_SOLID,
+                        .CullMode = D3D12_CULL_MODE_BACK,
+                        .FrontCounterClockwise = FALSE,
+                        .DepthBias = 0,
+                        .DepthBiasClamp = 0.0f,
+                        .SlopeScaledDepthBias = 0.0f,
+                        .DepthClipEnable = TRUE,
+                        .MultisampleEnable = FALSE,
+                        .AntialiasedLineEnable = FALSE,
+                        .ForcedSampleCount = 0,
+                        .ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF},
+    .DepthStencilState = {.DepthEnable = TRUE,
+                          .DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL,
+                          .DepthFunc = D3D12_COMPARISON_FUNC_GREATER, // reversed depth: nearer is more
+                          .StencilEnable = FALSE,
+                          .StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK,
+                          .StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK,
+                          .FrontFace = NO_STENCIL,
+                          .BackFace = NO_STENCIL},
+    .InputLayout = {.pInputElementDescs = inputElements, .NumElements = static_cast<UINT>(std::size(inputElements))},
+    .IBStripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED,
+    .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
+    .NumRenderTargets = 1,
+    .RTVFormats = {GraphicsDevice::RENDER_TARGET_FORMAT},
+    .DSVFormat = GraphicsDevice::DEPTH_FORMAT,
+    .SampleDesc = {.Count = 1, .Quality = 0},
+  };
+
+  ComPtr<ID3D12PipelineState> pipelineState;
+  RequireSuccess(_device->CreateGraphicsPipelineState(&pipelineDesc, IID_PPV_ARGS(&pipelineState)),
+                 "The face pipeline's state could not be created.");
+  return pipelineState;
+}
+
+} // namespace
+
+FaceMesh::FaceMesh(GraphicsDevice& _graphics, const IndexedMesh& _mesh)
+  : m_triangleCount(static_cast<std::uint32_t>(_mesh.faces.size()))
+{
+  // A buffer of no bytes cannot be created, and a mesh of no triangles draws nothing. Neither does one
+  // whose parts do not fit one another.
+  if (_mesh.positions.empty() || _mesh.faces.empty() || _mesh.indices.size() != _mesh.faces.size() * CORNERS_PER_TRIANGLE)
+  {
+    m_triangleCount = 0;
+    return;
+  }
+  const std::span<const XMFLOAT3> places(_mesh.positions);
+  m_places = _graphics.CreateStaticBuffer(std::as_bytes(places));
+  m_placesView = {.BufferLocation = m_places->GetGPUVirtualAddress(),
+                  .SizeInBytes = static_cast<UINT>(places.size_bytes()),
+                  .StrideInBytes = sizeof(XMFLOAT3)};
+  m_bytes = places.size_bytes();
+
+  if (_mesh.positions.size() <= MOST_PLACES_IN_TWO_BYTES)
+  {
+    std::vector<std::uint16_t> narrow;
+    narrow.reserve(_mesh.indices.size());
+    for (const std::uint32_t index : _mesh.indices)
+    {
+      narrow.push_back(static_cast<std::uint16_t>(index));
+    }
+    const std::span<const std::uint16_t> indices(narrow);
+    m_indices = _graphics.CreateStaticBuffer(std::as_bytes(indices));
+    m_indicesView = {.BufferLocation = m_indices->GetGPUVirtualAddress(),
+                     .SizeInBytes = static_cast<UINT>(indices.size_bytes()),
+                     .Format = DXGI_FORMAT_R16_UINT};
+  }
+  else
+  {
+    const std::span<const std::uint32_t> indices(_mesh.indices);
+    m_indices = _graphics.CreateStaticBuffer(std::as_bytes(indices));
+    m_indicesView = {.BufferLocation = m_indices->GetGPUVirtualAddress(),
+                     .SizeInBytes = static_cast<UINT>(indices.size_bytes()),
+                     .Format = DXGI_FORMAT_R32_UINT};
+  }
+  m_bytes += m_indicesView.SizeInBytes;
+
+  const std::span<const MeshFace> faces(_mesh.faces);
+  m_faces = _graphics.CreateStaticBuffer(std::as_bytes(faces));
+  m_bytes += faces.size_bytes();
+}
+
+FacePipeline::FacePipeline(GraphicsDevice& _graphics)
+  : m_rootSignature(CreateRootSignature(_graphics.Device())),
+    m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get()))
+{
+}
+
+void FacePipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline& _light,
+                         const ShadowMaps& _shadows) const
+{
+  _commandList->SetPipelineState(m_pipelineState.Get());
+  _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+  _commandList->SetGraphicsRootConstantBufferView(FRAME_PARAMETER, _light.FrameConstantsOnGpu(_frameIndex));
+  _shadows.Bind(_commandList, SHADOW_MAPS_PARAMETER);
+  _commandList->SetGraphicsRootShaderResourceView(GROUND_LIGHT_PARAMETER, _light.GroundLightSamples());
+  _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+}
+
+void FacePipeline::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const XMFLOAT4X4& _world) const
+{
+  if (_mesh.m_triangleCount == 0)
+  {
+    return;
+  }
+  _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, WORLD_MATRIX_VALUES, &_world, 0);
+  _commandList->SetGraphicsRootShaderResourceView(FACES_PARAMETER, _mesh.m_faces->GetGPUVirtualAddress());
+  _commandList->IASetVertexBuffers(0, 1, &_mesh.m_placesView);
+  _commandList->IASetIndexBuffer(&_mesh.m_indicesView);
+  // One draw for the whole mesh, so a triangle's number is the number of its record.
+  _commandList->DrawIndexedInstanced(_mesh.m_triangleCount * CORNERS_PER_TRIANGLE, 1, 0, 0, 0);
+}
+
+} // namespace Neuron
