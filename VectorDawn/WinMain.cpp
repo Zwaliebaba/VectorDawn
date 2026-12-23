@@ -14,6 +14,7 @@
 #include "FightTally.h"
 #include "EffectTexture.h"
 #include "FacePipeline.h"
+#include "FallWater.h"
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
@@ -294,6 +295,13 @@ struct GpuRecord
     std::uint64_t bytes = 0;
   };
   Plants plants;
+  // The water of the falls (ADR-084): the most copies a frame drew of its pieces, and their triangles then.
+  struct Falls
+  {
+    std::uint32_t mostCopies = 0;
+    std::uint64_t mostTriangles = 0;
+  };
+  Falls falls;
 };
 
 // A mesh that stands still, with its corners shared (ADR-068), and what the run report says of it.
@@ -318,6 +326,13 @@ struct PlantMesh
   Neuron::FaceMesh model;
   Neuron::FaceCopies copies;
   Neuron::Bounds around; // every copy
+};
+
+// One kind of piece of the falls' water (ADR-084): its model, and where its copies are in this frame.
+struct FallPiece
+{
+  Neuron::FaceMesh model;
+  Neuron::MovingCopies copies;
 };
 
 // Which build this is: a time measured in Debug says nothing about Release.
@@ -393,6 +408,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
         << " triangles have corners that disagree and are drawn by their first\n";
     out << "plants, drawn in copies: " << _gpu.plants.copies << " of " << _gpu.plants.models << " models, " << _gpu.plants.triangles
         << " triangles a frame, " << static_cast<double>(_gpu.plants.bytes) / BYTES_PER_MEGABYTE << " megabytes\n";
+    out << "the water of the falls, in copies that move: at most " << _gpu.falls.mostCopies << " in a frame, " << _gpu.falls.mostTriangles
+        << " triangles\n";
     out << '\n';
   }
   out << "client ticks: " << _clientTicks << '\n';
@@ -500,6 +517,17 @@ enum class RunEnd : std::uint8_t
     Neuron::FaceMesh model(graphics, Neuron::MakeIndexedMesh(vertices));
     const Neuron::Bounds around = Neuron::BoundsOfCopies(model.Around(), copies);
     plants.push_back({.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .around = around});
+  }
+  // The water of the falls (ADR-084): a model for each kind of piece, and room for as many copies as a moment has.
+  const Game::FallWater fallWater(arena.Falls());
+  Game::FallCopies fallCopies;
+  std::vector<FallPiece> fallPieces;
+  fallPieces.reserve(Game::FALL_PIECE_KIND_COUNT);
+  for (std::size_t number = 0; number < Game::FALL_PIECE_KIND_COUNT; ++number)
+  {
+    const auto kind = static_cast<Game::FallPieceKind>(number);
+    fallPieces.push_back({.model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(Game::MakeFallPieceVertices(kind))),
+                          .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(fallWater.MostCopies(kind)))});
   }
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
@@ -889,6 +917,20 @@ enum class RunEnd : std::uint8_t
     {
       facePipeline.Draw(commandList, plant.model, plant.copies);
     }
+    // The falls come down: where their slabs and shards are is a matter of the time alone.
+    fallWater.At(std::chrono::duration<double>(now - start).count(), fallCopies);
+    std::uint32_t fallCopiesDrawn = 0;
+    std::uint64_t fallTrianglesDrawn = 0;
+    for (std::size_t kind = 0; kind < fallPieces.size(); ++kind)
+    {
+      FallPiece& piece = fallPieces[kind];
+      piece.copies.Set(graphics.FrameIndex(), fallCopies.at(kind));
+      facePipeline.Draw(commandList, piece.model, piece.copies);
+      fallCopiesDrawn += piece.copies.Count();
+      fallTrianglesDrawn += std::uint64_t{piece.model.TriangleCount()} * piece.copies.Count();
+    }
+    gpu.falls.mostCopies = std::max(gpu.falls.mostCopies, fallCopiesDrawn);
+    gpu.falls.mostTriangles = std::max(gpu.falls.mostTriangles, fallTrianglesDrawn);
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
       soldiers->Draw(commandList, graphics.FrameIndex(), frame, shadows, *cast, client.Own());

@@ -15,6 +15,7 @@ namespace Neuron
 {
 
 class FaceCopies;
+class MovingCopies;
 
 /// A mesh with shared corners on the GPU (ADR-066): its places, the corners of its triangles, and a
 /// record for each face. It does not change after it is made.
@@ -42,6 +43,9 @@ public:
   /// The same, once for each of some copies, with a pipeline that reads a copy for each instance.
   void DrawPlaces(ID3D12GraphicsCommandList* _commandList, const FaceCopies& _copies) const;
 
+  /// The same for copies that move, where they were last set.
+  void DrawPlaces(ID3D12GraphicsCommandList* _commandList, const MovingCopies& _copies) const;
+
   /// How many bytes it takes on the GPU.
   [[nodiscard]] std::uint64_t Bytes() const noexcept
   {
@@ -50,6 +54,8 @@ public:
 
 private:
   friend class FacePipeline;
+
+  void DrawCopies(ID3D12GraphicsCommandList* _commandList, const D3D12_VERTEX_BUFFER_VIEW& _copies, std::uint32_t _count) const;
 
   Microsoft::WRL::ComPtr<ID3D12Resource> m_places;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_indices;
@@ -88,6 +94,39 @@ private:
   std::uint32_t m_count = 0;
 };
 
+/// Where the copies of a mesh are when they move (ADR-084): written anew for a frame, as many as there
+/// are then and no more than a most that is said once. The CPU writes them where the GPU reads them, a
+/// place of its own for each frame that can be in flight.
+class MovingCopies
+{
+public:
+  /// Not to be called between BeginFrame and EndFrame.
+  MovingCopies(GraphicsDevice& _graphics, std::uint32_t _mostCopies);
+
+  /// Where they are in the frame with this index. Copies past the most are left out.
+  void Set(std::uint32_t _frameIndex, std::span<const MeshCopy> _copies) noexcept;
+
+  /// How many were set last.
+  [[nodiscard]] std::uint32_t Count() const noexcept
+  {
+    return m_view.SizeInBytes / static_cast<std::uint32_t>(sizeof(MeshCopy));
+  }
+
+  /// How many bytes they take, for all frames.
+  [[nodiscard]] std::uint64_t Bytes() const noexcept
+  {
+    return std::uint64_t{m_mostCopies} * sizeof(MeshCopy) * GraphicsDevice::FRAME_COUNT;
+  }
+
+private:
+  friend class FaceMesh;
+
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_buffer;
+  std::byte* m_mapped = nullptr;
+  std::uint32_t m_mostCopies = 0;
+  D3D12_VERTEX_BUFFER_VIEW m_view{};
+};
+
 /// Draws meshes with shared corners (ADR-068): flat faces whose color and normal the pixel stage reads
 /// from a record for each triangle. It draws in the flat pipeline's light, so a frame begins that one first.
 class FacePipeline
@@ -105,6 +144,9 @@ public:
 
   /// Draw a mesh once for each of its copies, in one draw (ADR-078). Each copy says where it stands.
   void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const FaceCopies& _copies) const;
+
+  /// The same for copies that move, where they were last set (ADR-084).
+  void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const MovingCopies& _copies) const;
 
 private:
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;

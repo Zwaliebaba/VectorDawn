@@ -101,6 +101,7 @@
     <ClCompile Include="ArenaMeshTests.cpp" />
     <ClCompile Include="LightSpillTests.cpp" />
     <ClCompile Include="SiteMeshTests.cpp" />
+    <ClCompile Include="FallWaterTests.cpp" />
     <ClCompile Include="ChaseCameraTests.cpp" />
     <ClCompile Include="FightTallyTests.cpp" />
     <ClCompile Include="GameClientTests.cpp" />

@@ -8,7 +8,9 @@
 #include "CompiledShader/FacePS.h"
 #include "CompiledShader/FaceVS.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <iterator>
 #include <span>
 #include <vector>
@@ -218,6 +220,54 @@ FaceCopies::FaceCopies(GraphicsDevice& _graphics, std::span<const MeshCopy> _cop
             .StrideInBytes = sizeof(MeshCopy)};
 }
 
+MovingCopies::MovingCopies(GraphicsDevice& _graphics, std::uint32_t _mostCopies)
+  : m_mostCopies(_mostCopies)
+{
+  // A buffer of no bytes cannot be created, and no copies draw nothing.
+  if (_mostCopies == 0)
+  {
+    return;
+  }
+  // The copies change every frame, so they live where the CPU can write them.
+  const D3D12_HEAP_PROPERTIES heap{.Type = D3D12_HEAP_TYPE_UPLOAD,
+                                   .CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
+                                   .MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN,
+                                   .CreationNodeMask = 1,
+                                   .VisibleNodeMask = 1};
+  const D3D12_RESOURCE_DESC bufferDesc{.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER,
+                                       .Alignment = 0,
+                                       .Width = Bytes(),
+                                       .Height = 1,
+                                       .DepthOrArraySize = 1,
+                                       .MipLevels = 1,
+                                       .Format = DXGI_FORMAT_UNKNOWN,
+                                       .SampleDesc = {.Count = 1, .Quality = 0},
+                                       .Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+                                       .Flags = D3D12_RESOURCE_FLAG_NONE};
+  RequireSuccess(_graphics.Device()->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &bufferDesc, D3D12_RESOURCE_STATE_GENERIC_READ,
+                                                             nullptr, IID_PPV_ARGS(&m_buffer)),
+                 "The buffer of copies that move could not be created.");
+  const D3D12_RANGE nothingRead{.Begin = 0, .End = 0};
+  void* mapped = nullptr;
+  RequireSuccess(m_buffer->Map(0, &nothingRead, &mapped), "The buffer of copies that move could not be mapped.");
+  m_mapped = static_cast<std::byte*>(mapped);
+}
+
+void MovingCopies::Set(std::uint32_t _frameIndex, std::span<const MeshCopy> _copies) noexcept
+{
+  const std::span<const MeshCopy> kept = _copies.first(std::min<std::size_t>(_copies.size(), m_mostCopies));
+  if (m_mapped == nullptr || kept.empty())
+  {
+    m_view = {};
+    return;
+  }
+  const std::uint64_t slotBytes = std::uint64_t{m_mostCopies} * sizeof(MeshCopy) * (_frameIndex % GraphicsDevice::FRAME_COUNT);
+  std::memcpy(m_mapped + slotBytes, kept.data(), kept.size_bytes());
+  m_view = {.BufferLocation = m_buffer->GetGPUVirtualAddress() + slotBytes,
+            .SizeInBytes = static_cast<UINT>(kept.size_bytes()),
+            .StrideInBytes = sizeof(MeshCopy)};
+}
+
 FacePipeline::FacePipeline(GraphicsDevice& _graphics)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
     m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_FaceVS, MESH_ELEMENTS)),
@@ -249,14 +299,24 @@ void FaceMesh::DrawPlaces(ID3D12GraphicsCommandList* _commandList) const
 
 void FaceMesh::DrawPlaces(ID3D12GraphicsCommandList* _commandList, const FaceCopies& _copies) const
 {
-  if (m_triangleCount == 0 || _copies.m_count == 0)
+  DrawCopies(_commandList, _copies.m_view, _copies.m_count);
+}
+
+void FaceMesh::DrawPlaces(ID3D12GraphicsCommandList* _commandList, const MovingCopies& _copies) const
+{
+  DrawCopies(_commandList, _copies.m_view, _copies.Count());
+}
+
+void FaceMesh::DrawCopies(ID3D12GraphicsCommandList* _commandList, const D3D12_VERTEX_BUFFER_VIEW& _copies, std::uint32_t _count) const
+{
+  if (m_triangleCount == 0 || _count == 0)
   {
     return;
   }
   _commandList->IASetVertexBuffers(0, 1, &m_placesView);
-  _commandList->IASetVertexBuffers(1, 1, &_copies.m_view);
+  _commandList->IASetVertexBuffers(1, 1, &_copies);
   _commandList->IASetIndexBuffer(&m_indicesView);
-  _commandList->DrawIndexedInstanced(m_triangleCount * CORNERS_PER_TRIANGLE, _copies.m_count, 0, 0, 0);
+  _commandList->DrawIndexedInstanced(m_triangleCount * CORNERS_PER_TRIANGLE, _count, 0, 0, 0);
 }
 
 void FacePipeline::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const FaceCopies& _copies) const
@@ -270,6 +330,18 @@ void FacePipeline::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh&
   _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, WORLD_MATRIX_VALUES, &NO_MOVE, 0);
   _commandList->SetGraphicsRootShaderResourceView(FACES_PARAMETER, _mesh.m_faces->GetGPUVirtualAddress());
   // A triangle's number starts again with every copy, so it is the number of its record in each of them.
+  _mesh.DrawPlaces(_commandList, _copies);
+}
+
+void FacePipeline::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const MovingCopies& _copies) const
+{
+  if (_mesh.m_triangleCount == 0 || _copies.Count() == 0)
+  {
+    return;
+  }
+  _commandList->SetPipelineState(m_copiesState.Get());
+  _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, WORLD_MATRIX_VALUES, &NO_MOVE, 0);
+  _commandList->SetGraphicsRootShaderResourceView(FACES_PARAMETER, _mesh.m_faces->GetGPUVirtualAddress());
   _mesh.DrawPlaces(_commandList, _copies);
 }
 

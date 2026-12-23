@@ -535,15 +535,18 @@ def make_facets(heights, layout):
 PACK_FACETS = 6  # the kind of the part that holds the facets (ADR-072)
 PACK_PLANTS = 7  # and of the part that holds what grows (ADR-080)
 PACK_SEA = 8  # and of the part that says how high the sea stands (ADR-082)
+PACK_FALLS = 9  # and of the part that holds the falls (ADR-084)
 
 
-def export_pack(corners, faces, plants):
+def export_pack(corners, faces, plants, falls):
     """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z,
-    after them the plants, each as its number in PLANTS and its x, y, z, turn and size, and then how high the sea stands."""
+    after them the plants, each as its number in PLANTS and its x, y, z, turn and size, then how high the sea stands, and
+    then the falls as fall_rows gives them."""
     facets = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4").tobytes()
     rows = np.zeros(len(plants), np.dtype([("kind", "<u4"), ("place", "<f4", 3), ("turn", "<f4"), ("size", "<f4")]))
     rows["kind"], rows["place"], rows["turn"], rows["size"] = plants[:, 0], plants[:, (1, 3, 2)], plants[:, 4], plants[:, 5]
-    parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes()), (PACK_SEA, struct.pack("<f", SEA_LEVEL))) if part]
+    parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes()), (PACK_SEA, struct.pack("<f", SEA_LEVEL)),
+                                                  (PACK_FALLS, falls.tobytes())) if part]
     header, start = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, len(parts)), 20 + 12 * len(parts)
     for kind, part in parts:
         header += struct.pack("<III", kind, start, len(part))
@@ -733,17 +736,13 @@ def start_piece(name):
 
 
 def export_far_land(corners, faces, on_foot, layout):
-    """FarLand: the rock that is only looked at, the sea, the far falls and the capital in one model. A far fall can
-    come down on land that is walked on."""
+    """FarLand: the rock that is only looked at, the sea and the capital in one model. The falls are not in it: their
+    water moves, and the game makes it (ADR-084)."""
     stand = start_piece("FarLand")
     used, looked_at = np.unique(faces[~on_foot], return_inverse=True)
     stand("Rock", corners[used], looked_at.reshape(-1, 3), "Rock")
     s = SEA_REACH
     stand("Sea", np.array([(-s, -s, SEA_LEVEL), (s, -s, SEA_LEVEL), (s, s, SEA_LEVEL), (-s, s, SEA_LEVEL)]), np.array([(0, 1, 2), (0, 2, 3)]), "Sea")
-    tree = BVHTree.FromPolygons(corners.tolist(), faces.tolist())
-    for number, fall in enumerate(layout.falls):
-        if not walked(fall):
-            stand_far_fall(stand, f"Fall {number}", fall, layout, tree)
     city = addon.shown_mesh("Capital", addon.pieces_module().MATERIALS)
     if city is None:
         raise SystemExit("Capital.cmo is missing: run make_pieces.py -- Capital first")
@@ -764,19 +763,30 @@ def walked(fall):
     return max(abs(fall.x), abs(fall.z)) < HALF
 
 
-def stand_far_fall(stand, name, fall, layout, tree):
-    """Upright bands of water that lie on the face of a far bluff."""
+def fall_rows(layout, heights, pool, around, around_faces):
+    """The falls as the pack holds them (ADR-084), in the game's axes: the middle of the lip the water comes over as
+    x, y and z, the level direction along it, the level direction the water goes, half its width, how far out it lands
+    and how high that is. The game makes slabs of water from this that slide down and break."""
+    tree, rows = BVHTree.FromPolygons(around.tolist(), around_faces.tolist()), []
+    for fall in layout.falls:
+        (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
+        place = lambda v: (fall.x + nx * v, fall.z + nz * v)
+        if walked(fall):
+            lip, run = land.SPACING, 2 * land.SPACING + 0.7
+            brink, foot = near_brink(fall, heights, layout), pool - WATER_DEPTH
+        else:
+            lip, run = FAR_BRINK, 2 * FAR_BRINK + 2.0
+            brink, foot = (tree.ray_cast((*place(v), 2000.0), (0, 0, -1))[0].z for v in (lip, lip - run))
+        x, z = place(lip)
+        rows.append((x, brink, z, tx, tz, -nx, -nz, fall.half_width, run, foot))
+    return np.array(rows, "<f4").reshape(-1, 10)
+
+
+def near_brink(fall, heights, layout):
+    """How high the water stands where it comes over a fall on the ground of the heights."""
     (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
-    count = max(4, round(fall.half_width / 1.6))
-    edges, dice = np.linspace(-fall.half_width, fall.half_width, count + 1), np.random.default_rng(seed_of(name))
-    for band, (left, right) in enumerate(zip(edges, edges[1:])):
-        points, steps, off = [], np.linspace(-FAR_BRINK - 2, FAR_BRINK + 5, 9), dice.uniform(0.8, 2.2)
-        for step in steps:
-            for u in (left, right):
-                x, z = fall.x + tx * u + nx * step, fall.z + tz * u + nz * step
-                points.append((x - nx * off, z - nz * off, tree.ray_cast((x, z, 2000.0), (0, 0, -1))[0].z + 0.8))
-        faces = [face for k in range(len(steps) - 1) for face in ((2 * k, 2 * k + 1, 2 * k + 3), (2 * k, 2 * k + 3, 2 * k + 2))]
-        stand(f"{name} band {band}", points, faces, ("WhiteWater", "WhiteWaterShade")[band % 2])
+    spots = np.array([(fall.x + tx * u + nx * 3.5, fall.z + tz * u + nz * 3.5) for u in (-fall.half_width, 0, fall.half_width)])
+    return float(land.surface(*np.clip(spots, -HALF, HALF).T, heights)[0].max()) + 0.25
 
 
 def make_river(heights, water, layout):
@@ -802,50 +812,22 @@ def make_river(heights, water, layout):
     stand("Pale water", corners, faces[pale], "RiverLight")
     for number, fall in enumerate(layout.falls):
         if walked(fall):
-            stand_near_fall(stand, f"Fall {number}", fall, heights, water[0, 3], layout)
+            stand_near_fall(stand, f"Fall {number}", fall, heights, layout)
     bpy.context.view_layer.update()
     save(RIVER)
     _, triangles, remarks = addon.export_piece(RIVER.with_suffix(".cmo"))
     return triangles, remarks
 
 
-def stand_near_fall(stand, name, fall, heights, pool, layout):
-    """Upright slabs of water at uneven depths before the bluff, the stream that feeds them, and shards where they land."""
+def stand_near_fall(stand, name, fall, heights, layout):
+    """The stream that feeds a fall, level, from behind its lip to the edge of the heights. The falling water itself is
+    not modelled: it moves, and the game makes it (ADR-084)."""
     (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
-    dice = np.random.default_rng(seed_of(name))
     place = lambda u, v, y: (fall.x + tx * u + nx * v, fall.z + tz * u + nz * v, y)
-    level = lambda u, v: float(land.surface(*np.clip(np.array(place(u, v, 0))[:2, None], -HALF, HALF), heights)[0][0])
-    brink = max(level(u, 3.5) for u in (-fall.half_width, 0, fall.half_width)) + 0.25
-    foot, back = pool - WATER_DEPTH, 4.0
-    parts = {"WhiteWater": ([], []), "WhiteWaterShade": ([], []), "RiverLight": ([], [])}
-
-    def add(material, points, faces):
-        corners, triangles = parts[material]
-        triangles += [tuple(n + len(corners) for n in face) for face in faces]
-        corners += points
-
-    count = round(2 * fall.half_width)
-    for left in np.linspace(-fall.half_width, fall.half_width, count, endpoint=False):
-        right = left + 2 * fall.half_width / count + 0.02
-        cuts = np.linspace(foot, brink, 6) + [0, *dice.uniform(-1.2, 1.2, 4), 0]
-        for step, (low, high) in enumerate(zip(cuts, cuts[1:])):
-            # The rock climbs from 2 m before the brink to 2 m behind it, and the water steps down just before it.
-            # The lowest step touches the rock, so that nobody can stand behind the water.
-            v = land.SPACING * (2 * (low - foot) / (brink - foot) - 1) - (dice.uniform(0.4, 1.0) if step else dice.uniform(0.0, 0.15))
-            material = str(dice.choice(list(parts), p=(0.5, 0.32, 0.18)))
-            points = [place(left, v, low), place(right, v, low), place(right, v, high), place(left, v, high),
-                      place(left, back, low), place(right, back, low), place(right, back, high), place(left, back, high)]
-            add(material, points, [(0, 1, 2), (0, 2, 3), (3, 2, 6), (3, 6, 7), (0, 3, 7), (0, 7, 4), (1, 5, 6), (1, 6, 2)])
+    brink, wide = near_brink(fall, heights, layout), fall.half_width
     edge = (HALF - fall.z) / nz if abs(nz) > 0.5 else 12.0
-    wide = fall.half_width
-    add("RiverLight", [place(-wide, 3, brink), place(wide, 3, brink), place(wide, edge, brink), place(-wide, edge, brink)], [(0, 1, 2), (0, 2, 3)])
-    for _ in range(round(5 * fall.half_width)):
-        u, v, size = dice.uniform(-1.15, 1.15) * wide, -land.SPACING - dice.uniform(0.8, 3.8), dice.uniform(0.25, 0.7)
-        turn, tip = dice.uniform(0, math.tau), dice.uniform(-0.3, 0.3, 2) * size
-        ring = [place(u + size * math.cos(turn + k * math.tau / 5), v + size * math.sin(turn + k * math.tau / 5), foot) for k in range(5)]
-        add("WhiteWater", [*ring, place(u + tip[0], v + tip[1], pool + 0.75 * size)], [(k, (k + 1) % 5, 5) for k in range(5)])
-    for material, (corners, faces) in parts.items():
-        stand(f"{name} {material}", corners, faces, material)
+    stand(f"{name} RiverLight", [place(-wide, 1.5, brink), place(wide, 1.5, brink), place(wide, edge, brink), place(-wide, edge, brink)],
+          [(0, 1, 2), (0, 2, 3)], "RiverLight")
 
 
 # ---- showing the result among the lines
@@ -883,7 +865,7 @@ def main():
     # The facets of the heights first, as they always were, then those of the land around them out to where it is walked.
     faces = np.concatenate([faces, around_faces[walked] + len(corners)])
     corners = np.concatenate([corners, around])
-    found = export_pack(corners, faces, plants)
+    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around, around_faces))
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
     print(f"Landscape.pack: {len(faces)} facets, {trees} trees and {len(plants) - trees} tufts of grass; "
           + ("; ".join(found) or "the game's project lists it"))

@@ -164,6 +164,51 @@ public:
     Assert::IsTrue(FaultOf(bytes) == Game::PackFault::BadSea);
   }
 
+  TEST_METHOD(TheFallsAreAPartOfTheirOwnAndAFallThatIsNoneIsRefused)
+  {
+    const std::array<Game::Fall, 2> falls{{{.lipMeters = {-95.0f, 21.0f, 240.0f},
+                                            .along = {1.0f, 0.0f},
+                                            .outward = {0.0f, -1.0f},
+                                            .halfWidthMeters = 6.0f,
+                                            .runMeters = 4.7f,
+                                            .footMeters = 2.8f},
+                                           {.lipMeters = {-250.0f, 124.5f, 762.0f},
+                                            .along = {0.6f, 0.8f},
+                                            .outward = {0.8f, -0.6f},
+                                            .halfWidthMeters = 17.0f,
+                                            .runMeters = 16.0f,
+                                            .footMeters = 18.0f}}};
+    std::vector<std::byte> bytes = Game::WritePack({.boxes = BOXES, .falls = falls});
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(bytes, read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::AreEqual(BOXES.size(), pack.boxes.size());
+    Assert::AreEqual(falls.size(), pack.falls.size());
+    for (std::size_t fall = 0; fall < pack.falls.size(); ++fall)
+    {
+      Assert::IsTrue(Same(falls.at(fall).lipMeters, pack.falls.at(fall).lipMeters));
+      Assert::AreEqual(falls.at(fall).along.y, pack.falls.at(fall).along.y);
+      Assert::AreEqual(falls.at(fall).outward.x, pack.falls.at(fall).outward.x);
+      Assert::AreEqual(falls.at(fall).halfWidthMeters, pack.falls.at(fall).halfWidthMeters);
+      Assert::AreEqual(falls.at(fall).runMeters, pack.falls.at(fall).runMeters);
+      Assert::AreEqual(falls.at(fall).footMeters, pack.falls.at(fall).footMeters);
+    }
+
+    // The last fall is the file's last 40 bytes: ten floats, of which the last is how high it lands.
+    const std::size_t last = bytes.size() - 40;
+    std::vector<std::byte> upward = bytes;
+    PutAt(upward, last + 36, 200.0f);
+    Assert::IsTrue(FaultOf(upward) == Game::PackFault::BadFalls);
+    std::vector<std::byte> noWay = bytes;
+    PutAt(noWay, last + 12, 3.0f);
+    Assert::IsTrue(FaultOf(noWay) == Game::PackFault::BadFalls);
+    std::vector<std::byte> noWidth = bytes;
+    PutAt(noWidth, last + 28, 0.0f);
+    Assert::IsTrue(FaultOf(noWidth) == Game::PackFault::BadFalls);
+    bytes.pop_back();
+    Assert::IsTrue(FaultOf(bytes) != Game::PackFault::None);
+  }
+
   TEST_METHOD(WhatGrowsIsAPartOfItsOwnAndAPlantThatIsNoneIsRefused)
   {
     const std::array<Game::PlacedPlant, 2> plants{

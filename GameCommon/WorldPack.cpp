@@ -31,6 +31,7 @@ constexpr std::size_t BOX_BYTES = 6 * sizeof(float);
 constexpr std::size_t TURNED_BOX_BYTES = 7 * sizeof(float);
 constexpr std::size_t TRIANGLE_BYTES = 9 * sizeof(float);
 constexpr std::size_t PLANT_BYTES = sizeof(std::uint32_t) + 5 * sizeof(float);
+constexpr std::size_t FALL_BYTES = 10 * sizeof(float);
 
 static_assert(std::endian::native == std::endian::little, "The pack is read as the bytes lie.");
 
@@ -155,6 +156,37 @@ void WritePoint(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _point)
   return reader.OkAndDone();
 }
 
+[[nodiscard]] bool ReadFalls(std::span<const std::byte> _bytes, std::vector<Fall>& _outFalls)
+{
+  if (_bytes.size() % FALL_BYTES != 0)
+  {
+    return false;
+  }
+  Neuron::ByteReader reader(_bytes);
+  _outFalls.reserve(_bytes.size() / FALL_BYTES);
+  for (std::size_t at = 0; at < _bytes.size(); at += FALL_BYTES)
+  {
+    Fall fall;
+    fall.lipMeters = ReadPoint(reader);
+    fall.along = {reader.ReadFloat(), reader.ReadFloat()};
+    fall.outward = {reader.ReadFloat(), reader.ReadFloat()};
+    fall.halfWidthMeters = reader.ReadFloat();
+    fall.runMeters = reader.ReadFloat();
+    fall.footMeters = reader.ReadFloat();
+    // A fall is somewhere, has a width, comes down, and its two directions are directions.
+    const auto isDirection = [](const DirectX::XMFLOAT2& _way)
+    { return std::isfinite(_way.x) && std::isfinite(_way.y) && std::abs(std::hypot(_way.x, _way.y) - 1.0f) < 1.0e-3f; };
+    if (!IsAPoint(fall.lipMeters) || !isDirection(fall.along) || !isDirection(fall.outward) || !std::isfinite(fall.halfWidthMeters) ||
+        fall.halfWidthMeters <= 0.0f || !std::isfinite(fall.runMeters) || fall.runMeters < 0.0f || !std::isfinite(fall.footMeters) ||
+        fall.footMeters >= fall.lipMeters.y)
+    {
+      return false;
+    }
+    _outFalls.push_back(fall);
+  }
+  return reader.OkAndDone();
+}
+
 } // namespace
 
 std::vector<std::byte> WritePack(const WorldPackParts& _parts)
@@ -226,13 +258,27 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
     Neuron::ByteWriter writer(sea);
     writer.WriteFloat(*_parts.seaMeters);
   }
-  const std::array<Part, 7> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
+  std::vector<std::byte> falls;
+  {
+    falls.reserve(_parts.falls.size() * FALL_BYTES);
+    Neuron::ByteWriter writer(falls);
+    for (const Fall& fall : _parts.falls)
+    {
+      for (const float value : {fall.lipMeters.x, fall.lipMeters.y, fall.lipMeters.z, fall.along.x, fall.along.y, fall.outward.x,
+                                fall.outward.y, fall.halfWidthMeters, fall.runMeters, fall.footMeters})
+      {
+        writer.WriteFloat(value);
+      }
+    }
+  }
+  const std::array<Part, 8> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
                                  {.kind = PackPart::Boxes, .bytes = boxes},
                                  {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
                                  {.kind = PackPart::Triangles, .bytes = triangles},
                                  {.kind = PackPart::Facets, .bytes = facets},
                                  {.kind = PackPart::Plants, .bytes = plants},
-                                 {.kind = PackPart::Sea, .bytes = sea}}};
+                                 {.kind = PackPart::Sea, .bytes = sea},
+                                 {.kind = PackPart::Falls, .bytes = falls}}};
   const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
 
   std::vector<std::byte> bytes;
@@ -356,6 +402,12 @@ PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>&
       pack.seaMeters = seaMeters;
       break;
     }
+    case std::to_underlying(PackPart::Falls):
+      if (!ReadFalls(part, pack.falls))
+      {
+        return PackFault::BadFalls;
+      }
+      break;
     default:
       break; // textures, kept for later, or a kind from a later writer: passed over
     }
