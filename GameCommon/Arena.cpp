@@ -424,6 +424,7 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   std::optional<float> seaMeters;
   std::vector<Fall> falls;
   std::vector<RiverPoint> river;
+  SeaFacets seaFacets;
   std::vector<std::filesystem::path> files{_directory / GROUND_FILE, _directory / PLACES_FILE};
   std::error_code ignored;
   if (std::filesystem::is_regular_file(_directory / PACK_FILE, ignored))
@@ -441,8 +442,9 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
     seaMeters = pack->seaMeters;
     falls = std::move(pack->falls);
     river = std::move(pack->river);
+    seaFacets = std::move(pack->seaFacets);
     // What the pack adds to the land is part of what both sides must have the same.
-    if (facets.has_value() || !plants.empty() || seaMeters.has_value() || !falls.empty() || !river.empty())
+    if (facets.has_value() || !plants.empty() || seaMeters.has_value() || !falls.empty() || !river.empty() || !seaFacets.IsEmpty())
     {
       files.push_back(_directory / PACK_FILE);
     }
@@ -461,6 +463,7 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   }
   arena.SetFalls(std::move(falls));
   arena.SetRiver(std::move(river));
+  arena.SetSeaSurface(std::move(seaFacets));
   return arena;
 }
 

@@ -51,6 +51,9 @@
     <ClInclude Include="Fall.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="Sea.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="SiteKit.h">
       <Filter>World</Filter>
     </ClInclude>

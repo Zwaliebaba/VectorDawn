@@ -57,6 +57,9 @@
     <ClInclude Include="FallWater.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="SeaSwell.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClCompile Include="ArenaMesh.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
@@ -64,6 +67,9 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="FallWater.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="SeaSwell.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClInclude Include="CombatAudio.h">

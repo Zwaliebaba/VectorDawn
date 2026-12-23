@@ -243,6 +243,41 @@ public:
     Assert::IsTrue(FaultOf(bytes) != Game::PackFault::None);
   }
 
+  TEST_METHOD(TheFacetsOfTheSeaAreAPartOfTheirOwnAndATriangleOfACornerThereIsNotIsRefused)
+  {
+    const Game::SeaFacets sea{.corners = {{.xMeters = -400.0f, .zMeters = 0.0f, .swellShare = 1.0f},
+                                          {.xMeters = -400.0f, .zMeters = 100.0f, .swellShare = 0.5f},
+                                          {.xMeters = 0.0f, .zMeters = 0.0f, .swellShare = 0.0f},
+                                          {.xMeters = 0.0f, .zMeters = 100.0f, .swellShare = 0.0f}},
+                              .triangles = {0, 1, 2, 2, 1, 3}};
+    std::vector<std::byte> bytes = Game::WritePack({.boxes = BOXES, .seaFacets = &sea});
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(bytes, read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::AreEqual(BOXES.size(), pack.boxes.size());
+    Assert::AreEqual(sea.corners.size(), pack.seaFacets.corners.size());
+    Assert::IsTrue(sea.triangles == pack.seaFacets.triangles);
+    for (std::size_t corner = 0; corner < pack.seaFacets.corners.size(); ++corner)
+    {
+      Assert::AreEqual(sea.corners.at(corner).xMeters, pack.seaFacets.corners.at(corner).xMeters);
+      Assert::AreEqual(sea.corners.at(corner).zMeters, pack.seaFacets.corners.at(corner).zMeters);
+      Assert::AreEqual(sea.corners.at(corner).swellShare, pack.seaFacets.corners.at(corner).swellShare);
+    }
+    // A pack without a sea has none, and writes no part for it.
+    Assert::IsTrue(Game::ParsePack(Game::WritePack({.boxes = BOXES}), read) == Game::PackFault::None);
+    Assert::IsTrue(read.value_or(Game::WorldPack{}).seaFacets.IsEmpty());
+
+    // The last triangle is the file's last 12 bytes, and the last corner the 12 before the 24 of the triangles.
+    std::vector<std::byte> noCorner = bytes;
+    PutAt(noCorner, bytes.size() - 4, std::uint32_t{4});
+    Assert::IsTrue(FaultOf(noCorner) == Game::PackFault::BadSeaFacets);
+    std::vector<std::byte> tooMuch = bytes;
+    PutAt(tooMuch, bytes.size() - 24 - 4, 1.5f);
+    Assert::IsTrue(FaultOf(tooMuch) == Game::PackFault::BadSeaFacets);
+    bytes.pop_back();
+    Assert::IsTrue(FaultOf(bytes) != Game::PackFault::None);
+  }
+
   TEST_METHOD(WhatGrowsIsAPartOfItsOwnAndAPlantThatIsNoneIsRefused)
   {
     const std::array<Game::PlacedPlant, 2> plants{

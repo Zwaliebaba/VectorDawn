@@ -33,6 +33,7 @@ constexpr std::size_t TRIANGLE_BYTES = 9 * sizeof(float);
 constexpr std::size_t PLANT_BYTES = sizeof(std::uint32_t) + 5 * sizeof(float);
 constexpr std::size_t FALL_BYTES = 10 * sizeof(float);
 constexpr std::size_t RIVER_POINT_BYTES = 4 * sizeof(float);
+constexpr std::size_t SEA_CORNER_BYTES = 3 * sizeof(float);
 
 static_assert(std::endian::native == std::endian::little, "The pack is read as the bytes lie.");
 
@@ -216,6 +217,47 @@ void WritePoint(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _point)
   return reader.OkAndDone() && _outRiver.size() >= 2;
 }
 
+[[nodiscard]] bool ReadSeaFacets(std::span<const std::byte> _bytes, SeaFacets& _outSea)
+{
+  Neuron::ByteReader reader(_bytes);
+  const std::uint32_t cornerCount = reader.ReadU32();
+  const std::size_t cornerBytes = std::size_t{cornerCount} * SEA_CORNER_BYTES;
+  if (_bytes.size() < sizeof(std::uint32_t) + cornerBytes)
+  {
+    return false;
+  }
+  const std::size_t triangleBytes = _bytes.size() - sizeof(std::uint32_t) - cornerBytes;
+  if (triangleBytes == 0 || triangleBytes % (3 * sizeof(std::uint32_t)) != 0)
+  {
+    return false;
+  }
+  _outSea.corners.reserve(cornerCount);
+  for (std::uint32_t corner = 0; corner < cornerCount; ++corner)
+  {
+    SeaCorner read;
+    read.xMeters = reader.ReadFloat();
+    read.zMeters = reader.ReadFloat();
+    read.swellShare = reader.ReadFloat();
+    if (!std::isfinite(read.xMeters) || !std::isfinite(read.zMeters) || !(read.swellShare >= 0.0f && read.swellShare <= 1.0f))
+    {
+      return false;
+    }
+    _outSea.corners.push_back(read);
+  }
+  const std::size_t numbers = triangleBytes / sizeof(std::uint32_t);
+  _outSea.triangles.reserve(numbers);
+  for (std::size_t number = 0; number < numbers; ++number)
+  {
+    const std::uint32_t corner = reader.ReadU32();
+    if (corner >= cornerCount)
+    {
+      return false;
+    }
+    _outSea.triangles.push_back(corner);
+  }
+  return reader.OkAndDone();
+}
+
 } // namespace
 
 std::vector<std::byte> WritePack(const WorldPackParts& _parts)
@@ -312,15 +354,34 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
       writer.WriteFloat(point.waterMeters);
     }
   }
-  const std::array<Part, 9> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
-                                 {.kind = PackPart::Boxes, .bytes = boxes},
-                                 {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
-                                 {.kind = PackPart::Triangles, .bytes = triangles},
-                                 {.kind = PackPart::Facets, .bytes = facets},
-                                 {.kind = PackPart::Plants, .bytes = plants},
-                                 {.kind = PackPart::Sea, .bytes = sea},
-                                 {.kind = PackPart::Falls, .bytes = falls},
-                                 {.kind = PackPart::River, .bytes = river}}};
+  std::vector<std::byte> seaFacets;
+  if (_parts.seaFacets != nullptr && !_parts.seaFacets->IsEmpty())
+  {
+    seaFacets.reserve(sizeof(std::uint32_t) + _parts.seaFacets->corners.size() * SEA_CORNER_BYTES +
+                      _parts.seaFacets->triangles.size() * sizeof(std::uint32_t));
+    Neuron::ByteWriter writer(seaFacets);
+    writer.WriteU32(static_cast<std::uint32_t>(_parts.seaFacets->corners.size()));
+    for (const SeaCorner& corner : _parts.seaFacets->corners)
+    {
+      writer.WriteFloat(corner.xMeters);
+      writer.WriteFloat(corner.zMeters);
+      writer.WriteFloat(corner.swellShare);
+    }
+    for (const std::uint32_t corner : _parts.seaFacets->triangles)
+    {
+      writer.WriteU32(corner);
+    }
+  }
+  const std::array<Part, 10> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
+                                  {.kind = PackPart::Boxes, .bytes = boxes},
+                                  {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
+                                  {.kind = PackPart::Triangles, .bytes = triangles},
+                                  {.kind = PackPart::Facets, .bytes = facets},
+                                  {.kind = PackPart::Plants, .bytes = plants},
+                                  {.kind = PackPart::Sea, .bytes = sea},
+                                  {.kind = PackPart::Falls, .bytes = falls},
+                                  {.kind = PackPart::River, .bytes = river},
+                                  {.kind = PackPart::SeaFacets, .bytes = seaFacets}}};
   const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
 
   std::vector<std::byte> bytes;
@@ -454,6 +515,12 @@ PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>&
       if (!ReadRiver(part, pack.river))
       {
         return PackFault::BadRiver;
+      }
+      break;
+    case std::to_underlying(PackPart::SeaFacets):
+      if (!ReadSeaFacets(part, pack.seaFacets))
+      {
+        return PackFault::BadSeaFacets;
       }
       break;
     default:

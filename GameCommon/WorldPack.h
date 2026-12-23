@@ -5,6 +5,7 @@
 #include "GroundFile.h"
 #include "Heightfield.h"
 #include "Plant.h"
+#include "Sea.h"
 #include "Solids.h"
 
 #include <cstddef>
@@ -25,15 +26,16 @@ namespace Game
 enum class PackFault : std::uint8_t
 {
   None,
-  CannotOpen, // the file could not be read from disk
-  NotAPack,   // the bytes do not start as a pack does, or are of a version this reader does not know
-  BadParts,   // the list of parts is not the bytes that follow it: a gap, an overlap, a part twice, too many
-  BadGround,  // the ground in it is refused as a ground file
-  BadSolids,  // a part of solids is not a whole number of them, or holds one that is no solid
-  BadPlants,  // the part of plants is not a whole number of them, or holds a kind, a place or a size that is none
-  BadSea,     // the part of the sea is not one height
-  BadFalls,   // the part of falls is not a whole number of them, or holds one that is none
-  BadRiver    // the part of the river is not a whole number of points, holds one that is none, or climbs
+  CannotOpen,  // the file could not be read from disk
+  NotAPack,    // the bytes do not start as a pack does, or are of a version this reader does not know
+  BadParts,    // the list of parts is not the bytes that follow it: a gap, an overlap, a part twice, too many
+  BadGround,   // the ground in it is refused as a ground file
+  BadSolids,   // a part of solids is not a whole number of them, or holds one that is no solid
+  BadPlants,   // the part of plants is not a whole number of them, or holds a kind, a place or a size that is none
+  BadSea,      // the part of the sea is not one height
+  BadFalls,    // the part of falls is not a whole number of them, or holds one that is none
+  BadRiver,    // the part of the river is not a whole number of points, holds one that is none, or climbs
+  BadSeaFacets // the part of the sea's facets is cut short, or names a corner it does not have
 };
 
 /// What a part of a pack holds. A reader passes over a kind it does not know, so that a later pack can
@@ -49,7 +51,8 @@ enum class PackPart : std::uint32_t
   Plants = 7,      // what grows (ADR-080): for each plant its kind as four bytes, then its place, its turn and its size, five floats
   Sea = 8,         // how high the sea stands (ADR-082): one float, in meters
   Falls = 9,       // the falls of water (ADR-084): ten floats each, as in Game::Fall
-  River = 10       // the middle of the river (ADR-086), downstream: four floats a point, as in Game::RiverPoint
+  River = 10,      // the middle of the river (ADR-086), downstream: four floats a point, as in Game::RiverPoint
+  SeaFacets = 11   // the facets of the sea (ADR-090): how many corners, three floats a corner, then three numbers a triangle
 };
 
 /// Where a square lies, counted in squares from the world's origin.
@@ -73,6 +76,7 @@ struct WorldPack
   std::optional<float> seaMeters;  // how high the sea stands, where there is one
   std::vector<Fall> falls;         // the falls of water, which are drawn moving
   std::vector<RiverPoint> river;   // the middle of the river, downstream
+  SeaFacets seaFacets;             // the facets of the sea, which swell
 };
 
 /// What a pack is written from. The grid of heights is the bytes of a `.ground` file, or none.
@@ -88,6 +92,7 @@ struct WorldPackParts
   std::optional<float> seaMeters;
   std::span<const Fall> falls;
   std::span<const RiverPoint> river;
+  const SeaFacets* seaFacets = nullptr;
 };
 
 /// The bytes of a pack: the letters VDPK, the version, the square's X and Z, the number of parts, then

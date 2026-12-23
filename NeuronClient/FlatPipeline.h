@@ -47,6 +47,8 @@ public:
 
   /// Draw a mesh. `_world` takes the mesh's space to the world's, as a row-vector matrix.
   void Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _mesh, const DirectX::XMFLOAT4X4& _world) const;
+  /// The same for a mesh that moves, as it was last set.
+  void Draw(ID3D12GraphicsCommandList* _commandList, const MovingMesh& _mesh, const DirectX::XMFLOAT4X4& _world) const;
 
   /// Where the GPU reads the constants that Begin wrote for this frame: what the shaders declare as
   /// `cbuffer Frame`. For a pipeline that draws in the same light (ADR-056).
