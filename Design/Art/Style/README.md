@@ -232,7 +232,7 @@ The [effect textures](../Effect/README.md) set the style: shards, spindles, ring
 | Effect | How long | Color | Shape |
 |---|---|---|---|
 | Muzzle flash | 0.06 s, in the game | Faction color, pale gold for slugs | Uneven star |
-| Bolt | 120 m/s, in the game | Faction color | Spindle 2.4 m long, 0.3 m wide |
+| Bolt | 240 m/s, in the game | Faction color | Spindle 2.4 m long, 0.3 m wide |
 | Slug tracer | 0.07 s, in the game | Pale gold with a faction tint | Thin streak |
 | Dash | 0.3 s, in the game | Faction color | Ring and fading streak |
 | Fabricator, spawn | 1–2 s | Cyan | Horizontal slices from the ground up |

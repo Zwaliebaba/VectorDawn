@@ -1,6 +1,6 @@
 # Vector:Dawn — Design Foundation
 
-This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md), [combat and the arena](02-combat-and-arena.md), [the MVP](03-mvp.md), [the first outing](04-first-outing.md) and [the HUD](05-hud.md). Ideas kept for later, which settle nothing, are in [later ideas](later-ideas.md).
+This is the root design document. It records what has been decided, derives what those decisions force, and proposes a first coherent shape for each pillar. Detailed system documents follow as numbered files in this directory; so far [the Dawn cycle](01-dawn-cycle.md), [combat and the arena](02-combat-and-arena.md), [the MVP](03-mvp.md), [the first outing](04-first-outing.md) and [the HUD](05-hud.md). [The open world](06-open-world.md) is a proposal for how the world grows, with its decisions still open. Ideas kept for later, which settle nothing, are in [later ideas](later-ideas.md).
 
 This document says what is built. How the code is written — naming, build settings and the standing engineering rules — is in [`AGENTS.md`](../AGENTS.md), and engineering decisions are recorded under [`Design/ADR/`](ADR/).
 
