@@ -22,7 +22,7 @@ The open world changes what that is worth. Every budget in its section 5 is a fr
 
 ## What it costs
 
-- **Two more Windows machines for each run.** How long they take is not known at the time of writing; the first run of this workflow is the measurement, and its times belong here once it has been made.
+- **Two more Windows machines for each run.** In the first run of this workflow, on 155 translation units, the jobs took from start to end: Debug|x64 218 s, Release|x64 249 s and Release|ARM64 249 s, by the times GitHub keeps for each job. They ran at the same time, so the run was done about 30 s later than Debug|x64 alone would have been. It is one run, on machines of unknown speed.
 - **Three more jobs that can wait in GitHub's queue,** which ADR-042 measured at more than 30 s for 59 of 208 Windows jobs.
 
 ## What it leaves open
