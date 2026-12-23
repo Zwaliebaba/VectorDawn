@@ -141,7 +141,7 @@ What holds for all three, and is therefore built in from phase 2 on whatever the
 - **Residency can carry mips.** The state machine of *Streaming* below is the same for a mip level as for a cell's detail, with its own budget.
 - **The fairness rule extends to them:** texture quality is a setting, and no texture decides whether a player is seen.
 
-So the palette is resident, about 90 to 270 MB on top of the geometry, and the low tier may hold it at half size. Had unwrapped or unique textures been chosen, three statements elsewhere in this document would have stopped holding: that only detail streams, the resident memory figure, and that virtual texturing and DirectStorage are left out. *Open:* how many surfaces, at what size, with or without normal and roughness maps, and how they meet the fixed color table when the sun moves.
+So the palette is resident, about 90 to 270 MB on top of the geometry, and the low tier may hold it at half size. Had unwrapped or unique textures been chosen, three statements elsewhere in this document would have stopped holding: that only detail streams, the resident memory figure, and that virtual texturing and DirectStorage are left out. *Open:* how many surfaces and at what size. Whether they carry color only or also normal and roughness maps is decided from a mock-up of the plaza and a rock face drawn both ways (*Decided on 2026-12-23*); until then the formats leave room for all three maps.
 
 ### Streaming
 
