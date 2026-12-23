@@ -463,7 +463,7 @@ def square_line(reach, step):
     """Points on the square at one distance from the middle. On every such square they stand at the same places along a
     side, so that between two squares no facet reaches across a third."""
     run = np.arange(-math.ceil(reach / step) + 1, math.ceil(reach / step)) * step
-    run = np.concatenate([[-reach], run[np.abs(run) < reach - 0.5 * step]])
+    run = np.concatenate([[-reach], run[np.abs(run) < reach - 0.25 * step]])
     far = np.full_like(run, reach)
     return np.concatenate([np.column_stack(side) for side in ((run, -far), (far, run), (-run, far), (-far, -run))])
 
@@ -479,7 +479,7 @@ def level_points(layout):
 
 
 def slope_points(layout):
-    """The corners that let the facets follow a slope someone made: down from a pad or a path, the river, a bluff, the bank."""
+    """The corners that let the facets follow a slope someone made: down from a pad or a path, the river, a bluff."""
     parts = []
     for place, radius in ((layout.hub, land.HUB_RADIUS), *((pad, land.PAD_RADIUS) for pad in layout.pads.values())):
         parts += [around(place, radius + out, EDGE_STEP) for out in (5, 11, 16)] + [np.array([place[:2]])]
@@ -493,9 +493,13 @@ def slope_points(layout):
     parts += [bed[:, :2] + side * across * (bed[:, 2:] + out) for side in (-1, 1) for out in (0, BANK_METERS)]
     for bluff in layout.bluffs:
         parts.append(beside(bluff.line, EDGE_STEP, (-2.0, 2.0, bluff.depth, 1.5 * bluff.depth, 2 * bluff.depth)))
-    for out in (-land.SPACING, 0, land.SPACING, 2 * land.SPACING, 4 * land.SPACING):
-        parts.append(square_line(FOOT_OF_BANK + out, EDGE_STEP))
     return np.concatenate(parts)
+
+
+def bank_points():
+    """The corners of the bank around the ground: a row before its foot, its foot, and rows up it and behind it."""
+    rows = (-land.SPACING, 0, land.SPACING, 2 * land.SPACING, 4 * land.SPACING)
+    return np.concatenate([square_line(HALF, EDGE_STEP)] + [square_line(FOOT_OF_BANK + out, EDGE_STEP) for out in rows])
 
 
 def make_facets(heights, layout):
@@ -515,9 +519,12 @@ def make_facets(heights, layout):
         foot = line[:, 2].max() / math.tan(math.radians(FLANK_DEGREES)) + 8
         loose = loose[line_distance(*loose.T, line[:, :2])[0] > foot]
     ridges = [ridge_points(name, line)[:, :2] for name, line in layout.ridges.items()]
-    # Of two corners that stand too near each other the earlier one stays: the outer edge, then what has to stay level.
-    points = np.concatenate([square_line(HALF, EDGE_STEP), level, *ridges, loose])
-    points = points[np.maximum(np.abs(points[:, 0]), np.abs(points[:, 1])) <= HALF]
+    # Of two corners that stand too near each other the earlier one stays: the bank, which a ridge that runs into it
+    # must not open, then what has to stay level.
+    # Nothing else stands within two rows of the bank, or a facet would reach across its foot and let somebody up.
+    inside = np.concatenate([level, *ridges, loose])
+    inside = inside[np.maximum(np.abs(inside[:, 0]), np.abs(inside[:, 1])) < FOOT_OF_BANK - 2 * land.SPACING]
+    points = np.concatenate([bank_points(), inside])
     kept = np.ones(len(points), bool)
     # A little under it, so that the rows around the bank, which stand exactly that far apart, all stay.
     for first, second in sorted(cKDTree(points).query_pairs(0.99 * NO_NEARER)):
