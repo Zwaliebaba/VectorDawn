@@ -1,5 +1,7 @@
 #pragma once
 
+#include <DirectXMath.h>
+
 #include "OrderDirector.h"
 #include "Protocol.h"
 #include "Save.h"
@@ -11,6 +13,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -21,75 +24,73 @@ namespace Game
 /// a client can neither fall far behind the fight nor save moves up and spend them at once.
 inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
 
-/// The server: the fight, what the fight is about, and the one client that plays in it. On ground with
-/// a hub and sites the fight is about orders (ADR-037); anywhere else it is the MVP's endless waves. It talks to that
-/// client through the transport seam and by no other path, so it runs the same whether the client is in
-/// this process or not (ADR-015).
+/// The most clients the server holds at once. One more is turned away at the door.
+inline constexpr std::size_t MAX_SESSIONS = 250;
+
+/// The server: the fight, what the fight is about, and the clients that play in it. Each connection has a
+/// session of its own (ADR-055): its player, the inputs that wait for it, and what its fight is about. On
+/// ground with a hub and sites that is orders (ADR-037), and every player has a board and a garrison of
+/// their own; anywhere else it is the MVP's endless waves. The server talks to a client through the
+/// transport seam and by no other path, so it runs the same whether a client is in this process or not (ADR-015).
 ///
 /// It belongs to one thread, which calls `Step` thirty times a second.
 class GameServer
 {
 public:
-  /// `_save` is the file the player's money is kept in from one run to the next (ADR-042). It is read
-  /// here and written whenever the money changes. Without one nothing is kept.
+  /// `_save` is the file a player's money is kept in from one run to the next (ADR-042). It is read
+  /// here and written whenever the money changes. It belongs to the first player this server welcomes,
+  /// and nobody else keeps anything. Without one nothing is kept.
   explicit GameServer(Arena _arena, const WaveTuning& _waves = {}, std::filesystem::path _save = {});
 
-  /// The connection of the one client. The caller keeps it alive for as long as the server is stepped.
-  void Attach(Neuron::Transport& _client) noexcept
-  {
-    m_client = &_client;
-  }
+  /// A client has connected. The server keeps the connection until it has closed, and then lets it go.
+  /// False when the server is full: the connection is let go at once.
+  bool Attach(std::unique_ptr<Neuron::Transport> _client);
 
-  /// One tick: take in what the client sent, step the fight once, and tell the client how it stands.
-  /// Nothing moves until a client has said hello, or once it has gone.
+  /// One tick: take in what the clients sent, step the fight once, and tell each client how it stands.
+  /// Nothing moves while nobody plays.
   void Step();
 
-  /// Give the soldiers other numbers to fight by, in the fight that is on and in the one to come.
-  void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
-  {
-    m_waveTuning.soldier = _tuning;
-    if (m_waves.has_value())
-    {
-      m_waves->SetSoldierTuning(_tuning);
-    }
-    if (m_orders.has_value())
-    {
-      m_orders->SetSoldierTuning(_tuning);
-    }
-  }
-
+  /// Give the soldiers other numbers to fight by, in the fights that are on and in those to come.
+  void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept;
   /// The same for the runners.
-  void SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept
-  {
-    m_waveTuning.runner = _tuning;
-    if (m_waves.has_value())
-    {
-      m_waves->SetRunnerTuning(_tuning);
-    }
-    if (m_orders.has_value())
-    {
-      m_orders->SetRunnerTuning(_tuning);
-    }
-  }
+  void SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept;
 
   [[nodiscard]] const Simulation& Fight() const noexcept
   {
     return m_simulation;
   }
-  /// The soldier the client plays, or zero while nobody plays.
-  [[nodiscard]] SoldierId Player() const noexcept
+  /// How many connections are held, whether they have said hello or not.
+  [[nodiscard]] std::size_t Sessions() const noexcept
   {
-    return m_player;
+    return m_sessions.size();
   }
-  /// The waves, or null while nobody plays or the fight is about orders.
-  [[nodiscard]] const WaveDirector* Waves() const noexcept
+  /// How many of them play.
+  [[nodiscard]] std::size_t Players() const noexcept;
+  /// The soldier a client plays, or zero while it does not play. Sessions are counted from zero in the
+  /// order they connected, among those still held.
+  [[nodiscard]] SoldierId Player(std::size_t _session = 0) const noexcept
   {
-    return m_waves.has_value() ? &*m_waves : nullptr;
+    return _session < m_sessions.size() ? m_sessions[_session].player : SoldierId{0};
   }
-  /// The orders, or null while nobody plays or the ground has no hub to take them at.
-  [[nodiscard]] const OrderDirector* Orders() const noexcept
+  /// The waves of a client, or null while it does not play or its fight is about orders.
+  [[nodiscard]] const WaveDirector* Waves(std::size_t _session = 0) const noexcept
   {
-    return m_orders.has_value() ? &*m_orders : nullptr;
+    if (_session >= m_sessions.size())
+    {
+      return nullptr;
+    }
+    const Session& session = m_sessions[_session];
+    return session.waves.has_value() ? &*session.waves : nullptr;
+  }
+  /// The orders of a client, or null while it does not play or the ground has no hub to take them at.
+  [[nodiscard]] const OrderDirector* Orders(std::size_t _session = 0) const noexcept
+  {
+    if (_session >= m_sessions.size())
+    {
+      return nullptr;
+    }
+    const Session& session = m_sessions[_session];
+    return session.orders.has_value() ? &*session.orders : nullptr;
   }
 
 private:
@@ -99,29 +100,40 @@ private:
     InputFrame frame;
   };
 
-  void TakeMessages();
-  void TakeHello(const HelloMessage& _hello);
-  void TakeInput(const InputMessage& _input);
-  [[nodiscard]] SoldierCommand NextCommand();
-  void SendSnapshot();
-  void SendEvents();
-  void SendBoard();
+  // One client: its connection, its player, and what its fight is about.
+  struct Session
+  {
+    std::unique_ptr<Neuron::Transport> link;
+    SoldierId player = 0;
+    std::optional<WaveDirector> waves;
+    std::optional<OrderDirector> orders;
+    std::deque<WaitingInput> waiting;
+    InputFrame lastFrame;
+    std::uint32_t newestClientTickTaken = 0;
+    std::uint32_t lastClientTickApplied = 0;
+    std::uint32_t boardRevisionSent = 0;
+    bool keepsSave = false; // the one player whose money goes to the file
+  };
+
+  void LetGoOfTheClosed();
+  void TakeMessages(Session& _session);
+  void TakeHello(Session& _session, const HelloMessage& _hello);
+  static void TakeInput(Session& _session, const InputMessage& _input);
+  [[nodiscard]] SoldierCommand NextCommand(Session& _session) const;
+  void StepFightOf(Session& _session);
+  [[nodiscard]] DirectX::XMFLOAT3 FreeSpotAtStart() const noexcept;
+  void SendSnapshot(const Session& _session);
+  void SendEvents(const Session& _session);
+  void SendBoard(Session& _session);
 
   Simulation m_simulation;
   WaveTuning m_waveTuning;
-  std::optional<WaveDirector> m_waves;
-  std::optional<OrderDirector> m_orders;
-  std::optional<WayField> m_waysReady; // made before anyone plays, and handed to the orders
+  std::optional<WayField> m_waysReady; // made before anyone plays, and copied for the orders of each player
   std::filesystem::path m_savePath;
   Save m_save; // as it is in the file
-  std::uint32_t m_boardRevisionSent = 0;
-  Neuron::Transport* m_client = nullptr;
-  SoldierId m_player = 0;
-  std::deque<WaitingInput> m_waiting;
-  InputFrame m_lastFrame;
-  std::uint32_t m_newestClientTickTaken = 0;
-  std::uint32_t m_lastClientTickApplied = 0;
-  std::vector<std::byte> m_bytes; // kept between sends so that a tick allocates nothing once it has grown
+  bool m_saveTaken = false;
+  std::vector<Session> m_sessions; // in the order they connected
+  std::vector<std::byte> m_bytes;  // kept between sends so that a tick allocates nothing once it has grown
 };
 
 } // namespace Game

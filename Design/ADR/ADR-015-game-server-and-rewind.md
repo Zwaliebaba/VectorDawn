@@ -20,7 +20,7 @@ Accepted on 2026-12-21, with the code that implements it.
 
 ## What it forecloses
 
-- More than one client. The server holds one connection, one player and one input queue. A second player needs these per client, and the waves need to know whom to fight.
+- More than one client. The server holds one connection, one player and one input queue. A second player needs these per client, and the waves need to know whom to fight. *Since 2026-12-23 it holds a session for each client ([ADR-055](ADR-055-a-session-for-each-client.md)); what is said here about inputs and rewind holds for each session.*
 - Hit boxes that depend on a pose. Only feet are remembered, which is enough for the two boxes that do not turn. The six boxes that match the model need the facing and the pose remembered too.
 - Favoring the one who is shot. Rewind lets a shot, and since the amendment a bolt, land on a target that has, on its own screen, already reached cover, by up to 400 milliseconds. Against AI soldiers nobody is there to mind; it has to be weighed again when a human can be the target.
 

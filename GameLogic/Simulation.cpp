@@ -37,8 +37,19 @@ Simulation::Simulation(Arena _arena)
 
 SoldierId Simulation::Spawn(float _xMeters, float _zMeters, float _yawRadians, BodyKind _kind)
 {
+  // A number is used again once the server has run long enough to come round to it, and never while
+  // its body stands. Zero is nobody.
+  constexpr std::size_t MOST_BODIES = 0xFFFF;
+  if (m_soldiers.size() >= MOST_BODIES)
+  {
+    return 0;
+  }
   Soldier soldier;
-  soldier.id = m_nextId++;
+  do
+  {
+    soldier.id = m_nextId;
+    m_nextId = m_nextId == MOST_BODIES ? SoldierId{1} : static_cast<SoldierId>(m_nextId + 1);
+  } while (Find(soldier.id) != nullptr);
   soldier.kind = _kind;
   soldier.vitals = VitalsOf(_kind, 1.0f);
   soldier.command.move.yawRadians = _yawRadians;
@@ -46,6 +57,16 @@ SoldierId Simulation::Spawn(float _xMeters, float _zMeters, float _yawRadians, B
   m_trails.emplace_back();
   StandAt(m_soldiers.size() - 1, _xMeters, _zMeters);
   return soldier.id;
+}
+
+void Simulation::Remove(SoldierId _id)
+{
+  const auto found = std::ranges::find(m_soldiers, _id, &Soldier::id);
+  if (found != m_soldiers.end())
+  {
+    m_trails.erase(m_trails.begin() + (found - m_soldiers.begin()));
+    m_soldiers.erase(found);
+  }
 }
 
 void Simulation::Place(SoldierId _id, float _xMeters, float _zMeters)
