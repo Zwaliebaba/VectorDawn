@@ -91,11 +91,20 @@ void GameServer::Step()
   }
   m_simulation.Step();
 
+  // Where everybody stands now, sorted once, and from it whom each client is told of.
+  const std::vector<Soldier>& bodies = m_simulation.Soldiers();
+  m_grid.Clear();
+  for (std::size_t index = 0; index < bodies.size(); ++index)
+  {
+    m_grid.Add(static_cast<std::uint32_t>(index), bodies[index].motion.feet.x, bodies[index].motion.feet.z);
+  }
+  m_grid.Close();
   for (const std::unique_ptr<Session>& held : m_sessions)
   {
     Session& session = *held;
     if (session.player != 0)
     {
+      session.interest.Update(m_grid, bodies, m_simulation.Find(session.player));
       SendSnapshot(session);
       SendEvents(session);
       SendBoard(session);
@@ -235,8 +244,17 @@ XMFLOAT3 GameServer::FreeSpotAtStart() const noexcept
 
 void GameServer::TakeHello(Session& _session, const HelloMessage& _hello)
 {
-  if (_session.player != 0 || _hello.version != PROTOCOL_VERSION)
+  if (_session.player != 0 || _session.refused)
   {
+    return;
+  }
+  // A client of another version or on other ground is told so once, and is not let in (ADR-063).
+  if (_hello.version != PROTOCOL_VERSION || _hello.world != m_simulation.World().Hash())
+  {
+    const RefusalReason reason = _hello.version != PROTOCOL_VERSION ? RefusalReason::OtherVersion : RefusalReason::OtherWorld;
+    Encode(RefusedMessage{.reason = reason}, m_bytes);
+    _session.link->Send(Neuron::Delivery::Reliable, m_bytes);
+    _session.refused = true;
     return;
   }
   const XMFLOAT3 spot = FreeSpotAtStart();
@@ -261,11 +279,17 @@ void GameServer::TakeHello(Session& _session, const HelloMessage& _hello)
   _session.link->Send(Neuron::Delivery::Reliable, m_bytes);
 }
 
-void GameServer::TakeInput(Session& _session, const InputMessage& _input)
+void GameServer::TakeInput(Session& _session, const InputMessage& _input) const
 {
   if (_session.player == 0)
   {
     return;
+  }
+  // Which snapshot the client holds: the next one is written as what changed since. A client cannot
+  // hold one that has not been sent, and a datagram that was overtaken does not take the answer back.
+  if (_input.lastServerTickSeen <= m_simulation.Tick())
+  {
+    _session.newestServerTickSeen = std::max(_session.newestServerTickSeen, _input.lastServerTickSeen);
   }
   // `frames[0]` is the newest tick, so walk from the back to take them in the order they were played.
   for (std::size_t index = _input.frames.size(); index-- > 0;)
@@ -316,7 +340,7 @@ SoldierCommand GameServer::NextCommand(Session& _session) const
           .aimPitchOffsetRadians = frame.aimPitchOffsetRadians};
 }
 
-void GameServer::SendSnapshot(const Session& _session)
+void GameServer::SendSnapshot(Session& _session)
 {
   SnapshotMessage snapshot;
   snapshot.serverTick = m_simulation.Tick();
@@ -328,42 +352,61 @@ void GameServer::SendSnapshot(const Session& _session)
     snapshot.standing = static_cast<std::uint8_t>(std::min(_session.orders->Standing(), 0xFFU));
     snapshot.playerDeaths = static_cast<std::uint16_t>(std::min(_session.orders->PlayerDeaths(), 0xFFFFU));
   }
-  for (const Soldier& soldier : m_simulation.Soldiers())
+  if (const Soldier* own = m_simulation.Find(_session.player))
   {
-    if (soldier.id == _session.player)
-    {
-      snapshot.ownMotion = soldier.motion;
-      snapshot.ownVitals = soldier.vitals;
-    }
-    else if (snapshot.others.size() < MAX_SNAPSHOT_SOLDIERS)
-    {
-      snapshot.others.push_back({.id = soldier.id,
-                                 .feet = soldier.motion.feet,
-                                 .yawRadians = soldier.command.move.yawRadians,
-                                 .pitchRadians = soldier.command.move.pitchRadians,
-                                 .shieldPoints = soldier.vitals.shieldPoints,
-                                 .platingPoints = soldier.vitals.platingPoints,
-                                 .weapon = soldier.command.weapon,
-                                 .dashing = soldier.motion.dashTicksLeft > 0,
-                                 .kind = soldier.kind,
-                                 .windUp = IsAlive(soldier.vitals) ? soldier.command.windUp : 0.0f});
-    }
+    snapshot.ownMotion = own->motion;
+    snapshot.ownVitals = own->vitals;
   }
-  Encode(snapshot, m_bytes);
+  // The nearest come first: when there are more than a client is told of at once, it is the far ones that are left out.
+  const std::vector<Soldier>& bodies = m_simulation.Soldiers();
+  for (const Interest::Held& held : _session.interest.Bodies())
+  {
+    if (snapshot.others.size() == MAX_SNAPSHOT_BODIES)
+    {
+      break;
+    }
+    const Soldier& soldier = bodies[held.index];
+    snapshot.others.push_back({.id = soldier.id,
+                               .feet = soldier.motion.feet,
+                               .yawRadians = soldier.command.move.yawRadians,
+                               .pitchRadians = soldier.command.move.pitchRadians,
+                               .shieldPoints = soldier.vitals.shieldPoints,
+                               .platingPoints = soldier.vitals.platingPoints,
+                               .weapon = soldier.command.weapon,
+                               .dashing = soldier.motion.dashTicksLeft > 0,
+                               .kind = soldier.kind,
+                               .windUp = IsAlive(soldier.vitals) ? soldier.command.windUp : 0.0f});
+  }
+  _session.snapshots.Encode(snapshot, _session.newestServerTickSeen, m_bytes);
   _session.link->Send(Neuron::Delivery::Datagram, m_bytes);
 }
 
 void GameServer::SendEvents(const Session& _session)
 {
-  const std::vector<CombatEvent>& events = m_simulation.Events();
-  for (std::size_t first = 0; first < events.size(); first += MAX_EVENTS_PER_MESSAGE)
+  // A client is told what happened where it is told of bodies, and whatever happened to its own.
+  EventsMessage message;
+  message.serverTick = m_simulation.Tick();
+  const auto send = [this, &_session, &message]
   {
-    const std::size_t count = std::min(MAX_EVENTS_PER_MESSAGE, events.size() - first);
-    EventsMessage message;
-    message.serverTick = m_simulation.Tick();
-    message.events.assign(events.begin() + static_cast<std::ptrdiff_t>(first), events.begin() + static_cast<std::ptrdiff_t>(first + count));
     Encode(message, m_bytes);
     _session.link->Send(Neuron::Delivery::Reliable, m_bytes);
+    message.events.clear();
+  };
+  for (const CombatEvent& event : m_simulation.Events())
+  {
+    if (!_session.interest.Hears(event))
+    {
+      continue;
+    }
+    message.events.push_back(event);
+    if (message.events.size() == MAX_EVENTS_PER_MESSAGE)
+    {
+      send();
+    }
+  }
+  if (!message.events.empty())
+  {
+    send();
   }
 }
 

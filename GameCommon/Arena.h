@@ -8,6 +8,7 @@
 #include "SiteKit.h"
 #include "SitePiece.h"
 #include "Solids.h"
+#include "WorldHash.h"
 
 #include <filesystem>
 #include <optional>
@@ -119,7 +120,19 @@ public:
   [[nodiscard]] std::optional<float> XM_CALLCONV RayMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
                                                            float _maxMeters) const noexcept;
 
+  /// The hash of the files this was read from, which a client says at the hello (ADR-063). An arena
+  /// that was made and not read has the hash of nothing.
+  [[nodiscard]] WorldHash Hash() const noexcept
+  {
+    return m_hash;
+  }
+  void SetHash(WorldHash _hash) noexcept
+  {
+    m_hash = _hash;
+  }
+
 private:
+  WorldHash m_hash = NO_WORLD_HASH;
   Heightfield m_ground;
   std::vector<Box> m_cover;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)

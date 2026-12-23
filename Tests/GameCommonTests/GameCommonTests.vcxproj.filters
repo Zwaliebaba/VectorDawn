@@ -36,5 +36,11 @@
     <ClCompile Include="ProtocolTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="SnapshotTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="WorldHashTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

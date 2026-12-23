@@ -4,6 +4,7 @@
 
 #include "DelayedTransport.h"
 #include "LoopbackTransport.h"
+#include "SnapshotEncoder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,6 +67,7 @@ struct StandInServer
       {
         Game::InputMessage input;
         Assert::IsTrue(Game::Decode(message.bytes, input));
+        seen = std::max(seen, input.lastServerTickSeen);
         for (std::size_t index = input.frames.size(); index-- > 0;)
         {
           const std::uint32_t clientTick = input.clientTick - static_cast<std::uint32_t>(index);
@@ -109,7 +111,10 @@ struct StandInServer
     walker.id = WALKER;
     walker.feet = {WALKER_METERS_PER_TICK * static_cast<float>(tick), 0.0f, 50.0f};
     snapshot.others.push_back(walker);
-    Send(Neuron::Delivery::Datagram, snapshot);
+    // As the real server writes it: what changed since the snapshot the client says it holds.
+    std::vector<std::byte> bytes;
+    encoder.Encode(snapshot, seen, bytes);
+    client.Send(Neuron::Delivery::Datagram, bytes);
   }
 
   template <typename MessageType> void Send(Neuron::Delivery _delivery, const MessageType& _message)
@@ -128,6 +133,8 @@ struct StandInServer
   std::uint32_t tick = 0;
   std::uint32_t newestTaken = 0;
   std::uint32_t applied = 0;
+  std::uint32_t seen = 0; // the newest snapshot the client has said it holds
+  Game::SnapshotEncoder encoder;
   Game::TakeOrderMessage asked;
   int asks = 0;
   int hellos = 0;
@@ -186,6 +193,33 @@ constexpr Neuron::LinkConditions HUNDRED_MILLISECONDS_ROUND_TRIP{.delayMilliseco
 TEST_CLASS(GameClientTests)
 {
 public:
+  TEST_METHOD(ItSaysWhichWorldItHoldsAndKeepsWhyItWasRefused)
+  {
+    Game::Arena land = LevelArena();
+    land.SetHash(0xA1B2C3D4E5F60718ULL);
+    Game::GameClient client(std::move(land));
+    Neuron::LoopbackTransport::Pair wire = Neuron::LoopbackTransport::MakePair();
+    client.Attach(*wire.first);
+    client.Step({});
+
+    Neuron::Message message;
+    Assert::IsTrue(wire.second->Receive(message));
+    Game::HelloMessage hello;
+    Assert::IsTrue(Game::Decode(message.bytes, hello));
+    Assert::IsTrue(hello.world == 0xA1B2C3D4E5F60718ULL);
+    Assert::IsFalse(client.Refusal().has_value());
+
+    std::vector<std::byte> bytes;
+    Game::Encode(Game::RefusedMessage{.reason = Game::RefusalReason::OtherWorld}, bytes);
+    wire.second->Send(Neuron::Delivery::Reliable, bytes);
+    client.Step({});
+    Assert::IsTrue(client.Refusal() == Game::RefusalReason::OtherWorld);
+    Assert::IsFalse(client.IsPlaying());
+    // It does not say hello again, and sends nothing while it does not play.
+    client.Step({});
+    Assert::IsFalse(wire.second->Receive(message));
+  }
+
   TEST_METHOD(ItSaysHelloOnceAndPlaysWhenShownTheFight)
   {
     Table table(HUNDRED_MILLISECONDS_ROUND_TRIP);
@@ -294,7 +328,8 @@ public:
         Assert::IsTrue(others[0].id == WALKER);
         // The walker is where it was at the moment the client says it is drawing.
         const float viewTicks = static_cast<float>(table.client.ViewTicks()) + part;
-        Assert::AreEqual(WALKER_METERS_PER_TICK * viewTicks, others[0].feet.x, 1.0e-3f);
+        // To half a step of the wire: a place travels as a whole number of 64ths of a meter (ADR-059).
+        Assert::AreEqual(WALKER_METERS_PER_TICK * viewTicks, others[0].feet.x, 0.5f / Game::PLACE_STEPS_PER_METER + 1.0e-3f);
         Assert::IsTrue(others[0].feet.x >= lastX);
         lastX = others[0].feet.x;
       }

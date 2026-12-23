@@ -4,8 +4,10 @@
 
 #include "GroundFile.h"
 #include "LoopbackTransport.h"
+#include "SnapshotDecoder.h"
 #include "StepRecord.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -40,6 +42,13 @@ struct Table
   {
     return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
                                     Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\n"));
+  }
+
+  // A kilometer of it, with the hub in a corner and room to walk 400 m away from it.
+  static Game::Arena WideLand()
+  {
+    return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 500, .spacingMeters = 2.0f}, 0.0f),
+                                    Game::ParsePlaces("Hub 100 100 0\nPad.001 800 100 0\nPad.002 100 800 0\nPad.003 800 800 0\n"));
   }
 
   // The same with the pads so near the hub that a garrison told to can see its way from there.
@@ -134,7 +143,7 @@ struct Table
       {
         Assert::IsTrue(message.delivery == Neuron::Delivery::Datagram);
         Assert::IsTrue(message.bytes.size() <= Neuron::MAX_DATAGRAM_BYTES);
-        Assert::IsTrue(Game::Decode(message.bytes, snapshot));
+        Assert::IsTrue(decoder.Decode(message.bytes, snapshot));
         ++snapshots;
       }
       else if (kind == Game::MessageKind::Board)
@@ -142,6 +151,12 @@ struct Table
         Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
         Assert::IsTrue(Game::Decode(message.bytes, board));
         ++boards;
+      }
+      else if (kind == Game::MessageKind::Refused)
+      {
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
+        Assert::IsTrue(Game::Decode(message.bytes, refused));
+        ++refusals;
       }
       else
       {
@@ -156,6 +171,9 @@ struct Table
   Neuron::LoopbackTransport::Pair wire;
   Game::GameServer server;
   Game::WelcomeMessage welcome;
+  Game::RefusedMessage refused;
+  int refusals = 0;
+  Game::SnapshotDecoder decoder;
   Game::SnapshotMessage snapshot;
   Game::BoardMessage board;
   std::vector<Game::CombatEvent> events;
@@ -182,7 +200,7 @@ struct Guest
     link->Send(_delivery, bytes);
   }
 
-  // Read everything the server sent, keeping the newest of each kind.
+  // Read everything the server sent, keeping the newest of each kind and every event.
   void Take()
   {
     Neuron::Message message;
@@ -197,7 +215,7 @@ struct Guest
       }
       else if (kind == Game::MessageKind::Snapshot)
       {
-        Assert::IsTrue(Game::Decode(message.bytes, snapshot));
+        Assert::IsTrue(decoder.Decode(message.bytes, snapshot));
         ++snapshots;
       }
       else if (kind == Game::MessageKind::Board)
@@ -205,12 +223,20 @@ struct Guest
         Assert::IsTrue(Game::Decode(message.bytes, board));
         ++boards;
       }
+      else
+      {
+        Game::EventsMessage batch;
+        Assert::IsTrue(Game::Decode(message.bytes, batch));
+        events.insert(events.end(), batch.events.begin(), batch.events.end());
+      }
     }
   }
 
   std::unique_ptr<Neuron::LoopbackTransport> link;
+  std::vector<Game::CombatEvent> events;
   bool seated = false;
   Game::WelcomeMessage welcome;
+  Game::SnapshotDecoder decoder;
   Game::SnapshotMessage snapshot;
   Game::BoardMessage board;
   int welcomes = 0;
@@ -304,6 +330,40 @@ public:
     table.Take();
     Assert::AreEqual(0, table.welcomes);
     Assert::IsTrue(table.server.Orders() == nullptr);
+    // It is told why, once, and by a server that says which version it is.
+    Assert::AreEqual(1, table.refusals);
+    Assert::IsTrue(table.refused.reason == Game::RefusalReason::OtherVersion);
+    Assert::AreEqual(static_cast<int>(Game::PROTOCOL_VERSION), static_cast<int>(table.refused.serverVersion));
+  }
+
+  TEST_METHOD(AClientOnOtherGroundIsToldSoAndNotLetIn)
+  {
+    Game::Arena land = Table::OrderLand();
+    land.SetHash(0x1111222233334444ULL);
+    Table table(std::move(land));
+    table.Send(Neuron::Delivery::Reliable, Game::HelloMessage{.world = 0x1111222233334445ULL});
+    table.server.Step();
+    table.Take();
+    Assert::AreEqual(0, table.welcomes);
+    Assert::AreEqual(1, table.refusals);
+    Assert::IsTrue(table.refused.reason == Game::RefusalReason::OtherWorld);
+    Assert::AreEqual(0, static_cast<int>(table.server.Players()));
+    Assert::IsTrue(table.server.Fight().Soldiers().empty());
+
+    // Whatever it says next is not heard, also a hello that would have been let in: it has to come again.
+    table.Send(Neuron::Delivery::Reliable, Game::HelloMessage{.world = 0x1111222233334444ULL});
+    table.server.Step();
+    table.Take();
+    Assert::AreEqual(0, table.welcomes);
+    Assert::AreEqual(1, table.refusals);
+
+    // Somebody else with the same files is let in beside it.
+    Guest guest(table.server);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{.world = 0x1111222233334444ULL});
+    table.server.Step();
+    guest.Take();
+    Assert::AreEqual(1, guest.welcomes);
+    Assert::AreEqual(1, static_cast<int>(table.server.Players()));
   }
 
   TEST_METHOD(TheServerPlaysWhatTheClientPredicted)
@@ -801,6 +861,179 @@ public:
     Assert::IsTrue(Game::ReadSave(path) == Game::Save{.money = 1300});
     std::error_code failed;
     std::filesystem::remove(path, failed);
+  }
+
+  TEST_METHOD(AClientIsNotToldOfABodyFarAwayUntilItComesNear)
+  {
+    // A kilometer of level land. A second player walks off until it is out of what the first is told of,
+    // turns, and walks back in.
+    Table table(Table::WideLand());
+    table.SayHello();
+    Guest guest(table.server);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    table.server.Step();
+    std::uint32_t tick = 0;
+    const auto walk = [&](float _yawRadians)
+    {
+      Game::InputMessage input;
+      input.clientTick = ++tick;
+      input.frames.push_back({.move = Game::Quantized({.forward = 1.0f, .yawRadians = _yawRadians, .buttons = Game::Button::SPRINT})});
+      guest.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+      table.Take();
+    };
+    while (!table.server.ToldOf().empty() && tick < 60 * 60)
+    {
+      walk(0.0f);
+    }
+    Assert::IsTrue(table.server.ToldOf().empty(), L"the guest did not get away");
+    for (int more = 0; more < 60; ++more)
+    {
+      walk(0.0f);
+    }
+    Assert::IsTrue(table.snapshot.others.empty(), L"told of a body beyond 320 m");
+
+    bool told = false;
+    for (int back = 0; back < 60 * 30 && !told; ++back)
+    {
+      walk(XM_PI);
+      told = !table.snapshot.others.empty();
+    }
+    Assert::IsTrue(told, L"the guest walked in and was never told of");
+    const float apartMeters = std::hypot(table.snapshot.others[0].feet.x - table.snapshot.ownMotion.feet.x,
+                                         table.snapshot.others[0].feet.z - table.snapshot.ownMotion.feet.z);
+    Assert::IsTrue(apartMeters <= Game::INTEREST_METERS && apartMeters > Game::INTEREST_METERS - 5.0f);
+  }
+
+  TEST_METHOD(WhenMoreStandNearThanADatagramCarriesTheNearestAreToldFirst)
+  {
+    Table table;
+    table.SayHello();
+    std::vector<Guest> guests;
+    constexpr std::size_t GUESTS = 90;
+    guests.reserve(GUESTS);
+    for (std::size_t seat = 0; seat < GUESTS; ++seat)
+    {
+      guests.emplace_back(table.server).Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    }
+    table.server.Step();
+    table.Take();
+    Assert::AreEqual(static_cast<int>(GUESTS), static_cast<int>(table.server.ToldOf().size()));
+    const std::size_t told = table.snapshot.others.size();
+    Assert::IsTrue(told >= 40 && told < GUESTS, L"a first snapshot holds what a datagram holds");
+
+    // Nobody who was left out stands nearer than anybody who was told.
+    const auto metersTo = [&table](const XMFLOAT3& _feet)
+    { return std::hypot(_feet.x - table.snapshot.ownMotion.feet.x, _feet.z - table.snapshot.ownMotion.feet.z); };
+    float farthestTold = 0.0f;
+    for (const Game::SoldierView& other : table.snapshot.others)
+    {
+      farthestTold = std::max(farthestTold, metersTo(other.feet));
+    }
+    std::size_t leftOut = 0;
+    for (const Game::Soldier& soldier : table.server.Fight().Soldiers())
+    {
+      const bool isTold = std::ranges::find(table.snapshot.others, soldier.id, &Game::SoldierView::id) != table.snapshot.others.end();
+      if (soldier.id != table.welcome.soldier && !isTold)
+      {
+        ++leftOut;
+        Assert::IsTrue(metersTo(soldier.motion.feet) >= farthestTold - 0.02f);
+      }
+    }
+    Assert::AreEqual(static_cast<int>(GUESTS - told), static_cast<int>(leftOut));
+
+    // Once the client says which snapshot it holds, the rest follow as additions to it.
+    for (std::uint32_t tick = 1; tick <= 3; ++tick)
+    {
+      Game::InputMessage input;
+      input.clientTick = tick;
+      input.lastServerTickSeen = table.snapshot.serverTick;
+      input.frames.push_back({.move = Game::Quantized({})});
+      table.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+      table.Take();
+    }
+    Assert::AreEqual(static_cast<int>(GUESTS), static_cast<int>(table.snapshot.others.size()));
+  }
+
+  TEST_METHOD(ASnapshotIsWrittenAsWhatChangedSinceTheOneTheClientHolds)
+  {
+    // Ten other players who stand still. Until the client says which snapshot it holds, every snapshot
+    // names them all in full; from then on a snapshot in which nobody moved is the client's own body
+    // and four empty lists.
+    Table table;
+    table.SayHello();
+    std::vector<Guest> guests;
+    guests.reserve(10);
+    for (int seat = 0; seat < 10; ++seat)
+    {
+      guests.emplace_back(table.server).Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    }
+    std::size_t whole = 0;
+    std::size_t builtOn = 0;
+    for (std::uint32_t tick = 1; tick <= 40; ++tick)
+    {
+      Game::InputMessage input;
+      input.clientTick = tick;
+      input.lastServerTickSeen = tick > 20 ? table.snapshot.serverTick : 0;
+      input.frames.push_back({.move = Game::Quantized({})});
+      table.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+      Neuron::Message message;
+      while (table.wire.second->Receive(message))
+      {
+        if (message.delivery == Neuron::Delivery::Datagram)
+        {
+          Assert::IsTrue(table.decoder.Decode(message.bytes, table.snapshot));
+          (tick > 20 ? builtOn : whole) = message.bytes.size();
+        }
+      }
+    }
+    constexpr std::size_t EMPTY_BYTES = 1 + 4 + 1 + 4 + Game::OWN_BYTES + 4;
+    Assert::AreEqual(10, static_cast<int>(table.snapshot.others.size()));
+    Assert::AreEqual(static_cast<int>(EMPTY_BYTES + 10 * Game::WHOLE_RECORD_BYTES), static_cast<int>(whole));
+    Assert::AreEqual(static_cast<int>(EMPTY_BYTES), static_cast<int>(builtOn));
+  }
+
+  TEST_METHOD(AClientIsNotToldOfAShotFiredFarAway)
+  {
+    // Two players a long walk apart: one fires, and only that one hears of it.
+    Table table(Table::WideLand());
+    table.SayHello();
+    Guest guest(table.server);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    table.server.Step();
+    std::uint32_t tick = 0;
+    const auto apartMeters = [&table]
+    {
+      const Game::Soldier* first = table.server.Fight().Find(table.server.Player(0));
+      const Game::Soldier* second = table.server.Fight().Find(table.server.Player(1));
+      return std::hypot(first->motion.feet.x - second->motion.feet.x, first->motion.feet.z - second->motion.feet.z);
+    };
+    while (apartMeters() < Game::INTEREST_LEAVE_METERS + 10.0f && tick < 60 * 60)
+    {
+      Game::InputMessage input;
+      input.clientTick = ++tick;
+      input.frames.push_back({.move = Game::Quantized({.forward = 1.0f, .buttons = Game::Button::SPRINT})});
+      guest.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+    }
+    Assert::IsTrue(apartMeters() >= Game::INTEREST_LEAVE_METERS + 10.0f, L"the guest did not get away");
+    table.Take();
+    guest.Take();
+    Assert::IsTrue(table.snapshot.others.empty() && guest.snapshot.others.empty());
+    table.events.clear();
+
+    Game::InputMessage shot;
+    shot.clientTick = ++tick;
+    shot.frames.push_back({.move = Game::Quantized({.buttons = Game::Button::FIRE})});
+    guest.Send(Neuron::Delivery::Datagram, shot);
+    table.server.Step();
+    table.Take();
+    guest.Take();
+    Assert::IsTrue(table.events.empty(), L"told of a shot 330 m away");
+    Assert::AreEqual(1, static_cast<int>(guest.events.size()));
+    Assert::IsTrue(guest.events[0].kind == Game::CombatEventKind::Fired && guest.events[0].source == guest.welcome.soldier);
   }
 };
 

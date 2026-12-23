@@ -78,6 +78,12 @@
     <ClInclude Include="WayField.h">
       <Filter>Ai</Filter>
     </ClInclude>
+    <ClInclude Include="EntityGrid.h">
+      <Filter>Server</Filter>
+    </ClInclude>
+    <ClInclude Include="Interest.h">
+      <Filter>Server</Filter>
+    </ClInclude>
     <ClCompile Include="OrderDesk.cpp">
       <Filter>Server</Filter>
     </ClCompile>
@@ -89,6 +95,9 @@
     </ClCompile>
     <ClCompile Include="WayField.cpp">
       <Filter>Ai</Filter>
+    </ClCompile>
+    <ClCompile Include="Interest.cpp">
+      <Filter>Server</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
