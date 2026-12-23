@@ -45,7 +45,7 @@ ServerHost::ServerHost(std::unique_ptr<Neuron::DevCertificate> _certificate, std
                        const std::filesystem::path& _save)
   : m_certificate(std::move(_certificate)),
     m_listener(std::move(_listener)),
-    m_server(std::move(_arena), _save),
+    m_server(std::move(_arena), OrderTuning{}, _save),
     m_thread([this](const std::stop_token& _stop) { Run(_stop); })
 {
 }
