@@ -99,6 +99,7 @@
     <ClCompile Include="BodySoundTests.cpp" />
     <ClCompile Include="SoundOcclusionTests.cpp" />
     <ClCompile Include="ArenaMeshTests.cpp" />
+    <ClCompile Include="GroundTilesTests.cpp" />
     <ClCompile Include="LightSpillTests.cpp" />
     <ClCompile Include="SiteMeshTests.cpp" />
     <ClCompile Include="ChaseCameraTests.cpp" />

@@ -90,6 +90,7 @@
   <ItemGroup>
     <ClInclude Include="Camera.h" />
     <ClInclude Include="FlatPipeline.h" />
+    <ClInclude Include="TilePipeline.h" />
     <ClInclude Include="SkyPipeline.h" />
     <ClInclude Include="ShadowMaps.h" />
     <ClInclude Include="ShadowView.h" />
@@ -130,6 +131,7 @@
     <ClCompile Include="WavFile.cpp" />
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="FlatPipeline.cpp" />
+    <ClCompile Include="TilePipeline.cpp" />
     <ClCompile Include="SkyPipeline.cpp" />
     <ClCompile Include="ShadowMaps.cpp" />
     <ClCompile Include="ShadowView.cpp" />
@@ -183,6 +185,12 @@
       <ShaderType>Pixel</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\FlatVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\TilePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\TileVS.hlsl">
       <ShaderType>Vertex</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\SkinnedPS.hlsl">

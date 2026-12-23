@@ -161,4 +161,50 @@ void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _aren
   XMStoreFloat3(&_state.velocity, velocity);
 }
 
+void StepFallen(MotionState& _state, float _gravityMetersPerSecondSquared, const Arena& _arena) noexcept
+{
+  // Nearer the floor than this is on it.
+  constexpr float ON_FLOOR_METERS = 1.0e-3f;
+
+  const XMVECTOR feetBefore = XMLoadFloat3(&_state.feet);
+  if (_state.grounded)
+  {
+    // It drops where it stood, and does not slide.
+    _state.velocity = {};
+    _state.dashTicksLeft = 0;
+    if (XMVectorGetY(feetBefore) <= _arena.FloorMeters(feetBefore) + ON_FLOOR_METERS)
+    {
+      return;
+    }
+    _state.grounded = false;
+  }
+
+  XMVECTOR velocity = XMLoadFloat3(&_state.velocity);
+  if (_state.dashTicksLeft > 0)
+  {
+    // A dash is over with whoever made it, and it ends at sprint speed.
+    velocity = XMVectorScale(XMLoadFloat3(&_state.dashDirection), LIGHT_SPRINT_METERS_PER_SECOND);
+    _state.dashTicksLeft = 0;
+  }
+  velocity = XMVectorSetY(velocity, XMVectorGetY(velocity) - _gravityMetersPerSecondSquared * TICK_SECONDS);
+
+  XMVECTOR feet = XMVectorAdd(feetBefore, XMVectorScale(velocity, TICK_SECONDS));
+  HoldOffSteepGround(_arena.Ground(), feetBefore, feet, velocity);
+  feet = _arena.KeepClear(feet);
+
+  const float floorMeters = _arena.FloorMeters(feet);
+  if (XMVectorGetY(feet) <= floorMeters)
+  {
+    feet = XMVectorSetY(feet, floorMeters);
+    if (XMVectorGetY(velocity) <= 0.0f)
+    {
+      velocity = XMVectorZero();
+      _state.grounded = true;
+    }
+  }
+
+  XMStoreFloat3(&_state.feet, feet);
+  XMStoreFloat3(&_state.velocity, velocity);
+}
+
 } // namespace Game

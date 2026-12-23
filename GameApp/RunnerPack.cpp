@@ -18,6 +18,15 @@ namespace
 // The flicker has no beat this long, so the clock may start over here without a float running out of steps.
 constexpr float CLOCK_WRAPS_SECONDS = 600.0f;
 
+// A fallen body that is suddenly further away than this was put there by the server for a later fight, and
+// did not fall there. It is more than a body covers in the longest hitch worth riding out, half a second of a leap.
+constexpr float PUT_ELSEWHERE_METERS = 5.0f;
+
+[[nodiscard]] bool WasPutElsewhere(const DirectX::XMFLOAT3& _from, const DirectX::XMFLOAT3& _to) noexcept
+{
+  return std::hypot(_to.x - _from.x, _to.z - _from.z) > PUT_ELSEWHERE_METERS;
+}
+
 } // namespace
 
 void RunnerPack::Play(std::span<const CombatEvent> _events)
@@ -84,9 +93,14 @@ void RunnerPack::Advance(float _deltaSeconds, std::span<const SoldierView> _runn
     if (alive)
     {
       member->stance = {.feet = view.feet, .yawRadians = view.yawRadians, .windUp = view.windUp};
-      DirectX::XMStoreFloat4x4(&member->modelToWorld, RunnerWorld(DirectX::XMLoadFloat3(&view.feet), view.yawRadians));
     }
-    // What has fallen lies where it fell, whatever the server does with the body afterwards, and its lights are out.
+    else if (!WasPutElsewhere(member->stance.feet, view.feet))
+    {
+      // One killed in a leap is on its way down still. It lies where it lands, whatever the server does with the body afterwards.
+      member->stance.feet = view.feet;
+    }
+    DirectX::XMStoreFloat4x4(&member->modelToWorld, RunnerWorld(DirectX::XMLoadFloat3(&member->stance.feet), member->stance.yawRadians));
+    // The lights of what has fallen are out.
     member->glow = alive ? RunnerGlow(view.id, m_seconds, view.windUp) : 0.0f;
     member->animator.Update(deltaSeconds, member->stance);
   }

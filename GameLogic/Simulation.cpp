@@ -121,6 +121,15 @@ void Simulation::Restore(SoldierId _id, float _strength)
   }
 }
 
+void Simulation::Mend(SoldierId _id)
+{
+  if (Soldier* soldier = FindMutable(_id))
+  {
+    soldier->vitals = VitalsOf(soldier->kind, 1.0f);
+    soldier->motion.energyPoints = LIGHT_ENERGY_POINTS;
+  }
+}
+
 void Simulation::SetModules(SoldierId _id, ModuleSet _modules)
 {
   if (Soldier* soldier = FindMutable(_id))
@@ -235,6 +244,9 @@ void Simulation::Step()
   {
     if (!IsAlive(soldier.vitals))
     {
+      StepFallen(soldier.motion,
+                 soldier.kind == BodyKind::Runner ? RUNNER_LEAP_GRAVITY_METERS_PER_SECOND_SQUARED : GRAVITY_METERS_PER_SECOND_SQUARED,
+                 m_arena);
       continue;
     }
     if (soldier.kind == BodyKind::Runner)

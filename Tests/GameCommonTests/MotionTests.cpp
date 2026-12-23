@@ -386,6 +386,87 @@ public:
       Assert::IsTrue((state.feet.z > 108.0f) == (button == Game::Button::JET));
     }
   }
+
+  TEST_METHOD(ABodyKilledInTheAirFallsOnItsWayAndStaysWhereItLands)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    state.feet.y = 2.0f;
+    state.velocity = {0.0f, 1.0f, 6.0f};
+    state.grounded = false;
+    int ticks = 0;
+    while (!state.grounded && ticks < 90)
+    {
+      Game::StepFallen(state, Game::GRAVITY_METERS_PER_SECOND_SQUARED, arena);
+      ++ticks;
+    }
+    // Up at a meter a second and down two meters takes 0.75 s, and it covers 4.5 m meanwhile.
+    Assert::AreEqual(0.75f, static_cast<float>(ticks) * Game::TICK_SECONDS, 0.05f);
+    Assert::AreEqual(0.0f, state.feet.y);
+    Assert::AreEqual(104.5f, state.feet.z, 0.3f);
+
+    const float landedAtZ = state.feet.z;
+    for (int tick = 0; tick < 30; ++tick)
+    {
+      Game::StepFallen(state, Game::GRAVITY_METERS_PER_SECOND_SQUARED, arena);
+    }
+    Assert::AreEqual(landedAtZ, state.feet.z);
+    Assert::AreEqual(0.0f, state.feet.y);
+  }
+
+  TEST_METHOD(ABodyKilledOnItsFeetDropsWhereItStood)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    state.velocity = {0.0f, 0.0f, 6.0f};
+    state.dashDirection = {0.0f, 0.0f, 1.0f};
+    state.dashTicksLeft = 3;
+    for (int tick = 0; tick < 30; ++tick)
+    {
+      Game::StepFallen(state, Game::GRAVITY_METERS_PER_SECOND_SQUARED, arena);
+    }
+    Assert::AreEqual(100.0f, state.feet.z);
+    Assert::AreEqual(0.0f, state.feet.y);
+    Assert::IsTrue(state.grounded && state.dashTicksLeft == 0);
+  }
+
+  TEST_METHOD(ABodyKilledInADashInTheAirStopsDashingAndComesDown)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    state.feet.y = 1.0f;
+    state.velocity = {0.0f, 0.0f, Game::DASH_METERS_PER_SECOND};
+    state.dashDirection = {0.0f, 0.0f, 1.0f};
+    state.dashTicksLeft = 3;
+    state.grounded = false;
+    Game::StepFallen(state, Game::GRAVITY_METERS_PER_SECOND_SQUARED, arena);
+    Assert::AreEqual(Game::LIGHT_SPRINT_METERS_PER_SECOND, state.velocity.z, 1.0e-4f);
+    Assert::IsTrue(state.feet.y < 1.0f);
+    for (int tick = 0; tick < 60; ++tick)
+    {
+      Game::StepFallen(state, Game::GRAVITY_METERS_PER_SECOND_SQUARED, arena);
+    }
+    Assert::AreEqual(0.0f, state.feet.y);
+  }
+
+  TEST_METHOD(ABodyLiesOnABoxItIsOverAndFallsPastOneItIsOnlyBeside)
+  {
+    const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f),
+                            {Game::Box{.min = {90.0f, 0.0f, 100.0f}, .max = {110.0f, 2.0f, 104.0f}}});
+    for (const float zMeters : {102.0f, 99.5f})
+    {
+      // A runner is on top of a box up to 0.6 m outside its faces while it runs (RunnerMotion.h). Dead, it is not.
+      Game::MotionState state = StandingAt(100.0f, zMeters);
+      state.feet.y = 2.0f;
+      for (int tick = 0; tick < 60; ++tick)
+      {
+        Game::StepFallen(state, Game::GRAVITY_METERS_PER_SECOND_SQUARED, arena);
+      }
+      Assert::IsTrue(state.grounded);
+      Assert::AreEqual(zMeters > 100.0f ? 2.0f : 0.0f, state.feet.y);
+      Assert::AreEqual(zMeters, state.feet.z, 1.0e-4f);
+    }
+  }
 };
 
 } // namespace GameCommonTests

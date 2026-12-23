@@ -64,4 +64,9 @@ struct MotionState
 /// state gives the same result on the server and in the client's prediction.
 void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _arena) noexcept;
 
+/// Advance the body of someone who was killed by one tick (ADR-060). In the air it keeps the way it was
+/// going and falls until it lands, and there it stays. It lies on what is really under its middle, so one
+/// that was killed over an edge comes down too. The player's body is predicted with it, as `StepMotion` is.
+void StepFallen(MotionState& _state, float _gravityMetersPerSecondSquared, const Arena& _arena) noexcept;
+
 } // namespace Game

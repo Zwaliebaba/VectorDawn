@@ -86,6 +86,11 @@ public:
   /// soldier, that is full for this one.
   void Restore(SoldierId _id, float _strength = 1.0f);
 
+  /// Make a body whole as it goes: full shield, plating and energy, and nothing else of it touched.
+  /// `Restore` also stops it, which a body that is walking shows as a jolt: its client predicted the
+  /// next step at the speed it had, and is put right by the snapshot that follows.
+  void Mend(SoldierId _id);
+
   /// Stand a soldier on the floor at another point, at rest. It keeps its strength, and nobody can hit where it was.
   void Place(SoldierId _id, float _xMeters, float _zMeters);
 

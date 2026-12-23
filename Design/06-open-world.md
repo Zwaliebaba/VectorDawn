@@ -275,4 +275,4 @@ Found during the review. The first is corrected with this document; the others a
 - The [style guide](Art/Style/README.md) gave the bolt 120 m/s. The game has used 240 m/s since play showed 120 too slow (`GameCommon/Weapon.h`). *Corrected.*
 - ADR-040 gives the fog a density of 0.0005; the game uses 0.0003 (`VectorDawn/WinMain.cpp`).
 - There is no ADR-013, and two files carry the number ADR-042.
-- CI builds Debug for x64 only, while `AGENTS.md` names Release and ARM64 as platforms that must build. Phase 1 proposes adding them.
+- CI built Debug for x64 only, while `AGENTS.md` names Release and ARM64 as platforms that must build. *Corrected* by [ADR-054](ADR/ADR-054-ci-builds-release-and-arm64.md): CI builds Release for both.

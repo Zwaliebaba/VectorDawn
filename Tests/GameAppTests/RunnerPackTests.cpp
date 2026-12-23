@@ -97,6 +97,25 @@ public:
     Assert::IsNull(pack.Find(4));
   }
 
+  TEST_METHOD(ARunnerKilledInALeapIsDrawnComingDown)
+  {
+    Game::RunnerPack pack(TestRunnerRig());
+    std::vector<Game::SoldierView> shown{RunnerAt(4, {5.0f, 2.0f, 5.0f})};
+    Advance(pack, shown, 0.2f);
+    shown[0] = RunnerAt(4, {5.0f, 1.0f, 5.5f}, 0.0f);
+    pack.Advance(FRAME_SECONDS, shown);
+    Assert::AreEqual(1.0f, pack.Find(4)->modelToWorld._42);
+    shown[0].feet = {5.0f, 0.0f, 6.0f};
+    pack.Advance(FRAME_SECONDS, shown);
+    Assert::AreEqual(0.0f, pack.Find(4)->modelToWorld._42);
+    Assert::AreEqual(6.0f, pack.Find(4)->modelToWorld._43);
+
+    // Out of the picture, it stays where it came down.
+    shown.clear();
+    Advance(pack, shown, 1.0f);
+    Assert::AreEqual(0.0f, pack.Find(4)->modelToWorld._42);
+  }
+
   TEST_METHOD(ARunnerWithoutPlatingFallsWithoutAnEventAndStandsUpWhenItIsBack)
   {
     Game::RunnerPack pack(TestRunnerRig());
