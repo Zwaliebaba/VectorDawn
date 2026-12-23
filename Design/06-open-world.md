@@ -39,7 +39,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 6 | The hand-made far land and skyline capital | Retire them; all far geometry is generated from the real land and city | ADR-040; ArtBrief §12 | **Decided** on 2026-12-23: all far geometry is generated; `FarLand.cmo` and `Capital.cmo` go when the build makes their replacements |
 | 7 | The color of a site's lights | From a table by holder, while the game runs | ADR-046, ADR-049 | **Decided** on 2026-12-23: from a table, while the game runs |
 | 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Decided** on 2026-12-23: all four approved |
-| 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Open** |
+| 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Decided** on 2026-12-23: the floor stays, no mesh shaders |
 | 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Open** |
 | 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Open** |
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §3; [first outing](04-first-outing.md) §5 | **Open** |
