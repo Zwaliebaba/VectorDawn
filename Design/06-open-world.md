@@ -32,7 +32,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. All fifteen are answered. Th
 | # | Decision | Recommended | Changes if taken | Status |
 |---|---|---|---|---|
 | 1 | World size and how it opens | A 6 × 6 km island, about 20 km² walkable, in a 16 km frame; territories open in stages | [Foundation](00-foundation.md) §3 and §7, changed with this answer | **Decided** on 2026-12-23: the 6 × 6 km island, opening in stages |
-| 2 | What the terrain is | The authored facets, drawn and collided with; the 2 m grid becomes a derived cache | ADR-008 and ADR-033 stay; the ground file's limits change | **Decided** on 2026-12-23, against the recommendation: the 2 m grid stays the truth |
+| 2 | What the terrain is | The authored facets, drawn and collided with; the 2 m grid becomes a derived cache | ADR-008 and ADR-033 stay; the ground file's limits change | **Decided** on 2026-12-23: the 2 m grid stays the truth. **Reversed** later that day, after the grid was seen drawn: the facets are the ground ([ADR-074](ADR/ADR-074-facets-are-the-ground.md)) |
 | 3 | Overhangs, bridges, turned buildings, mesh collision | Allow them | ADR-030, ADR-033 | **Decided** on 2026-12-23: allowed |
 | 4 | Collision and path code in-house or from a library | In-house; rule R14 stays | Nothing; confirms `AGENTS.md` R14 | **Decided** on 2026-12-23: in-house |
 | 5 | The sun | Keep it fixed | ADR-047, ADR-048 and the style guide's color table | **Decided** on 2026-12-23, against the recommendation: plan for time of day |
@@ -100,15 +100,16 @@ flowchart LR
 
 ### Terrain
 
-**The 2 m height grid is the terrain.** *Decided on 2026-12-23.* The facets remain what the artist shapes and the build casts onto the grid, as today. The grid is cut into one tile per cell, 129 × 129 samples, and is what is drawn, walked on and shot at. `Heightfield` and its tests stay.
+**The facets are the terrain.** *Decided on 2026-12-23* ([ADR-074](ADR/ADR-074-facets-are-the-ground.md)), reversing the decision of that morning that the 2 m grid stay the truth. The triangles the landscape build makes from the artist's lines are what is drawn, walked on and shot at. A grid of heights is still made from them, and is derived: path finding and the far shadows read it, and nothing is drawn from it.
 
-- **What had been recommended instead** was to draw and collide with the facets themselves. About 60% of grid cells cross a facet edge, so the grid cannot match the facets it was cast from, and the sawtooth creases along ridges come from there. *Calculated.* That stays so, and is accepted.
-- **What it costs.** A tile at full detail has 32,768 triangles, about five times the facets for the same land. With heights in 2 bytes and a record per face it is about 0.3 MB on the client, so about 170 MB if the whole island were kept at full detail, and 19 MB of heights on the server. *Calculated from an estimated layout.* All tiles share one index buffer per distance version, because the grid is regular.
-- **The ground file has to change.** Its heights span 131 m, and the pass lies at about 520 m. Each tile gets its own base height, or heights become wider; this is a new version of the format and an ADR with the code.
-- **Distance versions** of a grid are every second, fourth and eighth sample, which is cheap to build and needs skirts or stitched borders where two versions meet. Whether such a switch shows on flat-shaded ground is the first experiment (section 7).
-- **Beyond the island,** where nobody walks, the frame's land has no grid and is drawn from facets that the build generates from the same lines as the island.
-- **Flat shading** comes from a record per face (color, normal), read in the pixel shader by `SV_PrimitiveID`, so vertices are shared and indexed.
-- **Overhangs, bridges and holes are allowed.** *Decided on 2026-12-23.* A grid holds one height per point, so they are not terrain: a bridge, a cliff that leans out and a deck are triangle-mesh colliders standing on the grid, and an opening into the ground is a hole mask on the tile with a mesh behind it.
+- **Why it was reversed.** *Seen on 2026-12-23* on the x64 laptop, in the flight of ADR-056: the same land drawn from the 2 m grid read as smooth shading with stair-stepped creases and cliffs, where the far land's own facets beside it read as the game's art. Stefan: the facets are what he likes most, and the grid is "more smooth, but not in line with the game art". About 60% of grid cells cross a facet edge (*calculated*), so a grid cannot show the facets it was cast from.
+- **What it saves.** The facets are about a fifth of the grid's triangles for the same land (*calculated*), and need no skirts.
+- **What it costs.** `Heightfield` stops being what a body stands on: the floor under a point and a ray against the ground are asked of triangles, through the solids of ADR-058 and ADR-062, which already hold triangles by where they stand. All tiles no longer share an index buffer, because facets are not regular. The ground file is no longer the ground: the facets travel in the pack (ADR-072), and the derived grid with them.
+- **How large a facet is** is an art decision and is open: 11 m where the hub is today; the far land that was liked has 20 to 82 m. *Seen in a mock-up on 2026-12-23:* facets of 11 m drawn as they are still read fairly smooth on a far hillside, and a cliff is ragged unless its brink and foot are edges of the facets, as the far land's build makes them.
+- **Distance versions** are fewer and larger facets of the same land, made by the build. Whether a switch between them shows is not answered: the experiment of section 7 was on the grid.
+- **Beyond the island,** where nobody walks, the land is facets from the same lines and the same build, as before.
+
+- **Overhangs, bridges and holes are allowed.** *Decided on 2026-12-23.* The build's facets are one height over each point, so these are not made by it: a bridge, a cliff that leans out and a deck are triangle meshes of their own beside the facets, collided with in the same way, and an opening into the ground is facets left out with a mesh behind them.
 - **Not chosen:** clipmaps and continuous distance morphing. Their vertices move with the camera, and on flat-shaded ground every move changes a triangle's brightness. That is an inference; no source on it was found.
 - **Not planned:** terrain that changes while the game runs, and generated terrain.
 
@@ -155,7 +156,7 @@ So the palette is resident, about 180 MB on top of the geometry, and the low tie
 
 ### Streaming
 
-Terrain in its lower versions, proxies, kit pieces and far lights are **resident**: about 170 MB on the client, an estimate made for facet terrain that has to be made again for the grid. Full-detail tiles are kept only near the player. Only detail streams: clutter, interiors, the nearest versions of landmarks.
+Terrain in its lower versions, proxies, kit pieces and far lights are **resident**: about 170 MB on the client, an estimate made for facet terrain, which is what the terrain is again since ADR-074. Full-detail tiles are kept only near the player. Only detail streams: clutter, interiors, the nearest versions of landmarks.
 
 | Value | Start with |
 |---|---|
@@ -180,7 +181,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 **The sun moves, and the renderer is designed for it from phase 4.** *Decided on 2026-12-23.* The recommendation had been to keep ADR-047's fixed sun, because it lets far shadows be baked and keeps the sky cheap. What the decision changes:
 
 - **Nothing about the sun is baked.** A face record holds a normal and no sun term, and the shader lights it.
-- **Far shadows on the ground come from horizon angles.** Because the terrain is a height grid and the sun travels one arc, the build stores for each sample how high the horizon stands toward the sunrise and the sunset side. A point is lit when the sun is above that angle. Two bytes a sample, no shadow map, any distance. This works only for a height grid, so it rests on decision 2.
+- **Far shadows on the ground come from horizon angles.** Because the terrain is a height grid and the sun travels one arc, the build stores for each sample how high the horizon stands toward the sunrise and the sunset side. A point is lit when the sun is above that angle. Two bytes a sample, no shadow map, any distance. This works only on a height grid. Since ADR-074 that is the grid derived from the facets, so a shadow's edge can be off by what the grid misses of a crease; whether that shows is not known.
 - **Far shadows of buildings and the hull** come from one far shadow map over the proxies. The sun moves slowly, so it is redrawn in parts over many frames.
 - **Near cascades** are redrawn as now.
 - **Sky, fog and the color table follow the sun.** The style guide's table was calculated for a sun at 33 degrees. It becomes a set of tables for a few sun heights, or a rule, and that is art direction to be done with the first moving sun.
@@ -191,7 +192,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 
 ### Collision and places
 
-Collision gains boxes at any angle and triangle meshes (*Decided on 2026-12-23*), indexed per cell and standing on the height grid, in one `StaticWorld` that client and server build from the same pack. It is written in-house and covers static queries only: a capsule and a ray against triangles and boxes. Path finding becomes a portal graph over cells with layered grids where floors stack.
+Collision gains boxes at any angle and triangle meshes (*Decided on 2026-12-23*), indexed per cell together with the ground's facets, in one `StaticWorld` that client and server build from the same pack. It is written in-house and covers static queries only: a capsule and a ray against triangles and boxes. Path finding becomes a portal graph over cells with layered grids where floors stack.
 
 *Decided on 2026-12-23:* the capital, the spacecraft and about five named places are built by hand, and interiors exist only in the spacecraft and about six capital buildings. The capital is built from one kit as prefabs on a street plan, about 600 buildings on 0.6 km², with citizens drawn by the client only. Sites stay system-placed in sockets. Interiors are shells that stream, confined to the spacecraft and a few capital buildings.
 
@@ -220,7 +221,7 @@ The server's targets are a step under 20 ms at the 99th percentile with 200 play
 
 ## 6. Order of work
 
-Eleven phases, about 100 engineering person-months, with the game playable after each. *Estimated.* Content is not in these figures. The review's 95 months were adjusted for the decisions: keeping the grid takes about two months out of phase 3, time of day adds about four to phase 4, and the material palette adds about three to phase 2.
+Eleven phases, about 100 engineering person-months, with the game playable after each. *Estimated.* Content is not in these figures. The review's 95 months were adjusted for the decisions: keeping the grid took about two months out of phase 3, which the reversal of ADR-074 puts back and are not added to the total here, time of day adds about four to phase 4, and the material palette adds about three to phase 2.
 
 | Phase | What | Needs | Months |
 |---|---|---|---|
@@ -251,6 +252,8 @@ The renderer comes before the grid because tiles, proxies and streaming all need
 **Do distance versions of flat-shaded ground switch without being seen, on the floor machine, and what does the grid cost there?** Take the landscape build's grid, extend it to 2 × 2 km, emit 64 tiles with four versions each, and draw them through one added path: indexed tiles with a record per face, the version chosen at one pixel of error. Record a walk and a sprint toward a ridge on the Snapdragon X. It measures the frame time of 2 m terrain at this size on the machine that sets the floor, and whether `SV_PrimitiveID` is usable on that driver. About two engineer-weeks, no gameplay code. *Estimated.* If the switches show, the answers are a dithered fade between versions, or longer distances at more triangles.
 
 *Run on 2026-12-23* on the Snapdragon X (Release, Adreno X1-85, 2880 × 1920), *measured:* the tiles draw correctly, so a record per face read by `SV_PrimitiveID` is usable on that driver. The picture took 7.1 ms of GPU time with the 512 m ground as one mesh and the far land, and 9.0 to 9.8 ms with the 2 km ground in tiles, which drew 370,000 to 513,000 triangles of ground in about 21 of 64 tiles. The three settings were measured on different views and are not to be compared with one another. Whether the switches show is **not answered**: the player cannot leave the 512 m that are walked on, where nearly every tile is drawn whole. The flight of ADR-056 (F7) is what answers it, and is run on the x64 laptop first.
+
+*Run on 2026-12-23* on the x64 laptop (Release, RTX 3070 Ti Laptop, 1920 × 1080), on the flight, *measured:* the picture took 0.60 to 0.62 ms of GPU time as one mesh with the far land and 0.50 to 0.54 ms in tiles within one pixel, which drew 308,000 to 338,000 triangles of ground in 19 of 64 tiles. Two pixels have 711 frames of one run and four pixels none. Whether the switches show was **not judged**: what was seen first was that the grid does not look like the game, and the terrain was decided anew (section 4, ADR-074). The experiment ends there. Its tiles, its flight and `WideGround.ground` go when the facets are drawn.
 
 ### Vertical slice
 
