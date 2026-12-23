@@ -1,0 +1,296 @@
+#include "pch.h"
+
+#include "WorldPack.h"
+
+#include "ByteReader.h"
+#include "ByteWriter.h"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <utility>
+
+namespace Game
+{
+
+namespace
+{
+
+constexpr std::array<char, 4> MAGIC = {'V', 'D', 'P', 'K'};
+constexpr std::uint32_t VERSION = 1;
+constexpr std::size_t HEADER_BYTES = 20;
+constexpr std::size_t PART_ENTRY_BYTES = 12;
+// Far more parts than there are kinds, and few enough that a wrong number in a header asks for nothing.
+constexpr std::uint32_t MOST_PARTS = 64;
+
+constexpr std::size_t BOX_BYTES = 6 * sizeof(float);
+constexpr std::size_t TURNED_BOX_BYTES = 7 * sizeof(float);
+constexpr std::size_t TRIANGLE_BYTES = 9 * sizeof(float);
+
+static_assert(std::endian::native == std::endian::little, "The pack is read as the bytes lie.");
+
+struct PartEntry
+{
+  std::uint32_t kind = 0;
+  std::uint32_t offset = 0;
+  std::uint32_t bytes = 0;
+};
+
+[[nodiscard]] DirectX::XMFLOAT3 ReadPoint(Neuron::ByteReader& _reader) noexcept
+{
+  const float x = _reader.ReadFloat();
+  const float y = _reader.ReadFloat();
+  const float z = _reader.ReadFloat();
+  return {x, y, z};
+}
+
+[[nodiscard]] bool IsAPoint(const DirectX::XMFLOAT3& _point) noexcept
+{
+  return std::isfinite(_point.x) && std::isfinite(_point.y) && std::isfinite(_point.z);
+}
+
+void WritePoint(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _point)
+{
+  _writer.WriteFloat(_point.x);
+  _writer.WriteFloat(_point.y);
+  _writer.WriteFloat(_point.z);
+}
+
+[[nodiscard]] bool ReadBoxes(std::span<const std::byte> _bytes, std::vector<Box>& _outBoxes)
+{
+  if (_bytes.size() % BOX_BYTES != 0)
+  {
+    return false;
+  }
+  Neuron::ByteReader reader(_bytes);
+  _outBoxes.reserve(_bytes.size() / BOX_BYTES);
+  for (std::size_t at = 0; at < _bytes.size(); at += BOX_BYTES)
+  {
+    const Box box{.min = ReadPoint(reader), .max = ReadPoint(reader)};
+    if (!IsAPoint(box.min) || !IsAPoint(box.max) || box.min.x > box.max.x || box.min.y > box.max.y || box.min.z > box.max.z)
+    {
+      return false;
+    }
+    _outBoxes.push_back(box);
+  }
+  return reader.OkAndDone();
+}
+
+[[nodiscard]] bool ReadTurnedBoxes(std::span<const std::byte> _bytes, std::vector<TurnedBox>& _outBoxes)
+{
+  if (_bytes.size() % TURNED_BOX_BYTES != 0)
+  {
+    return false;
+  }
+  Neuron::ByteReader reader(_bytes);
+  _outBoxes.reserve(_bytes.size() / TURNED_BOX_BYTES);
+  for (std::size_t at = 0; at < _bytes.size(); at += TURNED_BOX_BYTES)
+  {
+    TurnedBox box;
+    box.centerMeters = ReadPoint(reader);
+    box.halfMeters = ReadPoint(reader);
+    box.yawRadians = reader.ReadFloat();
+    if (!IsAPoint(box.centerMeters) || !IsAPoint(box.halfMeters) || !std::isfinite(box.yawRadians) || box.halfMeters.x < 0.0f ||
+        box.halfMeters.y < 0.0f || box.halfMeters.z < 0.0f)
+    {
+      return false;
+    }
+    _outBoxes.push_back(box);
+  }
+  return reader.OkAndDone();
+}
+
+[[nodiscard]] bool ReadTriangles(std::span<const std::byte> _bytes, std::vector<SolidTriangle>& _outTriangles)
+{
+  if (_bytes.size() % TRIANGLE_BYTES != 0)
+  {
+    return false;
+  }
+  Neuron::ByteReader reader(_bytes);
+  _outTriangles.reserve(_bytes.size() / TRIANGLE_BYTES);
+  for (std::size_t at = 0; at < _bytes.size(); at += TRIANGLE_BYTES)
+  {
+    SolidTriangle triangle;
+    triangle.first = ReadPoint(reader);
+    triangle.second = ReadPoint(reader);
+    triangle.third = ReadPoint(reader);
+    if (!IsAPoint(triangle.first) || !IsAPoint(triangle.second) || !IsAPoint(triangle.third))
+    {
+      return false;
+    }
+    _outTriangles.push_back(triangle);
+  }
+  return reader.OkAndDone();
+}
+
+} // namespace
+
+std::vector<std::byte> WritePack(const WorldPackParts& _parts)
+{
+  std::vector<std::byte> boxes;
+  std::vector<std::byte> turnedBoxes;
+  std::vector<std::byte> triangles;
+  {
+    boxes.reserve(_parts.boxes.size() * BOX_BYTES);
+    Neuron::ByteWriter writer(boxes);
+    for (const Box& box : _parts.boxes)
+    {
+      WritePoint(writer, box.min);
+      WritePoint(writer, box.max);
+    }
+  }
+  {
+    turnedBoxes.reserve(_parts.turnedBoxes.size() * TURNED_BOX_BYTES);
+    Neuron::ByteWriter writer(turnedBoxes);
+    for (const TurnedBox& box : _parts.turnedBoxes)
+    {
+      WritePoint(writer, box.centerMeters);
+      WritePoint(writer, box.halfMeters);
+      writer.WriteFloat(box.yawRadians);
+    }
+  }
+  {
+    triangles.reserve(_parts.triangles.size() * TRIANGLE_BYTES);
+    Neuron::ByteWriter writer(triangles);
+    for (const SolidTriangle& triangle : _parts.triangles)
+    {
+      WritePoint(writer, triangle.first);
+      WritePoint(writer, triangle.second);
+      WritePoint(writer, triangle.third);
+    }
+  }
+
+  struct Part
+  {
+    PackPart kind = PackPart::Ground;
+    std::span<const std::byte> bytes;
+  };
+  const std::array<Part, 4> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
+                                 {.kind = PackPart::Boxes, .bytes = boxes},
+                                 {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
+                                 {.kind = PackPart::Triangles, .bytes = triangles}}};
+  const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
+
+  std::vector<std::byte> bytes;
+  Neuron::ByteWriter writer(bytes);
+  for (const char letter : MAGIC)
+  {
+    writer.WriteU8(static_cast<std::uint8_t>(letter));
+  }
+  writer.WriteU32(VERSION);
+  writer.WriteU32(std::bit_cast<std::uint32_t>(_parts.square.x));
+  writer.WriteU32(std::bit_cast<std::uint32_t>(_parts.square.z));
+  writer.WriteU32(count);
+  std::size_t offset = HEADER_BYTES + std::size_t{count} * PART_ENTRY_BYTES;
+  for (const Part& part : all)
+  {
+    if (!part.bytes.empty())
+    {
+      writer.WriteU32(std::to_underlying(part.kind));
+      writer.WriteU32(static_cast<std::uint32_t>(offset));
+      writer.WriteU32(static_cast<std::uint32_t>(part.bytes.size()));
+      offset += part.bytes.size();
+    }
+  }
+  for (const Part& part : all)
+  {
+    bytes.insert(bytes.end(), part.bytes.begin(), part.bytes.end());
+  }
+  return bytes;
+}
+
+PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>& _outPack)
+{
+  _outPack.reset();
+  if (_bytes.size() < HEADER_BYTES || std::memcmp(_bytes.data(), MAGIC.data(), MAGIC.size()) != 0)
+  {
+    return PackFault::NotAPack;
+  }
+  Neuron::ByteReader header(_bytes.subspan(MAGIC.size()));
+  if (header.ReadU32() != VERSION)
+  {
+    return PackFault::NotAPack;
+  }
+  WorldPack pack;
+  pack.square.x = std::bit_cast<std::int32_t>(header.ReadU32());
+  pack.square.z = std::bit_cast<std::int32_t>(header.ReadU32());
+  const std::uint32_t count = header.ReadU32();
+  if (count > MOST_PARTS || _bytes.size() - HEADER_BYTES < std::size_t{count} * PART_ENTRY_BYTES)
+  {
+    return PackFault::BadParts;
+  }
+
+  // The parts lie one after another from the end of the list to the end of the file, and no kind comes twice.
+  std::vector<PartEntry> entries;
+  entries.reserve(count);
+  std::size_t expected = HEADER_BYTES + std::size_t{count} * PART_ENTRY_BYTES;
+  for (std::uint32_t part = 0; part < count; ++part)
+  {
+    const PartEntry entry{.kind = header.ReadU32(), .offset = header.ReadU32(), .bytes = header.ReadU32()};
+    const bool twice = std::ranges::any_of(entries, [&entry](const PartEntry& _other) { return _other.kind == entry.kind; });
+    if (twice || entry.bytes == 0 || entry.offset != expected || _bytes.size() - expected < entry.bytes)
+    {
+      return PackFault::BadParts;
+    }
+    expected += entry.bytes;
+    entries.push_back(entry);
+  }
+  if (!header.Ok() || expected != _bytes.size())
+  {
+    return PackFault::BadParts;
+  }
+
+  for (const PartEntry& entry : entries)
+  {
+    const std::span<const std::byte> part = _bytes.subspan(entry.offset, entry.bytes);
+    switch (entry.kind)
+    {
+    case std::to_underlying(PackPart::Ground):
+      if (ParseGround(part, pack.ground) != GroundFault::None)
+      {
+        return PackFault::BadGround;
+      }
+      break;
+    case std::to_underlying(PackPart::Boxes):
+      if (!ReadBoxes(part, pack.boxes))
+      {
+        return PackFault::BadSolids;
+      }
+      break;
+    case std::to_underlying(PackPart::TurnedBoxes):
+      if (!ReadTurnedBoxes(part, pack.turnedBoxes))
+      {
+        return PackFault::BadSolids;
+      }
+      break;
+    case std::to_underlying(PackPart::Triangles):
+      if (!ReadTriangles(part, pack.triangles))
+      {
+        return PackFault::BadSolids;
+      }
+      break;
+    default:
+      break; // textures, kept for later, or a kind from a later writer: passed over
+    }
+  }
+  _outPack.emplace(std::move(pack));
+  return PackFault::None;
+}
+
+PackFault LoadPack(const std::filesystem::path& _path, std::optional<WorldPack>& _outPack)
+{
+  _outPack.reset();
+  std::ifstream file(_path, std::ios::binary);
+  if (!file)
+  {
+    return PackFault::CannotOpen;
+  }
+  const std::vector<char> characters{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  return ParsePack(std::as_bytes(std::span(characters)), _outPack);
+}
+
+} // namespace Game

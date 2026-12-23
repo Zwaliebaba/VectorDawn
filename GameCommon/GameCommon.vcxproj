@@ -86,6 +86,7 @@
     <ClInclude Include="GroundFile.h" />
     <ClInclude Include="Heightfield.h" />
     <ClInclude Include="Solids.h" />
+    <ClInclude Include="WorldPack.h" />
     <ClInclude Include="SiteKit.h" />
     <ClInclude Include="SitePiece.h" />
     <ClInclude Include="Motion.h" />
@@ -110,6 +111,7 @@
     <ClCompile Include="GroundFile.cpp" />
     <ClCompile Include="Heightfield.cpp" />
     <ClCompile Include="Solids.cpp" />
+    <ClCompile Include="WorldPack.cpp" />
     <ClCompile Include="SiteKit.cpp" />
     <ClCompile Include="SitePiece.cpp" />
     <ClCompile Include="Motion.cpp" />

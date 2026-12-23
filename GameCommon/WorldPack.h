@@ -1,0 +1,83 @@
+#pragma once
+
+#include "Box.h"
+#include "GroundFile.h"
+#include "Heightfield.h"
+#include "Solids.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace Game
+{
+
+// One square of the world as the game is given it (ADR-072): its ground and everything solid that
+// stands on it, in one file. Client and server read the same bytes, and the bytes are somebody else's,
+// so reading trusts nothing: a pack that is not exactly what it says it is, is refused whole.
+
+/// Why a `.pack` file was refused.
+enum class PackFault : std::uint8_t
+{
+  None,
+  CannotOpen, // the file could not be read from disk
+  NotAPack,   // the bytes do not start as a pack does, or are of a version this reader does not know
+  BadParts,   // the list of parts is not the bytes that follow it: a gap, an overlap, a part twice, too many
+  BadGround,  // the ground in it is refused as a ground file
+  BadSolids   // a part of solids is not a whole number of them, or holds one that is no solid
+};
+
+/// What a part of a pack holds. A reader passes over a kind it does not know, so that a later pack can
+/// hold more: `Textures` is such a part today.
+enum class PackPart : std::uint32_t
+{
+  Ground = 1,      // the bytes of a `.ground` file
+  Boxes = 2,       // for each box its least and its greatest corner, six floats
+  TurnedBoxes = 3, // for each its center, its three half sizes and its yaw, seven floats
+  Triangles = 4,   // for each its three corners, nine floats
+  Textures = 5     // kept for later; nothing reads it
+};
+
+/// Where a square lies, counted in squares from the world's origin.
+struct PackSquare
+{
+  std::int32_t x = 0;
+  std::int32_t z = 0;
+};
+
+/// What was read from a pack.
+struct WorldPack
+{
+  PackSquare square;
+  std::optional<Heightfield> ground; // a pack may be of solids only
+  std::vector<Box> boxes;
+  std::vector<TurnedBox> turnedBoxes;
+  std::vector<SolidTriangle> triangles;
+};
+
+/// What a pack is written from. The ground is the bytes of a `.ground` file, or none.
+struct WorldPackParts
+{
+  PackSquare square;
+  std::span<const std::byte> groundBytes;
+  std::span<const Box> boxes;
+  std::span<const TurnedBox> turnedBoxes;
+  std::span<const SolidTriangle> triangles;
+};
+
+/// The bytes of a pack: the letters VDPK, the version, the square's X and Z, the number of parts, then
+/// for each part its kind, where it starts and how many bytes it is, then the parts one after another
+/// with nothing between them and nothing after the last. Little-endian. A part that would be empty is
+/// left out.
+[[nodiscard]] std::vector<std::byte> WritePack(const WorldPackParts& _parts);
+
+/// A pack from its bytes.
+[[nodiscard]] PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>& _outPack);
+
+/// Read a pack from a `.pack` file on disk.
+[[nodiscard]] PackFault LoadPack(const std::filesystem::path& _path, std::optional<WorldPack>& _outPack);
+
+} // namespace Game
