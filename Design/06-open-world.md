@@ -31,7 +31,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 
 | # | Decision | Recommended | Changes if taken | Status |
 |---|---|---|---|---|
-| 1 | World size and how it opens | A 6 × 6 km island, about 20 km² walkable, in a 16 km frame; territories open in stages | [Foundation](00-foundation.md) §7, the 4 km² first release | **Open** |
+| 1 | World size and how it opens | A 6 × 6 km island, about 20 km² walkable, in a 16 km frame; territories open in stages | [Foundation](00-foundation.md) §3 and §7, changed with this answer | **Decided** on 2026-12-23: the 6 × 6 km island, opening in stages |
 | 2 | What the terrain is | The authored facets, drawn and collided with; the 2 m grid becomes a derived cache | ADR-008, ADR-033 | **Open** |
 | 3 | Overhangs, bridges, turned buildings, mesh collision | Allow them | ADR-030, ADR-033 | **Open** |
 | 4 | Collision and path code in-house or from a library | In-house; rule R14 stays | Nothing; confirms `AGENTS.md` R14 | **Open** |
