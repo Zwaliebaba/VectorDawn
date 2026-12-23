@@ -131,7 +131,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 - **Correct it in Landscape.blend, and only up and down.** In Sculpt Mode X and Y are locked. No dynamic topology, no remesh, no added or deleted vertices, no overhangs and no caves. The object is called `Ground`. The script keeps the corrections when it builds the land again.
 - **Heights stay between -10 and +120 m.**
 - **Shade flat.** Slightly uneven heights make the facets read. A perfectly smooth slope looks poured.
-- **Do not paint it.** The game colors it by slope ([ADR-046](../ADR/ADR-046-rock-and-who-holds-a-site.md)): cool rock `#8F8C88` where it is level and warm rock `#A18A7C` on the slopes of the hills.
+- **Do not paint it.** The game colors it ([ADR-046](../ADR/ADR-046-rock-and-who-holds-a-site.md)): cool rock `#8F8C88`, level or steep, as the far land has it.
 
 | Part | Where and how big | Why |
 |---|---|---|

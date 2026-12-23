@@ -100,12 +100,12 @@ public:
     }
   }
 
-  TEST_METHOD(LevelGroundIsGrayAndASlopeIsBrown)
+  TEST_METHOD(RockIsOneGrayWhateverTheSlope)
   {
-    // A field that is level in its western half and rises at 45 degrees in its eastern one, wide enough
-    // that the middle of each is clear of the edge, where the brown fades.
+    // A field that is level in its western half and rises at 45 degrees in its eastern one.
     const Game::Heightfield::Desc desc{.cellsX = 100, .cellsZ = 60, .spacingMeters = 2.0f};
     std::vector<float> heightsMeters;
+    heightsMeters.reserve(std::size_t{desc.cellsX + 1} * (desc.cellsZ + 1));
     for (std::uint32_t sampleZ = 0; sampleZ <= desc.cellsZ; ++sampleZ)
     {
       for (std::uint32_t sampleX = 0; sampleX <= desc.cellsX; ++sampleX)
@@ -114,31 +114,14 @@ public:
       }
     }
     const std::vector<Neuron::MeshVertex> vertices = Game::MakeGroundVertices(Game::Heightfield(desc, std::move(heightsMeters)));
-    // How much more red than blue the triangle nearest a point is.
-    const auto warmthAt = [&](float _xMeters, float _zMeters)
+    Assert::IsFalse(vertices.empty());
+    for (const Neuron::MeshVertex& vertex : vertices)
     {
-      std::size_t nearest = 0;
-      float nearestMeters = 1.0e9f;
-      for (std::size_t first = 0; first < vertices.size(); first += 3)
-      {
-        XMFLOAT3 middle;
-        XMStoreFloat3(&middle, MiddleOf(&vertices[first]));
-        const float meters = std::hypot(middle.x - _xMeters, middle.z - _zMeters);
-        if (meters < nearestMeters)
-        {
-          nearestMeters = meters;
-          nearest = first;
-        }
-      }
-      const std::uint32_t color = vertices[nearest].colorSrgb;
-      return static_cast<int>(color & 0xFFU) - static_cast<int>((color >> 16U) & 0xFFU);
-    };
-    const int level = warmthAt(50.0f, 60.0f);
-    const int slope = warmthAt(130.0f, 60.0f);
-    Assert::IsTrue(level < 12);
-    Assert::IsTrue(slope > 25);
-    // At the edge the slope is as gray as the far land that begins there.
-    Assert::IsTrue(warmthAt(130.0f, 1.0f) < 12);
+      Assert::AreEqual(Game::RockColor(), vertex.colorSrgb);
+    }
+    // A gray: no more red than blue by more than a little.
+    const std::uint32_t color = Game::RockColor();
+    Assert::IsTrue(static_cast<int>(color & 0xFFU) - static_cast<int>((color >> 16U) & 0xFFU) < 12);
   }
 
   TEST_METHOD(ABoxIsTwelveTrianglesFacingOut)

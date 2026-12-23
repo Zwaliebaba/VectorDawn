@@ -246,7 +246,6 @@ public:
     const Game::Heightfield ground = GroundOf(3, 3, [](float _x, float) { return _x * 0.3f; });
     const Game::GroundTile tile = Game::MakeGroundTiles(ground)[4];
     const std::uint32_t color = tile.faces.front().colorSrgb;
-    Assert::AreNotEqual(Game::RockColorOf(0.0f, 1000.0f), color);
     for (const Game::TileFace& face : tile.faces)
     {
       Assert::AreEqual(color, face.colorSrgb);
