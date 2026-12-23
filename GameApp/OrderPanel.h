@@ -2,6 +2,7 @@
 
 #include "Arena.h"
 #include "Hud.h"
+#include "Motion.h"
 #include "Order.h"
 #include "OverlayVertex.h"
 
@@ -44,6 +45,12 @@ public:
     m_isOpen = false;
   }
 
+  /// The buttons the soldier is given on a tick, of those that are down. While the panel is open the
+  /// buttons are the panel's and the soldier gets none. A button that does something on its press
+  /// (fire, jump, dash and the modules) and is still down from then stays the panel's after it closes,
+  /// until it is let go: the click that takes an order is not also a burst. Sprint is not such a button.
+  [[nodiscard]] std::uint8_t ButtonsFor(std::uint8_t _down) noexcept;
+
   /// Move the pointer by what the mouse moved, in its counts, and keep it in the picture.
   void MovePointer(float _xCounts, float _yCounts, std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept;
   [[nodiscard]] float PointerX() const noexcept
@@ -73,6 +80,7 @@ private:
   float m_pointerX = 0.0f;
   float m_pointerY = 0.0f;
   bool m_isOpen = false;
+  std::uint8_t m_heldButtons = 0; // down since the panel was open, and not the soldier's until let go
 };
 
 } // namespace Game

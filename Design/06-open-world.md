@@ -18,7 +18,7 @@ The code today, checked in the tree:
 | Nothing is culled, instanced or indexed, and no mesh has a distance version | `VectorDawn/WinMain.cpp`, `NeuronClient/Mesh.h`, `MeshVertex.h` | Measured |
 | A static buffer upload waits for the GPU to go idle | `NeuronClient/GraphicsDevice.cpp` (`CreateStaticBuffer`) | Measured |
 | Collision is axis-aligned boxes over the height grid, and every query scans every box | `GameCommon/Arena.cpp` | Measured |
-| The server serves one client and sends every soldier's position as three floats | `GameLogic/GameServer.cpp`, `GameCommon/Protocol.h` | Measured |
+| The server serves one client and sends every soldier's position as three floats. *Since 2026-12-23 it holds a session for each client ([ADR-055](ADR/ADR-055-a-session-for-each-client.md)); the positions are unchanged* | `GameLogic/GameServer.cpp`, `GameCommon/Protocol.h` | Measured |
 | A player runs at 5.5 m/s, sprints at 7.5 and dashes at 22.5 for 8 ticks; the server steps 30 times a second | `GameCommon/Tuning.h` | Measured |
 | The longest weapon reach is 120 m | `GameCommon/Weapon.h` | Measured |
 | The far plane is 7,000 m with reversed depth | `NeuronClient/Camera.h` | Measured |
@@ -40,7 +40,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. All fifteen are answered. Th
 | 7 | The color of a site's lights | From a table by holder, while the game runs | ADR-046, ADR-049 | **Decided** on 2026-12-23: from a table, while the game runs |
 | 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Decided** on 2026-12-23: all four approved |
 | 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Decided** on 2026-12-23: the floor stays, no mesh shaders |
-| 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Decided** on 2026-12-23: a server of its own, bodies sent within 300 m |
+| 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Decided** on 2026-12-23: a server of its own, bodies sent within 300 m. *Decided later that day:* for now the server stays in the client's executable; the rest stands |
 | 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Decided** on 2026-12-23: a rule |
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §2, §3 and §5.1, changed with this answer; [first outing](04-first-outing.md) §5 keeps its rule for the outing | **Decided** on 2026-12-23: a few hand-built places, few interiors |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Decided** on 2026-12-23: Blender plus an edit mode in the game |
@@ -197,7 +197,7 @@ Collision gains boxes at any angle and triangle meshes (*Decided on 2026-12-23*)
 
 ### Server
 
-*Decided on 2026-12-23:* the server is a program of its own for many players, and a client is sent only the bodies within 300 m. One process holds one world: a session per connection, a grid of 32 m cells for bodies, and an interest manager that sends a client the bodies within 300 m, which is 2.5 times the longest reach in the code. Snapshots are deltas of quantized values. Regions with no player near go dormant. A client whose pack hash differs is refused at the welcome. From a ridge a player sees the capital and its lights, and not the players in it.
+*Decided on 2026-12-23:* the server is a program of its own for many players, and a client is sent only the bodies within 300 m. *Decided later on 2026-12-23:* for now the server stays in the client's executable, on a thread of its own and reached over the network as it is today; sessions, the grid, the 300 m rule and the snapshots are built there, and the program of its own waits. One process holds one world: a session per connection, a grid of 32 m cells for bodies, and an interest manager that sends a client the bodies within 300 m, which is 2.5 times the longest reach in the code. Snapshots are deltas of quantized values. Regions with no player near go dormant. A client whose pack hash differs is refused at the welcome. *Proposed*, until the game's design says how orders work for parties: every player has a board, an order and a garrison of their own ([ADR-055](ADR/ADR-055-a-session-for-each-client.md)). From a ridge a player sees the capital and its lights, and not the players in it.
 
 ## 5. Budgets
 

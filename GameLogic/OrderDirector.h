@@ -53,10 +53,10 @@ struct GarrisonDesc
 /// would have one spend its share on a rifleman and a runner.
 [[nodiscard]] GarrisonDesc GarrisonOf(std::uint8_t _strength) noexcept;
 
-/// Runs the orders around the simulation, where `WaveDirector` runs the waves (ADR-037): keeps the
+/// Runs the orders around the simulation (ADR-037): keeps the
 /// board, stands a garrison at the site of the order that is taken, wakes it when the player comes,
 /// thinks for those of it that are awake, and decides when the order is done, brought home or failed.
-/// Like the waves it reaches the simulation only through `Spawn`, `Place`, `Restore` and `Command`.
+/// It reaches the simulation only through `Spawn`, `Place`, `Restore` and `Command`.
 ///
 /// The garrison defends its site (ADR-043): the riflemen are posted at the cover that stands there
 /// and fight from behind it, and the runners wait out of sight behind a building until the player is
@@ -119,6 +119,9 @@ public:
   }
   /// The garrison of the order that is out: its riflemen, then its runners.
   [[nodiscard]] std::vector<SoldierId> Garrison() const;
+  /// Every body that was ever stood up for this player, out at a site or not: what leaves the fight
+  /// when the player does.
+  [[nodiscard]] std::vector<SoldierId> Bodies() const;
   /// Whether a body of the garrison has been woken.
   [[nodiscard]] bool IsAwake(SoldierId _id) const noexcept;
 

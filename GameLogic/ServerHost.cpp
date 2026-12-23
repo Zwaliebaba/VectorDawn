@@ -25,7 +25,7 @@ constexpr std::chrono::milliseconds LONGEST_CATCH_UP{250};
 
 } // namespace
 
-std::unique_ptr<ServerHost> ServerHost::Start(const Neuron::QuicApi& _api, Arena _arena, std::uint16_t _port, const WaveTuning& _waves,
+std::unique_ptr<ServerHost> ServerHost::Start(const Neuron::QuicApi& _api, Arena _arena, std::uint16_t _port,
                                               const std::filesystem::path& _save)
 {
   std::unique_ptr<Neuron::DevCertificate> certificate = Neuron::DevCertificate::Create();
@@ -38,14 +38,14 @@ std::unique_ptr<ServerHost> ServerHost::Start(const Neuron::QuicApi& _api, Arena
   {
     return nullptr;
   }
-  return std::make_unique<ServerHost>(std::move(certificate), std::move(listener), std::move(_arena), _waves, _save);
+  return std::make_unique<ServerHost>(std::move(certificate), std::move(listener), std::move(_arena), _save);
 }
 
 ServerHost::ServerHost(std::unique_ptr<Neuron::DevCertificate> _certificate, std::unique_ptr<Neuron::QuicListener> _listener, Arena _arena,
-                       const WaveTuning& _waves, const std::filesystem::path& _save)
+                       const std::filesystem::path& _save)
   : m_certificate(std::move(_certificate)),
     m_listener(std::move(_listener)),
-    m_server(std::move(_arena), _waves, _save),
+    m_server(std::move(_arena), OrderTuning{}, _save),
     m_thread([this](const std::stop_token& _stop) { Run(_stop); })
 {
 }
@@ -82,19 +82,16 @@ void ServerHost::Run(const std::stop_token& _stop)
       m_server.SetSoldierTuning(SoldierTuningFor(difficulty));
       m_server.SetRunnerTuning(RunnerTuningFor(difficulty));
     }
-    if (m_client == nullptr)
+    // Whoever has knocked since the last step is let in. A full server turns the rest away by letting go of them.
+    while (std::unique_ptr<Neuron::QuicConnection> arrived = m_listener->Accept())
     {
-      m_client = m_listener->Accept();
-      if (m_client != nullptr)
-      {
-        m_server.Attach(*m_client);
-      }
+      (void)m_server.Attach(std::move(arrived));
     }
     const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     m_server.Step();
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    // Only a fight is worth timing: before the client is in, a step does nothing.
-    if (m_server.Player() != 0)
+    // Only a fight is worth timing: while nobody plays, a step does nothing.
+    if (m_server.Players() != 0)
     {
       const std::scoped_lock lock(m_paceMutex);
       m_pace.stepTime.Add(now - started);

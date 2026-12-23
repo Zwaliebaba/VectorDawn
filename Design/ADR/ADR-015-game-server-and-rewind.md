@@ -8,7 +8,7 @@ Accepted on 2026-12-21, with the code that implements it.
 
 ## Decision
 
-- **`Game::GameServer` in `GameLogic` owns the fight.** It holds the `Simulation` and the `WaveDirector`, and reaches its one client through a `Neuron::Transport` it is handed. It does not know whether that transport is QUIC, the loopback, or either behind the latency dial. One `Step` takes in what arrived, steps the waves and the simulation once, and sends a `Snapshot` as a datagram and the step's `Events` reliably.
+- **`Game::GameServer` in `GameLogic` owns the fight.** It holds the `Simulation` and the `WaveDirector`, and reaches its one client through a `Neuron::Transport` it is handed. It does not know whether that transport is QUIC, the loopback, or either behind the latency dial. One `Step` takes in what arrived, steps the waves and the simulation once, and sends a `Snapshot` as a datagram and the step's `Events` reliably. *Since 2026-12-23 it holds an `OrderDirector` for each session and no waves ([ADR-057](ADR-057-the-land-is-the-only-ground.md)).*
 - **The fight starts when the client says hello** with the server's protocol version, and stops when the connection closes. The player's soldier is spawned at the middle of the ground. Any other version is ignored; nothing negotiates.
 - **One input is played each tick, in the order the client played them.** Input ticks wait in a queue of at most three (`MAX_WAITING_INPUTS`). A tick already taken is refused, so a datagram that arrives twice or late changes nothing. A burst beyond the queue loses its oldest ticks: a client can neither fall more than 100 milliseconds behind nor save moves up and spend them in one step.
 - **With no input waiting, the soldier keeps doing what it was last told**, and the snapshot's `lastClientTickApplied` does not advance. The client corrects itself from that snapshot. After a loss the queue therefore settles at one or two ticks waiting, which is the slack that lets the repeated frames of the next datagram cover the one that was lost.
@@ -20,7 +20,7 @@ Accepted on 2026-12-21, with the code that implements it.
 
 ## What it forecloses
 
-- More than one client. The server holds one connection, one player and one input queue. A second player needs these per client, and the waves need to know whom to fight.
+- More than one client. The server holds one connection, one player and one input queue. A second player needs these per client, and the waves need to know whom to fight. *Since 2026-12-23 it holds a session for each client ([ADR-055](ADR-055-a-session-for-each-client.md)); what is said here about inputs and rewind holds for each session.*
 - Hit boxes that depend on a pose. Only feet are remembered, which is enough for the two boxes that do not turn. The six boxes that match the model need the facing and the pose remembered too.
 - Favoring the one who is shot. Rewind lets a shot, and since the amendment a bolt, land on a target that has, on its own screen, already reached cover, by up to 400 milliseconds. Against AI soldiers nobody is there to mind; it has to be weighed again when a human can be the target.
 

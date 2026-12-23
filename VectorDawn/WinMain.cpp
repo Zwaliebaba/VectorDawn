@@ -86,10 +86,9 @@ constexpr XMFLOAT3 GROUND_LIGHT_COLOR{0.13f, 0.13f, 0.16f};
 // In the west and a little to the south. Walking out from the hub the player sees the lit side of the
 // enemy's sites, and the ridges show a lit and a shaded side.
 constexpr XMVECTORF32 TOWARD_SUN{{{-0.57f, 0.391f, -0.19f, 0.0f}}};
-constexpr float FOG_PER_METER = 0.0025f;
 // The sculpted land has land around it that is only looked at (ADR-040): the capital stands two kilometers
 // from the hub and has to show, so the fog is thin, about a seventh at 500 meters and under half at the capital.
-constexpr float LANDSCAPE_FOG_PER_METER = 0.0003f;
+constexpr float FOG_PER_METER = 0.0003f;
 
 // A count of the mouse turns the view by this much. A setting, the day there are settings.
 constexpr float LOOK_RADIANS_PER_COUNT = 0.0022f;
@@ -146,15 +145,15 @@ struct PlayerControls
   Game::WeaponKind weapon = Game::WeaponKind::PulseRifle;
 };
 
-// Which way a session starts looking: from the middle of the hub at its print hall. North on ground without them.
+// Which way a session starts looking: from the middle of the hub at its print hall.
 [[nodiscard]] float StartYawRadians(const Game::Arena& _arena) noexcept
 {
   const auto hall = std::ranges::find(_arena.Pieces(), Game::SitePieceKind::PrintHall, &Game::SitePlacement::kind);
-  if (!_arena.Hub().has_value() || hall == _arena.Pieces().end())
+  if (hall == _arena.Pieces().end())
   {
     return 0.0f;
   }
-  return std::atan2(hall->xMeters - _arena.Hub()->xMeters, hall->zMeters - _arena.Hub()->zMeters);
+  return std::atan2(hall->xMeters - _arena.Hub().xMeters, hall->zMeters - _arena.Hub().zMeters);
 }
 
 // The controls: the mouse to look, W A S D to move, Shift to sprint, Space to jump, Q to dash,
@@ -308,8 +307,8 @@ constexpr double BYTES_PER_MEGABYTE = 1024.0 * 1024.0;
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
-                    const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, bool _hasOrders,
-                    const GpuRecord& _gpu, std::span<const std::string> _soundProblems)
+                    const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, const GpuRecord& _gpu,
+                    std::span<const std::string> _soundProblems)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -383,23 +382,11 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   }
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
-  if (_hasOrders)
-  {
-    // On land with a hub the fight is about orders, and no waves come (ADR-037).
-    const Game::OrderBoard& board = _client.Board();
-    out << "orders brought home: " << board.completed << ", failed: " << board.failed << '\n';
-    out << "money: " << board.money << ", the last order paid " << board.lastPay << '\n';
-    out << "modules: overcharge " << (Game::Owns(board.modules, Game::ModuleKind::Overcharge) ? "owned" : "not owned") << ", jump jet "
-        << (Game::Owns(board.modules, Game::ModuleKind::JumpJet) ? "owned" : "not owned") << '\n';
-  }
-  else
-  {
-    const Game::WaveTuning waves;
-    out << "the waves: grow every " << waves.wavesOfEachSize << " waves to at most " << waves.mostSoldiers << " soldiers, "
-        << waves.ticksBetweenWaves << " ticks apart, the player " << (waves.mendsPlayerBetweenWaves ? "mended" : "not mended")
-        << " between them\n";
-    out << "wave reached: " << _client.FightStanding().wave << '\n';
-  }
+  const Game::OrderBoard& board = _client.Board();
+  out << "orders brought home: " << board.completed << ", failed: " << board.failed << '\n';
+  out << "money: " << board.money << ", the last order paid " << board.lastPay << '\n';
+  out << "modules: overcharge " << (Game::Owns(board.modules, Game::ModuleKind::Overcharge) ? "owned" : "not owned") << ", jump jet "
+      << (Game::Owns(board.modules, Game::ModuleKind::JumpJet) ? "owned" : "not owned") << '\n';
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
   out << "the player's shots: " << _tally.playerShots << " fired, " << _tally.playerHits << " landed, " << _tally.playerKills
       << " soldiers and runners felled\n";
@@ -418,6 +405,24 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   }
 }
 
+// The land the game is played on (ADR-033). There is no other, so without it there is no game, and the
+// player is told which file is at fault.
+[[nodiscard]] Game::Arena LoadLand()
+{
+  const std::filesystem::path directory = Game::FindLandscapeDirectory(ExecutableDirectory());
+  if (directory.empty())
+  {
+    throw std::runtime_error("The land was not found. Assets\\Landscape\\Landscape.ground should be in the folder of the game.");
+  }
+  std::optional<Game::Arena> land = Game::LoadLandscapeArena(directory);
+  if (!land.has_value())
+  {
+    throw std::runtime_error("The land in Assets\\Landscape cannot be used. Either Landscape.ground is damaged, or Landscape.places is "
+                             "missing or does not name a hub and at least one pad.");
+  }
+  return std::move(*land);
+}
+
 // How a session ended: with the game, or with the wish for another session.
 enum class RunEnd : std::uint8_t
 {
@@ -428,11 +433,8 @@ enum class RunEnd : std::uint8_t
 // One session from the window to the run report.
 [[nodiscard]] RunEnd Run()
 {
-  // The sculpted land (ADR-033), and the MVP's computed arena when its files are not deployed or are
-  // refused (ADR-008). The server and the client are each handed a copy of what is drawn here.
-  std::optional<Game::Arena> landscape = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(ExecutableDirectory()));
-  const bool sculpted = landscape.has_value();
-  const Game::Arena arena = landscape.has_value() ? std::move(*landscape) : Game::MakeMvpArena();
+  // The server and the client are each handed a copy of what is drawn here.
+  const Game::Arena arena = LoadLand();
 
   Neuron::Window window({.title = L"Vector:Dawn"});
   // What the window shows until the first frame is presented over it (ADR-032). Without the picture it is empty until then.
@@ -448,7 +450,6 @@ enum class RunEnd : std::uint8_t
   Neuron::ShadowMaps shadows(graphics);
   Neuron::HaloPipeline halo(graphics);
   const Neuron::Mesh ground(graphics, Game::MakeGroundVertices(arena.Ground()));
-  const Neuron::Mesh cover(graphics, Game::MakeCoverVertices(arena.LooseCover()));
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
   // blocks that stop a shot, so the fight is never against something unseen.
   const std::vector<Neuron::MeshVertex> siteVertices =
@@ -456,15 +457,12 @@ enum class RunEnd : std::uint8_t
   const Neuron::Mesh site(graphics, siteVertices);
   pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
-  const Neuron::Mesh farLand(graphics, sculpted ? Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()))
-                                                : std::vector<Neuron::MeshVertex>{});
+  const Neuron::Mesh farLand(graphics, Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory())));
   // The water of the sculpted land, in the bed that was cut for it (ADR-053).
-  const Neuron::Mesh river(graphics, sculpted ? Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()))
-                                              : std::vector<Neuron::MeshVertex>{});
+  const Neuron::Mesh river(graphics, Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory())));
   // The land for 1,024 m around, in tiles (ADR-056). An experiment: F4 draws it in place of the ground and the far land.
   const std::optional<Game::TiledGround> tiledGround =
-    sculpted ? Game::TiledGround::Load(graphics, Game::FindLandscapeDirectory(ExecutableDirectory()) / Game::WIDE_GROUND_FILE)
-             : std::nullopt;
+    Game::TiledGround::Load(graphics, Game::FindLandscapeDirectory(ExecutableDirectory()) / Game::WIDE_GROUND_FILE);
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -499,12 +497,8 @@ enum class RunEnd : std::uint8_t
   soundProblems.insert(soundProblems.end(), audio.Problems().begin(), audio.Problems().end());
   // The icons of the HUD, read from deployed Assets (ADR-050).
   const std::vector<Neuron::DdsImage> hudIcons = Game::LoadHudIcons(Game::FindHudIconDirectory(ExecutableDirectory()));
-  // The ground from above, which is what the minimap shows (ADR-051). Ground without a hub has no minimap.
-  std::vector<Neuron::DdsImage> relief;
-  if (arena.Hub().has_value())
-  {
-    relief.push_back(Game::MakeGroundRelief(arena.Ground()));
-  }
+  // The ground from above, which is what the minimap shows (ADR-051).
+  const std::vector<Neuron::DdsImage> relief{Game::MakeGroundRelief(arena.Ground())};
   Neuron::OverlayPipeline overlay(graphics, hudIcons, relief);
   Game::Hud hud(!hudIcons.empty());
   std::vector<Neuron::OverlayVertex> hudVertices;
@@ -525,7 +519,7 @@ enum class RunEnd : std::uint8_t
   {
     throw std::runtime_error("MsQuic could not be opened.");
   }
-  const std::unique_ptr<Game::ServerHost> server = Game::ServerHost::Start(quic, arena, 0, {}, SavePath());
+  const std::unique_ptr<Game::ServerHost> server = Game::ServerHost::Start(quic, arena, 0, SavePath());
   if (server == nullptr)
   {
     throw std::runtime_error("The server could not be started.");
@@ -548,9 +542,9 @@ enum class RunEnd : std::uint8_t
   frame.skyColor = SKY_LIGHT_COLOR;
   frame.groundColor = GROUND_LIGHT_COLOR;
   frame.fogColor = HORIZON_COLOR;
-  frame.fogPerMeter = sculpted ? LANDSCAPE_FOG_PER_METER : FOG_PER_METER;
+  frame.fogPerMeter = FOG_PER_METER;
   // And it closes at the end of sight, so that the sea goes into the sky and has no edge.
-  frame.fogEndMeters = sculpted ? Neuron::Camera{}.farMeters : 0.0f;
+  frame.fogEndMeters = Neuron::Camera{}.farMeters;
   const Neuron::SkyPipeline::SkyDesc skyDesc{.horizonColor = HORIZON_COLOR,
                                              .zenithColor = ZENITH_COLOR,
                                              .cloudLitColor = CLOUD_LIT_COLOR,
@@ -579,7 +573,6 @@ enum class RunEnd : std::uint8_t
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
   PressedKey useKey('E');
   PressedKey clickKey(VK_LBUTTON);
-  bool holdsFire = false;
   std::vector<Game::SoldierView> others;
   std::vector<Game::SoldierView> upright; // those of `others` that are drawn as soldiers
   std::vector<BoxedBody> boxes;           // and those that have no model
@@ -677,8 +670,6 @@ enum class RunEnd : std::uint8_t
     {
       TurnView(controls, window, mouse);
     }
-    // The click that took an order, or one made on the panel as it closed, is not also a shot.
-    holdsFire = (holdsFire || panel.IsOpen()) && window.IsKeyDown(VK_LBUTTON);
     chase = window.IsKeyDown(VK_HOME) ? Game::ChaseRig{}
                                       : Game::Adjusted(chase, Axis(window, VK_UP, VK_DOWN), Axis(window, VK_RIGHT, VK_LEFT),
                                                        Axis(window, VK_PRIOR, VK_NEXT), frameSeconds);
@@ -697,15 +688,13 @@ enum class RunEnd : std::uint8_t
       Game::PlayerInput input{.move = ReadMove(controls, window), .weapon = controls.weapon};
       if (panel.IsOpen())
       {
-        // At the terminal the keys and the button are the panel's: the soldier stands and holds its fire.
+        // At the terminal the keys are the panel's: the soldier stands.
         input.move.forward = 0.0f;
         input.move.right = 0.0f;
-        input.move.buttons = 0;
       }
-      else if (holdsFire && (input.move.buttons & Game::Button::FIRE) != 0)
-      {
-        input.move.buttons ^= Game::Button::FIRE;
-      }
+      // So are the buttons, and one that is still down when the panel closes stays the panel's until
+      // it is let go: the click that takes an order is not also a burst.
+      input.move.buttons = panel.ButtonsFor(input.move.buttons);
       if (client.IsPlaying())
       {
         // The shot goes to what the crosshair is on, as the player sees it at this tick.
@@ -727,11 +716,6 @@ enum class RunEnd : std::uint8_t
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
         hud.FollowTarget(client.NewestOthers());
         hud.SetModules(client.OwnMotion().energyPoints, client.Board().modules);
-        // Where orders are fought the line at the top says who still stands, and dying fails the order.
-        if (!arena.Hub().has_value())
-        {
-          hud.SetStanding(client.FightStanding());
-        }
         guide.Step(client.Board());
         if (cast.has_value())
         {
@@ -819,10 +803,9 @@ enum class RunEnd : std::uint8_t
     // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map is drawn once.
     if (!shadows.HasStill())
     {
-      const std::array<Neuron::Bounds, 3> still{ground.Around(), cover.Around(), site.Around()};
+      const std::array<Neuron::Bounds, 2> still{ground.Around(), site.Around()};
       shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still));
       shadows.Draw(commandList, ground, IDENTITY);
-      shadows.Draw(commandList, cover, IDENTITY);
       shadows.Draw(commandList, site, IDENTITY);
       shadows.End(commandList);
     }
@@ -849,7 +832,6 @@ enum class RunEnd : std::uint8_t
       pipeline.Draw(commandList, ground, IDENTITY);
       pipeline.Draw(commandList, farLand, IDENTITY);
     }
-    pipeline.Draw(commandList, cover, IDENTITY);
     pipeline.Draw(commandList, site, IDENTITY);
     pipeline.Draw(commandList, river, IDENTITY);
     for (const BoxedBody& box : boxes)
@@ -938,8 +920,7 @@ enum class RunEnd : std::uint8_t
   gpu.tileCount = tiledGround.has_value() ? tiledGround->TileCount() : 0;
   gpu.videoMemory = graphics.VideoMemoryNow();
 
-  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(),
-                 arena.Hub().has_value() && !arena.Sites().empty(), gpu, soundProblems);
+  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), gpu, soundProblems);
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.
   graphics.WaitForGpu();
   return end;

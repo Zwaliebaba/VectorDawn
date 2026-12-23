@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -27,31 +28,34 @@ namespace
 // A server with its one client on the other end of a wire, as the game will have them.
 struct Table
 {
-  explicit Table(const Game::WaveTuning& _waves = QuietWaves())
-    : Table(Game::Arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), {}), _waves)
-  {
-  }
-
-  explicit Table(Game::Arena _arena, const Game::WaveTuning& _waves = {}, const std::filesystem::path& _save = {})
+  explicit Table(Game::Arena _arena = OrderLand(), const Game::OrderTuning& _tuning = {}, const std::filesystem::path& _save = {})
     : wire(Neuron::LoopbackTransport::MakePair()),
-      server(std::move(_arena), _waves, _save)
+      server(std::move(_arena), _tuning, _save)
   {
-    server.Attach(*wire.first);
+    server.Attach(std::move(wire.first));
   }
 
-  // Level land with a hub and three pads, which is ground that has orders.
+  // Level land with a hub and three pads.
   static Game::Arena OrderLand()
   {
     return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
                                     Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\n"));
   }
 
-  // Waves that never come, for the tests that are about the client's own soldier.
-  static Game::WaveTuning QuietWaves()
+  // The same with the pads so near the hub that a garrison told to can see its way from there.
+  static Game::Arena NearLand()
   {
-    Game::WaveTuning waves;
-    waves.ticksBetweenWaves = 1000000;
-    return waves;
+    return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                    Game::ParsePlaces("Hub 60 60 0\nPad.001 140 60 0\nPad.002 60 140 0\nPad.003 140 140 0\n"));
+  }
+
+  // A garrison that does not wait for the player to come to it.
+  static Game::OrderTuning Restless()
+  {
+    Game::OrderTuning tuning;
+    tuning.wakeMeters = 1000.0f;
+    tuning.runnerWakeMeters = 1000.0f;
+    return tuning;
   }
 
   template <typename MessageType> void Send(Neuron::Delivery _delivery, const MessageType& _message)
@@ -64,7 +68,7 @@ struct Table
   // Walk at the terminal until within reach of it, as a client would: by input alone.
   void WalkToTerminal()
   {
-    const Game::Arena::HubDesc hub = server.Fight().World().Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = server.Fight().World().Hub();
     for (int tick = 0; tick < 300; ++tick)
     {
       const float towardX = hub.terminalXMeters - snapshot.ownMotion.feet.x;
@@ -82,6 +86,27 @@ struct Table
     }
     Assert::IsTrue(std::hypot(hub.terminalXMeters - snapshot.ownMotion.feet.x, hub.terminalZMeters - snapshot.ownMotion.feet.z) <
                    Game::TERMINAL_REACH_METERS);
+  }
+
+  // Walk to the terminal and take the strongest offer there. Returns how many stand at the site for it.
+  std::size_t TakeStrongestOrder()
+  {
+    WalkToTerminal();
+    std::uint8_t strongest = 0;
+    for (std::uint8_t offer = 1; offer < Game::BOARD_OFFERS; ++offer)
+    {
+      if (board.board.offers[offer].strength > board.board.offers[strongest].strength)
+      {
+        strongest = offer;
+      }
+    }
+    const Game::OrderOffer wanted = board.board.offers[strongest];
+    Send(Neuron::Delivery::Reliable, Game::TakeOrderMessage{.offer = strongest, .seen = wanted});
+    server.Step();
+    Take();
+    Assert::IsTrue(board.board.stage == Game::OrderStage::Out);
+    const Game::GarrisonDesc garrison = Game::GarrisonOf(wanted.strength);
+    return garrison.riflemen + garrison.runners;
   }
 
   void SayHello()
@@ -140,6 +165,59 @@ struct Table
   std::uint32_t clientTick = 0;
 };
 
+// One more client at a table: a connection of its own to the same server.
+struct Guest
+{
+  explicit Guest(Game::GameServer& _server)
+  {
+    Neuron::LoopbackTransport::Pair wire = Neuron::LoopbackTransport::MakePair();
+    link = std::move(wire.second);
+    seated = _server.Attach(std::move(wire.first));
+  }
+
+  template <typename MessageType> void Send(Neuron::Delivery _delivery, const MessageType& _message)
+  {
+    std::vector<std::byte> bytes;
+    Game::Encode(_message, bytes);
+    link->Send(_delivery, bytes);
+  }
+
+  // Read everything the server sent, keeping the newest of each kind.
+  void Take()
+  {
+    Neuron::Message message;
+    while (link->Receive(message))
+    {
+      Game::MessageKind kind = Game::MessageKind::Hello;
+      Assert::IsTrue(Game::PeekKind(message.bytes, kind));
+      if (kind == Game::MessageKind::Welcome)
+      {
+        Assert::IsTrue(Game::Decode(message.bytes, welcome));
+        ++welcomes;
+      }
+      else if (kind == Game::MessageKind::Snapshot)
+      {
+        Assert::IsTrue(Game::Decode(message.bytes, snapshot));
+        ++snapshots;
+      }
+      else if (kind == Game::MessageKind::Board)
+      {
+        Assert::IsTrue(Game::Decode(message.bytes, board));
+        ++boards;
+      }
+    }
+  }
+
+  std::unique_ptr<Neuron::LoopbackTransport> link;
+  bool seated = false;
+  Game::WelcomeMessage welcome;
+  Game::SnapshotMessage snapshot;
+  Game::BoardMessage board;
+  int welcomes = 0;
+  int snapshots = 0;
+  int boards = 0;
+};
+
 // The input a client would play on a tick: a run that turns, with a jump and a dash along the way.
 Game::MoveInput InputOf(std::uint32_t _clientTick)
 {
@@ -189,7 +267,7 @@ public:
       table.server.Step();
     }
     table.Take();
-    Assert::IsTrue(table.server.Fight().Tick() == 0U && table.server.Waves() == nullptr);
+    Assert::IsTrue(table.server.Fight().Tick() == 0U && table.server.Orders() == nullptr);
     Assert::AreEqual(0, table.snapshots);
 
     // Input from someone who never said hello is not played either.
@@ -205,12 +283,12 @@ public:
     Assert::AreEqual(1, table.welcomes);
     Assert::IsTrue(table.welcome.version == Game::PROTOCOL_VERSION);
     Assert::IsTrue(table.welcome.soldier != 0 && table.welcome.soldier == table.server.Player());
-    Assert::IsTrue(table.server.Waves() != nullptr);
+    Assert::IsTrue(table.server.Orders() != nullptr);
     // The fight started in the same step, and the client was told how it stands.
     Assert::AreEqual(1, table.snapshots);
     Assert::IsTrue(table.snapshot.serverTick == 1U && table.snapshot.ownId == table.welcome.soldier);
-    Assert::AreEqual(100.0f, table.snapshot.ownMotion.feet.x, 1.0e-3f); // the middle of the ground
-    Assert::AreEqual(100.0f, table.snapshot.ownMotion.feet.z, 1.0e-3f);
+    Assert::AreEqual(60.0f, table.snapshot.ownMotion.feet.x, 1.0e-3f); // the middle of the hub
+    Assert::AreEqual(60.0f, table.snapshot.ownMotion.feet.z, 1.0e-3f);
 
     // A second hello does not make a second soldier.
     table.SayHello();
@@ -225,7 +303,7 @@ public:
     table.server.Step();
     table.Take();
     Assert::AreEqual(0, table.welcomes);
-    Assert::IsTrue(table.server.Waves() == nullptr);
+    Assert::IsTrue(table.server.Orders() == nullptr);
   }
 
   TEST_METHOD(TheServerPlaysWhatTheClientPredicted)
@@ -243,7 +321,7 @@ public:
       Assert::IsTrue(table.snapshot.lastClientTickApplied == clientTick);
       Assert::IsTrue(SameMotion(predicted, table.snapshot.ownMotion));
     }
-    Assert::IsTrue(predicted.feet.z != 100.0f); // it did go somewhere
+    Assert::IsTrue(predicted.feet.z != 60.0f); // it did go somewhere
   }
 
   TEST_METHOD(ALostDatagramIsMadeUpForByTheNext)
@@ -335,26 +413,23 @@ public:
 
   TEST_METHOD(TheClientIsToldOfTheOthersAndOfWhatHappens)
   {
-    Game::WaveTuning waves;
-    waves.ticksBetweenWaves = 10;
-    Table table(waves);
+    Table table(Table::NearLand(), Table::Restless());
     table.SayHello();
-    for (int tick = 0; tick < 600; ++tick)
+    (void)table.TakeStrongestOrder();
+    for (int tick = 0; tick < 900; ++tick)
     {
       table.server.Step();
       table.Take();
     }
-    Assert::IsTrue(table.server.Waves()->Wave() >= 1U);
     // How the fight stands travels with the snapshot.
-    Assert::IsTrue(table.snapshot.wave == table.server.Waves()->Wave());
-    Assert::IsTrue(table.snapshot.standing == table.server.Waves()->Standing());
-    Assert::IsTrue(table.snapshot.playerDeaths == table.server.Waves()->PlayerDeaths());
+    Assert::IsTrue(table.snapshot.standing == table.server.Orders()->Standing());
+    Assert::IsTrue(table.snapshot.playerDeaths == table.server.Orders()->PlayerDeaths());
     Assert::IsTrue(!table.snapshot.others.empty());
     for (const Game::SoldierView& other : table.snapshot.others)
     {
       Assert::IsTrue(other.id != table.welcome.soldier);
     }
-    // The soldiers of the wave found the player, who stood still for them.
+    // The garrison found the player, who stood still for it.
     bool fired = false;
     bool hitThePlayer = false;
     for (const Game::CombatEvent& event : table.events)
@@ -365,26 +440,22 @@ public:
     Assert::IsTrue(fired && hitThePlayer);
   }
 
-  TEST_METHOD(AFullWaveIsSteppedWellWithinATick)
+  TEST_METHOD(AFightIsSteppedWellWithinATick)
   {
-    // The MVP's third test, on whatever machine runs this: the player and eight soldiers, for a minute of the fight.
-    Game::WaveTuning waves;
-    waves.ticksBetweenWaves = 1;
-    waves.firstWaveSoldiers = 8;
-    waves.mostSoldiers = 8;
-    waves.mixesRunners = false;
-    Table table(waves);
+    // The MVP's third test, on whatever machine runs this: the player and a whole garrison awake, for a minute of the fight.
+    Table table(Table::NearLand(), Table::Restless());
     table.SayHello();
+    const std::size_t garrison = table.TakeStrongestOrder();
     Game::StepRecord record;
-    for (std::uint32_t clientTick = 1; clientTick <= 1800; ++clientTick)
+    for (int tick = 0; tick < 1800; ++tick)
     {
-      table.Send(Neuron::Delivery::Datagram, DatagramOf(clientTick));
+      table.Send(Neuron::Delivery::Datagram, DatagramOf(++table.clientTick));
       const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
       table.server.Step();
       record.Add(std::chrono::steady_clock::now() - started);
       table.Take();
     }
-    Assert::IsTrue(table.server.Fight().Soldiers().size() == 9);
+    Assert::IsTrue(table.server.Fight().Soldiers().size() == 1 + garrison);
     // A tick is 33 milliseconds. A debug build on a shared build machine is the slowest this will ever run.
     Assert::IsTrue(record.MeanMilliseconds() < 5.0);
     Assert::IsTrue(record.QuantileMilliseconds(0.99) < 15.0);
@@ -392,18 +463,19 @@ public:
 
   TEST_METHOD(ASlugIsTestedAgainstWhatTheClientSaw)
   {
-    // One soldier that walks a ring around the player; the player holds the trigger at where it saw it.
-    Game::WaveTuning waves;
-    waves.ticksBetweenWaves = 1;
-    waves.mostSoldiers = 1;
-    waves.mixesRunners = false;
-    waves.soldier = Game::SoldierTuningFor(4); // one that keeps walking
-    waves.soldier.aimErrorRadians = 0.0f;
+    // A second player runs to and fro before the first, who holds the trigger at where it saw them.
     int shots[2] = {0, 0};
     for (const bool honest : {true, false})
     {
-      Table table(waves);
+      Table table;
       table.SayHello();
+      Guest mark(table.server);
+      mark.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+      table.server.Step();
+      table.Take();
+      mark.Take();
+      const XMFLOAT3 shooter = table.snapshot.ownMotion.feet;
+      float side = 1.0f;
       std::vector<Game::SnapshotMessage> history{table.snapshot};
       int hits = 0;
       for (std::uint32_t clientTick = 1; clientTick <= 400; ++clientTick)
@@ -430,9 +502,24 @@ public:
         }
         message.frames.push_back(frame);
         table.Send(Neuron::Delivery::Datagram, message);
+
+        // Twelve meters ahead of the shooter, four to the one side and four to the other.
+        const XMFLOAT3 markFeet = mark.snapshot.ownMotion.feet;
+        if (std::hypot(shooter.x + side * 4.0f - markFeet.x, shooter.z + 12.0f - markFeet.z) < 0.5f)
+        {
+          side = -side;
+        }
+        Game::InputMessage run;
+        run.clientTick = clientTick;
+        run.frames.push_back(
+          {.move = Game::Quantized(
+             {.forward = 1.0f, .yawRadians = std::atan2(shooter.x + side * 4.0f - markFeet.x, shooter.z + 12.0f - markFeet.z)})});
+        mark.Send(Neuron::Delivery::Datagram, run);
+
         table.events.clear();
         table.server.Step();
         table.Take();
+        mark.Take();
         history.push_back(table.snapshot);
         for (const Game::CombatEvent& event : table.events)
         {
@@ -441,18 +528,17 @@ public:
       }
       shots[honest ? 0 : 1] = hits;
     }
-    // Saying when it saw what it aimed at is what makes the player's aim count. (The soldier is killed and
-    // stands up again along the way, so the count is of slugs that landed, not of one soldier's health.)
+    // Saying when it saw what it aimed at is what makes the player's aim count. (The mark is killed and
+    // stands up again along the way, so the count is of slugs that landed, not of one player's health.)
     Assert::IsTrue(shots[0] > 40);
     Assert::IsTrue(shots[0] > shots[1] * 2);
   }
 
-  TEST_METHOD(LandWithAHubHasOrdersAndNoWaves)
+  TEST_METHOD(AClientIsToldTheBoardOnceAndLeftAloneWithoutAnOrder)
   {
-    Table table(Table::OrderLand());
+    Table table;
     table.SayHello();
     Assert::IsNotNull(table.server.Orders());
-    Assert::IsNull(table.server.Waves());
     // The board comes once with the first step, and not again while nothing on it changes.
     Assert::IsTrue(table.boards == 1);
     Assert::IsTrue(table.board.board.offerCount == Game::BOARD_OFFERS);
@@ -463,28 +549,14 @@ public:
     }
     table.Take();
     Assert::IsTrue(table.boards == 1);
-    // Half a minute in, with the waves' first soldier long due, the player is alone.
+    // Half a minute in, the player is alone.
     Assert::IsTrue(table.snapshot.others.empty());
-    Assert::IsTrue(table.snapshot.wave == 0 && table.snapshot.standing == 0);
-  }
-
-  TEST_METHOD(GroundWithoutAHubKeepsItsWaves)
-  {
-    Table table;
-    table.SayHello();
-    Assert::IsNull(table.server.Orders());
-    Assert::IsNotNull(table.server.Waves());
-    for (int tick = 0; tick < 30; ++tick)
-    {
-      table.server.Step();
-    }
-    table.Take();
-    Assert::IsTrue(table.boards == 0);
+    Assert::IsTrue(table.snapshot.standing == 0);
   }
 
   TEST_METHOD(AnOrderAskedForFromTheMiddleOfTheHubIsNotGiven)
   {
-    Table table(Table::OrderLand());
+    Table table;
     table.SayHello();
     // The player starts in the middle of the hub, ten meters from the terminal.
     table.Send(Neuron::Delivery::Reliable, Game::TakeOrderMessage{.offer = 0, .seen = table.board.board.offers[0]});
@@ -496,7 +568,7 @@ public:
 
   TEST_METHOD(AnOrderIsTakenByWalkingToTheTerminalAndAskingForIt)
   {
-    Table table(Table::OrderLand());
+    Table table;
     table.SayHello();
     table.WalkToTerminal();
 
@@ -534,7 +606,7 @@ public:
 
   TEST_METHOD(WithoutASaveThePlayerStartsWithNothing)
   {
-    Table table(Table::OrderLand());
+    Table table;
     table.SayHello();
     Assert::IsTrue(table.board.board.money == 0);
   }
@@ -584,6 +656,149 @@ public:
       table.Take();
       Assert::IsTrue(table.snapshot.ownMotion.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
     }
+    std::error_code failed;
+    std::filesystem::remove(path, failed);
+  }
+
+  TEST_METHOD(ASecondClientGetsASoldierOfItsOwn)
+  {
+    Table table;
+    table.SayHello();
+    Guest guest(table.server);
+    Assert::IsTrue(guest.seated);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    table.server.Step();
+    table.Take();
+    guest.Take();
+
+    Assert::AreEqual(2, static_cast<int>(table.server.Sessions()));
+    Assert::AreEqual(2, static_cast<int>(table.server.Players()));
+    Assert::AreEqual(1, guest.welcomes);
+    Assert::IsTrue(guest.welcome.soldier != 0 && guest.welcome.soldier != table.welcome.soldier);
+    Assert::IsTrue(guest.welcome.soldier == table.server.Player(1));
+    // Each is shown its own body exactly and the other's among the rest, at the same tick.
+    Assert::IsTrue(guest.snapshot.ownId == guest.welcome.soldier && table.snapshot.ownId == table.welcome.soldier);
+    Assert::IsTrue(guest.snapshot.serverTick == table.snapshot.serverTick);
+    Assert::AreEqual(1, static_cast<int>(table.snapshot.others.size()));
+    Assert::AreEqual(1, static_cast<int>(guest.snapshot.others.size()));
+    Assert::IsTrue(table.snapshot.others[0].id == guest.welcome.soldier && guest.snapshot.others[0].id == table.welcome.soldier);
+    // Neither gives way to the other, so the second does not arrive where the first stands.
+    Assert::IsTrue(std::hypot(guest.snapshot.ownMotion.feet.x - table.snapshot.ownMotion.feet.x,
+                              guest.snapshot.ownMotion.feet.z - table.snapshot.ownMotion.feet.z) > 1.0f);
+  }
+
+  TEST_METHOD(EachClientIsMovedByItsOwnInputAlone)
+  {
+    Table table;
+    table.SayHello();
+    Guest guest(table.server);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    table.server.Step();
+    table.Take();
+    guest.Take();
+    const XMFLOAT3 stood = table.snapshot.ownMotion.feet;
+    const XMFLOAT3 guestStood = guest.snapshot.ownMotion.feet;
+
+    for (std::uint32_t tick = 1; tick <= 30; ++tick)
+    {
+      Game::InputMessage input;
+      input.clientTick = tick;
+      input.frames.push_back({.move = Game::Quantized({.forward = 1.0f})});
+      guest.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+    }
+    table.Take();
+    guest.Take();
+    Assert::IsTrue(guest.snapshot.ownMotion.feet.z > guestStood.z + 2.0f, L"the guest did not walk");
+    Assert::IsTrue(guest.snapshot.lastClientTickApplied == 30U);
+    Assert::AreEqual(stood.x, table.snapshot.ownMotion.feet.x, 0.0f);
+    Assert::AreEqual(stood.z, table.snapshot.ownMotion.feet.z, 0.0f);
+    Assert::IsTrue(table.snapshot.lastClientTickApplied == 0U);
+  }
+
+  TEST_METHOD(AClientThatLeavesTakesItsBodiesAlong)
+  {
+    Table table;
+    table.SayHello();
+    Guest guest(table.server);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    table.server.Step();
+    const std::size_t garrison = table.TakeStrongestOrder();
+    guest.Take();
+    Assert::AreEqual(static_cast<int>(2 + garrison), static_cast<int>(table.server.Fight().Soldiers().size()));
+
+    const std::uint32_t tickBefore = table.server.Fight().Tick();
+    table.wire.second.reset();
+    table.server.Step();
+    guest.Take();
+    Assert::AreEqual(1, static_cast<int>(table.server.Sessions()));
+    // Who is left is the second player alone, and for them the fight goes on.
+    Assert::IsTrue(table.server.Player() == guest.welcome.soldier);
+    Assert::AreEqual(1, static_cast<int>(table.server.Fight().Soldiers().size()));
+    Assert::IsTrue(table.server.Fight().Tick() == tickBefore + 1 && guest.snapshot.serverTick == tickBefore + 1);
+  }
+
+  TEST_METHOD(NothingMovesOnceEverybodyHasGone)
+  {
+    Game::GameServer server(Table::OrderLand());
+    {
+      Guest guest(server);
+      guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+      server.Step();
+      Assert::AreEqual(1, static_cast<int>(server.Players()));
+    }
+    const std::uint32_t tick = server.Fight().Tick();
+    for (int step = 0; step < 5; ++step)
+    {
+      server.Step();
+    }
+    Assert::AreEqual(0, static_cast<int>(server.Sessions()));
+    Assert::IsTrue(server.Fight().Soldiers().empty());
+    Assert::IsTrue(server.Fight().Tick() == tick);
+  }
+
+  TEST_METHOD(AFullServerTurnsTheNextOneAway)
+  {
+    Table table;
+    std::vector<Guest> guests;
+    guests.reserve(Game::MAX_SESSIONS);
+    for (std::size_t seat = 1; seat < Game::MAX_SESSIONS; ++seat)
+    {
+      Assert::IsTrue(guests.emplace_back(table.server).seated);
+    }
+    Guest late(table.server);
+    Assert::IsFalse(late.seated);
+    Assert::IsFalse(late.link->IsOpen());
+    Assert::AreEqual(static_cast<int>(Game::MAX_SESSIONS), static_cast<int>(table.server.Sessions()));
+
+    // A seat that is given up is there for the next.
+    guests.pop_back();
+    table.server.Step();
+    Assert::IsTrue(Guest(table.server).seated);
+  }
+
+  TEST_METHOD(EveryPlayerHasABoardOfTheirOwn)
+  {
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "VectorDawnTests" / "GameServerTwoPlayers.save";
+    Assert::IsTrue(Game::WriteSave(path, {.money = 1300}));
+    {
+      Table table(Table::OrderLand(), {}, path);
+      table.SayHello();
+      Guest guest(table.server);
+      guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+      table.server.Step();
+      table.Take();
+      guest.Take();
+
+      Assert::IsTrue(table.server.Orders(0) != nullptr && table.server.Orders(1) != nullptr);
+      Assert::IsTrue(table.server.Orders(0) != table.server.Orders(1));
+      Assert::AreEqual(1, table.boards);
+      Assert::AreEqual(1, guest.boards);
+      // The file is the first player's. Whoever comes later starts with nothing and leaves the file alone.
+      Assert::IsTrue(table.board.board.money == 1300);
+      Assert::IsTrue(guest.board.board.money == 0);
+    }
+    Assert::IsTrue(Game::ReadSave(path) == Game::Save{.money = 1300});
     std::error_code failed;
     std::filesystem::remove(path, failed);
   }

@@ -116,7 +116,7 @@ public:
 
   TEST_METHOD(ARunnerLeapsOntoHighCoverRunsAcrossAndDropsOffBehindIt)
   {
-    // The highest box of the MVP's chunk, which stops a soldier and hides a player.
+    // A box that stops a soldier and hides a player.
     const Game::Box box = BoxAhead(2.6f);
     const Crossing crossing = RunOver(box, 100.0f, 150);
     Assert::IsTrue(crossing.leftTheGroundBeforeTheBox);

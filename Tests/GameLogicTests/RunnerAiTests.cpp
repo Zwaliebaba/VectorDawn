@@ -261,7 +261,7 @@ public:
 
   TEST_METHOD(CoverBetweenThemDoesNotStopARunner)
   {
-    // A wall as high as the highest box of the MVP's chunk, wider than a soldier's sidestep gets round.
+    // A wall higher than a soldier can jump, wider than a soldier's sidestep gets round.
     const Game::Box wall{.min = {80.0f, -0.5f, 118.0f}, .max = {120.0f, 2.6f, 122.0f}};
     Chase chase(DesignRunner(), 1, 40.0f, LevelArena({wall}));
     for (int tick = 0; tick < 200 && chase.blowsLanded == 0; ++tick)

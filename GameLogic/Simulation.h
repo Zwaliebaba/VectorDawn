@@ -73,8 +73,13 @@ class Simulation
 public:
   explicit Simulation(Arena _arena);
 
-  /// Add a body standing on the floor at a point, at the full strength of its kind.
+  /// Add a body standing on the floor at a point, at the full strength of its kind. Zero when every
+  /// number a body can have is taken.
   SoldierId Spawn(float _xMeters, float _zMeters, float _yawRadians, BodyKind _kind = BodyKind::Soldier);
+
+  /// Take a body out of the fight for good: its player has left, or it was there for one who has. A
+  /// bolt it fired flies on.
+  void Remove(SoldierId _id);
 
   /// Put a soldier back at full strength where it stands. This is how the MVP's player reappears.
   /// `_strength` is the part of what its kind is built with, the light frame's shield and plating for a

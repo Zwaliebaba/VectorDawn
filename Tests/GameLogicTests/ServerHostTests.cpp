@@ -2,11 +2,13 @@
 
 #include "ServerHost.h"
 
+#include "GroundFile.h"
 #include "Protocol.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <thread>
@@ -34,6 +36,13 @@ template <typename Fn> bool Eventually(Fn&& _condition)
   return false;
 }
 
+// Level land with a hub and three pads.
+Game::Arena OrderLand()
+{
+  return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                  Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\n"));
+}
+
 } // namespace
 
 TEST_CLASS(ServerHostTests)
@@ -45,7 +54,7 @@ public:
     const Neuron::QuicApi api;
     Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
 
-    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
     Assert::IsTrue(host != nullptr, L"the server did not start");
     Assert::IsTrue(host->Port() != 0, L"the server has no port");
 
@@ -109,11 +118,76 @@ public:
     Assert::IsTrue(ticksPerSecond > 20.0 && ticksPerSecond < 40.0, L"the fight does not keep time");
   }
 
+  // Every connection is let in, and each is given a soldier of its own (ADR-055).
+  TEST_METHOD(TwoClientsAreEachLetIntoTheFight)
+  {
+    const Neuron::QuicApi api;
+    Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
+    Assert::IsTrue(host != nullptr, L"the server did not start");
+
+    std::vector<std::unique_ptr<Neuron::QuicConnection>> clients;
+    for (int seat = 0; seat < 2; ++seat)
+    {
+      clients.push_back(Neuron::QuicConnection::Connect(api, "localhost", host->Port(), Neuron::ServerTrust::DevelopmentSkipValidation));
+      Assert::IsTrue(clients.back() != nullptr, L"a client did not start connecting");
+    }
+    std::vector<std::byte> bytes;
+    Game::Encode(Game::HelloMessage{}, bytes);
+    for (const std::unique_ptr<Neuron::QuicConnection>& client : clients)
+    {
+      Assert::IsTrue(Eventually([&] { return client->IsConnected(); }), L"a handshake did not finish");
+      client->Send(Neuron::Delivery::Reliable, bytes);
+    }
+
+    // Each is welcomed as someone else, and is shown the other among the rest.
+    Game::SoldierId soldiers[2] = {0, 0};
+    bool seesTheOther[2] = {false, false};
+    Assert::IsTrue(Eventually(
+                     [&]
+                     {
+                       for (std::size_t seat = 0; seat < 2; ++seat)
+                       {
+                         Neuron::Message message;
+                         while (clients[seat]->Receive(message))
+                         {
+                           Game::MessageKind kind = Game::MessageKind::Hello;
+                           if (!Game::PeekKind(message.bytes, kind))
+                           {
+                             continue;
+                           }
+                           if (kind == Game::MessageKind::Welcome)
+                           {
+                             Game::WelcomeMessage welcome;
+                             if (Game::Decode(message.bytes, welcome))
+                             {
+                               soldiers[seat] = welcome.soldier;
+                             }
+                           }
+                           else if (kind == Game::MessageKind::Snapshot)
+                           {
+                             Game::SnapshotMessage snapshot;
+                             if (Game::Decode(message.bytes, snapshot) && soldiers[1 - seat] != 0)
+                             {
+                               for (const Game::SoldierView& other : snapshot.others)
+                               {
+                                 seesTheOther[seat] = seesTheOther[seat] || other.id == soldiers[1 - seat];
+                               }
+                             }
+                           }
+                         }
+                       }
+                       return seesTheOther[0] && seesTheOther[1];
+                     }),
+                   L"the two were not shown each other");
+    Assert::IsTrue(soldiers[0] != 0 && soldiers[1] != 0 && soldiers[0] != soldiers[1]);
+  }
+
   TEST_METHOD(AServerWithNobodyToServeStopsCleanly)
   {
     const Neuron::QuicApi api;
     Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
-    std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
     Assert::IsTrue(host != nullptr, L"the server did not start");
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     host.reset();
@@ -123,7 +197,7 @@ public:
   {
     const Neuron::QuicApi api;
     Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
-    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
     Assert::IsTrue(host != nullptr, L"the server did not start");
     Assert::AreEqual(static_cast<int>(Game::DEFAULT_DIFFICULTY), static_cast<int>(host->Difficulty()));
     host->SetDifficulty(0);

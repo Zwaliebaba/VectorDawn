@@ -36,9 +36,6 @@
     <ClCompile Include="SoldierAiTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
-    <ClCompile Include="WaveDirectorTests.cpp">
-      <Filter>Suites</Filter>
-    </ClCompile>
     <ClCompile Include="OrderDeskTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

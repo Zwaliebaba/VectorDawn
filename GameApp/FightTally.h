@@ -9,7 +9,7 @@ namespace Game
 {
 
 /// What was fired and what landed in a run, counted from the events the server reported (ADR-023). It
-/// says how well each side shot, which the wave reached and the deaths alone do not.
+/// says how well each side shot, which the orders and the deaths alone do not.
 struct FightTally
 {
   std::uint32_t playerShots = 0;

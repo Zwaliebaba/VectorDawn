@@ -5,6 +5,8 @@
 #include "Tuning.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <utility>
@@ -47,6 +49,25 @@ Game::Arena RampArena(float _risePerMeter)
 }
 
 constexpr float EAST_RADIANS = 1.5707963f;
+
+// Ground that rises and falls a few meters, so that hardly a cell of it is flat, and is gentle enough to run on everywhere.
+Game::Heightfield RollingGround()
+{
+  const Game::Heightfield::Desc desc{.cellsX = 125, .cellsZ = 125, .spacingMeters = 2.0f};
+  std::vector<float> heightsMeters;
+  heightsMeters.reserve(static_cast<std::size_t>(desc.cellsX + 1) * (desc.cellsZ + 1));
+  for (std::uint32_t sampleZ = 0; sampleZ <= desc.cellsZ; ++sampleZ)
+  {
+    for (std::uint32_t sampleX = 0; sampleX <= desc.cellsX; ++sampleX)
+    {
+      const float xMeters = static_cast<float>(sampleX) * desc.spacingMeters;
+      const float zMeters = static_cast<float>(sampleZ) * desc.spacingMeters;
+      heightsMeters.push_back(2.2f * std::sin(xMeters * 0.035f) * std::cos(zMeters * 0.028f) +
+                              1.1f * std::sin((xMeters + zMeters) * 0.061f));
+    }
+  }
+  return {desc, std::move(heightsMeters)};
+}
 
 } // namespace
 
@@ -165,9 +186,9 @@ public:
     }
     Assert::AreEqual(105.0f - Game::CHARACTER_RADIUS_METERS, state.feet.z, 1.0e-3f);
 
-    // The real ground: a run across it stays on the surface the whole way.
-    const Game::Arena arena = Game::MakeMvpArena();
-    Game::MotionState runner = StandingAt(-60.0f, -60.0f);
+    // On ground that rises and falls a run stays on the surface the whole way.
+    const Game::Arena arena(RollingGround(), {});
+    Game::MotionState runner = StandingAt(60.0f, 60.0f);
     runner.feet.y = arena.FloorMeters(DirectX::XMLoadFloat3(&runner.feet));
     for (int tick = 0; tick < 300; ++tick)
     {

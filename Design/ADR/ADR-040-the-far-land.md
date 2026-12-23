@@ -14,8 +14,8 @@ Three things stood in the way. The far plane was at 1 km. Depth ran from zero at
 - **Nothing stops a shot or a foot there.** It is no part of `Game::Arena`. The field's edge keeps everyone on the 512 meters.
 - **The far plane is at 7 km**, the default of `Neuron::Camera`. The far land's corners are farther than that and are in the fog long before.
 - **Depth is reversed.** `Neuron::ViewProjection` gives the projection its two planes the other way round, so depth is one at the near plane and zero at the far one. The depth buffer is cleared to zero, and the flat, skinned and effect pipelines pass what is greater. The format stays `D32_FLOAT` and the near plane stays at 10 cm. A float has most of its steps near zero and a projection spends most of its range near the camera; reversed, the two even out. A test holds it: a centimeter at one meter and at fifty, ten centimeters at 500 m, a meter at 2 km and five meters at 6 km are each more than a thousand float steps apart.
-- **Fog has an end.** `FlatPipeline::FrameDesc::fogEndMeters`: from half that distance the fog thickens, and at it nothing is left but the fog's color. It is set to the far plane, and the fog's color is the color the sky is cleared to, so what is farthest goes into the sky and the far plane cuts nothing that can be seen. Zero is no end, which is what the MVP's arena keeps. The flat and the skinned pixel stages do it; the value took a slot of the frame's constants that was unused.
-- **The fog of the sculpted land is thinner**: 0.0005 for each meter where it was 0.0012. That is 1% at 25 meters, 7% at 150, 22% at 500 and 63% at the capital. At 0.0012 the capital was nine tenths fog. The MVP's arena keeps its own fog.
+- **Fog has an end.** `FlatPipeline::FrameDesc::fogEndMeters`: from half that distance the fog thickens, and at it nothing is left but the fog's color. It is set to the far plane, and the fog's color is the color the sky is cleared to, so what is farthest goes into the sky and the far plane cuts nothing that can be seen. Zero is no end. The flat and the skinned pixel stages do it; the value took a slot of the frame's constants that was unused.
+- **The fog of the sculpted land is thinner**: 0.0005 for each meter where it was 0.0012. That is 1% at 25 meters, 7% at 150, 22% at 500 and 63% at the capital. At 0.0012 the capital was nine tenths fog.
 
 ## What it forecloses
 
@@ -49,7 +49,7 @@ Not checked:
 
 The picture was held against [the concept](../Art/EnvironmentConcept01.png), where the far mountains keep their light and shade.
 
-- **The fog of the sculpted land is 0.0003 for each meter**, where it was 0.0005. That is 1% at 25 meters, 4% at 150, 14% at 500 and 45% at the capital. The MVP's arena keeps its own.
+- **The fog of the sculpted land is 0.0003 for each meter**, where it was 0.0005. That is 1% at 25 meters, 4% at 150, 14% at 500 and 45% at the capital.
 - **A light is fogged as if it stood half as far away**: `LIGHT_FOG_SHARE` in `FlatPS.hlsl`, for faces that are a light of their own. The green of the capital is 26% fog. The closing of the fog at the end of sight holds for lights as for everything else, so nothing shows at the far plane.
 - **Lights of soldiers are left as they were.** They are never far enough away for it to show.
 
