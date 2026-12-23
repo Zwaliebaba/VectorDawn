@@ -563,11 +563,12 @@ void OrderDirector::Step(Simulation& _simulation)
   const bool playerIsThere = player != nullptr && IsAlive(player->vitals);
   if (m_board.stage == OrderStage::Homeward)
   {
-    // The order is done when the player walks back into the hub, and is made whole there.
+    // The order is done when the player walks back into the hub, and is made whole there. Mended and
+    // not restored: the player is walking, and is not to be stopped for it.
     if (playerIsThere && FlatMeters(XMLoadFloat3(&player->motion.feet), m_hub.xMeters, m_hub.zMeters) <= HUB_RADIUS_METERS)
     {
       End(OrderEnding::Completed, _simulation);
-      _simulation.Restore(m_player);
+      _simulation.Mend(m_player);
     }
     return;
   }

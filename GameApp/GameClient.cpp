@@ -76,11 +76,7 @@ void GameClient::Step(const PlayerInput& _input)
                          .aimPitchOffsetRadians = _input.aimPitchOffsetRadians};
 
   m_feetBeforeStep = m_motion.feet;
-  // The server does not move the dead, so neither does the prediction.
-  if (IsAlive(m_vitals))
-  {
-    StepMotion(m_motion, frame.move, m_arena);
-  }
+  Predict(frame);
 
   m_unconfirmed.push_back({.clientTick = m_clientTick, .frame = frame});
   if (m_unconfirmed.size() > MAX_UNCONFIRMED_INPUTS)
@@ -93,6 +89,19 @@ void GameClient::Step(const PlayerInput& _input)
     m_recent.pop_back();
   }
   SendInput();
+}
+
+void GameClient::Predict(const InputFrame& _frame) noexcept
+{
+  // The dead do as they are told no more, and the server lets them fall.
+  if (IsAlive(m_vitals))
+  {
+    StepMotion(m_motion, _frame.move, m_arena);
+  }
+  else
+  {
+    StepFallen(m_motion, GRAVITY_METERS_PER_SECOND_SQUARED, m_arena);
+  }
 }
 
 void GameClient::TakeMessages()
@@ -188,12 +197,9 @@ void GameClient::TakeSnapshot(SnapshotMessage& _snapshot)
   {
     m_unconfirmed.pop_front();
   }
-  if (IsAlive(m_vitals))
+  for (const PlayedInput& played : m_unconfirmed)
   {
-    for (const PlayedInput& played : m_unconfirmed)
-    {
-      StepMotion(m_motion, played.frame.move, m_arena);
-    }
+    Predict(played.frame);
   }
   if (!m_snapshots.empty() && (!IsNear(predicted.feet, m_motion.feet) || !IsNear(predicted.velocity, m_motion.velocity)))
   {

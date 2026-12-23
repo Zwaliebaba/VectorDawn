@@ -151,6 +151,8 @@ private:
     std::vector<SoldierView> others;
   };
 
+  /// Move the player's own body by the tick `_frame` was the input of, as the server will.
+  void Predict(const InputFrame& _frame) noexcept;
   void TakeMessages();
   void TakeSnapshot(SnapshotMessage& _snapshot);
   void AdvanceView() noexcept;

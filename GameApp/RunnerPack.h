@@ -15,8 +15,8 @@ namespace Game
 
 /// Every runner on screen and what its body is doing (ADR-036), as `SoldierCast` is for soldiers. It is
 /// fed what the client already has: the server's events once a step, and the runners to draw once a
-/// frame. A runner that fell lies where it fell for as long as the server shows it, and
-/// `CORPSE_SECONDS` longer.
+/// frame. A runner that was killed comes down where the server lets it fall, lies there for as long as
+/// the server shows it, and `CORPSE_SECONDS` longer.
 ///
 /// The rig is not owned, and has to outlive the pack.
 class RunnerPack
