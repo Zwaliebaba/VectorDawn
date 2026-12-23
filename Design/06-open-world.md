@@ -203,6 +203,8 @@ Collision gains boxes at any angle and triangle meshes (*Decided on 2026-12-23*)
 
 Targets, not results. *Estimated,* to be replaced by phase 1's measurements.
 
+*Decided on 2026-12-23:* the machine the targets are set for, and the one everyday measurements are made on, is Stefan's x64 laptop, which is what he mostly plays on. The Snapdragon X stays the lower limit: the game must still run well there, and the low tier below is that limit. The laptop's own figures are open until a flight over the ground in tiles ([ADR-056](ADR/ADR-056-the-ground-in-tiles.md), F7) has been measured on it; nothing below is a guess at them. CI builds neither Release nor ARM64 ([ADR-064](ADR/ADR-064-ci-builds-debug-x64-only-again.md)), so both are built by hand before a measurement.
+
 | | Low tier (Snapdragon X, 1080p scaled) | Medium | High |
 |---|---|---|---|
 | Frame | 16.7 ms | 8.3 ms | 6.9 ms |
@@ -239,6 +241,8 @@ The renderer comes before the grid because tiles, proxies and streaming all need
 ### First experiment
 
 **Do distance versions of flat-shaded ground switch without being seen, on the floor machine, and what does the grid cost there?** Take the landscape build's grid, extend it to 2 × 2 km, emit 64 tiles with four versions each, and draw them through one added path: indexed tiles with a record per face, the version chosen at one pixel of error. Record a walk and a sprint toward a ridge on the Snapdragon X. It measures the frame time of 2 m terrain at this size on the machine that sets the floor, and whether `SV_PrimitiveID` is usable on that driver. About two engineer-weeks, no gameplay code. *Estimated.* If the switches show, the answers are a dithered fade between versions, or longer distances at more triangles.
+
+*Run on 2026-12-23* on the Snapdragon X (Release, Adreno X1-85, 2880 × 1920), *measured:* the tiles draw correctly, so a record per face read by `SV_PrimitiveID` is usable on that driver. The picture took 7.1 ms of GPU time with the 512 m ground as one mesh and the far land, and 9.0 to 9.8 ms with the 2 km ground in tiles, which drew 370,000 to 513,000 triangles of ground in about 21 of 64 tiles. The three settings were measured on different views and are not to be compared with one another. Whether the switches show is **not answered**: the player cannot leave the 512 m that are walked on, where nearly every tile is drawn whole. The flight of ADR-056 (F7) is what answers it, and is run on the x64 laptop first.
 
 ### Vertical slice
 
