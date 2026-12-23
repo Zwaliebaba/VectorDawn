@@ -5,7 +5,7 @@ Accepted on 2026-12-23. Stefan decided on that day where trees stand (style guid
 ## What is decided
 
 - **The landscape build places every plant** (`place_plants` in `Design/Art/Blender/build_landscape.py`), from the same lines the land is made from and with its own seeds, so a build gives the same wood every time. Nobody places a tree by hand yet.
-- **Grown trees stand at the river,** within 36 m of its bank, thick at the water and thinning outward. **Misprinted trees stand around each abandoned fabricator,** from 12 to 40 m. Around each tree are two to four tufts of grass.
+- **Grown trees stand at the river,** within 36 m of its bank, thick at the water and thinning outward. **Misprinted trees stand around each abandoned fabricator,** from 12 to 40 m. Around each tree are 8 to 14 tufts of grass, within 6 m of its trunk and at three quarters of their size to all of it; until 2026-12-23 (20:46Z) there were two to four, and Stefan found that very little after walking the hub.
 - **Where nothing stands:** on a path or within 4 m of its paving, within 14 m of the rim of a pad or the hub, in the river or on its banks, within 14 m of a fall, on the bank around the land, and for a tree on a facet steeper than 24 degrees (35 for a tuft) or on a ridge, where one would stand alone against the sky. Two trunks are never nearer than 4.5 m, so there is a way between any two.
 - **A tree stands on the facet under it,** at that facet's height. A grown tree is turned freely and is 1 to 1.2 times its size; a misprint is as it came out.
 - **The Canon's orchard is a part of its own** (`place_orchard`, `ORCHARD`): 36 trees on a grid of 8 m in the south-east corner of the hub's land, each at the same size and turn. Setting `ORCHARD` to `None` takes it out and moves no other plant. **Its place was decided on 2026-12-23 (20:39Z)** by Stefan, on a card: it stays there. Before that it read: the layout has no place marked for an orchard, the project's coordinator picked this corner so that all three woods can be seen, and Stefan decides from the pictures.
@@ -21,6 +21,8 @@ On 2026-12-23, on the hub's land as built: 156 trees (53 grown, 67 misprinted, 3
 - **The ground of the orchard is not level:** it varies by 3.7 m over the grid. An orchard the Canon planted would stand on ground it leveled; that changes the land and waits for the decision on its place.
 - **Whether the woods are too thick or too thin** is a matter of pictures and of a run with them drawn.
 - **Site towers hidden by trees.** The build's count of towers seen from the hub does not know trees.
+
+*Since the grass was thickened on 2026-12-23:* 156 trees and 1,196 tufts, 32,448 bytes in the pack. The orchard has none, as before.
 
 ## Trunks are solid (2026-12-23)
 
