@@ -89,6 +89,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Camera.h" />
+    <ClInclude Include="FacePipeline.h" />
     <ClInclude Include="FlatPipeline.h" />
     <ClInclude Include="TilePipeline.h" />
     <ClInclude Include="SkyPipeline.h" />
@@ -131,6 +132,7 @@
     <ClCompile Include="SoundSpace.cpp" />
     <ClCompile Include="WavFile.cpp" />
     <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="FacePipeline.cpp" />
     <ClCompile Include="FlatPipeline.cpp" />
     <ClCompile Include="TilePipeline.cpp" />
     <ClCompile Include="SkyPipeline.cpp" />
@@ -189,8 +191,14 @@
     <FXCompile Include="Shader\FlatVS.hlsl">
       <ShaderType>Vertex</ShaderType>
     </FXCompile>
+    <FXCompile Include="Shader\FacePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FXCompile>
     <FXCompile Include="Shader\TilePS.hlsl">
       <ShaderType>Pixel</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\FaceVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\TileVS.hlsl">
       <ShaderType>Vertex</ShaderType>
