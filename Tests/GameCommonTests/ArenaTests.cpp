@@ -276,8 +276,9 @@ public:
     Assert::AreEqual(5.0f, arena.FloorMeters(XMVectorSet(20.0f, 4.8f, 20.0f, 0.0f)), 1.0e-5f);
     // Up the ramp the floor rises with the feet that follow it.
     float feetMeters = 0.0f;
-    for (float z = 5.05f; z <= 20.0f; z += 0.1f)
+    for (int step = 0; step < 150; ++step)
     {
+      const float z = 5.05f + static_cast<float>(step) * 0.1f;
       feetMeters = arena.FloorMeters(XMVectorSet(20.0f, feetMeters, z, 0.0f));
     }
     Assert::AreEqual(5.0f, feetMeters, 1.0e-4f);
@@ -299,6 +300,7 @@ public:
     std::uniform_real_distribution<float> half(0.3f, 6.0f);
     std::uniform_real_distribution<float> turn(-XM_PI, XM_PI);
     std::vector<Game::TurnedBox> turned;
+    turned.reserve(400);
     for (int index = 0; index < 400; ++index)
     {
       const float tall = half(chance) * 0.5f;
@@ -309,6 +311,7 @@ public:
     const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 150, .cellsZ = 150, .spacingMeters = 2.0f}, 0.0f), {}, turned, {});
     // Each alone, in order, is what reading every one means.
     std::vector<Game::Arena> alone;
+    alone.reserve(turned.size());
     for (const Game::TurnedBox& box : turned)
     {
       alone.emplace_back(Game::Heightfield::Flat({.cellsX = 1, .cellsZ = 1, .spacingMeters = 300.0f}, 0.0f), std::vector<Game::Box>{},
