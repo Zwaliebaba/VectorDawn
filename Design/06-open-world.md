@@ -37,8 +37,8 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 4 | Collision and path code in-house or from a library | In-house; rule R14 stays | Nothing; confirms `AGENTS.md` R14 | **Decided** on 2026-12-23: in-house |
 | 5 | The sun | Keep it fixed | ADR-047, ADR-048 and the style guide's color table | **Decided** on 2026-12-23, against the recommendation: plan for time of day |
 | 6 | The hand-made far land and skyline capital | Retire them; all far geometry is generated from the real land and city | ADR-040; ArtBrief §12 | **Decided** on 2026-12-23: all far geometry is generated; `FarLand.cmo` and `Capital.cmo` go when the build makes their replacements |
-| 7 | The color of a site's lights | From a table by holder, while the game runs | ADR-046, ADR-049 | **Open** |
-| 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Open** |
+| 7 | The color of a site's lights | From a table by holder, while the game runs | ADR-046, ADR-049 | **Decided** on 2026-12-23: from a table, while the game runs |
+| 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Decided** on 2026-12-23: all four approved |
 | 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Open** |
 | 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Open** |
 | 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Open** |
@@ -159,7 +159,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 
 ### Rendering
 
-- **Groundwork.** One pool of geometry with uploads on a background queue; indexed meshes; one instance buffer; culling by frustum and quadtree on the CPU; one descriptor heap for the frame; command lists recorded as jobs.
+- **Groundwork.** *Decided on 2026-12-23.* One pool of geometry with uploads on a background queue; indexed meshes; one instance buffer; culling by frustum and quadtree on the CPU; one descriptor heap for the frame; command lists recorded as jobs.
 - **Later, only if measured.** The draw list is shaped so that it can move to `ExecuteIndirect` and a depth-hierarchy occlusion pass without changing its producers.
 - **Light.** Four cascades near. Fog gains a height term and ends at 16 km. Site lights carry a holder index and take their color from a table. The sun moves; see *Time of day*.
 - **Fairness.** No setting changes fog, how far a player is shown, or whether anything with a collider is drawn. Clutter above 0.3 m has a collider or does not exist, which is the plants rule already decided for the landscape.
