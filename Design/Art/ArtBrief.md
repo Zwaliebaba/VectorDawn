@@ -73,7 +73,7 @@ Use these names exactly, on every model. The colors are sRGB hex values, as type
 | Slab | `#4A5560` | | Walls, the main color |
 | SlabLight | `#758187` | | Chamfers, roofs, buttress faces |
 | SlabDeep | `#2B343E` | | Recesses, plinths, machinery, masts |
-| Pavement | `#56606C` | | The plaza |
+| Pavement | `#3A4759` | | The plaza |
 | Glow | `#6ED914` | `#8CFF1F` | **Whatever shows a side.** The game tints it in the color of the faction that holds the piece, the same for every player: green for the Canon, red for the Apocrypha, white for misprints. *Decided* for the two factions |
 | Lamp | `#F0B040` | `#F0B040` | Amber: ground lamps, windows, the inside of a doorway. Never tinted |
 | Archive | `#46C8FF` | `#46C8FF` | Cyan: the field in an open jump gate. Never tinted, and never on an edge or in a window |

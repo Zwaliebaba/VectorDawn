@@ -52,7 +52,7 @@ The world is slate, stone and sky. Saturated color belongs to light.
 | Slate light | `#758187` | `#7B8792` | `#909799` | `#304055` | Chamfers, roofs, buttress faces |
 | Slate | `#4A5560` | `#4C5867` | `#5A636C` | `#1B273A` | Main walls |
 | Slate deep | `#2B343E` | `#293341` | `#313A44` | `#0B1422` | Recesses, plinths, machinery |
-| Paving | `#56606C` | `#596475` | `#69707A` | `#212E42` | Plaza, roads, pads |
+| Paving | `#3A4759` | `#3A485F` | `#455164` | `#131F35` | Plaza, roads, pads. *Decided* |
 | Rock cool | `#8F8C88` | `#979293` | `#B0A49A` | `#3D4655` | Mountains, far ground |
 | Rock warm | `#A18A7C` | `#AA9086` | `#C6A28C` | `#45454D` | Near hills, contested land |
 | Sea | `#3E5568` | | | | The sea, one flat tone. *Proposed* |
@@ -108,6 +108,8 @@ In simulated deuteranopia the difference between green and amber falls from 81 t
 | 125 m | 0.25 m |
 | 250 m | 0.50 m |
 | 350 m | 0.70 m |
+
+**A line on the ground needs far more,** because it is seen at a flat angle. From the camera's height of 2.5 m two pixels take 0.08 m at 10 m, 0.3 m at 20 m and 0.9 m at 34 m. The rim of the plaza is 0.5 m, which is about one pixel from its middle.
 
 **Color does not say friend or foe.** Two players of one faction can be enemies, and friendly fire is always on. Allies carry a small mark, and an unmarked soldier is a threat (section 13).
 
@@ -206,7 +208,7 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 - **The sea is still, flat and dark.** No waves and no reflections. *Proposed.*
 - **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*
 - **Far buildings keep the rules of near ones,** drawn coarser: a line has the width that the table in section 5 gives for its distance. *Proposed.*
-- **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m.
+- **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m, dark, with joints in slate light.
 - **Abandoned districts** use the same kit, unfinished: missing slabs, repeated walls, no light.
 - **Ground lamp:** a dark box about 0.5 m high with one or two amber panes. It never blocks a shot.
 - **Monument:** one prism on a low basin with a lit rim and dark water. One per plaza at most.
