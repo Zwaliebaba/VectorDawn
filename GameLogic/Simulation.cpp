@@ -121,6 +121,15 @@ void Simulation::Restore(SoldierId _id, float _strength)
   }
 }
 
+void Simulation::Mend(SoldierId _id)
+{
+  if (Soldier* soldier = FindMutable(_id))
+  {
+    soldier->vitals = VitalsOf(soldier->kind, 1.0f);
+    soldier->motion.energyPoints = LIGHT_ENERGY_POINTS;
+  }
+}
+
 void Simulation::SetModules(SoldierId _id, ModuleSet _modules)
 {
   if (Soldier* soldier = FindMutable(_id))
