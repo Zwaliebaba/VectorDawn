@@ -17,12 +17,11 @@
 <!-- Be specific and be honest. "Builds clean, not run" and "builds and runs" are different
      claims. Say which configurations you actually built. -->
 
-- [ ] Builds clean, `Debug|x64`, through the solution
+- [ ] Builds clean through the solution: `Debug|x64`, `Release|x64` and `Release|ARM64` (CI builds all three — AGENTS.md §6)
 - [ ] Every test suite runs and passes
 - [ ] `python Build\CheckProjectFiles.py`
 - [ ] `python Build\CheckFormat.py`
 - [ ] `python Build\RunClangTidy.py`
-- [ ] Release built locally (CI does not build it — AGENTS.md §6)
 - [ ] Ran the executable (**required** if this touches rendering, input, audio or presentation)
 
 <!-- A checker with nothing to check still runs and still has to pass. If this PR changes a

@@ -14,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 
 namespace Neuron
 {
@@ -97,6 +98,19 @@ public:
   /// The time of the last frame the GPU has finished, once: nothing until there is another one.
   [[nodiscard]] std::optional<GpuTime> TakeGpuTime() noexcept;
 
+  /// The graphics card that draws, as its driver names it. A run's report says which machine it was (ADR-023).
+  [[nodiscard]] std::string AdapterName() const;
+
+  /// Video memory of the graphics card, or of the system where the two are one.
+  struct VideoMemory
+  {
+    std::uint64_t usedBytes = 0;   // what this process holds now
+    std::uint64_t budgetBytes = 0; // what the system lets it hold before it starts taking memory back
+  };
+
+  /// Nothing where the system cannot say.
+  [[nodiscard]] VideoMemory VideoMemoryNow() const noexcept;
+
   /// A buffer on the GPU holding a copy of `_bytes`, for data that does not change: a mesh's vertices.
   /// Not to be called between BeginFrame and EndFrame.
   [[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> CreateStaticBuffer(std::span<const std::byte> _bytes);
@@ -138,6 +152,7 @@ private:
   void Cover(const D3D12_CPU_DESCRIPTOR_HANDLE& _target);
 
   Microsoft::WRL::ComPtr<IDXGIFactory6> m_factory;
+  Microsoft::WRL::ComPtr<IDXGIAdapter1> m_adapter;
   Microsoft::WRL::ComPtr<ID3D12Device> m_device;
   Microsoft::WRL::ComPtr<ID3D12CommandQueue> m_queue;
   Microsoft::WRL::ComPtr<IDXGISwapChain3> m_swapChain;
