@@ -149,7 +149,7 @@ So the palette is resident, about 180 MB on top of the geometry, and the low tie
 - **Two textures a surface, not three.** Roughness goes in the alpha of the color map, which BC7 stores at no extra size.
 - **The flat pipeline needs a sun highlight,** which it does not have today. Most of the shine on the plaza at a low sun comes from it and not from the maps, so it is worth building first.
 - **Relief stays gentle.** Strong relief on the rock drowned the facets, against the style guide's first principle.
-- *Proposed:* the highlight is the same at every graphics setting, because its glare can hide a player. Lower settings shrink the maps and never remove it.
+- *Decided on 2026-12-23:* the highlight is on at every graphics setting, because its glare can hide a player and no setting may change what a player can see. Lower settings shrink the maps and never remove it, so slower machines pay for it too.
 - *Proposed:* far versions stay vertex-colored but take the highlight too, with one roughness a face. Otherwise a low sun would show where the detail ends.
 - *Not checked:* flicker in motion. The game has no antialiasing ([ADR-012](ADR/ADR-012-renderer-shape.md)), and fine relief with a highlight is where it would show. *Proposed:* the build adds the slope that a smaller mip loses to that mip's roughness, as the mock-up did.
 
@@ -187,7 +187,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 - **There is dusk and never dark.** *Decided on 2026-12-23.* The sun runs from dawn to a deep dusk and back, and a player stays readable at every hour. Darkness that hid players would be defeated by a brighter screen, against the fairness rule. How low the light goes is art direction: the darkest hour is the one checked with the soldier at 40 m.
 - **Cost.** More GPU time on the floor machine than a baked sun, by an amount nobody has measured. It joins the first measurements of phase 4.
 
-**A day lasts about two hours.** *Decided on 2026-12-23.* A session sees the light change once, and shadows move too slowly to shift under a fight. *Proposed:* the server sets the time for everyone, or two players see different shadows, and the hub follows the same sun as the rest of the world.
+**A day lasts about two hours.** *Decided on 2026-12-23.* A session sees the light change once, and shadows move too slowly to shift under a fight. *Decided on 2026-12-23:* the server sets the time for everyone, or two players see different shadows, and the hub follows the same sun as the rest of the world, so the hub has to look right at dusk too.
 
 ### Collision and places
 
@@ -198,6 +198,10 @@ Collision gains boxes at any angle and triangle meshes (*Decided on 2026-12-23*)
 ### Server
 
 *Decided on 2026-12-23:* the server is a program of its own for many players, and a client is sent only the bodies within 300 m. *Decided later on 2026-12-23:* for now the server stays in the client's executable, on a thread of its own and reached over the network as it is today; sessions, the grid, the 300 m rule and the snapshots are built there, and the program of its own waits. One process holds one world: a session per connection, a grid of 32 m cells for bodies, and an interest manager that sends a client the bodies within 300 m, which is 2.5 times the longest reach in the code. *Since 2026-12-23 the sessions ([ADR-055](ADR/ADR-055-a-session-for-each-client.md)), the grid and the 300 m rule ([ADR-061](ADR/ADR-061-a-grid-of-bodies-and-who-is-told.md)) are in the code, and snapshots are deltas of quantized values ([ADR-059](ADR/ADR-059-snapshots-of-what-changed.md)).* Regions with no player near go dormant. A client whose pack hash differs is refused at the welcome. *Since 2026-12-23 a client says the hash of the files its land was read from and is told when the server holds others ([ADR-063](ADR/ADR-063-a-client-says-which-world-it-holds.md)); packs are still to come.* *Proposed*, until the game's design says how orders work for parties: every player has a board, an order and a garrison of their own ([ADR-055](ADR/ADR-055-a-session-for-each-client.md)). From a ridge a player sees the capital and its lights, and not the players in it.
+
+*Decided on 2026-12-23:* when several players share a world, each has their own orders, board, money and garrison, as [ADR-055](ADR/ADR-055-a-session-for-each-client.md) built it. Players meet and can shoot each other; orders are neither shared nor contested.
+
+*Decided on 2026-12-23:* the many-player work is paused. The game has no way for a second player to join, and none is built for now. Measured before the pause, on a cloud machine and with 200 players in one clump: a server step took 27 ms at the median against a target of 20 ms, most of it the search for a way that every player has of their own. The server stays as it is.
 
 ## 5. Budgets
 
