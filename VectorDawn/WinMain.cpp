@@ -17,7 +17,6 @@
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
-#include "GroundFlight.h"
 #include "GroundRelief.h"
 #include "HaloPipeline.h"
 #include "Hud.h"
@@ -47,7 +46,6 @@
 #include "SoundTable.h"
 #include "SplashPicture.h"
 #include "StepRecord.h"
-#include "TiledGround.h"
 #include "Tuning.h"
 #include "Weapon.h"
 #include "Window.h"
@@ -261,17 +259,6 @@ struct BoxedBody
   XMFLOAT4X4 world{};
 };
 
-// The ways F4 goes through to draw the ground (ADR-056): as one mesh, which is how the game is played, and
-// in tiles whose versions may be this many pixels off on screen.
-constexpr std::uint32_t GROUND_WAY_COUNT = 4;
-constexpr std::array<float, GROUND_WAY_COUNT> GROUND_WAY_PIXELS{0.0f, 1.0f, 2.0f, 4.0f};
-
-// The flight F7 starts (ADR-056): around the ground that is drawn in tiles, once in every way and along
-// the same path, because what F4 counts is whatever was looked at while a way was on. Once around is 30
-// seconds on every machine, slow enough to see the ground change its version.
-constexpr Game::GroundFlightDesc GROUND_FLIGHT{.ways = GROUND_WAY_COUNT, .settleSeconds = 0.5f, .countedSeconds = 30.0f};
-constexpr float GROUND_FLIGHT_PITCH_RADIANS = -0.2f;
-
 // How long the GPU was at work on the frames of a run, and how large the last of them was.
 struct GpuRecord
 {
@@ -286,20 +273,8 @@ struct GpuRecord
   Game::StepRecord cpuWork;
   std::string adapterName;
   Neuron::GraphicsDevice::VideoMemory videoMemory;
-  // The experiment with the ground in tiles (ADR-056): the picture's time on the GPU and what was drawn of
-  // the ground, for each way the ground was drawn in this run.
-  struct GroundWay
-  {
-    Game::StepRecord picture;
-    std::uint64_t frames = 0;
-    std::uint64_t tiles = 0;
-    std::uint64_t triangles = 0;
-  };
-  std::array<GroundWay, GROUND_WAY_COUNT> groundWays;
-  // The same for the frames of the flights F7 started, which are not in the above.
-  std::array<GroundWay, GROUND_WAY_COUNT> flightWays;
   // The meshes that stand still, as lists of vertices and with shared corners (ADR-068): what each takes
-  // on the GPU, and the picture's time with F8 off and on, on the frames of the ground as one mesh.
+  // on the GPU, and the picture's time with F8 off and on.
   struct SharedMeshes
   {
     std::uint64_t listedBytes = 0;
@@ -313,7 +288,6 @@ struct GpuRecord
     std::uint64_t sharedFrames = 0;
   };
   SharedMeshes sharedMeshes;
-  std::uint32_t tileCount = 0;
 };
 
 // A still mesh a second time, with its corners shared (ADR-068), when none of its triangles has corners
@@ -401,41 +375,6 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << _gpu.cpuWork.QuantileMilliseconds(0.99) << ", longest " << _gpu.cpuWork.LongestMilliseconds() << '\n';
   out << "video memory at the end, megabytes: " << static_cast<double>(_gpu.videoMemory.usedBytes) / BYTES_PER_MEGABYTE << " in use of "
       << static_cast<double>(_gpu.videoMemory.budgetBytes) / BYTES_PER_MEGABYTE << " granted\n\n";
-  if (_gpu.tileCount > 0)
-  {
-    const auto writeWays = [&](const std::array<GpuRecord::GroundWay, GROUND_WAY_COUNT>& _ways)
-    {
-      for (std::uint32_t way = 0; way < GROUND_WAY_COUNT; ++way)
-      {
-        const GpuRecord::GroundWay& record = _ways[way];
-        if (record.frames == 0)
-        {
-          continue;
-        }
-        const double frames = static_cast<double>(record.frames);
-        if (way == 0)
-        {
-          out << "  as one mesh with the far land: ";
-        }
-        else
-        {
-          out << "  in tiles within " << GROUND_WAY_PIXELS[way] << " pixels: a frame drew " << static_cast<double>(record.tiles) / frames
-              << " tiles and " << static_cast<double>(record.triangles) / frames << " triangles of ground; ";
-        }
-        out << record.frames << " frames, mean " << record.picture.MeanMilliseconds() << ", 99% within "
-            << record.picture.QuantileMilliseconds(0.99) << '\n';
-      }
-      out << '\n';
-    };
-    out << "the ground in tiles (F4), of " << _gpu.tileCount << " tiles, and the GPU's milliseconds for the picture:\n";
-    writeWays(_gpu.groundWays);
-    if (_gpu.flightWays[0].frames > 0)
-    {
-      out << "the same on a flight around the ground in tiles (F7), every way along the same path for " << GROUND_FLIGHT.countedSeconds
-          << " seconds:\n";
-      writeWays(_gpu.flightWays);
-    }
-  }
   if (const GpuRecord::SharedMeshes& shared = _gpu.sharedMeshes; shared.meshes > 0)
   {
     out << "meshes with shared corners (F8): " << shared.meshesShared << " of " << shared.meshes << " still meshes can be drawn so, "
@@ -544,9 +483,6 @@ enum class RunEnd : std::uint8_t
   const std::vector<Neuron::MeshVertex> riverVertices = Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
   const Neuron::Mesh river(graphics, riverVertices);
   const SharedMesh riverShared = MakeSharedMesh(graphics, riverVertices);
-  // The land for 1,024 m around, in tiles (ADR-056). An experiment: F4 draws it in place of the ground and the far land.
-  const std::optional<Game::TiledGround> tiledGround =
-    Game::TiledGround::Load(graphics, Game::FindLandscapeDirectory(ExecutableDirectory()) / Game::WIDE_GROUND_FILE);
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -649,16 +585,9 @@ enum class RunEnd : std::uint8_t
   // F9 reads the ground from its files again and starts the session over, for sculpting: export, press, walk.
   // It ends this session, and its run report is written first.
   PressedKey reloadKey(VK_F9);
-  // F4 goes through the ways to draw the ground (ADR-056).
-  PressedKey groundKey(VK_F4);
-  std::uint32_t groundWay = 0;
-  // F7 starts a flight around the ground in tiles, once in every way (ADR-056), and ends one that is under
-  // way. The game goes on meanwhile.
-  PressedKey flightKey(VK_F7);
   // F8 draws the meshes that stand still with their corners shared (ADR-068), and back. The picture is meant to be the same.
   PressedKey sharedKey(VK_F8);
   bool drawsShared = false;
-  std::optional<std::chrono::steady_clock::time_point> flightStart;
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
@@ -686,17 +615,9 @@ enum class RunEnd : std::uint8_t
       end = RunEnd::Again;
       break;
     }
-    if (groundKey.WasPressed(window) && tiledGround.has_value())
-    {
-      groundWay = (groundWay + 1) % GROUND_WAY_COUNT;
-    }
     if (sharedKey.WasPressed(window))
     {
       drawsShared = !drawsShared;
-    }
-    if (flightKey.WasPressed(window) && tiledGround.has_value())
-    {
-      flightStart = flightStart.has_value() ? std::nullopt : std::optional(std::chrono::steady_clock::now());
     }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
@@ -852,23 +773,6 @@ enum class RunEnd : std::uint8_t
     camera.positionMeters = view.eyeMeters;
     camera.yawRadians = view.yawRadians;
     camera.pitchRadians = view.pitchRadians;
-    // On a flight the picture is taken from the flight's place and in its way, whatever the player does.
-    const std::optional<Game::GroundFlightFrame> flight =
-      flightStart.has_value() && tiledGround.has_value()
-        ? Game::GroundFlightAt(GROUND_FLIGHT, std::chrono::duration<float>(now - *flightStart).count())
-        : std::nullopt;
-    if (flight.has_value())
-    {
-      const Game::GroundFlightEye eye = Game::GroundFlightEyeAt(tiledGround->Ground(), flight->around);
-      camera.positionMeters = eye.positionMeters;
-      camera.yawRadians = eye.yawRadians;
-      camera.pitchRadians = GROUND_FLIGHT_PITCH_RADIANS;
-    }
-    else
-    {
-      flightStart.reset();
-    }
-    const std::uint32_t drawnWay = flight.has_value() ? flight->way : groundWay;
 
     graphics.Resize(window.WidthPixels(), window.HeightPixels());
     halo.Resize(graphics);
@@ -962,11 +866,8 @@ enum class RunEnd : std::uint8_t
         pipeline.Draw(commandList, _listed, IDENTITY);
       }
     };
-    if (drawnWay == 0)
-    {
-      drawStill(ground, groundShared);
-      drawStill(farLand, farLandShared);
-    }
+    drawStill(ground, groundShared);
+    drawStill(farLand, farLandShared);
     drawStill(site, siteShared);
     drawStill(river, riverShared);
     for (const BoxedBody& box : boxes)
@@ -981,27 +882,6 @@ enum class RunEnd : std::uint8_t
       {
         facePipeline.Draw(commandList, *sharedToDraw[index], IDENTITY);
       }
-    }
-    // A flight's frames are kept apart, and those right after a change are in neither record.
-    GpuRecord::GroundWay uncounted;
-    GpuRecord::GroundWay* kept = &gpu.groundWays[drawnWay];
-    if (flight.has_value())
-    {
-      kept = flight->counted ? &gpu.flightWays[drawnWay] : &uncounted;
-    }
-    GpuRecord::GroundWay& groundRecord = *kept;
-    ++groundRecord.frames;
-    if (drawnWay != 0 && tiledGround.has_value())
-    {
-      // After everything the flat pipeline draws, because the tiles bind a pipeline of their own in its light.
-      const Game::TiledGround::Drawn drawn =
-        tiledGround->Draw(commandList, graphics.FrameIndex(), pipeline, shadows,
-                          {.viewProjection = frame.viewProjection,
-                           .cameraPositionMeters = camera.positionMeters,
-                           .pixelsPerMeter = Game::PixelsPerMeterAtOneMeter(camera.verticalFovRadians, graphics.HeightPixels()),
-                           .pixelsAllowed = GROUND_WAY_PIXELS[drawnWay]});
-      groundRecord.tiles += drawn.tiles;
-      groundRecord.triangles += drawn.triangles;
     }
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
@@ -1060,21 +940,17 @@ enum class RunEnd : std::uint8_t
     {
       gpu.shadows.Add(time->beforePicture);
       gpu.picture.Add(time->picture);
-      // The time is of a frame or two ago, which a press of F4 in between puts with the wrong way: a frame in thousands.
-      groundRecord.picture.Add(time->picture);
-      if (drawnWay == 0 && !flight.has_value())
+      // The time is of a frame or two ago, which a press of F8 in between puts with the wrong way: a frame in thousands.
+      GpuRecord::SharedMeshes& record = gpu.sharedMeshes;
+      if (drawsShared)
       {
-        GpuRecord::SharedMeshes& record = gpu.sharedMeshes;
-        if (drawsShared)
-        {
-          record.sharedPicture.Add(time->picture);
-          ++record.sharedFrames;
-        }
-        else
-        {
-          record.listedPicture.Add(time->picture);
-          ++record.listedFrames;
-        }
+        record.sharedPicture.Add(time->picture);
+        ++record.sharedFrames;
+      }
+      else
+      {
+        record.listedPicture.Add(time->picture);
+        ++record.listedFrames;
       }
       gpu.screen.Add(time->afterPicture);
     }
@@ -1082,7 +958,6 @@ enum class RunEnd : std::uint8_t
   gpu.widthPixels = graphics.WidthPixels();
   gpu.heightPixels = graphics.HeightPixels();
   gpu.adapterName = graphics.AdapterName();
-  gpu.tileCount = tiledGround.has_value() ? tiledGround->TileCount() : 0;
   gpu.videoMemory = graphics.VideoMemoryNow();
   for (const SharedMesh* shared : {&groundShared, &siteShared, &farLandShared, &riverShared})
   {

@@ -48,3 +48,7 @@ Not measured, because it needs the game on a screen: whether a change of version
 - **A fade between versions,** if the changes show. And an error that knows how a crease looks from where the camera is, if one pixel proves stricter than the eye.
 - **Heights as 16-bit numbers, and one upload for all tiles.** A tile's heights are floats, and each of its two buffers is an upload that waits for the GPU, which is 128 waits at the start. Both belong to the renderer's groundwork (phase 2).
 - **`TilePS.hlsl` and `FlatPS.hlsl` say the same light twice.**
+
+## Ended on 2026-12-23
+
+The experiment is over and its code is removed: the tiles and their pipeline, F4, the flight on F7, `WideGround.ground` and the script that built it. Stefan saw both grounds on the flight and chose the look of the far land's large facets over the grid's ([ADR-074](ADR-074-facets-are-the-ground.md)), so the ground is no grid any more and has no tiles of one. What it leaves: a record per face read by `SV_PrimitiveID` works on both machines, which [ADR-068](ADR-068-drawing-meshes-with-shared-corners.md) builds on, and the figures above. Whether a change between versions shows was never judged. Distance versions of the facets are a later question, and nothing here answers it.

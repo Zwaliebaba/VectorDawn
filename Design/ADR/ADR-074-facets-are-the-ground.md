@@ -23,7 +23,7 @@ The landscape build makes triangles of about 11 m from the artist's lines and ca
 - ~~The build exports its facets; today it keeps only the grid.~~ Done on 2026-12-23, see below. Nothing in the game reads them yet.
 - A pipeline that draws them: [ADR-068](ADR-068-drawing-meshes-with-shared-corners.md)'s, which draws triangles with shared corners and a record per face.
 - `Arena` asks the facets for the floor and for a ray, and the height grid stops being asked by anything that moves a body. Every test that stands somebody on a `Heightfield` is touched by that.
-- The tiles of ADR-056, its flight and `WideGround.ground` are removed when the facets are drawn. What the experiment leaves: a record per face read by `SV_PrimitiveID` works on both machines, and the cost figures.
+- ~~The tiles of ADR-056, its flight and `WideGround.ground` are removed when the facets are drawn.~~ Removed on 2026-12-23. What the experiment leaves: a record per face read by `SV_PrimitiveID` works on both machines, and the cost figures.
 - The ground file of ADR-033 stays the file of the derived grid.
 
 ## The hub's facets, as the build makes them (added on 2026-12-23)
