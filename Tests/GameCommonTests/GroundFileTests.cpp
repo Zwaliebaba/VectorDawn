@@ -366,6 +366,45 @@ public:
     }
   }
 
+  TEST_METHOD(OnTheDeployedLandscapeEveryPlantStandsOnTheGroundAndNoTreeOnASiteOrASteepSlope)
+  {
+    const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
+    std::optional<Game::WorldPack> pack;
+    Assert::IsTrue(Game::LoadPack(LandscapeDirectory() / L"Landscape.pack", pack) == Game::PackFault::None);
+    if (!arena.has_value() || !pack.has_value())
+    {
+      Assert::Fail(L"The deployed landscape was refused.");
+      return;
+    }
+    Assert::IsFalse(pack->plants.empty(), L"Nothing grows on the deployed landscape.");
+    // Steeper than 24 degrees, the widest crown hides someone who stands uphill (style guide, section 9).
+    constexpr float STEEPEST_UNDER_A_TREE = 0.4453f;
+    constexpr float CLEAR_OF_A_PAD_METERS = 10.0f;
+    constexpr float ON_THE_GROUND_METERS = 0.02f;
+    std::size_t trees = 0;
+    for (const Game::PlacedPlant& plant : pack->plants)
+    {
+      const float x = plant.placeMeters.x;
+      const float z = plant.placeMeters.z;
+      Assert::AreEqual(arena->GroundMeters(x, z), plant.placeMeters.y, ON_THE_GROUND_METERS);
+      if (!Game::IsTree(plant.kind))
+      {
+        continue;
+      }
+      ++trees;
+      Assert::IsTrue(plant.scale >= 1.0f && plant.scale <= 1.2f, L"A tree is smaller or larger than it may be.");
+      const DirectX::XMFLOAT2 slope = arena->GroundSlopeAt(x, z);
+      Assert::IsTrue(slope.x * slope.x + slope.y * slope.y <= STEEPEST_UNDER_A_TREE * STEEPEST_UNDER_A_TREE * 1.01f,
+                     L"A tree stands on a slope of more than 24 degrees.");
+      for (const Game::Arena::SiteDesc& site : arena->Sites())
+      {
+        const float away = std::hypot(x - site.xMeters, z - site.zMeters);
+        Assert::IsTrue(away > Game::SITE_PAD_RADIUS_METERS + CLEAR_OF_A_PAD_METERS, L"A tree stands at a site, where people fight.");
+      }
+    }
+    Assert::IsTrue(trees > 0);
+  }
+
   TEST_METHOD(OnTheDeployedLandscapeEverySiteIsWalkedToAndTheBankIsNot)
   {
     // From the hub over every square meter, with the rule a body is held off steep ground by: no step up

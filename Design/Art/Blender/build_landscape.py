@@ -542,14 +542,130 @@ def make_facets(heights, layout):
 
 
 PACK_FACETS = 6  # the kind of the part that holds the facets (ADR-072)
+PACK_PLANTS = 7  # and of the part that holds what grows (ADR-080)
 
 
-def export_facets(corners, faces):
-    """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z."""
-    turned = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4")
-    part = turned.tobytes()
-    header = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, 1) + struct.pack("<III", PACK_FACETS, 32, len(part))
-    return addon.put_in_assets("Landscape", {"Landscape.pack": header + part})
+def export_pack(corners, faces, plants):
+    """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z,
+    and after them the plants, each as its number in PLANTS and its x, y, z, turn and size."""
+    facets = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4").tobytes()
+    rows = np.zeros(len(plants), np.dtype([("kind", "<u4"), ("place", "<f4", 3), ("turn", "<f4"), ("size", "<f4")]))
+    rows["kind"], rows["place"], rows["turn"], rows["size"] = plants[:, 0], plants[:, (1, 3, 2)], plants[:, 4], plants[:, 5]
+    parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes())) if part]
+    header, start = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, len(parts)), 20 + 12 * len(parts)
+    for kind, part in parts:
+        header += struct.pack("<III", kind, start, len(part))
+        start += len(part)
+    return addon.put_in_assets("Landscape", {"Landscape.pack": header + b"".join(part for _, part in parts)})
+
+
+# ---- what grows
+
+
+WOOD_STEP = 7.0  # about how far apart the trees of a wood stand
+TRUNKS_APART = 4.5  # and never nearer than this, so that there is a way between any two trunks
+RIVER_WOOD = 36.0  # how far from the river's bank its wood reaches
+FABRICATOR_WOOD = (12.0, 40.0)  # from where to where around an abandoned fabricator the misprinted trees stand
+TREE_SLOPE = math.tan(math.radians(24.0))  # steeper than this, the widest crown hides someone who stands uphill
+TUFT_SLOPE = math.tan(math.radians(35.0))
+CLEAR_OF_PATH = PAVED_METERS + 4.0  # from the middle of a path
+CLEAR_OF_PAD = 14.0  # beyond the rim of a pad or the hub: the ground people fight on stays as it is
+CLEAR_OF_FALL = 14.0  # so that the fall is seen from the ground before it
+GROWN = ("TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeWideC")
+# The Canon's orchard: its middle, how many trees along X and along Z, and how far apart. None stands here if this is None.
+ORCHARD = ((186.0, -196.0), 6, 6, 8.0)
+MISPRINTED = ("TreeMisprintA", "TreeMisprintB", "TreeMisprintC")
+pieces = addon.pieces_module()
+PLANTS = (*pieces.TREES, *pieces.UNDERGROWTH)  # a plant is written as its place in this row
+
+
+def facet_under(x, z, corners, faces):
+    """For each point the height of the facet under it and how steeply that facet rises, and -1 where there is none."""
+    a, b, c = (corners[faces[:, n]] for n in range(3))
+    height, rise = np.full(len(x), np.nan), np.full(len(x), -1.0)
+    area = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    normal = np.cross(b - a, c - a)
+    for n, (px, pz) in enumerate(zip(x, z)):
+        u = ((px - a[:, 0]) * (c[:, 1] - a[:, 1]) - (pz - a[:, 1]) * (c[:, 0] - a[:, 0])) / area
+        v = ((b[:, 0] - a[:, 0]) * (pz - a[:, 1]) - (b[:, 1] - a[:, 1]) * (px - a[:, 0])) / area
+        found = np.flatnonzero((u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9))
+        if len(found):
+            f = found[0]
+            height[n] = a[f, 2] + u[f] * (b[f, 2] - a[f, 2]) + v[f] * (c[f, 2] - a[f, 2])
+            rise[n] = math.hypot(normal[f, 0], normal[f, 1]) / abs(normal[f, 2])
+    return height, rise
+
+
+def free_ground(x, z, layout):
+    """Where a plant may stand at all: not on a path, a pad or the hub, not in the river, at a fall or on the bank."""
+    free = np.maximum(np.abs(x), np.abs(z)) < FOOT_OF_BANK - 4 * land.SPACING
+    for line in layout.paths:
+        free &= line_distance(x, z, line)[0] > CLEAR_OF_PATH
+    for place, radius in ((layout.hub, land.HUB_RADIUS), *((pad, land.PAD_RADIUS) for pad in layout.pads.values())):
+        free &= np.hypot(x - place[0], z - place[1]) > radius + CLEAR_OF_PAD
+    for place in layout.fabricators.values():
+        free &= np.hypot(x - place[0], z - place[1]) > FABRICATOR_WOOD[0]
+    away, part = line_distance(x, z, layout.river[:, :2])
+    free &= away > np.interp(part, np.arange(len(layout.river)), layout.river[:, 2]) + BANK_METERS + 1.0
+    for fall in layout.falls:
+        free &= np.hypot(x - fall.x, z - fall.z) > fall.half_width + CLEAR_OF_FALL
+    return free
+
+
+def place_plants(corners, faces, layout):
+    """Where the trees and the tufts of grass stand (style guide, section 9): grown trees in a wood at the river and
+    misprinted ones around the abandoned fabricators. The open ground between the sites has none.
+
+    Gives rows of the plant's number in PLANTS, x, z, height, turn and size.
+    """
+    dice = np.random.default_rng(seed_of("Plants"))
+    spots = scattered(WOOD_STEP, 0, HALF, seed_of("Woods"))
+    x, z = spots.T
+    from_river = line_distance(x, z, layout.river[:, :2])[0]
+    from_fabricator = np.min([np.hypot(x - place[0], z - place[1]) for place in layout.fabricators.values()], axis=0)
+    # A wood is thick at what it grows around and thins out toward its edge.
+    at_river = dice.random(len(x)) < 1.15 - from_river / RIVER_WOOD
+    at_fabricator = (from_fabricator < FABRICATOR_WOOD[1]) & (dice.random(len(x)) < 1.1 - from_fabricator / FABRICATOR_WOOD[1])
+    grows = (at_river | at_fabricator) & free_ground(x, z, layout)
+    x, z, at_river = x[grows], z[grows], at_river[grows]
+    kept = np.ones(len(x), bool)
+    for first, second in sorted(cKDTree(np.column_stack([x, z])).query_pairs(TRUNKS_APART)):
+        if kept[first]:
+            kept[second] = False
+    height, rise = facet_under(x, z, corners, faces)
+    kept &= (rise >= 0) & (rise <= TREE_SLOPE)
+    x, z, height, at_river = x[kept], z[kept], height[kept], at_river[kept]
+    names = np.where(at_river, dice.choice(GROWN, len(x)), dice.choice(MISPRINTED, len(x)))
+    # A grown tree is turned freely and up to a fifth larger, never smaller. A misprint is as it came out.
+    size = np.where(at_river, dice.uniform(1.0, 1.2, len(x)), 1.0)
+    trees = [(PLANTS.index(name), *row) for name, row in zip(names, zip(x, z, height, dice.uniform(0, 2 * math.pi, len(x)), size))]
+
+    # Tufts of grass: a few around each tree.
+    count = dice.integers(2, 5, len(x))
+    around_tree = np.repeat(np.arange(len(x)), count)
+    turn, reach = dice.uniform(0, 2 * math.pi, len(around_tree)), dice.uniform(1.2, 5.0, len(around_tree))
+    gx, gz = x[around_tree] + reach * np.cos(turn), z[around_tree] + reach * np.sin(turn)
+    grows = free_ground(gx, gz, layout)
+    gx, gz = gx[grows], gz[grows]
+    height, rise = facet_under(gx, gz, corners, faces)
+    grows = (rise >= 0) & (rise <= TUFT_SLOPE)
+    gx, gz, height = gx[grows], gz[grows], height[grows]
+    tufts = [(PLANTS.index(name), *row) for name, row in
+             zip(dice.choice(pieces.UNDERGROWTH, len(gx)), zip(gx, gz, height, dice.uniform(0, 2 * math.pi, len(gx)), np.ones(len(gx))))]
+    return np.array(trees + tufts + place_orchard(corners, faces, layout), np.float64).reshape(-1, 6)
+
+
+def place_orchard(corners, faces, layout):
+    """The Canon's orchard: one tree on a grid, each at the same size and turn. A place on the grid where no tree may
+    stand stays empty. It is a part of its own, so that taking it out changes no other plant."""
+    if ORCHARD is None:
+        return []
+    (middle_x, middle_z), across, deep, apart = ORCHARD
+    x, z = np.meshgrid((np.arange(across) - (across - 1) / 2) * apart + middle_x, (np.arange(deep) - (deep - 1) / 2) * apart + middle_z)
+    x, z = x.ravel(), z.ravel()
+    height, rise = facet_under(x, z, corners, faces)
+    stands = free_ground(x, z, layout) & (rise >= 0) & (rise <= TREE_SLOPE)
+    return [(PLANTS.index("TreeOrchard"), *row, 0.0, 1.0) for row in zip(x[stands], z[stands], height[stands])]
 
 
 # ---- the far land
@@ -741,8 +857,11 @@ def main():
     print("Landscape.ground: " + ("; ".join(found) or "everything is as the brief asks"))
     corners, faces = make_facets(heights, layout)
     edge = corners[np.maximum(np.abs(corners[:, 0]), np.abs(corners[:, 1])) == HALF]
-    found = export_facets(corners, faces)
-    print(f"Landscape.pack: {len(faces)} facets; " + ("; ".join(found) or "the game's project lists it"))
+    plants = place_plants(corners, faces, layout)
+    found = export_pack(corners, faces, plants)
+    trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
+    print(f"Landscape.pack: {len(faces)} facets, {trees} trees and {len(plants) - trees} tufts of grass; "
+          + ("; ".join(found) or "the game's project lists it"))
     triangles, found = export_far_land(*make_far_land(edge, layout), layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
     triangles, found = make_river(heights, water, layout)

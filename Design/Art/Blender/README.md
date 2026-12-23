@@ -66,6 +66,8 @@ After sculpting, run the script, or use the buttons:
 
 `Landscape.pack` is the same ground as the facets the game is to draw and stand on ([ADR-074](../../ADR/ADR-074-facets-are-the-ground.md)): a pack of [ADR-072](../../ADR/ADR-072-the-world-pack.md) with one part, the facets, each three corners of x, y and z as floats, clockwise seen from above. `build_landscape.py` writes it from the heights as they are after corrections by hand, so sculpting still works as before. The game does not read it yet.
 
+The pack also holds what grows ([ADR-080](../../ADR/ADR-080-what-grows-is-placed-by-the-build.md)): the build places grown trees at the river, misprinted ones around the abandoned fabricators and tufts of grass around both, and the Canon's orchard as a part of its own. The numbers at the top of that part of the script say how thick a wood is and what it keeps clear of; `ORCHARD = None` takes the orchard out.
+
 ## Without a window
 
 ```
