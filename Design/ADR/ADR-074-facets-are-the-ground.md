@@ -28,7 +28,7 @@ The landscape build makes triangles of about 11 m from the artist's lines and ca
 
 ## Open
 
-- **How large a facet is.** *Seen in a mock-up on 2026-12-23* (Blender, from the build's own facets; not the game): facets of 11 m drawn as they are still read fairly smooth on a far hillside, and a cliff is ragged unless its brink and foot are edges of the facets, as the far land's build makes them. Asked of Stefan the same day.
+- **How large a facet is** was open when this was written and was **decided by Stefan later on 2026-12-23**: 11 m at the hub and at sites, where people fight; 20 to 44 m on open land between them; and a cliff's brink and foot are edges of the facets. He had seen a mock-up (Blender, from the build's own facets; not the game) in which facets of 11 m drawn as they are still read fairly smooth on a far hillside and made a ragged cliff. The mix itself has not been pictured yet.
 - **Whether a switch between distance versions shows.** The experiment that was to answer it was on the grid, and ended unjudged.
 - **How far the derived grid is from the facets at a crease**, and whether path finding or a far shadow shows it. Not measured.
 - **The estimate.** Keeping the grid had taken about two months out of phase 3. They come back, and the total in section 6 has not been made again.

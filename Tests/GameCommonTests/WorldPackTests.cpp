@@ -66,6 +66,10 @@ constexpr std::array<Game::SolidTriangle, 1> TRIANGLES{
   return _one.x == _other.x && _one.y == _other.y && _one.z == _other.z;
 }
 
+constexpr std::array<Game::SolidTriangle, 2> FACETS{
+  {{.first = {0.0f, 1.0f, 0.0f}, .second = {0.0f, 1.5f, 11.0f}, .third = {11.0f, 2.0f, 0.0f}},
+   {.first = {11.0f, 2.0f, 0.0f}, .second = {0.0f, 1.5f, 11.0f}, .third = {11.0f, 2.5f, 11.0f}}}};
+
 // A pack of everything above, in the square (3, -2).
 [[nodiscard]] std::vector<std::byte> WholePack()
 {
@@ -137,9 +141,33 @@ public:
     Assert::IsFalse(pack.ground.has_value());
     Assert::AreEqual(BOXES.size(), pack.boxes.size());
     Assert::AreEqual(std::size_t{0}, pack.triangles.size());
+    Assert::AreEqual(std::size_t{0}, pack.facets.size());
     Assert::AreEqual(-1, pack.square.x);
 
     Assert::IsTrue(FaultOf(Game::WritePack({})) == Game::PackFault::None);
+  }
+
+  TEST_METHOD(TheFacetsOfTheGroundAreAPartOfTheirOwn)
+  {
+    // After the four parts the other tests count on, so that where those lie stays as it was.
+    const std::vector<std::byte> ground = SmallGround();
+    std::vector<std::byte> bytes = Game::WritePack({.groundBytes = ground, .facets = FACETS, .triangles = TRIANGLES});
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(bytes, read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::IsTrue(pack.ground.has_value());
+    Assert::AreEqual(TRIANGLES.size(), pack.triangles.size());
+    Assert::AreEqual(FACETS.size(), pack.facets.size());
+    for (std::size_t facet = 0; facet < pack.facets.size(); ++facet)
+    {
+      Assert::IsTrue(Same(FACETS.at(facet).first, pack.facets.at(facet).first) &&
+                     Same(FACETS.at(facet).second, pack.facets.at(facet).second) &&
+                     Same(FACETS.at(facet).third, pack.facets.at(facet).third));
+    }
+
+    // A corner that is nowhere is refused in a facet as in any triangle: the last float of the file.
+    PutAt(bytes, bytes.size() - sizeof(float), std::numeric_limits<float>::infinity());
+    Assert::IsTrue(FaultOf(bytes) == Game::PackFault::BadSolids);
   }
 
   TEST_METHOD(WhatDoesNotStartAsAPackIsRefused)

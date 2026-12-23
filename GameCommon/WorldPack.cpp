@@ -134,6 +134,17 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
   std::vector<std::byte> boxes;
   std::vector<std::byte> turnedBoxes;
   std::vector<std::byte> triangles;
+  std::vector<std::byte> facets;
+  {
+    facets.reserve(_parts.facets.size() * TRIANGLE_BYTES);
+    Neuron::ByteWriter writer(facets);
+    for (const SolidTriangle& facet : _parts.facets)
+    {
+      WritePoint(writer, facet.first);
+      WritePoint(writer, facet.second);
+      WritePoint(writer, facet.third);
+    }
+  }
   {
     boxes.reserve(_parts.boxes.size() * BOX_BYTES);
     Neuron::ByteWriter writer(boxes);
@@ -169,10 +180,11 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
     PackPart kind = PackPart::Ground;
     std::span<const std::byte> bytes;
   };
-  const std::array<Part, 4> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
+  const std::array<Part, 5> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
                                  {.kind = PackPart::Boxes, .bytes = boxes},
                                  {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
-                                 {.kind = PackPart::Triangles, .bytes = triangles}}};
+                                 {.kind = PackPart::Triangles, .bytes = triangles},
+                                 {.kind = PackPart::Facets, .bytes = facets}}};
   const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
 
   std::vector<std::byte> bytes;
@@ -269,6 +281,12 @@ PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>&
       break;
     case std::to_underlying(PackPart::Triangles):
       if (!ReadTriangles(part, pack.triangles))
+      {
+        return PackFault::BadSolids;
+      }
+      break;
+    case std::to_underlying(PackPart::Facets):
+      if (!ReadTriangles(part, pack.facets))
       {
         return PackFault::BadSolids;
       }
