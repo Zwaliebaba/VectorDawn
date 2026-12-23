@@ -286,9 +286,10 @@ std::optional<float> XM_CALLCONV Solids::RayMeters(FXMVECTOR _origin, FXMVECTOR 
   return nearest;
 }
 
-std::size_t Solids::BoxesNear(float _xMeters, float _zMeters, float _reachMeters, std::span<std::uint32_t> _outBoxes) const noexcept
+std::size_t Solids::ItemsNear(float _xMeters, float _zMeters, float _reachMeters, std::uint32_t _firstItem, std::uint32_t _lastItem,
+                              std::span<std::uint32_t> _outItems) const noexcept
 {
-  if (m_squares.empty())
+  if (m_squares.empty() || _firstItem == _lastItem)
   {
     return 0;
   }
@@ -309,23 +310,87 @@ std::size_t Solids::BoxesNear(float _xMeters, float _zMeters, float _reachMeters
       for (std::uint32_t index = 0; index < square.count; ++index)
       {
         const std::uint32_t item = m_items[square.first + index];
-        // The boxes come first in a square, because they have the lowest numbers.
-        if (item >= m_boxes.size())
+        // A square's solids are in their order, so nothing after the last asked for is of use.
+        if (item >= _lastItem)
         {
           break;
         }
-        if (count == _outBoxes.size())
+        if (item < _firstItem)
         {
-          return _outBoxes.size() + 1;
+          continue;
         }
-        _outBoxes[count++] = item;
+        if (count == _outItems.size())
+        {
+          return _outItems.size() + 1;
+        }
+        _outItems[count++] = item - _firstItem;
       }
     }
   }
-  // A box that lies over two of the squares was found twice.
-  const std::span<std::uint32_t> found = _outBoxes.first(count);
+  // A solid that lies over two of the squares was found twice.
+  const std::span<std::uint32_t> found = _outItems.first(count);
   std::ranges::sort(found);
   return static_cast<std::size_t>(std::ranges::unique(found).begin() - found.begin());
+}
+
+std::size_t Solids::BoxesNear(float _xMeters, float _zMeters, float _reachMeters, std::span<std::uint32_t> _outBoxes) const noexcept
+{
+  return ItemsNear(_xMeters, _zMeters, _reachMeters, 0, static_cast<std::uint32_t>(m_boxes.size()), _outBoxes);
+}
+
+std::size_t Solids::TurnedBoxesNear(float _xMeters, float _zMeters, float _reachMeters, std::span<std::uint32_t> _outBoxes) const noexcept
+{
+  const auto first = static_cast<std::uint32_t>(m_boxes.size());
+  return ItemsNear(_xMeters, _zMeters, _reachMeters, first, first + static_cast<std::uint32_t>(m_turnedBoxes.size()), _outBoxes);
+}
+
+std::size_t Solids::TrianglesNear(float _xMeters, float _zMeters, float _reachMeters, std::span<std::uint32_t> _outTriangles) const noexcept
+{
+  const auto first = static_cast<std::uint32_t>(m_boxes.size() + m_turnedBoxes.size());
+  return ItemsNear(_xMeters, _zMeters, _reachMeters, first, first + static_cast<std::uint32_t>(m_triangles.size()), _outTriangles);
+}
+
+XMVECTOR XM_CALLCONV IntoTurnedBox(const TurnedBox& _box, FXMVECTOR _point) noexcept
+{
+  // ADR-007: the box's front is (sin yaw, 0, cos yaw) and its right is (cos yaw, 0, -sin yaw).
+  const float sine = std::sin(_box.yawRadians);
+  const float cosine = std::cos(_box.yawRadians);
+  const float x = XMVectorGetX(_point) - _box.centerMeters.x;
+  const float z = XMVectorGetZ(_point) - _box.centerMeters.z;
+  return XMVectorSet(x * cosine - z * sine, XMVectorGetY(_point), x * sine + z * cosine, 0.0f);
+}
+
+XMVECTOR XM_CALLCONV OutOfTurnedBox(const TurnedBox& _box, FXMVECTOR _point) noexcept
+{
+  const float sine = std::sin(_box.yawRadians);
+  const float cosine = std::cos(_box.yawRadians);
+  const float right = XMVectorGetX(_point);
+  const float front = XMVectorGetZ(_point);
+  return XMVectorSet(_box.centerMeters.x + right * cosine + front * sine, XMVectorGetY(_point),
+                     _box.centerMeters.z - right * sine + front * cosine, 0.0f);
+}
+
+std::optional<float> HeightOnTriangleMeters(const SolidTriangle& _triangle, float _xMeters, float _zMeters) noexcept
+{
+  // Seen from above: how much of each corner the place is made of.
+  const float sideOneX = _triangle.second.x - _triangle.first.x;
+  const float sideOneZ = _triangle.second.z - _triangle.first.z;
+  const float sideTwoX = _triangle.third.x - _triangle.first.x;
+  const float sideTwoZ = _triangle.third.z - _triangle.first.z;
+  const float area = sideOneX * sideTwoZ - sideOneZ * sideTwoX;
+  if (std::abs(area) < LEVEL)
+  {
+    return std::nullopt;
+  }
+  const float x = _xMeters - _triangle.first.x;
+  const float z = _zMeters - _triangle.first.z;
+  const float alongOne = (x * sideTwoZ - z * sideTwoX) / area;
+  const float alongTwo = (sideOneX * z - sideOneZ * x) / area;
+  if (alongOne < 0.0f || alongTwo < 0.0f || alongOne + alongTwo > 1.0f)
+  {
+    return std::nullopt;
+  }
+  return _triangle.first.y + alongOne * (_triangle.second.y - _triangle.first.y) + alongTwo * (_triangle.third.y - _triangle.first.y);
 }
 
 } // namespace Game

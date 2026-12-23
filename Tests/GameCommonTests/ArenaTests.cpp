@@ -218,6 +218,123 @@ public:
     Assert::IsTrue(pushed > 4000 && pushed < 36000);
     Assert::IsTrue(stopped > 4000);
   }
+
+  TEST_METHOD(ACharacterIsPushedOutOfATurnedWall)
+  {
+    // A wall of 8 m by 1 m, turned an eighth of a turn about the middle of the field.
+    const Game::TurnedBox wall{.centerMeters = {20.0f, 1.0f, 20.0f}, .halfMeters = {4.0f, 1.0f, 0.5f}, .yawRadians = XM_PIDIV4};
+    const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f}, 0.0f), {}, {wall}, {});
+    // The wall's front is toward +X and +Z. Just inside that face, two meters along the wall from its middle.
+    const float along = 2.0f * std::sqrt(0.5f);
+    const float out = 0.4f * std::sqrt(0.5f);
+    const XMVECTOR feet = XMVectorSet(20.0f + along + out, 0.0f, 20.0f - along + out, 0.0f);
+    const XMVECTOR pushed = arena.KeepClear(feet);
+    const XMVECTOR seen = Game::IntoTurnedBox(wall, pushed);
+    Assert::AreEqual(2.0f, XMVectorGetX(seen), 1.0e-4f);                                 // not along the wall
+    Assert::AreEqual(0.5f + Game::CHARACTER_RADIUS_METERS, XMVectorGetZ(seen), 1.0e-4f); // out of its front
+    // A place the box around the turned wall holds but the wall does not is left alone, to the last bit.
+    const XMVECTOR beside = XMVectorSet(22.5f, 0.0f, 22.5f, 0.0f);
+    Assert::IsTrue(XMVector3Equal(beside, arena.KeepClear(beside)));
+    // And the wall stops a shot where it stands, not where a box along the axes would.
+    const float blocked =
+      arena.RayMeters(XMVectorSet(10.0f, 1.0f, 10.0f, 0.0f), XMVector3Normalize(XMVectorSet(1.0f, 0.0f, 1.0f, 0.0f)), 100.0f)
+        .value_or(-1.0f);
+    Assert::AreEqual(10.0f * std::sqrt(2.0f) - 0.5f, blocked, 1.0e-3f);
+  }
+
+  TEST_METHOD(ACharacterStandsOnATurnedBoxItCanStepOnto)
+  {
+    const Game::TurnedBox step{.centerMeters = {20.0f, 0.1f, 20.0f}, .halfMeters = {4.0f, 0.1f, 0.5f}, .yawRadians = XM_PIDIV4};
+    const Game::TurnedBox wall{.centerMeters = {30.0f, 1.0f, 30.0f}, .halfMeters = {4.0f, 1.0f, 0.5f}, .yawRadians = XM_PIDIV4};
+    const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f}, 0.0f), {}, {step, wall}, {});
+    const float along = 3.0f * std::sqrt(0.5f);
+    Assert::AreEqual(0.2f, arena.FloorMeters(XMVectorSet(20.0f + along, 0.0f, 20.0f - along, 0.0f)), 1.0e-5f);
+    // Across the wall's length it is not over it, although the box around the turned step holds the place.
+    Assert::AreEqual(0.0f, arena.FloorMeters(XMVectorSet(20.0f + along, 0.0f, 20.0f + along, 0.0f)), 1.0e-5f);
+    // A step it can take does not push it; a wall it cannot stand on is no floor from the ground, and is one from its top.
+    const XMVECTOR onStep = XMVectorSet(20.0f, 0.0f, 20.0f, 0.0f);
+    Assert::IsTrue(XMVector3Equal(onStep, arena.KeepClear(onStep)));
+    Assert::AreEqual(0.0f, arena.FloorMeters(XMVectorSet(30.0f, 0.0f, 30.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(2.0f, arena.FloorMeters(XMVectorSet(30.0f, 2.0f, 30.0f, 0.0f)), 1.0e-5f);
+  }
+
+  TEST_METHOD(ADeckIsAFloorFromAboveAndARoofFromBelow)
+  {
+    // A bridge of 4 m by 10 m, level at 5 m, as two triangles, and a ramp up to it from the ground at one in two.
+    const std::vector<Game::SolidTriangle> decks{
+      {.first = {18.0f, 5.0f, 15.0f}, .second = {22.0f, 5.0f, 15.0f}, .third = {22.0f, 5.0f, 25.0f}},
+      {.first = {18.0f, 5.0f, 15.0f}, .second = {22.0f, 5.0f, 25.0f}, .third = {18.0f, 5.0f, 25.0f}},
+      {.first = {18.0f, 0.0f, 5.0f}, .second = {22.0f, 0.0f, 5.0f}, .third = {22.0f, 5.0f, 15.0f}},
+      {.first = {18.0f, 0.0f, 5.0f}, .second = {22.0f, 5.0f, 15.0f}, .third = {18.0f, 5.0f, 15.0f}},
+      // And a sheet that stands too steep to be walked, which stops shots only.
+      {.first = {30.0f, 0.0f, 10.0f}, .second = {34.0f, 0.0f, 10.0f}, .third = {32.0f, 6.0f, 11.0f}},
+    };
+    const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f}, 0.0f), {}, {}, decks);
+    // Under the bridge the ground is the floor; on it the bridge is.
+    Assert::AreEqual(0.0f, arena.FloorMeters(XMVectorSet(20.0f, 0.0f, 20.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(5.0f, arena.FloorMeters(XMVectorSet(20.0f, 5.0f, 20.0f, 0.0f)), 1.0e-5f);
+    Assert::AreEqual(5.0f, arena.FloorMeters(XMVectorSet(20.0f, 4.8f, 20.0f, 0.0f)), 1.0e-5f);
+    // Up the ramp the floor rises with the feet that follow it.
+    float feetMeters = 0.0f;
+    for (float z = 5.05f; z <= 20.0f; z += 0.1f)
+    {
+      feetMeters = arena.FloorMeters(XMVectorSet(20.0f, feetMeters, z, 0.0f));
+    }
+    Assert::AreEqual(5.0f, feetMeters, 1.0e-4f);
+    // Beside the bridge there is the ground again, also for one who was on it.
+    Assert::AreEqual(0.0f, arena.FloorMeters(XMVectorSet(23.0f, 5.0f, 20.0f, 0.0f)), 1.0e-5f);
+    // The steep sheet is no floor, and stops a shot.
+    Assert::AreEqual(0.0f, arena.FloorMeters(XMVectorSet(32.0f, 3.0f, 10.4f, 0.0f)), 1.0e-5f);
+    Assert::IsTrue(arena.RayMeters(XMVectorSet(32.0f, 1.0f, 2.0f, 0.0f), XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), 50.0f).has_value());
+    // A shot from under the bridge upward stops at it.
+    const float up = arena.RayMeters(XMVectorSet(20.0f, 1.0f, 20.0f, 0.0f), XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), 50.0f).value_or(-1.0f);
+    Assert::AreEqual(4.0f, up, 1.0e-4f);
+  }
+
+  TEST_METHOD(TurnedBoxesNearAnswerAsIfEveryOneWereRead)
+  {
+    // Many turned boxes at every yaw, with places asked both ways.
+    std::mt19937 chance = SameEveryTime(7);
+    std::uniform_real_distribution<float> where(10.0f, 290.0f);
+    std::uniform_real_distribution<float> half(0.3f, 6.0f);
+    std::uniform_real_distribution<float> turn(-XM_PI, XM_PI);
+    std::vector<Game::TurnedBox> turned;
+    for (int index = 0; index < 400; ++index)
+    {
+      const float tall = half(chance) * 0.5f;
+      turned.push_back({.centerMeters = {where(chance), tall, where(chance)},
+                        .halfMeters = {half(chance), tall, half(chance)},
+                        .yawRadians = turn(chance)});
+    }
+    const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 150, .cellsZ = 150, .spacingMeters = 2.0f}, 0.0f), {}, turned, {});
+    // Each alone, in order, is what reading every one means.
+    std::vector<Game::Arena> alone;
+    for (const Game::TurnedBox& box : turned)
+    {
+      alone.emplace_back(Game::Heightfield::Flat({.cellsX = 1, .cellsZ = 1, .spacingMeters = 300.0f}, 0.0f), std::vector<Game::Box>{},
+                         std::vector<Game::TurnedBox>{box}, std::vector<Game::SolidTriangle>{});
+    }
+    std::uint32_t pushed = 0;
+    std::uint32_t raised = 0;
+    for (int index = 0; index < 5000; ++index)
+    {
+      const XMVECTOR feet = XMVectorSet(where(chance), half(chance) * 0.5f, where(chance), 0.0f);
+      XMVECTOR expected = feet;
+      float floorMeters = 0.0f;
+      for (const Game::Arena& each : alone)
+      {
+        expected = each.KeepClear(expected);
+        floorMeters = std::max(floorMeters, each.FloorMeters(feet));
+      }
+      const XMVECTOR clear = arena.KeepClear(feet);
+      Assert::IsTrue(XMVector3Equal(expected, clear));
+      Assert::AreEqual(floorMeters, arena.FloorMeters(feet), 0.0f);
+      pushed += XMVector3Equal(clear, feet) ? 0U : 1U;
+      raised += arena.FloorMeters(feet) > 0.0f ? 1U : 0U;
+    }
+    Assert::IsTrue(pushed > 100 && pushed < 4900);
+    Assert::IsTrue(raised > 100);
+  }
 };
 
 } // namespace GameCommonTests
