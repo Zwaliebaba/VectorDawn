@@ -92,6 +92,7 @@ public:
     Assert::IsTrue(Game::SolidsOf(Game::SitePieceKind::Case).empty());
     Assert::IsTrue(Game::SolidsOf(Game::SitePieceKind::Emblem).empty());
     Assert::IsTrue(Game::SolidsOf(Game::SitePieceKind::EmblemBroken).empty());
+    Assert::IsTrue(Game::SolidsOf(Game::SitePieceKind::Lamp).empty());
   }
 
   TEST_METHOD(EveryKitFitsItsPadAndLeavesItsWaysOpen)
@@ -124,6 +125,62 @@ public:
         feet.push_back(foot);
       }
     }
+  }
+
+  TEST_METHOD(TheHubFitsItsLevelGroundAndLeavesItsWaysOpen)
+  {
+    constexpr float WAY_METERS = 2.5f;
+    std::vector<Game::Box> feet;
+    for (const Game::SiteKitPiece& piece : Game::HubPieces())
+    {
+      std::vector<Game::Box> boxes;
+      Game::AppendSolids({.kind = piece.kind, .xMeters = piece.xMeters, .zMeters = piece.zMeters, .quarterTurns = piece.quarterTurns},
+                         boxes);
+      Assert::IsFalse(boxes.empty());
+      const Game::Box& foot = boxes.front();
+      for (const float xMeters : {foot.min.x, foot.max.x})
+      {
+        for (const float zMeters : {foot.min.z, foot.max.z})
+        {
+          Assert::IsTrue(std::hypot(xMeters, zMeters) <= Game::HUB_RADIUS_METERS);
+        }
+      }
+      for (const Game::Box& other : feet)
+      {
+        Assert::IsTrue(GapMeters(foot, other) >= WAY_METERS);
+      }
+      feet.push_back(foot);
+    }
+  }
+
+  TEST_METHOD(TheHubHasLampsThatStandClearOfItsBuildings)
+  {
+    const std::vector<Game::SitePlacement> hub = Game::PlaceHub(0.0f, 0.0f, 0.0f);
+    std::vector<Game::Box> blocks;
+    for (const Game::SitePlacement& piece : hub)
+    {
+      Assert::IsTrue(piece.holder == Game::SiteHolder::Canon);
+      Game::AppendSolids(piece, blocks);
+    }
+    std::size_t lamps = 0;
+    for (const Game::SitePlacement& piece : hub)
+    {
+      if (piece.kind != Game::SitePieceKind::Lamp)
+      {
+        continue;
+      }
+      ++lamps;
+      Assert::IsTrue(std::hypot(piece.xMeters, piece.zMeters) < Game::HUB_RADIUS_METERS);
+      const Game::Box middle{.min = {piece.xMeters, 0.0f, piece.zMeters}, .max = {piece.xMeters, 0.5f, piece.zMeters}};
+      for (const Game::Box& block : blocks)
+      {
+        // Half a lamp is 0.35 meters, and the rest keeps its light off the face of a wall.
+        Assert::IsTrue(GapMeters(middle, block) >= 0.9f);
+      }
+    }
+    Assert::IsTrue(lamps == 25);
+    // The tower of the hub carries the Canon's emblem, as a site's tower carries its holder's.
+    Assert::IsTrue(std::ranges::count(hub, Game::SitePieceKind::Emblem, &Game::SitePlacement::kind) == 4);
   }
 
   TEST_METHOD(APlacedKitHasItsCaseAndAnEmblemOnEachSideOfItsTower)

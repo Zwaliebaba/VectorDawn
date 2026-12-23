@@ -210,6 +210,10 @@ Until buildings can glow, a place that is held also shows an emblem, says the gu
 
 The plaza of the concept, small: one large building with a lit gate behind the player, a workshop on the right, and the way out between two pylons to the north. The hub is never turned. It is fixed, so an emblem can be part of a building here. Lettering is not used anywhere.
 
+**On the west side stand three pieces of the sites, in the Canon's green:** a DepotHall that faces the workshop across the plaza, a RelayHouse beside the way out, and a LightTower at the back corner of the print hall, with the Canon's emblem on its foot. They are the same models as at a site. The ground is level only to 34 m from the middle, so nothing fits behind the print hall. Seen from the middle, the relay house stands between two towers of the front and hides neither. The places are in [pieces.py](Landscape/tools/pieces.py), and the game's copy in `SiteKit.cpp` has the same numbers.
+
+**25 lamps** stand in pairs along the way from the gate out between the pylons, beside the doors, and where the paving ends.
+
 ### PrintHall — 26 x 16 x 34 m, up to 10,000 triangles
 The large building on the left of the concept, and the place where the player is printed. A low wide mass with buttresses at 45 degrees, a bastion in front of it with the gate and the emblem, and a slim tower that rises out of both, with a crown of two setbacks and two masts, 1.5 to 2 times thicker than real ones. The buttresses stand on the base and stop no shots.
 
@@ -275,7 +279,7 @@ With the field on, about 9% of the front is lit, against about 5% without it. Th
 Large square slabs of 4 m with joints 4 cm wide, in Pavement, cut off at the edge as an octagon, with a Glow line 15 cm wide along it. It has no solid size: people walk on the ground below, so it stays this thin. This is the exception to the 0.5 m below ground; 10 cm is enough.
 
 ### Lamp — 0.7 x 0.35 x 0.5 m, up to 100 triangles
-The amber ground lamps of the concept: a SlabDeep box with two Lamp panes to the front and back. It has no solid size. People walk through it, so it stands where they rarely do.
+The amber ground lamps of the concept: a SlabDeep box with two Lamp panes to the front and back. It has no solid size and stops no shot. People walk through it, so it stands where they rarely do. In the hub it stands at the places listed in `HUB_LAMPS`, and the sites have none yet.
 
 ## 7. The runner
 

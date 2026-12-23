@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from pieces import HUB, KITS, PIECES
+from pieces import HUB, HUB_LAMPS, KITS, PIECES
 
 PAD_RADIUS = 20.0  # every solid of a kit stays inside this
 HUB_RADIUS = 34.0
@@ -38,6 +38,7 @@ def check(name, placements, radius):
     return faults
 
 
+LAMP = (240, 176, 64)
 FILL = {"LowWall": (92, 108, 126), "HighBlock": (66, 80, 98), "LightTower": (190, 52, 40), "Terminal": (150, 255, 60)}
 NAMED = ("GuardHut", "RelayHouse", "DepotHall", "PrintHall", "Workshop", "HighBlock")
 FRONTED = ("GuardHut", "RelayHouse", "DepotHall", "PrintHall", "Workshop", "Terminal")
@@ -61,7 +62,7 @@ def draw_plans(path):
                 pen.line([cx - half, cz + m * zoom, cx + half, cz + m * zoom], fill=(58, 69, 82))
         for name, x, z, turns in placements:
             x0, z0, x1, z1 = footprint(name, x, z, turns)
-            pen.rectangle([cx + x0 * zoom, cz - z1 * zoom, cx + x1 * zoom, cz - z0 * zoom], fill=FILL.get(name, (52, 64, 80)),
+            pen.rectangle([cx + x0 * zoom, cz - z1 * zoom, cx + x1 * zoom, cz - z0 * zoom], fill=(84, 160, 24) if title == "Hub" and name == "LightTower" else FILL.get(name, (52, 64, 80)),
                           outline=(205, 215, 225), width=2)
             if name in NAMED:
                 w, d, _ = PIECES[name]
@@ -75,21 +76,24 @@ def draw_plans(path):
                 fx, fz = [(0, 1), (1, 0), (0, -1), (-1, 0)][turns % 4]
                 ex, ez = cx + (x + fx * ((x1 - x0) / 2 + 0.6)) * zoom, cz - (z + fz * ((z1 - z0) / 2 + 0.6)) * zoom
                 pen.ellipse([ex - 5, ez - 5, ex + 5, ez + 5], fill=(255, 205, 90))
+        if title == "Hub":
+            for x, z, _ in HUB_LAMPS:
+                pen.rectangle([cx + x * zoom - 4, cz - z * zoom - 4, cx + x * zoom + 4, cz - z * zoom + 4], fill=LAMP)
         if case:
             x, z = cx + case[0] * zoom, cz - case[1] * zoom
             pen.polygon([(x, z - 9), (x + 9, z), (x, z + 9), (x - 9, z)], outline=(255, 205, 90), width=3)
             pen.text((x + 14, z), "case", fill=(255, 205, 90), anchor="lm", font_size=17)
     y = (size + top) * 2 + 14
     for n, line in enumerate((
-            "Grey bars: LowWall, 6 x 1.2. Red square: LightTower, 4 x 4. Amber dot: the front of a piece. Grid: 10 m.",
-            "Circles: 20 m radius for a site, 34 m for the hub. The plaza and the lamps are not drawn.",
+            "Grey bars: LowWall, 6 x 1.2. Red or green square: LightTower, 4 x 4. Amber dot: the front of a piece. Grid: 10 m.",
+            "Circles: 20 m radius for a site, 34 m for the hub. Small amber squares: its lamps. The plaza is not drawn.",
             "North is up: +Y in the landscape scene, +Z in the game. Sites are turned and mirrored, the hub is not.")):
         pen.text((30, y + 42 * n), line, fill=(210, 218, 226), font_size=22)
     picture.save(path)
 
 
 WALL, SUN, DEEP = (74, 85, 96), (117, 129, 135), (43, 52, 62)
-SIDE, LAMP, SCREEN, PALE = (140, 255, 31), (240, 176, 64), (110, 84, 38), (232, 236, 240)
+SIDE, SCREEN, PALE = (140, 255, 31), (110, 84, 38), (232, 236, 240)
 RED, CYAN, SKY = (255, 31, 20), (70, 200, 255), (176, 206, 232)
 LOZENGE = (2, 2, 4, 4, 8, 8, 6, 6, 4, 2, 2)  # the emblem's rows from the top, in squares
 

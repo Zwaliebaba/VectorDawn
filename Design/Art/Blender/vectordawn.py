@@ -620,6 +620,8 @@ def show_buildings(choice="Mixed"):
             stand("Plaza", marker)
             for placement in pieces.HUB:
                 stand(placement[0], marker, *placement[1:])
+            for lamp in pieces.HUB_LAMPS:
+                stand("Lamp", marker, *lamp)
         else:
             placements, case = pieces.KITS[SITES[pads % len(SITES)] if choice == "Mixed" else choice]
             pads += 1

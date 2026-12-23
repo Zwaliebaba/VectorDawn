@@ -173,7 +173,8 @@ public:
       fabricators += piece.kind == Game::SitePieceKind::Fabricator ? 1 : 0;
       Assert::IsTrue(piece.baseMeters >= 3.0f);
     }
-    Assert::IsTrue(printHalls == 1 && towers == 2 && fabricators == 1);
+    // One tower at each site and one in the hub.
+    Assert::IsTrue(printHalls == 1 && towers == 3 && fabricators == 1);
     Assert::IsTrue(arena.LooseCover().empty());
     // The player starts in the middle of the hub, where nothing stands.
     Assert::AreEqual(40.0f, arena.Start().xMeters, 1.0e-6f);
@@ -285,6 +286,55 @@ public:
         }
       }
     }
+  }
+
+  TEST_METHOD(TheHubHidesOneTowerAtMost)
+  {
+    // The front line is visible from home (Design/04-first-outing.md, section 5): seen from the middle of the hub, its
+    // buildings hide no tower but the one behind the workshop.
+    const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
+    if (!arena.has_value() || !arena->Hub().has_value())
+    {
+      Assert::Fail(L"The deployed landscape was refused or has no hub.");
+      return;
+    }
+    const Game::Arena::HubDesc hub = arena->Hub().value_or(Game::Arena::HubDesc{});
+    const DirectX::XMVECTOR eye =
+      DirectX::XMVectorSet(hub.xMeters, arena->Ground().HeightMeters(hub.xMeters, hub.zMeters) + 1.7f, hub.zMeters, 0.0f);
+    std::vector<Game::Box> blocks;
+    for (const Game::SitePlacement& piece : arena->Pieces())
+    {
+      if (std::hypot(piece.xMeters - hub.xMeters, piece.zMeters - hub.zMeters) <= Game::HUB_RADIUS_METERS)
+      {
+        Game::AppendSolids(piece, blocks);
+      }
+    }
+    Assert::IsFalse(blocks.empty());
+    // Only the hub stands on this ground, so that a site cannot hide its own tower.
+    const Game::Arena onlyHub(arena->Ground(), blocks);
+    const Game::Arena nothing(arena->Ground(), {});
+    std::size_t seen = 0;
+    std::size_t hidden = 0;
+    for (const Game::SitePlacement& piece : arena->Pieces())
+    {
+      // The hub has a tower of its own.
+      if (piece.kind != Game::SitePieceKind::LightTower || piece.holder != Game::SiteHolder::Apocrypha)
+      {
+        continue;
+      }
+      // The middle of the lit head.
+      const DirectX::XMVECTOR light = DirectX::XMVectorSet(piece.xMeters, piece.baseMeters + 18.85f, piece.zMeters, 0.0f);
+      const DirectX::XMVECTOR toward = DirectX::XMVectorSubtract(light, eye);
+      const float meters = DirectX::XMVectorGetX(DirectX::XMVector3Length(toward));
+      const DirectX::XMVECTOR direction = DirectX::XMVector3Normalize(toward);
+      if (nothing.RayMeters(eye, direction, meters).has_value())
+      {
+        continue; // the land hides it
+      }
+      ++(onlyHub.RayMeters(eye, direction, meters).has_value() ? hidden : seen);
+    }
+    Assert::IsTrue(seen >= 5);
+    Assert::IsTrue(hidden <= 1);
   }
 };
 

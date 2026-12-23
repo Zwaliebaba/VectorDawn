@@ -31,9 +31,10 @@ enum class SitePieceKind : std::uint8_t
   Workshop,
   Pylon,
   Terminal,
-  Plaza // the paving, which is walked on as the ground under it
+  Plaza, // the paving, which is walked on as the ground under it
+  Lamp   // a ground lamp, and it stops nothing
 };
-inline constexpr std::size_t SITE_PIECE_KIND_COUNT = 15;
+inline constexpr std::size_t SITE_PIECE_KIND_COUNT = 16;
 
 /// The name of a kind, which its model file carries: `GuardHut` is read from `GuardHut.cmo`.
 [[nodiscard]] std::wstring_view NameOf(SitePieceKind _kind) noexcept;
