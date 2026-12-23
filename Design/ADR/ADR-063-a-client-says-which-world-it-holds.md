@@ -16,7 +16,7 @@ A client predicts its own body on its own copy of the ground, and the server dec
 - **A refusal is a message**, `Refused`, sent reliably instead of the welcome: the reason, `OtherVersion` or `OtherWorld`, and the server's protocol version. The client keeps it (`GameClient::Refusal`) and never plays.
 - **A refused session is not heard again.** It keeps its place until the client closes the connection, and a client that wants in comes again. The server does not close the connection itself: a message sent just before a close may not arrive.
 - **Two things on the wire never change from here on**: the first two bytes of a hello, its kind and its version, and the three bytes of a refusal. A hello of another version is read as far as its version, and a refusal from a server of another version is read as `OtherVersion` whatever else it holds. Without that, two versions could not tell each other that they differ.
-- **Protocol version 12.**
+- **Protocol version 13**, as it reached main.
 
 ## What it forecloses
 

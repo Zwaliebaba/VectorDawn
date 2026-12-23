@@ -74,6 +74,11 @@ public:
   /// out, the player is alive and within reach of the terminal, and that offer still stands.
   [[nodiscard]] bool Take(std::size_t _offer, const OrderOffer& _seen, Simulation& _simulation);
 
+  /// The player presses on (ADR-058): it takes the further order the board offers, which it saw as
+  /// `_seen`. It is given when the site of the order that is out is cleared, the player is alive and
+  /// the further order still stands. The pay of the order that is done is carried from then on.
+  [[nodiscard]] bool PressOn(const OrderOffer& _seen, Simulation& _simulation);
+
   /// What the player has, as it was kept from an earlier run. An order that is brought home adds its reward.
   void SetMoney(std::uint32_t _money) noexcept;
   [[nodiscard]] std::uint32_t Money() const noexcept
@@ -151,6 +156,10 @@ private:
   void WakeGroups(const Simulation& _simulation, const Soldier* _player);
   void LeadWays(const Simulation& _simulation, const Soldier& _player);
   void End(OrderEnding _ending, Simulation& _simulation);
+  // Take the garrison out of the fight: whoever of it stands, and the count of who is out.
+  void Dismiss(Simulation& _simulation);
+  // The order to press on with from the site of the one that is out, if there is another site.
+  [[nodiscard]] std::optional<OrderOffer> FurtherOrder() const noexcept;
   void ShowOffers() noexcept;
 
   OrderTuning m_tuning;

@@ -183,7 +183,9 @@ void OrderGuide::AddOrder(HudPainter& _painter, const HudLayout& _layout, const 
   }
   const float scale = _layout.scale;
   const bool isOut = _board.stage == OrderStage::Out;
-  const std::string title = isOut ? TitleOf(_arena, _board.active) : "RETURN TO THE HUB";
+  // What is carried from the order that was pressed on from is said with the order: it is what is at stake.
+  const std::string carried = _board.carried > 0 ? "  +" + std::to_string(_board.carried) + " CARRIED" : std::string();
+  const std::string title = (isOut ? TitleOf(_arena, _board.active) : std::string("RETURN TO THE HUB")) + carried;
   // A mark for each of the garrison that still stands, and no word for it: they are the red ones.
   const std::uint32_t standing = isOut ? _standing : 0;
   const std::string number = standing > MAX_STANDING_MARKS ? std::to_string(standing) : std::string();
@@ -305,6 +307,23 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
   }
 
   AddBanner(painter, layout, _board);
+
+  // The prompts share a place: at the terminal the one that opens it, in the field the one that presses on.
+  if (!_view.showsPrompt && _board.hasFurther && _board.stage == OrderStage::Homeward)
+  {
+    // What pressing on is and what it stakes, in two lines: the order and its pay, and what is carried.
+    const std::string order = "PRESS ON: " + TitleOf(_arena, _board.further) + "  +" + std::to_string(_board.further.reward);
+    const std::string stake = "BOTH PAID AT THE HUB OR NEITHER  " + std::to_string(_board.active.reward) + " AT STAKE";
+    const float width = std::max(44.0f * scale + painter.TextWidth(order, LINE_CELL_PIXELS), painter.TextWidth(stake, SMALL_CELL_PIXELS));
+    const float left = std::floor(layout.centerX - width * 0.5f);
+    const float top = std::round(layout.centerY + PROMPT_BELOW_CENTER_PIXELS * scale);
+    painter.Plate(HudRect{left - 10.0f * scale, top, left + width + 14.0f * scale, top + (PROMPT_HEIGHT_PIXELS + 26.0f) * scale},
+                  CUT_PIXELS * scale, HudCut::TopLeftAndBottomRight, {});
+    painter.Rect({left, top + 9.0f * scale, left + 30.0f * scale, top + 37.0f * scale}, HUD_PALE_COLOR);
+    painter.CenteredText("E", left + 15.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_DEEP_COLOR);
+    painter.Text(order, left + 44.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_PALE_COLOR);
+    painter.Text(stake, left, top + 46.0f * scale, SMALL_CELL_PIXELS, HUD_LIME_COLOR);
+  }
 
   if (_view.showsPrompt)
   {

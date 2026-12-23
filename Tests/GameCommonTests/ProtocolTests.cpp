@@ -269,9 +269,11 @@ public:
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::TakeOrder);
     Game::Encode(Game::BuyModuleMessage{}, bytes);
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::BuyModule);
+    Game::Encode(Game::PressOnMessage{}, bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::PressOn);
     Game::Encode(Game::RefusedMessage{}, bytes);
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Refused);
-    bytes[0] = std::byte{10};
+    bytes[0] = std::byte{11};
     Assert::IsFalse(Game::PeekKind(bytes, kind));
   }
 
@@ -290,6 +292,11 @@ public:
     sent.board.money = 3000000000U;
     sent.board.lastPay = 450;
     sent.board.modules = Game::EVERY_MODULE;
+    sent.board.hasFurther = true;
+    sent.board.further = {.site = 6, .strength = 4, .reward = 600};
+    sent.board.carried = 450;
+    sent.board.pressOffers = 9;
+    sent.board.pressesTaken = 4;
 
     std::vector<std::byte> bytes;
     Game::Encode(sent, bytes);
@@ -372,6 +379,41 @@ public:
     Assert::IsFalse(Game::Decode(bytes, received));
     bytes.pop_back();
     Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(PressingOnSurvivesTheWireWithTheOrderThatWasSeen)
+  {
+    std::vector<std::byte> bytes;
+    const Game::OrderOffer seen{.site = 3, .strength = 5, .reward = 750};
+    Game::Encode(Game::PressOnMessage{.seen = seen}, bytes);
+    Game::PressOnMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.seen == seen);
+    bytes.pop_back();
+    Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(ABoardWithoutAFurtherOrderCarriesNone)
+  {
+    Game::BoardMessage sent;
+    sent.board.stage = Game::OrderStage::Out;
+    sent.board.active = {.site = 2, .strength = 3, .reward = 450};
+    sent.board.carried = 200;
+    sent.board.pressOffers = 1;
+    sent.board.pressesTaken = 1;
+    std::vector<std::byte> without;
+    Game::Encode(sent, without);
+    Game::BoardMessage received;
+    Assert::IsTrue(Game::Decode(without, received));
+    Assert::IsTrue(received.board == sent.board);
+
+    sent.board.hasFurther = true;
+    sent.board.further = {.site = 1, .strength = 4, .reward = 600};
+    std::vector<std::byte> with;
+    Game::Encode(sent, with);
+    Assert::IsTrue(with.size() > without.size());
+    Assert::IsTrue(Game::Decode(with, received));
+    Assert::IsTrue(received.board == sent.board);
   }
 };
 

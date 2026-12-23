@@ -200,6 +200,15 @@ void GameServer::TakeMessages(Session& _session)
         (void)_session.orders->Buy(buy.module, m_simulation);
       }
     }
+    else if (kind == MessageKind::PressOn)
+    {
+      PressOnMessage press;
+      // Likewise: the board that is sent back shows the further order out, or does not.
+      if (Decode(message.bytes, press) && _session.orders.has_value())
+      {
+        (void)_session.orders->PressOn(press.seen, m_simulation);
+      }
+    }
   }
 }
 

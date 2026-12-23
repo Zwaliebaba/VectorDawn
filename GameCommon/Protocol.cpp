@@ -419,6 +419,14 @@ void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteU32(board.money);
   writer.WriteU16(board.lastPay);
   writer.WriteU8(static_cast<std::uint8_t>(board.modules & EVERY_MODULE));
+  writer.WriteU8(board.hasFurther ? 1 : 0);
+  if (board.hasFurther)
+  {
+    WriteOffer(writer, board.further);
+  }
+  writer.WriteU16(board.carried);
+  writer.WriteU16(board.pressOffers);
+  writer.WriteU16(board.pressesTaken);
 }
 
 bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
@@ -459,6 +467,15 @@ bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
   board.money = reader.ReadU32();
   board.lastPay = reader.ReadU16();
   board.modules = static_cast<ModuleSet>(reader.ReadU8() & EVERY_MODULE);
+  const std::uint8_t hasFurther = reader.ReadU8();
+  board.hasFurther = hasFurther == 1;
+  if (!reader.Ok() || hasFurther > 1 || (board.hasFurther && !ReadOffer(reader, board.further)))
+  {
+    return false;
+  }
+  board.carried = reader.ReadU16();
+  board.pressOffers = reader.ReadU16();
+  board.pressesTaken = reader.ReadU16();
   if (ending > static_cast<std::uint8_t>(OrderEnding::Failed) || !reader.OkAndDone())
   {
     return false;
@@ -502,6 +519,23 @@ bool Decode(std::span<const std::byte> _bytes, BuyModuleMessage& _outMessage)
   const std::uint8_t module = reader.ReadU8();
   _outMessage.module = static_cast<ModuleKind>(module);
   return module <= static_cast<std::uint8_t>(ModuleKind::JumpJet) && reader.OkAndDone();
+}
+
+void Encode(const PressOnMessage& _message, std::vector<std::byte>& _outBytes)
+{
+  Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::PressOn);
+  WriteOffer(writer, _message.seen);
+}
+
+bool Decode(std::span<const std::byte> _bytes, PressOnMessage& _outMessage)
+{
+  Neuron::ByteReader reader(_bytes);
+  if (!IsKind(reader, MessageKind::PressOn))
+  {
+    return false;
+  }
+  const bool offerKnown = ReadOffer(reader, _outMessage.seen);
+  return offerKnown && reader.OkAndDone();
 }
 
 } // namespace Game
