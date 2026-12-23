@@ -66,9 +66,6 @@
     <ClCompile Include="SoldierAi.cpp">
       <Filter>Ai</Filter>
     </ClCompile>
-    <ClInclude Include="WaveDirector.h">
-      <Filter>Ai</Filter>
-    </ClInclude>
     <ClInclude Include="OrderDesk.h">
       <Filter>Server</Filter>
     </ClInclude>
@@ -87,9 +84,6 @@
     <ClInclude Include="Interest.h">
       <Filter>Server</Filter>
     </ClInclude>
-    <ClCompile Include="WaveDirector.cpp">
-      <Filter>Ai</Filter>
-    </ClCompile>
     <ClCompile Include="OrderDesk.cpp">
       <Filter>Server</Filter>
     </ClCompile>

@@ -9,7 +9,7 @@
 namespace Game
 {
 
-/// Where every body is, sorted into square cells of 32 m by its place on the map (ADR-057), so that
+/// Where every body is, sorted into square cells of 32 m by its place on the map (ADR-061), so that
 /// "who is near this point" is answered from the cells around the point and not by asking everybody.
 /// It holds no bodies, only the number each was added under and where it stood then: whoever owns it
 /// clears it, adds everybody and closes it once a tick, and asks as often as it likes after that.

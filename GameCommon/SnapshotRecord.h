@@ -56,7 +56,7 @@ inline constexpr std::uint8_t EVERY = 0x7FU;
 } // namespace SnapshotField
 
 /// The bytes `WriteOwn` writes.
-inline constexpr std::size_t OWN_BYTES = 65;
+inline constexpr std::size_t OWN_BYTES = 63;
 /// The bytes a record takes when it is written whole.
 inline constexpr std::size_t WHOLE_RECORD_BYTES = 18;
 /// The most bytes one place in a list of indices takes.

@@ -12,7 +12,6 @@
 #include <deque>
 #include <limits>
 #include <map>
-#include <random>
 #include <span>
 #include <string>
 #include <vector>
@@ -25,6 +24,20 @@ namespace GameCommonTests
 
 namespace
 {
+
+// xorshift32, as `DelayedTransport` has it: a test draws the same numbers on every run and every compiler.
+struct Chance
+{
+  std::uint32_t state;
+
+  std::uint32_t operator()() noexcept
+  {
+    state ^= state << 13U;
+    state ^= state >> 17U;
+    state ^= state << 5U;
+    return state;
+  }
+};
 
 constexpr float PLACE_SLACK_METERS = 0.5f / Game::PLACE_STEPS_PER_METER + 1.0e-4f;
 
@@ -45,7 +58,6 @@ Game::SnapshotMessage SnapshotAt(std::uint32_t _serverTick, float _xMeters = 100
   snapshot.ownMotion.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
   snapshot.ownVitals = {.shieldPoints = 12.5f, .platingPoints = 99.0f, .ticksSinceHit = 17};
   snapshot.ownVitals.overchargeTicksLeft = 1199;
-  snapshot.wave = 300;
   snapshot.standing = 8;
   snapshot.playerDeaths = 513;
   return snapshot;
@@ -153,7 +165,7 @@ public:
     Assert::AreEqual(12.5f, received.ownVitals.shieldPoints, 0.0f);
     Assert::AreEqual(99.0f, received.ownVitals.platingPoints, 0.0f);
     Assert::IsTrue(received.ownVitals.ticksSinceHit == 17U && received.ownVitals.overchargeTicksLeft == 1199);
-    Assert::IsTrue(received.wave == 300 && received.standing == 8 && received.playerDeaths == 513);
+    Assert::IsTrue(received.standing == 8 && received.playerDeaths == 513);
 
     // Everybody else comes in the order of their numbers, rounded to the steps of the wire.
     Assert::AreEqual(40, static_cast<int>(received.others.size()));
@@ -385,7 +397,7 @@ public:
     // Sixty bodies wander for a minute. A third of the snapshots is lost, and the client's word of what
     // it holds reaches the server two to nine ticks late. Whatever the client reads must be, for every
     // body, exactly what the server would have rounded that body to at the tick the client is told.
-    std::mt19937 chance(0x534E4150U);
+    Chance chance{0x534E4150U};
     const auto unit = [&chance] { return static_cast<float>(chance() % 10001U) / 10000.0f; };
     struct Wanderer
     {
@@ -596,7 +608,7 @@ public:
     world.others.push_back(BodyAt(90, 40.0f));
     written.push_back(link.Write(world));
 
-    std::mt19937 chance(0x46555A5AU);
+    Chance chance{0x46555A5AU};
     for (int round = 0; round < 20000; ++round)
     {
       std::vector<std::byte> bytes = written[chance() % written.size()];

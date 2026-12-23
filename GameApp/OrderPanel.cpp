@@ -127,6 +127,19 @@ void OrderPanel::MovePointer(float _xCounts, float _yCounts, std::uint32_t _widt
   m_pointerY = std::clamp(m_pointerY + _yCounts, 0.0f, std::max(static_cast<float>(_heightPixels) - 1.0f, 0.0f));
 }
 
+std::uint8_t OrderPanel::ButtonsFor(std::uint8_t _down) noexcept
+{
+  constexpr std::uint8_t ACT_ON_PRESS = Button::FIRE | Button::JUMP | Button::DASH | Button::JET | Button::OVERCHARGE;
+  if (m_isOpen)
+  {
+    // Whichever of them are down when it closes were pressed for the panel, or under it.
+    m_heldButtons = ACT_ON_PRESS;
+    return 0;
+  }
+  m_heldButtons = static_cast<std::uint8_t>(m_heldButtons & _down);
+  return static_cast<std::uint8_t>(_down & ~m_heldButtons);
+}
+
 std::optional<std::size_t> OrderPanel::Pointed(std::uint32_t _widthPixels, std::uint32_t _heightPixels,
                                                const OrderBoard& _board) const noexcept
 {
@@ -211,10 +224,10 @@ void OrderPanel::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     AddText(_vertices, TitleOf(_arena, offer), row.left + inner, nameTop, nameCell, nameColor);
 
     // How far the site is from the hub, at the right of the name.
-    if (offer.site < _arena.Sites().size() && _arena.Hub().has_value())
+    if (offer.site < _arena.Sites().size())
     {
       const Arena::SiteDesc& site = _arena.Sites()[offer.site];
-      const float meters = std::hypot(site.xMeters - _arena.Hub()->xMeters, site.zMeters - _arena.Hub()->zMeters);
+      const float meters = std::hypot(site.xMeters - _arena.Hub().xMeters, site.zMeters - _arena.Hub().zMeters);
       const std::string distance = std::to_string(std::lround(meters)) + " M";
       AddText(_vertices, distance, row.right - inner - TextWidthPixels(distance, nameCell), nameTop, nameCell, nameColor);
     }

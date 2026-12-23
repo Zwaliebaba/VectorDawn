@@ -88,7 +88,6 @@
     <ClInclude Include="Simulation.h" />
     <ClInclude Include="StepRecord.h" />
     <ClInclude Include="SoldierAi.h" />
-    <ClInclude Include="WaveDirector.h" />
     <ClInclude Include="OrderDesk.h" />
     <ClInclude Include="Save.h" />
     <ClInclude Include="OrderDirector.h" />
@@ -107,7 +106,6 @@
     <ClCompile Include="Simulation.cpp" />
     <ClCompile Include="StepRecord.cpp" />
     <ClCompile Include="SoldierAi.cpp" />
-    <ClCompile Include="WaveDirector.cpp" />
     <ClCompile Include="OrderDesk.cpp" />
     <ClCompile Include="Save.cpp" />
     <ClCompile Include="OrderDirector.cpp" />

@@ -169,7 +169,7 @@ void GameClient::TakeSnapshot(SnapshotMessage& _snapshot)
   }
   m_own = _snapshot.ownId;
   m_vitals = _snapshot.ownVitals;
-  m_standing = {.wave = _snapshot.wave, .soldiers = _snapshot.standing, .playerDeaths = _snapshot.playerDeaths};
+  m_standing = {.soldiers = _snapshot.standing, .playerDeaths = _snapshot.playerDeaths};
 
   // Start again from what the server says is so, and play again every input it had not yet played.
   const MotionState predicted = m_motion;

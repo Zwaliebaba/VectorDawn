@@ -14,7 +14,7 @@ The HUD had no text ([ADR-022](ADR-022-hud-overlay.md)), and an offer cannot be 
 
 ### Where the fight is about orders
 
-- **The ground decides.** `Game::Arena` now says where its sites are (`Sites`) and where its hub and terminal are (`Hub`); `MakeLandscapeArena` fills both from the markers. A server whose ground has a hub with a terminal and at least one site runs `Game::OrderDirector`, and no waves. Any other ground, the MVP's computed arena among them, keeps `WaveDirector` exactly as it was. F8 went between the two until it was taken out ([ADR-033](ADR-033-sculpted-ground.md)).
+- **The ground decides.** `Game::Arena` now says where its sites are (`Sites`) and where its hub and terminal are (`Hub`); `MakeLandscapeArena` fills both from the markers. A server whose ground has a hub with a terminal and at least one site runs `Game::OrderDirector`, and no waves. Any other ground, the MVP's computed arena among them, keeps `WaveDirector` exactly as it was. F8 went between the two until it was taken out ([ADR-033](ADR-033-sculpted-ground.md)). *Since 2026-12-23 there is no other ground and there are no waves ([ADR-057](ADR-057-the-land-is-the-only-ground.md)).*
 - **Without an order nobody comes.** The hub is safe, as the design says it is in the outing.
 
 ### An order
@@ -73,7 +73,7 @@ The HUD had no text ([ADR-022](ADR-022-hud-overlay.md)), and an offer cannot be 
 
 ## What it forecloses
 
-- Waves on land that has a hub. The MVP's arena keeps them.
+- Waves. There are none left ([ADR-057](ADR-057-the-land-is-the-only-ground.md)).
 - Small letters, accents and any script but this one, until a real font replaces the block font.
 
 ## What it leaves open

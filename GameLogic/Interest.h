@@ -14,14 +14,14 @@
 namespace Game
 {
 
-/// A client is told of the bodies within this far of its own, measured on the map (ADR-057). It is
+/// A client is told of the bodies within this far of its own, measured on the map (ADR-061). It is
 /// 2.5 times the longest reach of a weapon: nobody is shot by a body they were not told of.
 inline constexpr float INTEREST_METERS = 300.0f;
 /// A body the client is being told of stays told of until it is this far off, so that one walking
 /// along the edge does not come and go with every step.
 inline constexpr float INTEREST_LEAVE_METERS = 320.0f;
 
-/// What one client is told of in one tick (ADR-057): the bodies near its own, the nearest first, and
+/// What one client is told of in one tick (ADR-061): the bodies near its own, the nearest first, and
 /// whether something that happened was near enough to matter to it. One for each session; it remembers
 /// whom it held the tick before.
 class Interest

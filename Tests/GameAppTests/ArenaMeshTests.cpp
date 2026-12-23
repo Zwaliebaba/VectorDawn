@@ -39,6 +39,25 @@ namespace
   return XMVectorGetX(XMVector3Dot(_a, _b));
 }
 
+// Ground that rises and falls a few meters, so that hardly a cell of it is flat, and is gentle enough to run on everywhere.
+Game::Heightfield RollingGround()
+{
+  const Game::Heightfield::Desc desc{.cellsX = 125, .cellsZ = 125, .spacingMeters = 2.0f};
+  std::vector<float> heightsMeters;
+  heightsMeters.reserve(static_cast<std::size_t>(desc.cellsX + 1) * (desc.cellsZ + 1));
+  for (std::uint32_t sampleZ = 0; sampleZ <= desc.cellsZ; ++sampleZ)
+  {
+    for (std::uint32_t sampleX = 0; sampleX <= desc.cellsX; ++sampleX)
+    {
+      const float xMeters = static_cast<float>(sampleX) * desc.spacingMeters;
+      const float zMeters = static_cast<float>(sampleZ) * desc.spacingMeters;
+      heightsMeters.push_back(2.2f * std::sin(xMeters * 0.035f) * std::cos(zMeters * 0.028f) +
+                              1.1f * std::sin((xMeters + zMeters) * 0.061f));
+    }
+  }
+  return {desc, std::move(heightsMeters)};
+}
+
 } // namespace
 
 TEST_CLASS(ArenaMeshTests)
@@ -55,21 +74,21 @@ public:
   {
     // The middle of every triangle lies on the surface that movement and shots are tested against.
     // A mesh split along the other diagonal would miss it wherever a cell is not flat.
-    const Game::Arena arena = Game::MakeMvpArena();
-    const std::vector<Neuron::MeshVertex> vertices = Game::MakeGroundVertices(arena.Ground());
+    const Game::Heightfield ground = RollingGround();
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeGroundVertices(ground);
     Assert::IsFalse(vertices.empty());
     for (std::size_t first = 0; first + 2 < vertices.size(); first += 3)
     {
       XMFLOAT3 middle;
       XMStoreFloat3(&middle, MiddleOf(&vertices[first]));
-      Assert::AreEqual(arena.Ground().HeightMeters(middle.x, middle.z), middle.y, 1.0e-3f);
+      Assert::AreEqual(ground.HeightMeters(middle.x, middle.z), middle.y, 1.0e-3f);
     }
   }
 
   TEST_METHOD(EveryGroundTriangleFacesUpAndCarriesItsOwnNormal)
   {
-    const Game::Arena arena = Game::MakeMvpArena();
-    const std::vector<Neuron::MeshVertex> vertices = Game::MakeGroundVertices(arena.Ground());
+    const Game::Heightfield ground = RollingGround();
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeGroundVertices(ground);
     for (std::size_t first = 0; first + 2 < vertices.size(); first += 3)
     {
       const XMVECTOR facing = FacingOf(&vertices[first]);

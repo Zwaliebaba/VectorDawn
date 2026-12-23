@@ -1,6 +1,6 @@
 # ADR-059 — A snapshot is what changed, in rounded values, since one the client holds
 
-Accepted on 2026-12-23, with the code that implements it. It is the third step of the server for many players ([the open world](../06-open-world.md), section 4 and decision 10), after the sessions of [ADR-055](ADR-055-a-session-for-each-client.md) and the 300 m rule of [ADR-057](ADR-057-a-grid-of-bodies-and-who-is-told.md).
+Accepted on 2026-12-23, with the code that implements it. It is the third step of the server for many players ([the open world](../06-open-world.md), section 4 and decision 10), after the sessions of [ADR-055](ADR-055-a-session-for-each-client.md) and the 300 m rule of [ADR-061](ADR-061-a-grid-of-bodies-and-who-is-told.md).
 
 ## Context
 
@@ -9,10 +9,10 @@ A snapshot carried every other body whole, 21 bytes each, and at most 40 of them
 ## Decision
 
 - **A snapshot is written against one the client has said it holds.** Every `Input` already carries the newest server tick the client has seen (`lastServerTickSeen`); the server keeps the highest it was told. Each end remembers its last 32 snapshots (`KEPT_SNAPSHOT_STATES`). The server builds on the one of that tick when it still has it and it is at most 30 ticks old (`MAX_BASELINE_AGE_TICKS`), one second, and writes a snapshot that builds on nothing otherwise. The snapshot says how many ticks back its ground is; a client that does not hold that one drops the snapshot, and its next input tells the server what it does hold.
-- **The client's own body stays exact**, 65 bytes with the standing of the fight, in every snapshot. Prediction is corrected against it ([ADR-016](ADR-016-client-prediction-and-view.md)), and a rounded value there would be corrected for every tick.
+- **The client's own body stays exact**, 63 bytes with the standing of the fight, in every snapshot. Prediction is corrected against it ([ADR-016](ADR-016-client-prediction-and-view.md)), and a rounded value there would be corrected for every tick.
 - **Every other body is rounded before anything is compared** (`SnapshotRecord`): its place to 1/64 m on each axis in 24 bits, which is 131 km either way; its turn to one of 4096 steps; its pitch to a byte; shield and plating to whole points rounded up, so that zero means dead and nothing else does; its weapon, kind and dash in one byte; its wind-up in one. Both ends hold the rounded values, so what one writes as a change is exactly what the other applies.
 - **Four lists follow the own body**, each of places in the snapshot built on, in the order of the bodies' numbers, written as the gap to the one before: the bodies that left, the bodies passed over this time, the bodies that changed, and the bodies that are new. A changed body is one byte that says which parts changed and then each part as the difference, in as few bytes as it needs. A new body is written whole, 18 bytes. **A body that did not change is not written at all.**
-- **Protocol version 10.** `Encode` and `Decode` of a snapshot left `Protocol.h` for `SnapshotEncoder` and `SnapshotDecoder`, which hold the remembered snapshots; one of each belongs to a session and to a client.
+- **Protocol version 11.** `Encode` and `Decode` of a snapshot left `Protocol.h` for `SnapshotEncoder` and `SnapshotDecoder`, which hold the remembered snapshots; one of each belongs to a session and to a client.
 - **When everything does not fit, the most pressing goes first.** A body presses by the ticks since the client was last told of it, times a weight for its distance: whole up to 30 m, falling to a quarter at 130 m and beyond. A body passed over keeps the values the client holds and the tick they are of, and a body not yet told of waits in a list of its own with its ticks counted, so neither can be passed over forever. Leaving is always written.
 - **Each body carries the tick its values are of** (`SoldierView::sampleTick`), and the client blends each body between its own two samples around the moment it draws. A body told of every third tick moves evenly instead of standing for two ticks and jumping.
 - **A client is told of at most 255 other bodies** (`MAX_SNAPSHOT_BODIES`), the nearest. Before it was 40.
@@ -28,12 +28,12 @@ A snapshot carried every other body whole, 21 bytes each, and at most 40 of them
 
 - **Events are now most of what a client is sent.** They go whole and reliably, 29 to 31 bytes each, and in a crowded fight they are two thirds of the bytes. Rounding them as bodies are rounded is the next saving.
 - **The cost of writing.** Sorting, comparing and choosing for 200 clients of 799 bodies each is the largest part of a step after the ways on foot. Nothing shares work between clients that stand together.
-- **Regions going dormant, and what is hidden behind ground**, as ADR-057 left them.
+- **Regions going dormant, and what is hidden behind ground**, as ADR-061 left them.
 - **Velocity.** A client blends between samples and does not run ahead of the last one.
 
 ## Figures
 
-*Measured* on 2026-12-23 as in ADR-057: the same throwaway program, machine and build, every player within 25 m of the start, now with clients that say what they hold three ticks late. 600 ticks.
+*Measured* on 2026-12-23 as in ADR-061: the same throwaway program, machine and build, every player within 25 m of the start, now with clients that say what they hold three ticks late. 600 ticks.
 
 | Players | Bodies | To one client, before | To one client | Of which events | Step, median | Step, 99th percentile |
 |---|---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 # ADR-014 — AI soldiers and waves sit outside the simulation and play it as the player does
 
-Accepted on 2026-12-21, with the code that implements it.
+Accepted on 2026-12-21, with the code that implements it. *Since 2026-12-23 there are no waves and `WaveDirector` is gone ([ADR-057](ADR-057-the-land-is-the-only-ground.md)). What is said here about the soldier's mind, its tuning and the five difficulties holds for the garrisons of [ADR-037](ADR-037-orders-and-the-terminal.md); what is said about waves is history.*
 
 ## Context
 

@@ -5,7 +5,6 @@
 #include "Motion.h"
 #include "Simulation.h"
 #include "SoldierAi.h"
-#include "WaveDirector.h"
 
 #include <algorithm>
 #include <cmath>
@@ -216,34 +215,6 @@ public:
       }
     }
     Assert::IsTrue(ticksUntilSeen >= 0);
-  }
-
-  TEST_METHOD(ANewSoldierArrivesWhereItCanWalkFrom)
-  {
-    // The player stands thirty meters north of a ridge nobody crosses. Arriving anywhere around it at
-    // forty-five meters would put a soldier in three behind the ridge or on it.
-    Game::Simulation simulation(RidgeArena(1000.0f));
-    const Game::SoldierId player = simulation.Spawn(100.0f, 130.0f, 0.0f);
-    Game::WaveTuning tuning;
-    tuning.soldier.aimErrorRadians = 1.5f;
-    tuning.ticksBetweenWaves = 1;
-    tuning.firstWaveSoldiers = 5;
-    tuning.mixesRunners = false;
-    for (std::uint64_t seed = 1; seed <= 8; ++seed)
-    {
-      tuning.seed = seed;
-      Game::Simulation fight = simulation;
-      Game::WaveDirector director(player, tuning);
-      for (int tick = 0; tick < 3; ++tick)
-      {
-        director.Step(fight);
-      }
-      Assert::AreEqual(std::size_t{5}, director.Soldiers().size());
-      for (const Game::SoldierId id : director.Soldiers())
-      {
-        Assert::IsTrue(fight.Find(id)->motion.feet.z > 106.0f);
-      }
-    }
   }
 
   // The search hands corners out in rings by distance, not strictly nearest first. On open level ground

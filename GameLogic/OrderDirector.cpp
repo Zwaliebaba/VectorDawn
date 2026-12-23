@@ -21,7 +21,8 @@ namespace Game
 namespace
 {
 
-// How often the ways to the player are worked out again, as for the waves: three times a second.
+// How often the ways to the player are worked out again: three times a second. At a sprint the
+// player is under three meters from where they lead, which is about one step of the ground's grid.
 constexpr std::uint32_t WAYS_EVERY_TICKS = 10;
 // Riflemen stand in groups of this many.
 constexpr std::size_t GROUP_RIFLEMEN = 2;
@@ -65,7 +66,7 @@ OrderDirector::OrderDirector(SoldierId _player, const Arena& _arena, const Order
     m_desk(_arena.Sites().size(), _tuning.seed),
     m_player(_player),
     m_sites(_arena.Sites()),
-    m_hub(_arena.Hub().value_or(Arena::HubDesc{})),
+    m_hub(_arena.Hub()),
     m_start(_arena.Start())
 {
   ShowOffers();
@@ -312,6 +313,7 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
     if (index == m_riflemen.size())
     {
       m_riflemen.push_back({.id = _simulation.Spawn(site.xMeters, site.zMeters, 0.0f)});
+      _simulation.SetGivesWay(m_riflemen.back().id, true);
       m_minds.emplace_back(m_tuning.soldier);
     }
     // The two of a group stand at the two ends of one piece of cover, behind it as the world outside
@@ -350,6 +352,7 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
     if (index == m_runners.size())
     {
       m_runners.push_back({.id = _simulation.Spawn(site.xMeters, site.zMeters, 0.0f, BodyKind::Runner)});
+      _simulation.SetGivesWay(m_runners.back().id, true);
       m_runnerMinds.emplace_back(m_tuning.runner);
     }
     m_runnerMinds[index].Reset();

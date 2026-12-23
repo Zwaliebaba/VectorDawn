@@ -1,4 +1,4 @@
-# ADR-057 — A grid of bodies, and a client is told of those within 300 m
+# ADR-061 — A grid of bodies, and a client is told of those within 300 m
 
 Accepted on 2026-12-23, with the code that implements it. It is the second step of the server for many players ([the open world](../06-open-world.md), section 4 and decision 10), after the sessions of [ADR-055](ADR-055-a-session-for-each-client.md).
 

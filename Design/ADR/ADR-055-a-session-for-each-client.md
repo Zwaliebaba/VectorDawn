@@ -21,7 +21,7 @@ Accepted on 2026-12-23, with the code that implements it. It is the first step o
 
 How orders work for several players is a question of the game's design that nobody has answered: [the first outing](../04-first-outing.md), section 7, leaves parties and contested orders for later. Until it is answered the server does the least that keeps the game whole for everyone:
 
-- **Every player has their own fight.** On ground with a hub and sites each session has an `OrderDirector` of its own: its own board, its own money, its own order and its own garrison. Anywhere else each has a `WaveDirector` of its own. Two players can take orders for the same site, and then two garrisons stand there.
+- **Every player has their own fight.** Each session has an `OrderDirector` of its own: its own board, its own money, its own order and its own garrison. Two players can take orders for the same site, and then two garrisons stand there.
 - **A garrison fights its own player.** It can be shot by anyone, since every body is in the one hit test, and a hit wakes it, but it goes for the player it was stood up for.
 - **The save file belongs to the first player the server welcomes**, for as long as the server runs ([ADR-042](ADR-042-pay-and-the-save.md)). In the game as it ships that is the one player there is. Whoever comes later starts with nothing and keeps nothing: there are no accounts to keep it under.
 
@@ -32,7 +32,7 @@ How orders work for several players is a question of the game's design that nobo
 
 ## What it leaves open
 
-- **Who is told of what.** Every session is sent every event, and the first 40 bodies in the order they were made. With more than 40 bodies in the fight some players do not see the bodies nearest to them. The grid of bodies and the 300 m rule are the next step. *Since [ADR-057](ADR-057-a-grid-of-bodies-and-who-is-told.md) a client is told of the bodies within 300 m, the nearest first.*
+- **Who is told of what.** Every session is sent every event, and the first 40 bodies in the order they were made. With more than 40 bodies in the fight some players do not see the bodies nearest to them. The grid of bodies and the 300 m rule are the next step. *Since [ADR-061](ADR-061-a-grid-of-bodies-and-who-is-told.md) a client is told of the bodies within 300 m, the nearest first.*
 - **The cost of many sessions.** A step looks at every pair of bodies to keep them apart, tests every shot against every body, and finds a body by its number by looking through all of them. None of that was timed with more than one player.
 - **The ways on foot.** Each player's orders keep a `WayField` of their own, which covers the whole ground. That is memory and time per player that 200 players on a larger island cannot pay.
 - **Orders for parties and contested orders**, and a save per player, which needs to know who a player is.

@@ -86,7 +86,7 @@ The order's mark over the site with the distance under it, or the emblem over th
 
 ### What goes
 
-The deaths at the top right. Dying fails the order and the terminal already counts failed orders. In the MVP's arena, which the game falls back to and where waves are fought, the wave and the deaths stay as they are, and there is no minimap.
+The deaths at the top right. Dying fails the order and the terminal already counts failed orders. The wave went with the waves ([ADR-057](ADR/ADR-057-the-land-is-the-only-ground.md)).
 
 ## 4. The look
 

@@ -99,7 +99,6 @@
     <ClCompile Include="SiteFightTests.cpp" />
     <ClCompile Include="SoldierAiTests.cpp" />
     <ClCompile Include="StepRecordTests.cpp" />
-    <ClCompile Include="WaveDirectorTests.cpp" />
     <ClCompile Include="OrderDeskTests.cpp" />
     <ClCompile Include="SaveTests.cpp" />
     <ClCompile Include="OrderDirectorTests.cpp" />

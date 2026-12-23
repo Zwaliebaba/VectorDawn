@@ -83,8 +83,7 @@ public:
   /// How the fight stands as of the newest snapshot.
   struct Standing
   {
-    std::uint32_t wave = 0;         // the wave being fought, counted from one
-    std::uint32_t soldiers = 0;     // how many of it still stand
+    std::uint32_t soldiers = 0;     // how many of the garrison still stand
     std::uint32_t playerDeaths = 0; // how often the player has fallen
   };
   [[nodiscard]] const Standing& FightStanding() const noexcept

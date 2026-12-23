@@ -1,6 +1,6 @@
 # ADR-008 — The MVP's terrain is a computed heightfield
 
-Accepted on 2026-12-21, with the first simulation code.
+Accepted on 2026-12-21, with the first simulation code. *Since 2026-12-23 the ground is always read from a file and this arena is gone ([ADR-057](ADR-057-the-land-is-the-only-ground.md)). `Heightfield`, the boxes and the marched ray stay as they are written here.*
 
 ## Context
 

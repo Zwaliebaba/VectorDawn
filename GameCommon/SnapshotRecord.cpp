@@ -394,7 +394,6 @@ void WriteOwn(Neuron::ByteWriter& _writer, const SnapshotMessage& _snapshot)
   _writer.WriteFloat(_snapshot.ownVitals.platingPoints);
   _writer.WriteU32(_snapshot.ownVitals.ticksSinceHit);
   _writer.WriteU16(_snapshot.ownVitals.overchargeTicksLeft);
-  _writer.WriteU16(_snapshot.wave);
   _writer.WriteU8(_snapshot.standing);
   _writer.WriteU16(_snapshot.playerDeaths);
 }
@@ -415,7 +414,6 @@ bool ReadOwn(Neuron::ByteReader& _reader, SnapshotMessage& _outSnapshot) noexcep
   _outSnapshot.ownVitals.platingPoints = _reader.ReadFloat();
   _outSnapshot.ownVitals.ticksSinceHit = _reader.ReadU32();
   _outSnapshot.ownVitals.overchargeTicksLeft = _reader.ReadU16();
-  _outSnapshot.wave = _reader.ReadU16();
   _outSnapshot.standing = _reader.ReadU8();
   _outSnapshot.playerDeaths = _reader.ReadU16();
   // A float that came off the wire and is not a number would poison every sum it meets.

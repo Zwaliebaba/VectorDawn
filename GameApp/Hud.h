@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CombatEvent.h"
-#include "GameClient.h"
 #include "HudPaint.h"
 #include "Module.h"
 #include "OverlayVertex.h"
@@ -47,7 +46,7 @@ inline constexpr std::uint32_t HUD_OUTLINE_COLOR = Neuron::PackColor(0, 0, 0, 15
 inline constexpr std::uint32_t HUD_CROSSHAIR_COLOR = Neuron::PackColor(255, 255, 255, 235);
 // The crosshair when cover stands between the weapon and what the crosshair is on: dim, as a shot there is wasted.
 inline constexpr std::uint32_t HUD_CROSSHAIR_BLOCKED_COLOR = Neuron::PackColor(150, 152, 158, 130);
-// Behind the player's own bars, and behind a row of marks.
+// Behind the player's own bars.
 inline constexpr std::uint32_t HUD_BAR_BACK_COLOR = Neuron::PackColor(12, 14, 18, 170);
 inline constexpr std::uint32_t HUD_SHIELD_COLOR = Neuron::PackColor(70, 200, 255, 235);
 inline constexpr std::uint32_t HUD_PLATING_COLOR = Neuron::PackColor(240, 176, 64, 235);
@@ -56,27 +55,6 @@ inline constexpr std::uint32_t HUD_HIT_COLOR = Neuron::PackColor(250, 250, 250, 
 inline constexpr std::uint32_t HUD_HEAD_HIT_COLOR = Neuron::PackColor(255, 226, 80, 255);
 inline constexpr std::uint32_t HUD_SHIELD_BROKE_COLOR = Neuron::PackColor(110, 220, 255, 255);
 inline constexpr std::uint32_t HUD_KILL_COLOR = Neuron::PackColor(255, 70, 56, 255);
-inline constexpr std::uint32_t HUD_WAVE_COLOR = Neuron::PackColor(236, 238, 228, 235);
-inline constexpr std::uint32_t HUD_SOLDIER_COLOR = Neuron::PackColor(255, 148, 96, 235);
-inline constexpr std::uint32_t HUD_DEATH_COLOR = Neuron::PackColor(206, 64, 84, 235);
-
-/// A count as marks, the way a tally is kept: a large mark for every five and a small one for each of the rest.
-struct Tally
-{
-  std::uint32_t fives = 0;
-  std::uint32_t ones = 0;
-};
-
-/// The most a tally shows. A count past it is drawn as this.
-inline constexpr std::uint32_t MAX_TALLY = 49;
-/// The most soldiers shown as still standing, one mark each.
-inline constexpr std::uint32_t MAX_SOLDIER_MARKS = 24;
-
-[[nodiscard]] constexpr Tally TallyOf(std::uint32_t _count) noexcept
-{
-  const std::uint32_t shown = _count < MAX_TALLY ? _count : MAX_TALLY;
-  return {.fives = shown / 5, .ones = shown % 5};
-}
 
 /// Where the HUD's parts are in a picture of one size.
 struct HudLayout
@@ -88,13 +66,9 @@ struct HudLayout
   // from the crosshair. The top of the picture is the top of both.
   float left = 0.0f;
   float right = 0.0f;
-  float bottom = 0.0f;        // of the picture, which is where the slots stand
-  HudRect shieldBar;          // the part a full shield fills, at the top left
-  HudRect platingBar;         // below it
-  float waveRowY = 0.0f;      // the middle of the row of wave marks, at the top in the middle
-  float soldierRowY = 0.0f;   // the middle of the row of soldiers still standing, below it
-  float deathRowY = 0.0f;     // the middle of the row of the player's deaths, at the top
-  float deathRowRight = 0.0f; // where that row ends, at the right
+  float bottom = 0.0f; // of the picture, which is where the slots stand
+  HudRect shieldBar;   // the part a full shield fills, at the top left
+  HudRect platingBar;  // below it
 };
 
 /// Lay the HUD out for a picture.
@@ -102,8 +76,8 @@ struct HudLayout
 
 /// What the player sees of the fight and of its own soldier (ADR-022, ADR-051; Design/05-hud.md). At the crosshair:
 /// a mark when a shot of the player's lands, what is left of whoever it landed on, and where a hit came from. At the
-/// top left the soldier with its shield, plating and energy, and at the bottom its weapons and modules. Where waves
-/// are fought, how that stands as rows of marks. It holds what it shows and makes triangles of it; it draws nothing.
+/// top left the soldier with its shield, plating and energy, and at the bottom its weapons and modules. It
+/// holds what it shows and makes triangles of it; it draws nothing.
 ///
 /// `Step` is called once for each step of the client, and `Build` once for each frame.
 class Hud
@@ -130,13 +104,6 @@ public:
   /// `Step`. It is where the bars of whoever was hit last come from.
   void FollowTarget(std::span<const SoldierView> _others);
 
-  /// Take in how a fight against waves stands: `GameClient::FightStanding()`, once for each step of the client.
-  /// It is not called where orders are fought, and no row of marks is shown there.
-  void SetStanding(const GameClient::Standing& _standing) noexcept
-  {
-    m_standing = _standing;
-  }
-
   /// Say whether a shot would stop short of what the crosshair is on: `CrosshairAim::shotBlocked`, once for each step of the client.
   void SetAimBlocked(bool _isBlocked) noexcept
   {
@@ -160,10 +127,6 @@ public:
   [[nodiscard]] float PlatingFraction() const noexcept
   {
     return m_platingFraction;
-  }
-  [[nodiscard]] const GameClient::Standing& Standing() const noexcept
-  {
-    return m_standing;
   }
   /// The mark that is showing.
   [[nodiscard]] HitMarker Marker() const noexcept
@@ -218,7 +181,6 @@ private:
   SoldierId m_target = 0;
   std::uint8_t m_targetTicksLeft = 0;
   TargetLeft m_targetLeft;
-  GameClient::Standing m_standing;
   float m_shieldFraction = 1.0f;
   float m_platingFraction = 1.0f;
   WeaponKind m_weapon = WeaponKind::PulseRifle;
