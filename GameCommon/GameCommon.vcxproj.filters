@@ -36,6 +36,9 @@
     <ClInclude Include="Heightfield.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="Solids.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="SiteKit.h">
       <Filter>World</Filter>
     </ClInclude>
@@ -73,6 +76,9 @@
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="Heightfield.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="Solids.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="SiteKit.cpp">

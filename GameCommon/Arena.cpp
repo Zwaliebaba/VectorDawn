@@ -6,6 +6,7 @@
 #include "Tuning.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <iterator>
@@ -29,6 +30,64 @@ constexpr float EDGE_MARGIN_METERS = 1.0f;
   return _feetMeters + STEP_HEIGHT_METERS >= _box.max.y;
 }
 
+// How many boxes near a character are read from the squares they stand in. With more than this, all are read.
+constexpr std::size_t MOST_BOXES_NEAR = 64;
+// How far a character may be pushed in one pass before the boxes near where it started are not enough.
+constexpr float PUSH_SLACK_METERS = 2.0f;
+
+// A character pushed out of one box that it is beside and cannot step onto. Anywhere else it stays where it is.
+[[nodiscard]] XMVECTOR XM_CALLCONV ClearOf(const Box& _box, FXMVECTOR _feet) noexcept
+{
+  XMVECTOR feet = _feet;
+  const float feetMeters = XMVectorGetY(feet);
+  const bool besideIt = feetMeters < _box.max.y && feetMeters + CHARACTER_HEIGHT_METERS > _box.min.y;
+  if (!besideIt || CanStandOn(_box, feetMeters))
+  {
+    return feet;
+  }
+
+  // The level line from the nearest point of the box to the character's center.
+  const XMVECTOR boxMin = XMLoadFloat3(&_box.min);
+  const XMVECTOR boxMax = XMLoadFloat3(&_box.max);
+  const XMVECTOR away = XMVectorSetY(XMVectorSubtract(feet, XMVectorClamp(feet, boxMin, boxMax)), 0.0f);
+  const float distanceSquared = XMVectorGetX(XMVector3LengthSq(away));
+  if (distanceSquared >= CHARACTER_RADIUS_METERS * CHARACTER_RADIUS_METERS)
+  {
+    return feet;
+  }
+
+  if (distanceSquared > 1.0e-8f)
+  {
+    // The center is outside the box and the body overlaps a face or a corner: back off along the shortest line.
+    const float distance = std::sqrt(distanceSquared);
+    return XMVectorAdd(feet, XMVectorScale(away, (CHARACTER_RADIUS_METERS - distance) / distance));
+  }
+
+  // The center is inside the box: leave by the nearest face.
+  const float toMinX = XMVectorGetX(feet) - _box.min.x;
+  const float toMaxX = _box.max.x - XMVectorGetX(feet);
+  const float toMinZ = XMVectorGetZ(feet) - _box.min.z;
+  const float toMaxZ = _box.max.z - XMVectorGetZ(feet);
+  const float nearest = std::min({toMinX, toMaxX, toMinZ, toMaxZ});
+  if (nearest == toMinX)
+  {
+    feet = XMVectorSetX(feet, _box.min.x - CHARACTER_RADIUS_METERS);
+  }
+  else if (nearest == toMaxX)
+  {
+    feet = XMVectorSetX(feet, _box.max.x + CHARACTER_RADIUS_METERS);
+  }
+  else if (nearest == toMinZ)
+  {
+    feet = XMVectorSetZ(feet, _box.min.z - CHARACTER_RADIUS_METERS);
+  }
+  else
+  {
+    feet = XMVectorSetZ(feet, _box.max.z + CHARACTER_RADIUS_METERS);
+  }
+  return feet;
+}
+
 } // namespace
 
 Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlacement> _pieces)
@@ -42,6 +101,7 @@ Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlace
   {
     AppendSolids(piece, m_cover);
   }
+  m_solids = Solids(m_cover, {}, {});
 }
 
 float XM_CALLCONV Arena::FloorMeters(FXMVECTOR _feet) const noexcept
@@ -49,71 +109,57 @@ float XM_CALLCONV Arena::FloorMeters(FXMVECTOR _feet) const noexcept
   XMFLOAT3 feet;
   XMStoreFloat3(&feet, _feet);
   float floorMeters = m_ground.HeightMeters(feet.x, feet.z);
-  for (const Box& box : m_cover)
+  const auto stepOnto = [&](const Box& _box)
   {
-    const bool over = feet.x >= box.min.x && feet.x <= box.max.x && feet.z >= box.min.z && feet.z <= box.max.z;
-    if (over && CanStandOn(box, feet.y))
+    const bool over = feet.x >= _box.min.x && feet.x <= _box.max.x && feet.z >= _box.min.z && feet.z <= _box.max.z;
+    if (over && CanStandOn(_box, feet.y))
     {
-      floorMeters = std::max(floorMeters, box.max.y);
+      floorMeters = std::max(floorMeters, _box.max.y);
     }
+  };
+  // Only the boxes of the square the feet are in can be under them (ADR-058).
+  std::array<std::uint32_t, MOST_BOXES_NEAR> near{};
+  const std::size_t count = m_solids.BoxesNear(feet.x, feet.z, 0.0f, near);
+  if (count > near.size())
+  {
+    std::ranges::for_each(m_cover, stepOnto);
+    return floorMeters;
+  }
+  for (std::size_t index = 0; index < count; ++index)
+  {
+    stepOnto(m_cover[near[index]]);
   }
   return floorMeters;
 }
 
 XMVECTOR XM_CALLCONV Arena::KeepClear(FXMVECTOR _feet) const noexcept
 {
-  XMVECTOR feet = _feet;
-  for (const Box& box : m_cover)
+  // The boxes are passed in their order, each pushing on from where the one before left the character.
+  // Reading only the boxes near where it started gives the same result as reading all, as long as it
+  // was never pushed farther than those boxes were looked for (ADR-058). When it was, all are read.
+  std::array<std::uint32_t, MOST_BOXES_NEAR> near{};
+  const std::size_t count = m_solids.BoxesNear(XMVectorGetX(_feet), XMVectorGetZ(_feet), CHARACTER_RADIUS_METERS + PUSH_SLACK_METERS, near);
+  if (count <= near.size())
   {
-    const float feetMeters = XMVectorGetY(feet);
-    const bool besideIt = feetMeters < box.max.y && feetMeters + CHARACTER_HEIGHT_METERS > box.min.y;
-    if (!besideIt || CanStandOn(box, feetMeters))
+    XMVECTOR feet = _feet;
+    bool stayedNear = true;
+    for (std::size_t index = 0; index < count && stayedNear; ++index)
     {
-      continue;
+      feet = ClearOf(m_cover[near[index]], feet);
+      const XMVECTOR pushed = XMVectorSetY(XMVectorSubtract(feet, _feet), 0.0f);
+      stayedNear = XMVectorGetX(XMVector3LengthSq(pushed)) <= PUSH_SLACK_METERS * PUSH_SLACK_METERS;
     }
-
-    // The level line from the nearest point of the box to the character's center.
-    const XMVECTOR boxMin = XMLoadFloat3(&box.min);
-    const XMVECTOR boxMax = XMLoadFloat3(&box.max);
-    const XMVECTOR away = XMVectorSetY(XMVectorSubtract(feet, XMVectorClamp(feet, boxMin, boxMax)), 0.0f);
-    const float distanceSquared = XMVectorGetX(XMVector3LengthSq(away));
-    if (distanceSquared >= CHARACTER_RADIUS_METERS * CHARACTER_RADIUS_METERS)
+    if (stayedNear)
     {
-      continue;
-    }
-
-    if (distanceSquared > 1.0e-8f)
-    {
-      // The center is outside the box and the body overlaps a face or a corner: back off along the shortest line.
-      const float distance = std::sqrt(distanceSquared);
-      feet = XMVectorAdd(feet, XMVectorScale(away, (CHARACTER_RADIUS_METERS - distance) / distance));
-      continue;
-    }
-
-    // The center is inside the box: leave by the nearest face.
-    const float toMinX = XMVectorGetX(feet) - box.min.x;
-    const float toMaxX = box.max.x - XMVectorGetX(feet);
-    const float toMinZ = XMVectorGetZ(feet) - box.min.z;
-    const float toMaxZ = box.max.z - XMVectorGetZ(feet);
-    const float nearest = std::min({toMinX, toMaxX, toMinZ, toMaxZ});
-    if (nearest == toMinX)
-    {
-      feet = XMVectorSetX(feet, box.min.x - CHARACTER_RADIUS_METERS);
-    }
-    else if (nearest == toMaxX)
-    {
-      feet = XMVectorSetX(feet, box.max.x + CHARACTER_RADIUS_METERS);
-    }
-    else if (nearest == toMinZ)
-    {
-      feet = XMVectorSetZ(feet, box.min.z - CHARACTER_RADIUS_METERS);
-    }
-    else
-    {
-      feet = XMVectorSetZ(feet, box.max.z + CHARACTER_RADIUS_METERS);
+      return KeepInside(feet);
     }
   }
 
+  XMVECTOR feet = _feet;
+  for (const Box& box : m_cover)
+  {
+    feet = ClearOf(box, feet);
+  }
   return KeepInside(feet);
 }
 
@@ -129,16 +175,9 @@ XMVECTOR XM_CALLCONV Arena::KeepInside(FXMVECTOR _feet) const noexcept
 
 std::optional<float> XM_CALLCONV Arena::RayMeters(FXMVECTOR _origin, FXMVECTOR _direction, float _maxMeters) const noexcept
 {
-  std::optional<float> nearest = m_ground.RayMeters(_origin, _direction, _maxMeters);
-  for (const Box& box : m_cover)
-  {
-    const std::optional<float> hit = RayBoxMeters(_origin, _direction, nearest.value_or(_maxMeters), box);
-    if (hit.has_value())
-    {
-      nearest = hit;
-    }
-  }
-  return nearest;
+  const std::optional<float> ground = m_ground.RayMeters(_origin, _direction, _maxMeters);
+  const std::optional<float> solid = m_solids.RayMeters(_origin, _direction, ground.value_or(_maxMeters));
+  return solid.has_value() ? solid : ground;
 }
 
 Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places)
