@@ -60,6 +60,12 @@ constexpr std::array<Game::TurnedBox, 1> TURNED_BOXES{
 constexpr std::array<Game::SolidTriangle, 1> TRIANGLES{
   {{.first = {0.0f, 3.0f, 0.0f}, .second = {4.0f, 3.0f, 0.0f}, .third = {0.0f, 3.5f, 4.0f}}}};
 
+// The same point, to the bit of every number.
+[[nodiscard]] bool Same(const DirectX::XMFLOAT3& _one, const DirectX::XMFLOAT3& _other) noexcept
+{
+  return _one.x == _other.x && _one.y == _other.y && _one.z == _other.z;
+}
+
 // A pack of everything above, in the square (3, -2).
 [[nodiscard]] std::vector<std::byte> WholePack()
 {
@@ -103,11 +109,24 @@ public:
     Assert::AreEqual(-5.0f + 5.0f * 0.5f, ground.HeightMeters(-6.0f, 42.0f));
 
     Assert::AreEqual(BOXES.size(), pack.boxes.size());
-    Assert::AreEqual(0, std::memcmp(BOXES.data(), pack.boxes.data(), BOXES.size() * sizeof(Game::Box)));
+    for (std::size_t box = 0; box < pack.boxes.size(); ++box)
+    {
+      Assert::IsTrue(Same(BOXES.at(box).min, pack.boxes.at(box).min) && Same(BOXES.at(box).max, pack.boxes.at(box).max));
+    }
     Assert::AreEqual(TURNED_BOXES.size(), pack.turnedBoxes.size());
-    Assert::AreEqual(0, std::memcmp(TURNED_BOXES.data(), pack.turnedBoxes.data(), TURNED_BOXES.size() * sizeof(Game::TurnedBox)));
+    for (std::size_t box = 0; box < pack.turnedBoxes.size(); ++box)
+    {
+      Assert::IsTrue(Same(TURNED_BOXES.at(box).centerMeters, pack.turnedBoxes.at(box).centerMeters) &&
+                     Same(TURNED_BOXES.at(box).halfMeters, pack.turnedBoxes.at(box).halfMeters));
+      Assert::AreEqual(TURNED_BOXES.at(box).yawRadians, pack.turnedBoxes.at(box).yawRadians);
+    }
     Assert::AreEqual(TRIANGLES.size(), pack.triangles.size());
-    Assert::AreEqual(0, std::memcmp(TRIANGLES.data(), pack.triangles.data(), TRIANGLES.size() * sizeof(Game::SolidTriangle)));
+    for (std::size_t triangle = 0; triangle < pack.triangles.size(); ++triangle)
+    {
+      Assert::IsTrue(Same(TRIANGLES.at(triangle).first, pack.triangles.at(triangle).first) &&
+                     Same(TRIANGLES.at(triangle).second, pack.triangles.at(triangle).second) &&
+                     Same(TRIANGLES.at(triangle).third, pack.triangles.at(triangle).third));
+    }
   }
 
   TEST_METHOD(APackMayHoldSolidsOnlyOrNothing)
