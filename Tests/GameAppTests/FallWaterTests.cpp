@@ -194,7 +194,7 @@ public:
         highest = std::max(highest, shard.placeMeters.y);
       }
     }
-    Assert::IsTrue(seen > 400 * 5);
+    Assert::IsTrue(seen > std::size_t{2000});
     Assert::IsTrue(highest > FALL.footMeters + 0.3f);
   }
 
