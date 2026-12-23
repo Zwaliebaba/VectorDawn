@@ -35,15 +35,17 @@ bool GameServer::Attach(std::unique_ptr<Neuron::Transport> _client)
   {
     return false;
   }
-  m_sessions.emplace_back().link = std::move(_client);
+  m_sessions.push_back(std::make_unique<Session>());
+  m_sessions.back()->link = std::move(_client);
   return true;
 }
 
 void GameServer::SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
 {
   m_waveTuning.soldier = _tuning;
-  for (Session& session : m_sessions)
+  for (const std::unique_ptr<Session>& held : m_sessions)
   {
+    Session& session = *held;
     if (session.waves.has_value())
     {
       session.waves->SetSoldierTuning(_tuning);
@@ -58,8 +60,9 @@ void GameServer::SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
 void GameServer::SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept
 {
   m_waveTuning.runner = _tuning;
-  for (Session& session : m_sessions)
+  for (const std::unique_ptr<Session>& held : m_sessions)
   {
+    Session& session = *held;
     if (session.waves.has_value())
     {
       session.waves->SetRunnerTuning(_tuning);
@@ -73,14 +76,16 @@ void GameServer::SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept
 
 std::size_t GameServer::Players() const noexcept
 {
-  return static_cast<std::size_t>(std::ranges::count_if(m_sessions, [](const Session& _session) { return _session.player != 0; }));
+  return static_cast<std::size_t>(
+    std::ranges::count_if(m_sessions, [](const std::unique_ptr<Session>& _session) { return _session->player != 0; }));
 }
 
 void GameServer::Step()
 {
   LetGoOfTheClosed();
-  for (Session& session : m_sessions)
+  for (const std::unique_ptr<Session>& held : m_sessions)
   {
+    Session& session = *held;
     TakeMessages(session);
   }
   if (Players() == 0)
@@ -88,8 +93,9 @@ void GameServer::Step()
     return;
   }
 
-  for (Session& session : m_sessions)
+  for (const std::unique_ptr<Session>& held : m_sessions)
   {
+    Session& session = *held;
     if (session.player != 0)
     {
       StepFightOf(session);
@@ -97,8 +103,9 @@ void GameServer::Step()
   }
   m_simulation.Step();
 
-  for (Session& session : m_sessions)
+  for (const std::unique_ptr<Session>& held : m_sessions)
   {
+    Session& session = *held;
     if (session.player != 0)
     {
       SendSnapshot(session);
@@ -112,7 +119,7 @@ void GameServer::LetGoOfTheClosed()
 {
   for (std::size_t index = m_sessions.size(); index-- > 0;)
   {
-    const Session& session = m_sessions[index];
+    const Session& session = *m_sessions[index];
     if (session.link->IsOpen())
     {
       continue;

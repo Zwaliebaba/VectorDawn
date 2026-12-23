@@ -70,7 +70,7 @@ public:
   /// order they connected, among those still held.
   [[nodiscard]] SoldierId Player(std::size_t _session = 0) const noexcept
   {
-    return _session < m_sessions.size() ? m_sessions[_session].player : SoldierId{0};
+    return _session < m_sessions.size() ? m_sessions[_session]->player : SoldierId{0};
   }
   /// The waves of a client, or null while it does not play or its fight is about orders.
   [[nodiscard]] const WaveDirector* Waves(std::size_t _session = 0) const noexcept
@@ -79,7 +79,7 @@ public:
     {
       return nullptr;
     }
-    const Session& session = m_sessions[_session];
+    const Session& session = *m_sessions[_session];
     return session.waves.has_value() ? &*session.waves : nullptr;
   }
   /// The orders of a client, or null while it does not play or the ground has no hub to take them at.
@@ -89,7 +89,7 @@ public:
     {
       return nullptr;
     }
-    const Session& session = m_sessions[_session];
+    const Session& session = *m_sessions[_session];
     return session.orders.has_value() ? &*session.orders : nullptr;
   }
 
@@ -100,9 +100,13 @@ private:
     InputFrame frame;
   };
 
-  // One client: its connection, its player, and what its fight is about.
+  // One client: its connection, its player, and what its fight is about. It stays where it was made.
   struct Session
   {
+    Session() = default;
+    Session(const Session&) = delete;
+    Session& operator=(const Session&) = delete;
+
     std::unique_ptr<Neuron::Transport> link;
     SoldierId player = 0;
     std::optional<WaveDirector> waves;
@@ -132,8 +136,8 @@ private:
   std::filesystem::path m_savePath;
   Save m_save; // as it is in the file
   bool m_saveTaken = false;
-  std::vector<Session> m_sessions; // in the order they connected
-  std::vector<std::byte> m_bytes;  // kept between sends so that a tick allocates nothing once it has grown
+  std::vector<std::unique_ptr<Session>> m_sessions; // in the order they connected
+  std::vector<std::byte> m_bytes;                   // kept between sends so that a tick allocates nothing once it has grown
 };
 
 } // namespace Game
