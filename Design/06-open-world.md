@@ -45,7 +45,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. All fifteen are answered. Th
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §2, §3 and §5.1, changed with this answer; [first outing](04-first-outing.md) §5 keeps its rule for the outing | **Decided** on 2026-12-23: a few hand-built places, few interiors |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Decided** on 2026-12-23: Blender plus an edit mode in the game |
 | 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 and §7, changed with this answer | **Decided** on 2026-12-23, against the recommendation to record both plans: plan for the full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise |
-| 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md) §5, changed with this answer | **Decided** on 2026-12-23: shared tiling surface materials |
+| 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md) §6, changed with this answer | **Decided** on 2026-12-23: shared tiling surface materials |
 
 Decision 14 is the one the others rest on, and it is decided for the full team, so sections 6 and 7 are sized for one. The foundation's other cuts for one developer (weapons, modules, skills, the arena) were not part of the question and stand. Until that team exists, the work one person can start is phase 1 and the first experiment.
 
@@ -204,14 +204,14 @@ The server's targets are a step under 20 ms at the 99th percentile with 200 play
 
 ## 6. Order of work
 
-Eleven phases, about 95 engineering person-months, with the game playable after each. *Estimated.* Content is not in these figures.
+Eleven phases, about 100 engineering person-months, with the game playable after each. *Estimated.* Content is not in these figures. The review's 95 months were adjusted for the decisions: keeping the grid takes about two months out of phase 3, time of day adds about four to phase 4, and the material palette adds about three to phase 2.
 
 | Phase | What | Needs | Months |
 |---|---|---|---|
 | 1 | Baseline and instrumentation on the floor machine; Release and ARM64 in CI | — | 1.5 |
-| 2 | Renderer groundwork | 1 | 8 |
-| 3 | World grid, packs, terrain in tiles, general collision | 2 | 12 |
-| 4 | Distance versions, proxies, shadows, far lights | 3 | 10 |
+| 2 | Renderer groundwork, with the material palette | 1 | 11 |
+| 3 | World grid, packs, terrain in tiles, general collision | 2 | 10 |
+| 4 | Distance versions, proxies, shadows for a moving sun, sky, far lights | 3 | 14 |
 | 5 | Server for many players, interest management | 3 in part; runs beside 2 to 4 | 12 |
 | 6 | Residency and detail streaming | 3, 4 | 5 |
 | 7 | Authoring at scale | 3 | 14 |
@@ -222,7 +222,7 @@ Eleven phases, about 95 engineering person-months, with the game playable after 
 
 The renderer comes before the grid because tiles, proxies and streaming all need pooled buffers, instancing and culling. Collision changes together with the grid because both live in `Arena`. The server starts early because it is the longest chain and touches no rendering.
 
-**The team** (*Decided on 2026-12-23* as the planning assumption) is about 12 engineers for 10 to 12 months to the proof below, and 16 to 19 person-years of world content for the whole island. *Estimated, from the proposal and not from production rates, and made before decisions 2 and 5: grid terrain saves work in phase 3, and time of day and textures add work in phases 2 and 4 that has not been estimated.*
+**The team** (*Decided on 2026-12-23* as the planning assumption) is about 12 engineers for 10 to 12 months to the proof below, and 16 to 19 person-years of world content for the whole island. *Estimated, from the proposal and not from production rates.* The content figure does not yet hold the material palette or the color tables for a moving sun.
 
 ## 7. Proof
 
