@@ -11,6 +11,7 @@ as in the game.
 """
 
 import math
+import struct
 import sys
 import zlib
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
+from scipy.spatial import cKDTree
 
 sys.dont_write_bytecode = True
 ART = Path(__file__).resolve().parent.parent
@@ -42,6 +44,8 @@ smooth, line_distance, HALF = land.smooth, land.line_distance, land.HALF
 
 BUILT = "built"  # the attribute of the ground that remembers the heights this script made
 FACET_METERS = 11.0  # how large the facets of the walked ground are
+EDGE_STEP = 4.0  # how far apart the corners stand along an edge that the facets have to follow
+NO_NEARER = 2.0  # corners nearer to each other than this become one, so that no facet is a sliver
 FLANK_DEGREES = 57.0  # the sides of a ridge
 PAVED_METERS = 5.0  # half the width of the level part of a path
 FOOT_OF_BANK = 244.0  # a line of the grid, so that the whole bank rises between two lines and is steep everywhere
@@ -432,6 +436,122 @@ def save(path):
     path.with_suffix(".blend1").unlink(missing_ok=True)
 
 
+# ---- the ground as the facets the game draws and stands on (ADR-074)
+
+
+def beside(line, step, distances):
+    """Points along a line at even distances, on rows beside it. A distance to the left is negative."""
+    middle = along(line[:, :2], step)
+    forward = np.gradient(middle, axis=0)
+    across = np.stack([-forward[:, 1], forward[:, 0]], axis=1) / np.linalg.norm(forward, axis=1, keepdims=True)
+    return np.concatenate([middle + across * distance for distance in distances])
+
+
+def rim_reach(radius, step):
+    """How far from the middle the corners around a circle stand, so that their sides touch it and nothing of it is cut off."""
+    return radius / math.cos(math.pi / max(8, int(2 * math.pi * radius / step)))
+
+
+def around(place, radius, step):
+    """Corners around a circle at even distances."""
+    turn = np.arange(max(8, int(2 * math.pi * radius / step))) * 2 * math.pi / max(8, int(2 * math.pi * radius / step))
+    reach = rim_reach(radius, step)
+    return np.column_stack([place[0] + reach * np.cos(turn), place[1] + reach * np.sin(turn)])
+
+
+def square_line(reach, step):
+    """Points on the square at one distance from the middle. On every such square they stand at the same places along a
+    side, so that between two squares no facet reaches across a third."""
+    run = np.arange(-math.ceil(reach / step) + 1, math.ceil(reach / step)) * step
+    run = np.concatenate([[-reach], run[np.abs(run) < reach - 0.25 * step]])
+    far = np.full_like(run, reach)
+    return np.concatenate([np.column_stack(side) for side in ((run, -far), (far, run), (-run, far), (-far, -run))])
+
+
+def level_points(layout):
+    """The corners that keep something level: around the rims of the pads and along both sides of the paths. Gives x and z."""
+    places = [(layout.hub, land.HUB_RADIUS), *((pad, land.PAD_RADIUS) for pad in layout.pads.values())]
+    parts = [around(place, radius, EDGE_STEP) for place, radius in places]
+    parts += [around(place, land.FABRICATOR_RADIUS, EDGE_STEP) for place in layout.fabricators.values()]
+    # No row runs down the middle of a path, which would crease it.
+    parts += [beside(line, EDGE_STEP, (-PAVED_METERS, PAVED_METERS)) for line in layout.paths]
+    return np.concatenate(parts)
+
+
+def slope_points(layout):
+    """The corners that let the facets follow a slope someone made: down from a pad or a path, the river, a bluff."""
+    parts = []
+    for place, radius in ((layout.hub, land.HUB_RADIUS), *((pad, land.PAD_RADIUS) for pad in layout.pads.values())):
+        parts += [around(place, radius + out, EDGE_STEP) for out in (5, 11, 16)] + [np.array([place[:2]])]
+    parts += [around(place, land.FABRICATOR_RADIUS + 8, EDGE_STEP) for place in layout.fabricators.values()]
+    for line in layout.paths:
+        parts.append(beside(line, EDGE_STEP, [side * (PAVED_METERS + out) for side in (-1, 1) for out in (3, 6, 9)]))
+    bed = along(layout.river, EDGE_STEP)
+    forward = np.gradient(bed[:, :2], axis=0)
+    across = np.stack([-forward[:, 1], forward[:, 0]], axis=1) / np.linalg.norm(forward, axis=1, keepdims=True)
+    parts.append(bed[:, :2])
+    parts += [bed[:, :2] + side * across * (bed[:, 2:] + out) for side in (-1, 1) for out in (0, BANK_METERS)]
+    for bluff in layout.bluffs:
+        parts.append(beside(bluff.line, EDGE_STEP, (-2.0, 2.0, bluff.depth, 1.5 * bluff.depth, 2 * bluff.depth)))
+    return np.concatenate(parts)
+
+
+def bank_points():
+    """The corners of the bank around the ground: a row before its foot, its foot, and rows up it and behind it."""
+    rows = (-land.SPACING, 0, land.SPACING, 2 * land.SPACING, 4 * land.SPACING)
+    return np.concatenate([square_line(HALF, EDGE_STEP)] + [square_line(FOOT_OF_BANK + out, EDGE_STEP) for out in rows])
+
+
+def make_facets(heights, layout):
+    """The ground as facets: large between the things that shape it, and with an edge where one of them does.
+
+    Their corners stand on the heights, so paths, pads, the river and corrections made by hand are all in them.
+    Gives corners and faces as triangulate does.
+    """
+    level, slopes = level_points(layout), slope_points(layout)
+    # Between them, the same points that make_heights spread its facets over, so that a crease stays where it was.
+    between = scattered(FACET_METERS, 0, HALF + 3 * FACET_METERS, 11)
+    between = between[np.maximum(np.abs(between[:, 0]), np.abs(between[:, 1])) < HALF - 1.0]
+    between = between[cKDTree(np.concatenate([level, slopes])).query(between)[0] > 0.45 * FACET_METERS]
+    loose = np.concatenate([slopes, between])
+    # A ridge is its crest and its foot and nothing between them, or its flank breaks into wedges.
+    for line in layout.ridges.values():
+        foot = line[:, 2].max() / math.tan(math.radians(FLANK_DEGREES)) + 8
+        loose = loose[line_distance(*loose.T, line[:, :2])[0] > foot]
+    ridges = [ridge_points(name, line)[:, :2] for name, line in layout.ridges.items()]
+    # Of two corners that stand too near each other the earlier one stays: the bank, which a ridge that runs into it
+    # must not open, then what has to stay level.
+    # Nothing else stands within two rows of the bank, or a facet would reach across its foot and let somebody up.
+    inside = np.concatenate([level, *ridges, loose])
+    inside = inside[np.maximum(np.abs(inside[:, 0]), np.abs(inside[:, 1])) < FOOT_OF_BANK - 2 * land.SPACING]
+    points = np.concatenate([bank_points(), inside])
+    kept = np.ones(len(points), bool)
+    # A little under it, so that the rows around the bank, which stand exactly that far apart, all stay.
+    for first, second in sorted(cKDTree(points).query_pairs(0.99 * NO_NEARER)):
+        if kept[first]:
+            kept[second] = False
+    points = points[kept]
+    height = land.surface(points[:, 0], points[:, 1], heights)[0]
+    # A corner on a rim stands between heights inside and outside it, and would dent the pad. It takes the pad's height.
+    rims = [(place, land.HUB_RADIUS if place is layout.hub else land.PAD_RADIUS) for place in (layout.hub, *layout.pads.values())]
+    rims += [(place, land.FABRICATOR_RADIUS) for place in layout.fabricators.values()]
+    for place, radius in rims:
+        inside = np.hypot(points[:, 0] - place[0], points[:, 1] - place[1]) <= rim_reach(radius, EDGE_STEP) + 0.01
+        height[inside] = heights[land.corner(place[0], place[1])]
+    return triangulate(np.column_stack([points, height]))
+
+
+PACK_FACETS = 6  # the kind of the part that holds the facets (ADR-072)
+
+
+def export_facets(corners, faces):
+    """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z."""
+    turned = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4")
+    part = turned.tobytes()
+    header = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, 1) + struct.pack("<III", PACK_FACETS, 32, len(part))
+    return addon.put_in_assets("Landscape", {"Landscape.pack": header + part})
+
+
 # ---- the far land
 
 
@@ -622,6 +742,9 @@ def main():
     heights = update_ground(built, layout)
     _, _, found = addon.export_ground()
     print("Landscape.ground: " + ("; ".join(found) or "everything is as the brief asks"))
+    corners, faces = make_facets(heights, layout)
+    found = export_facets(corners, faces)
+    print(f"Landscape.pack: {len(faces)} facets; " + ("; ".join(found) or "the game's project lists it"))
     triangles, found = export_far_land(*make_far_land(heights, layout), layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
     triangles, found = make_river(heights, water, layout)

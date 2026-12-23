@@ -510,6 +510,7 @@ class NamesAndPlaces(CheckerTest):
     tree.write("Engine/Assets/Sites/LowWall.cmo", "not really a building\n")
     tree.write("Engine/Assets/Landscape/Landscape.ground", "not really a ground\n")
     tree.write("Engine/Assets/Landscape/Landscape.places", "not really a table\n")
+    tree.write("Engine/Assets/Landscape/Landscape.pack", "not really a pack\n")
     tree.write("Engine/Assets/Effects/glow.dds", "not really a texture\n")
     tree.write("Engine/Assets/Hud/dash.dds", "not really an icon\n")
     tree.write("Engine/Assets/Sounds/Dash.wav", "not really a sound\n")

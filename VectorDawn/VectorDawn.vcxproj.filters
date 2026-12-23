@@ -133,6 +133,9 @@
     <None Include="Assets\Landscape\Landscape.ground">
       <Filter>Assets\Landscape</Filter>
     </None>
+    <None Include="Assets\Landscape\Landscape.pack">
+      <Filter>Assets\Landscape</Filter>
+    </None>
     <None Include="Assets\Landscape\WideGround.ground">
       <Filter>Assets\Landscape</Filter>
     </None>

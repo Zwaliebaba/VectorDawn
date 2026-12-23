@@ -109,7 +109,7 @@ PACKAGE_CONTENT_SUBDIRECTORIES = {
   "Effects": {".dds"},
   "Hud": {".dds"},
   "Sounds": {".wav", ".json"},
-  "Landscape": {".ground", ".places"},
+  "Landscape": {".ground", ".places", ".pack"},
 }
 
 # ADR-052: a model is made in Design/Art, and the game's copy of it is the same file. The build of

@@ -20,11 +20,28 @@ The landscape build makes triangles of about 11 m from the artist's lines and ca
 
 ## What follows, and is not done here
 
-- The build exports its facets; today it keeps only the grid.
+- ~~The build exports its facets; today it keeps only the grid.~~ Done on 2026-12-23, see below. Nothing in the game reads them yet.
 - A pipeline that draws them: [ADR-068](ADR-068-drawing-meshes-with-shared-corners.md)'s, which draws triangles with shared corners and a record per face.
 - `Arena` asks the facets for the floor and for a ray, and the height grid stops being asked by anything that moves a body. Every test that stands somebody on a `Heightfield` is touched by that.
 - The tiles of ADR-056, its flight and `WideGround.ground` are removed when the facets are drawn. What the experiment leaves: a record per face read by `SV_PrimitiveID` works on both machines, and the cost figures.
 - The ground file of ADR-033 stays the file of the derived grid.
+
+## The hub's facets, as the build makes them (added on 2026-12-23)
+
+`build_landscape.py` writes `Landscape.pack` beside `Landscape.ground`: the hub's 512 m as 16,808 facets, where the grid has 131,072 triangles. Nothing in the game reads it yet, and the ground file is still the one the game walks on.
+
+- **The corners stand on the heights the build already makes**, after paths, pads, the river, the bank and corrections by hand. So nothing that shaped the ground had to be written a second time.
+- **Between the things that shape it, the corners are the ones the heights were cast from**, 11 m apart, so a crease stays where it was.
+- **Where something has to stay level, corners follow it** 4 m apart: around the rim of every pad, the hub and the fabricators, standing just outside the circle so that nothing of it is cut off, and along both sides of a path. A corner on a rim takes the pad's height. No row runs down the middle of a path; the first try had one, and it showed as a crease.
+- **Down a slope someone made, rows of corners follow it**: around a pad and beside a path, along the river's bed and banks, along a bluff's brink and foot, and around the bank at the edge.
+- **A ridge is its crest and its foot and nothing between.** The first try let rows from a path run up a flank, and the flank broke into wedges.
+- **Corners nearer than 2 m to each other become one**, and the one that keeps something level stays.
+- **The bank comes before everything else, and nothing else stands within two rows of it.** A ridge that ran into the bank took its rows away in the first try, and a corner of a path close before its foot let a facet reach across it. Either way somebody could have walked up.
+- **Around the bank the rows stand at the same places along a side, up to its corners.** The first try had them shifted against each other, facets reached from the row before the foot to the row above it, and the bank had teeth.
+
+*Measured* in the cloud, against today's ground at every sample of the grid inside the bank: the facets are off by 0.03 m at the median, 0.45 m at 95% and 0.85 m at 99%; 27 samples of 66,049 are off by more than 4 m, 15 of them on ridges, 8 on the bank and 4 on bluffs. Every pad is level to 0.03 m. On the paved part of the paths 77 of 3,837 samples are off by more than 0.2 m, the worst by 0.42 m. No facet is thinner than 0.5 m, and the shortest edge is 1.98 m. The game's own reader takes the file and finds every facet clockwise seen from above.
+
+Walking was asked of the facets too, with the rule the game holds a body off steep ground by (slope over 0.839, and only uphill), from the hub over every square meter: 222,280 m² can be reached where today's grid gives 222,328, all eight sites among them, and no place on the bank or behind it. The first tries failed this at three places before they passed. The check was a program of its own and becomes a test with the step that stands bodies on the facets.
 
 ## Open
 
