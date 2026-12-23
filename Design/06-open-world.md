@@ -210,6 +210,8 @@ Targets, not results. *Estimated,* to be replaced by phase 1's measurements.
 
 *Decided on 2026-12-23:* the machine the targets are set for, and the one everyday measurements are made on, is Stefan's x64 laptop, which is what he mostly plays on. The Snapdragon X stays the lower limit: the game must still run well there, and the low tier below is that limit. The laptop's own figures are open until a flight over the ground in tiles ([ADR-056](ADR/ADR-056-the-ground-in-tiles.md), F7) has been measured on it; nothing below is a guess at them. CI builds neither Release nor ARM64 ([ADR-064](ADR/ADR-064-ci-builds-debug-x64-only-again.md)), so both are built by hand before a measurement.
 
+*Changed on 2026-12-23, later the same day:* Stefan, "Dont worry about the Snapdragon, lets focus on the x64 for now". For now the x64 laptop alone counts: no step waits for a run on the Snapdragon X, and its column below is not a limit anybody checks. This is a pause, not the end of ARM64; the solution still holds that configuration, and the low tier comes back when he says so.
+
 | | Low tier (Snapdragon X, 1080p scaled) | Medium | High |
 |---|---|---|---|
 | Frame | 16.7 ms | 8.3 ms | 6.9 ms |
