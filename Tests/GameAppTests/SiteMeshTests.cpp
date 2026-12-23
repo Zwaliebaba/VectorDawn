@@ -242,6 +242,47 @@ public:
     Assert::IsTrue(onTheEdge >= std::size_t{4} * 128);
   }
 
+  TEST_METHOD(EveryPlantHasAModelThatStandsOnItsFootAndACopyWhereItGrows)
+  {
+    const std::optional<Game::Arena> land = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(FindGameAssetRoot()));
+    if (!land.has_value())
+    {
+      Assert::Fail(L"The landscape is not deployed.");
+      return;
+    }
+    std::size_t copiesInAll = 0;
+    for (std::size_t number = 0; number < Game::PLANT_KIND_COUNT; ++number)
+    {
+      const auto kind = static_cast<Game::PlantKind>(number);
+      const std::vector<Neuron::MeshVertex> vertices = Game::MakePlantVertices(Game::FindSiteModelDirectory(FindGameAssetRoot()), kind);
+      Assert::IsFalse(vertices.empty(), L"A plant has no model among the deployed ones.");
+      Assert::AreEqual(std::size_t{0}, vertices.size() % 3);
+      float lowest = vertices.front().position.y;
+      float highest = lowest;
+      float widest = 0.0f;
+      for (const Neuron::MeshVertex& vertex : vertices)
+      {
+        lowest = std::min(lowest, vertex.position.y);
+        highest = std::max(highest, vertex.position.y);
+        widest = std::max(widest, std::hypot(vertex.position.x, vertex.position.z));
+      }
+      // Its foot is at its origin, a little in the ground so that no gap shows on a slope.
+      Assert::IsTrue(lowest <= 0.0f && lowest >= -0.6f);
+      // A tree is taller than a soldier by far and a tuft of grass stays under 0.3 m (style guide, section 9).
+      Assert::IsTrue(Game::IsTree(kind) ? highest > 5.0f && highest < 15.5f : highest <= 0.3f);
+      Assert::IsTrue(widest < (Game::IsTree(kind) ? 6.6f : 1.0f));
+
+      const std::vector<Neuron::MeshCopy> copies = Game::MakePlantCopies(land->Plants(), kind);
+      copiesInAll += copies.size();
+      for (const Neuron::MeshCopy& copy : copies)
+      {
+        Assert::AreEqual(land->GroundMeters(copy.placeMeters.x, copy.placeMeters.z), copy.placeMeters.y, 0.02f);
+      }
+    }
+    Assert::AreEqual(land->Plants().size(), copiesInAll);
+    Assert::IsTrue(copiesInAll > 0);
+  }
+
   TEST_METHOD(WithoutItsFileThereIsNoFarLand)
   {
     Assert::IsTrue(Game::MakeFarLandVertices({}).empty());

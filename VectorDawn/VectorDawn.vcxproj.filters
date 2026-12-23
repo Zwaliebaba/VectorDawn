@@ -283,6 +283,42 @@
     <None Include="Assets\Sites\River.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
+    <None Include="Assets\Sites\TreeOrchard.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeTallA.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeTallB.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeTallC.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeWideA.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeWideB.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeWideC.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeMisprintA.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeMisprintB.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\TreeMisprintC.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\GrassA.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\GrassB.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
     <None Include="Assets\Sites\Terminal.cmo">
       <Filter>Assets\Sites</Filter>
     </None>

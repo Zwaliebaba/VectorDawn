@@ -284,6 +284,16 @@ struct GpuRecord
     std::uint32_t mixedFaces = 0;
   };
   StillMeshes stillMeshes;
+  // What grows (ADR-080), drawn in copies (ADR-078): how many models and copies, the triangles a frame
+  // draws of them, and what the models and the copies take on the GPU.
+  struct Plants
+  {
+    std::uint32_t models = 0;
+    std::uint32_t copies = 0;
+    std::uint64_t triangles = 0;
+    std::uint64_t bytes = 0;
+  };
+  Plants plants;
 };
 
 // A mesh that stands still, with its corners shared (ADR-068), and what the run report says of it.
@@ -301,6 +311,14 @@ struct StillMesh
   return {
     .mesh = Neuron::FaceMesh(_graphics, indexed), .listedBytes = Neuron::ListedBytes(_vertices.size()), .mixedFaces = indexed.mixedFaces};
 }
+
+// One kind of plant (ADR-080): its model, and where its copies stand (ADR-078).
+struct PlantMesh
+{
+  Neuron::FaceMesh model;
+  Neuron::FaceCopies copies;
+  Neuron::Bounds around; // every copy
+};
 
 // Which build this is: a time measured in Debug says nothing about Release.
 #if defined(_DEBUG)
@@ -373,6 +391,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
         << static_cast<double>(still.sharedBytes) / BYTES_PER_MEGABYTE << " megabytes ("
         << static_cast<double>(still.listedBytes) / BYTES_PER_MEGABYTE << " as lists); " << still.mixedFaces
         << " triangles have corners that disagree and are drawn by their first\n";
+    out << "plants, drawn in copies: " << _gpu.plants.copies << " of " << _gpu.plants.models << " models, " << _gpu.plants.triangles
+        << " triangles a frame, " << static_cast<double>(_gpu.plants.bytes) / BYTES_PER_MEGABYTE << " megabytes\n";
     out << '\n';
   }
   out << "client ticks: " << _clientTicks << '\n';
@@ -462,6 +482,25 @@ enum class RunEnd : std::uint8_t
   // The water of the sculpted land, in the bed that was cut for it (ADR-053).
   const std::vector<Neuron::MeshVertex> riverVertices = Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
   const StillMesh river = MakeStillMesh(graphics, riverVertices);
+  // What grows on the land (ADR-080): a model for each kind that stands anywhere, drawn once for each place.
+  // A kind whose model is missing is not drawn, and its trunks stop shots all the same.
+  std::vector<PlantMesh> plants;
+  plants.reserve(Game::PLANT_KIND_COUNT);
+  for (std::size_t number = 0; number < Game::PLANT_KIND_COUNT; ++number)
+  {
+    const auto kind = static_cast<Game::PlantKind>(number);
+    const std::vector<Neuron::MeshCopy> copies = Game::MakePlantCopies(arena.Plants(), kind);
+    const std::vector<Neuron::MeshVertex> vertices = copies.empty()
+                                                       ? std::vector<Neuron::MeshVertex>{}
+                                                       : Game::MakePlantVertices(Game::FindSiteModelDirectory(ExecutableDirectory()), kind);
+    if (vertices.empty())
+    {
+      continue;
+    }
+    Neuron::FaceMesh model(graphics, Neuron::MakeIndexedMesh(vertices));
+    const Neuron::Bounds around = Neuron::BoundsOfCopies(model.Around(), copies);
+    plants.push_back({.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .around = around});
+  }
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -800,10 +839,19 @@ enum class RunEnd : std::uint8_t
     // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map is drawn once.
     if (!shadows.HasStill())
     {
-      const std::array<Neuron::Bounds, 2> still{ground.mesh.Around(), site.mesh.Around()};
+      std::vector<Neuron::Bounds> still{ground.mesh.Around(), site.mesh.Around()};
+      still.reserve(still.size() + plants.size());
+      for (const PlantMesh& plant : plants)
+      {
+        still.push_back(plant.around);
+      }
       shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still));
       shadows.Draw(commandList, ground.mesh, IDENTITY);
       shadows.Draw(commandList, site.mesh, IDENTITY);
+      for (const PlantMesh& plant : plants)
+      {
+        shadows.Draw(commandList, plant.model, plant.copies);
+      }
       shadows.End(commandList);
     }
     shadows.BeginMoving(commandList, graphics.FrameIndex(),
@@ -834,6 +882,10 @@ enum class RunEnd : std::uint8_t
     for (const StillMesh* still : {&ground, &farLand, &site, &river})
     {
       facePipeline.Draw(commandList, still->mesh, IDENTITY);
+    }
+    for (const PlantMesh& plant : plants)
+    {
+      facePipeline.Draw(commandList, plant.model, plant.copies);
     }
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
@@ -906,6 +958,13 @@ enum class RunEnd : std::uint8_t
     gpu.stillMeshes.listedBytes += still->listedBytes;
     gpu.stillMeshes.sharedBytes += still->mesh.Bytes();
     gpu.stillMeshes.mixedFaces += still->mixedFaces;
+  }
+  for (const PlantMesh& plant : plants)
+  {
+    ++gpu.plants.models;
+    gpu.plants.copies += plant.copies.Count();
+    gpu.plants.triangles += std::uint64_t{plant.model.TriangleCount()} * plant.copies.Count();
+    gpu.plants.bytes += plant.model.Bytes() + plant.copies.Bytes();
   }
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), gpu, soundProblems);

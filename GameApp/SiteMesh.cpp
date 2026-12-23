@@ -185,4 +185,25 @@ std::vector<MeshVertex> MakeRiverVertices(const std::filesystem::path& _director
   return MakeStandingVertices(_directory, RIVER_FILE);
 }
 
+std::vector<MeshVertex> MakePlantVertices(const std::filesystem::path& _directory, PlantKind _kind)
+{
+  std::wstring file(PLANT_MODEL_NAMES.at(std::to_underlying(_kind)));
+  file += MODEL_EXTENSION;
+  return MakeStandingVertices(_directory, file);
+}
+
+std::vector<Neuron::MeshCopy> MakePlantCopies(std::span<const PlacedPlant> _plants, PlantKind _kind)
+{
+  std::vector<Neuron::MeshCopy> copies;
+  copies.reserve(_plants.size());
+  for (const PlacedPlant& plant : _plants)
+  {
+    if (plant.kind == _kind)
+    {
+      copies.push_back({.placeMeters = plant.placeMeters, .scale = plant.scale, .turnRadians = plant.turnRadians});
+    }
+  }
+  return copies;
+}
+
 } // namespace Game

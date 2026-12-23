@@ -31,7 +31,6 @@ PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "
                "TreeMisprintA", "TreeMisprintB", "TreeMisprintC", "GrassA", "GrassB")
 HELD = ("MarksmanRifle",)  # pieces the game loads from Assets/Models, and not from Assets/Sites
 PARTS = ("Capital",)  # pieces that are built into another one, and that the game does not load
-WAITING = tuple(name for name in PIECE_NAMES if name.startswith(("Tree", "Grass")))  # until the game can draw many copies of a model
 SITES = ("Relay", "Depot", "Outpost")
 SHOWN = "Reference buildings"  # the collection that shows the buildings in the landscape
 LEFT_OUT = ("Guide", "Reference", SHOWN)  # collections that are never exported
@@ -421,7 +420,7 @@ def export_piece(path=None):
     mesh.name = name
     repository_module("Model", "tools", "cmo_io.py").write_cmo(str(path), mesh)
     found = remarks(name, triangles, mesh, pieces)
-    if for_game and name not in PARTS + WAITING:
+    if for_game and name not in PARTS:
         found += put_in_assets("Models" if name in HELD else "Sites", {path.name: path.read_bytes()})
     return Path(path), len(triangles), found
 
