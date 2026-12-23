@@ -25,7 +25,7 @@ Everything in this table is **Decided**.
 | Area | Decision |
 |---|---|
 | Ambition | One developer, with the intent to ship a public release |
-| Team | One person |
+| Team | One person today. Since 2026-12-23 the open world is planned for a full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise ([the open world](06-open-world.md), decision 14) |
 | First-release scope | The cut in section 7, as a ceiling |
 | Population | Must already be fun at 50–200 concurrent players per world |
 | Life outside the war | Tessel must be worth an evening to a player who has no interest in winning the current Dawn (section 4) |
@@ -215,7 +215,7 @@ The scope first drafted for this document was cut to roughly half for a team of 
 | Blueprints | Fixed blueprints; chassis-and-parts assembly | Originals, copies and research |
 | Player vehicles | None | None |
 
-**The cut for one developer.** *Decided.* Sizing the cut for one person changed the rows that follow from who builds the world and who is there to test it. The table above carries the new world; the arena's numbers are in the build order below and in [combat and the arena](02-combat-and-arena.md).
+**The cut for one developer.** *Decided.* Since 2026-12-23 the world is planned for a full team and is no longer cut for one (the first row below). The other rows, and every other cut in this document that was sized for one person, were not asked about and stand until they are. Sizing the cut for one person changed the rows that follow from who builds the world and who is there to test it. The table above carries the new world; the arena's numbers are in the build order below and in [combat and the arena](02-combat-and-arena.md).
 
 | What | Sized for two to three | For one |
 |---|---|---|

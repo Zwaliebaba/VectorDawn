@@ -44,10 +44,10 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Decided** on 2026-12-23: a rule |
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §2, §3 and §5.1, changed with this answer; [first outing](04-first-outing.md) §5 keeps its rule for the outing | **Decided** on 2026-12-23: a few hand-built places, few interiors |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Decided** on 2026-12-23: Blender plus an edit mode in the game |
-| 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 if replaced | **Open** |
+| 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 and §7, changed with this answer | **Decided** on 2026-12-23, against the recommendation to record both plans: plan for the full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise |
 | 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md), which has vertex colors only | **Open** |
 
-Decision 14 is the one the others rest on. The review was asked not to limit itself to one developer, and sections 6 and 7 are sized for a team. The architecture serves a 4 km² island with the same code if the team stays small.
+Decision 14 is the one the others rest on, and it is decided for the full team, so sections 6 and 7 are sized for one. The foundation's other cuts for one developer (weapons, modules, skills, the arena) were not part of the question and stand. Until that team exists, the work one person can start is phase 1 and the first experiment.
 
 ## 3. The world
 
@@ -222,7 +222,7 @@ Eleven phases, about 95 engineering person-months, with the game playable after 
 
 The renderer comes before the grid because tiles, proxies and streaming all need pooled buffers, instancing and culling. Collision changes together with the grid because both live in `Arena`. The server starts early because it is the longest chain and touches no rendering.
 
-**For a team**, this is about 12 engineers for 10 to 12 months to the proof below, and 16 to 19 person-years of world content for the whole island. *Estimated, from the proposal and not from production rates.* **For one developer**, the same order holds and the same code serves a smaller island; phases 1, 2 and the first experiment are worth doing in either case.
+**The team** (*Decided on 2026-12-23* as the planning assumption) is about 12 engineers for 10 to 12 months to the proof below, and 16 to 19 person-years of world content for the whole island. *Estimated, from the proposal and not from production rates, and made before decisions 2 and 5: grid terrain saves work in phase 3, and time of day and textures add work in phases 2 and 4 that has not been estimated.*
 
 ## 7. Proof
 
