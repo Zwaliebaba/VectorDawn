@@ -1,5 +1,7 @@
 # ADR-054 — CI builds Release, and ARM64 in Release
 
+**Withdrawn on 2026-12-23 by [ADR-064](ADR-064-ci-builds-debug-x64-only-again.md).** What follows is what was decided and measured, kept for the record.
+
 Accepted on 2026-12-23, with the workflow that implements it. It is phase 1 of [the open world](../06-open-world.md), section 6, which Stefan asked to have built. Amends `AGENTS.md` §3 and §6, and the cost that [ADR-003](ADR-003-arm64-platform.md) recorded: "a platform CI does not build".
 
 ## Context
