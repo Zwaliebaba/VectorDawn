@@ -57,6 +57,12 @@
     <ClCompile Include="RunnerMotionTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="EntityGridTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
+    <ClCompile Include="InterestTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <None Include="packages.config" />
   </ItemGroup>
 </Project>

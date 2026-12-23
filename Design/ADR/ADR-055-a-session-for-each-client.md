@@ -32,7 +32,7 @@ How orders work for several players is a question of the game's design that nobo
 
 ## What it leaves open
 
-- **Who is told of what.** Every session is sent every event, and the first 40 bodies in the order they were made. With more than 40 bodies in the fight some players do not see the bodies nearest to them. The grid of bodies and the 300 m rule are the next step.
+- **Who is told of what.** Every session is sent every event, and the first 40 bodies in the order they were made. With more than 40 bodies in the fight some players do not see the bodies nearest to them. The grid of bodies and the 300 m rule are the next step. *Since [ADR-057](ADR-057-a-grid-of-bodies-and-who-is-told.md) a client is told of the bodies within 300 m, the nearest first.*
 - **The cost of many sessions.** A step looks at every pair of bodies to keep them apart, tests every shot against every body, and finds a body by its number by looking through all of them. None of that was timed with more than one player.
 - **The ways on foot.** Each player's orders keep a `WayField` of their own, which covers the whole ground. That is memory and time per player that 200 players on a larger island cannot pay.
 - **Orders for parties and contested orders**, and a save per player, which needs to know who a player is.

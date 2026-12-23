@@ -6,6 +6,7 @@
 #include "LoopbackTransport.h"
 #include "StepRecord.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -158,7 +159,7 @@ struct Guest
     link->Send(_delivery, bytes);
   }
 
-  // Read everything the server sent, keeping the newest of each kind.
+  // Read everything the server sent, keeping the newest of each kind and every event.
   void Take()
   {
     Neuron::Message message;
@@ -181,10 +182,17 @@ struct Guest
         Assert::IsTrue(Game::Decode(message.bytes, board));
         ++boards;
       }
+      else
+      {
+        Game::EventsMessage batch;
+        Assert::IsTrue(Game::Decode(message.bytes, batch));
+        events.insert(events.end(), batch.events.begin(), batch.events.end());
+      }
     }
   }
 
   std::unique_ptr<Neuron::LoopbackTransport> link;
+  std::vector<Game::CombatEvent> events;
   bool seated = false;
   Game::WelcomeMessage welcome;
   Game::SnapshotMessage snapshot;
@@ -792,6 +800,115 @@ public:
     Assert::IsTrue(Game::ReadSave(path) == Game::Save{.money = 1300});
     std::error_code failed;
     std::filesystem::remove(path, failed);
+  }
+
+  TEST_METHOD(AClientIsNotToldOfABodyFarAwayUntilItComesNear)
+  {
+    // A kilometer of level ground, and a wave of one soldier that arrives 400 m from the player and walks in.
+    Game::WaveTuning waves;
+    waves.ticksBetweenWaves = 1;
+    waves.arriveMeters = 400.0f;
+    waves.mixesRunners = false;
+    Table table(Game::Arena(Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 500, .spacingMeters = 2.0f}, 0.0f), {}), waves);
+    table.SayHello();
+    for (int tick = 0; tick < 5; ++tick)
+    {
+      table.server.Step();
+    }
+    table.Take();
+    Assert::AreEqual(2, static_cast<int>(table.server.Fight().Soldiers().size()), L"the wave did not come");
+    Assert::IsTrue(table.snapshot.others.empty(), L"told of a soldier 400 m away");
+    Assert::IsTrue(table.server.ToldOf().empty());
+
+    bool told = false;
+    for (int tick = 0; tick < 60 * 30 && !told; ++tick)
+    {
+      table.server.Step();
+      table.Take();
+      told = !table.snapshot.others.empty();
+    }
+    Assert::IsTrue(told, L"the soldier walked in and was never told of");
+    const float apartMeters = std::hypot(table.snapshot.others[0].feet.x - table.snapshot.ownMotion.feet.x,
+                                         table.snapshot.others[0].feet.z - table.snapshot.ownMotion.feet.z);
+    Assert::IsTrue(apartMeters <= Game::INTEREST_METERS && apartMeters > Game::INTEREST_METERS - 5.0f);
+  }
+
+  TEST_METHOD(WhenMoreStandNearThanASnapshotCarriesTheNearestAreTold)
+  {
+    Table table;
+    table.SayHello();
+    std::vector<Guest> guests;
+    constexpr std::size_t GUESTS = Game::MAX_SNAPSHOT_SOLDIERS + 10;
+    guests.reserve(GUESTS);
+    for (std::size_t seat = 0; seat < GUESTS; ++seat)
+    {
+      guests.emplace_back(table.server).Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    }
+    table.server.Step();
+    table.Take();
+    Assert::AreEqual(static_cast<int>(GUESTS), static_cast<int>(table.server.ToldOf().size()));
+    Assert::AreEqual(static_cast<int>(Game::MAX_SNAPSHOT_SOLDIERS), static_cast<int>(table.snapshot.others.size()));
+
+    // Nobody who was left out stands nearer than anybody who was told.
+    const auto metersTo = [&table](const XMFLOAT3& _feet)
+    { return std::hypot(_feet.x - table.snapshot.ownMotion.feet.x, _feet.z - table.snapshot.ownMotion.feet.z); };
+    float farthestTold = 0.0f;
+    for (const Game::SoldierView& other : table.snapshot.others)
+    {
+      farthestTold = std::max(farthestTold, metersTo(other.feet));
+    }
+    int leftOut = 0;
+    for (const Game::Soldier& soldier : table.server.Fight().Soldiers())
+    {
+      const bool isTold = std::ranges::find(table.snapshot.others, soldier.id, &Game::SoldierView::id) != table.snapshot.others.end();
+      if (soldier.id != table.welcome.soldier && !isTold)
+      {
+        ++leftOut;
+        Assert::IsTrue(metersTo(soldier.motion.feet) >= farthestTold);
+      }
+    }
+    Assert::AreEqual(10, leftOut);
+  }
+
+  TEST_METHOD(AClientIsNotToldOfAShotFiredFarAway)
+  {
+    // Two players a long walk apart: one fires, and only that one hears of it.
+    Table table(Game::Arena(Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 500, .spacingMeters = 2.0f}, 0.0f), {}), Table::QuietWaves());
+    table.SayHello();
+    Guest guest(table.server);
+    guest.Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    table.server.Step();
+    std::uint32_t tick = 0;
+    const auto apartMeters = [&table]
+    {
+      const Game::Soldier* first = table.server.Fight().Find(table.server.Player(0));
+      const Game::Soldier* second = table.server.Fight().Find(table.server.Player(1));
+      return std::hypot(first->motion.feet.x - second->motion.feet.x, first->motion.feet.z - second->motion.feet.z);
+    };
+    while (apartMeters() < Game::INTEREST_LEAVE_METERS + 10.0f && tick < 60 * 60)
+    {
+      Game::InputMessage input;
+      input.clientTick = ++tick;
+      input.frames.push_back({.move = Game::Quantized({.forward = 1.0f, .buttons = Game::Button::SPRINT})});
+      guest.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+    }
+    Assert::IsTrue(apartMeters() >= Game::INTEREST_LEAVE_METERS + 10.0f, L"the guest did not get away");
+    table.Take();
+    guest.Take();
+    Assert::IsTrue(table.snapshot.others.empty() && guest.snapshot.others.empty());
+    table.events.clear();
+
+    Game::InputMessage shot;
+    shot.clientTick = ++tick;
+    shot.frames.push_back({.move = Game::Quantized({.buttons = Game::Button::FIRE})});
+    guest.Send(Neuron::Delivery::Datagram, shot);
+    table.server.Step();
+    table.Take();
+    guest.Take();
+    Assert::IsTrue(table.events.empty(), L"told of a shot 330 m away");
+    Assert::AreEqual(1, static_cast<int>(guest.events.size()));
+    Assert::IsTrue(guest.events[0].kind == Game::CombatEventKind::Fired && guest.events[0].source == guest.welcome.soldier);
   }
 };
 

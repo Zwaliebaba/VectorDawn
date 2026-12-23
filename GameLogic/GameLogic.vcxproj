@@ -93,6 +93,8 @@
     <ClInclude Include="Save.h" />
     <ClInclude Include="OrderDirector.h" />
     <ClInclude Include="WayField.h" />
+    <ClInclude Include="EntityGrid.h" />
+    <ClInclude Include="Interest.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -110,6 +112,7 @@
     <ClCompile Include="Save.cpp" />
     <ClCompile Include="OrderDirector.cpp" />
     <ClCompile Include="WayField.cpp" />
+    <ClCompile Include="Interest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameCommon\GameCommon.vcxproj">

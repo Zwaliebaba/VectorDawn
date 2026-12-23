@@ -2,6 +2,8 @@
 
 #include <DirectXMath.h>
 
+#include "EntityGrid.h"
+#include "Interest.h"
 #include "OrderDirector.h"
 #include "Protocol.h"
 #include "Save.h"
@@ -15,6 +17,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace Game
@@ -27,7 +30,8 @@ inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
 /// The most clients the server holds at once. One more is turned away at the door.
 inline constexpr std::size_t MAX_SESSIONS = 250;
 
-/// The server: the fight, what the fight is about, and the clients that play in it. Each connection has a
+/// The server: the fight, what the fight is about, and the clients that play in it. A client is told of
+/// the bodies within `INTEREST_METERS` of its own and of nobody else (ADR-057). Each connection has a
 /// session of its own (ADR-055): its player, the inputs that wait for it, and what its fight is about. On
 /// ground with a hub and sites that is orders (ADR-037), and every player has a board and a garrison of
 /// their own; anywhere else it is the MVP's endless waves. The server talks to a client through the
@@ -63,6 +67,11 @@ public:
   [[nodiscard]] std::size_t Sessions() const noexcept
   {
     return m_sessions.size();
+  }
+  /// The bodies a client was told of in the last step, the nearest first, and none for one that does not play.
+  [[nodiscard]] std::span<const Interest::Held> ToldOf(std::size_t _session = 0) const noexcept
+  {
+    return _session < m_sessions.size() ? m_sessions[_session]->interest.Bodies() : std::span<const Interest::Held>{};
   }
   /// How many of them play.
   [[nodiscard]] std::size_t Players() const noexcept;
@@ -117,6 +126,7 @@ private:
     std::uint32_t lastClientTickApplied = 0;
     std::uint32_t boardRevisionSent = 0;
     bool keepsSave = false; // the one player whose money goes to the file
+    Interest interest;      // whom it is told of this tick
   };
 
   void LetGoOfTheClosed();
@@ -137,6 +147,7 @@ private:
   Save m_save; // as it is in the file
   bool m_saveTaken = false;
   std::vector<std::unique_ptr<Session>> m_sessions; // in the order they connected
+  EntityGrid m_grid;                                // every body by its index among the fight's soldiers, as of the last step
   std::vector<std::byte> m_bytes;                   // kept between sends so that a tick allocates nothing once it has grown
 };
 
