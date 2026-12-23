@@ -102,6 +102,16 @@ public:
     m_falls = std::move(_falls);
   }
 
+  /// The middle of the river, downstream (ADR-086), for what draws its flow.
+  [[nodiscard]] const std::vector<RiverPoint>& River() const noexcept
+  {
+    return m_river;
+  }
+  void SetRiver(std::vector<RiverPoint> _river) noexcept
+  {
+    m_river = std::move(_river);
+  }
+
   void SetPlants(std::vector<PlacedPlant> _plants) noexcept
   {
     m_plants = std::move(_plants);
@@ -196,6 +206,7 @@ private:
   std::vector<PlacedPlant> m_plants;
   std::optional<float> m_seaMeters;
   std::vector<Fall> m_falls;
+  std::vector<RiverPoint> m_river;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;
   StartDesc m_start;

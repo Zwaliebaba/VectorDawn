@@ -28,6 +28,6 @@ Accepted on 2026-12-23. Stefan decided that day that a fall moves, as slabs that
 
 ## Left open
 
-- **The river does not flow yet.** It is the next step, and can be flat shards that drift along its line, drawn the same way.
+- **The river** flows by [ADR-086](ADR-086-the-river-flows.md), as flat streaks that drift along its line, drawn the same way.
 - **The far fall has no pool and no stream above it.**
 - **Nothing is left out by distance:** every slab of both falls is placed and drawn in every frame.

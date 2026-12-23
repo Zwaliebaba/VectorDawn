@@ -18,4 +18,14 @@ struct Fall
   float footMeters = 0.0f; // and how high that is
 };
 
+/// A point of the middle of a river (ADR-086), from where it starts to where it ends: the water flows from each
+/// to the next. What is drawn moving on the river is made from these; they stop nothing.
+struct RiverPoint
+{
+  float xMeters = 0.0f;
+  float zMeters = 0.0f;
+  float halfWidthMeters = 1.0f;
+  float waterMeters = 0.0f; // how high the water stands there
+};
+
 } // namespace Game

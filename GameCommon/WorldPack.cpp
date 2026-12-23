@@ -32,6 +32,7 @@ constexpr std::size_t TURNED_BOX_BYTES = 7 * sizeof(float);
 constexpr std::size_t TRIANGLE_BYTES = 9 * sizeof(float);
 constexpr std::size_t PLANT_BYTES = sizeof(std::uint32_t) + 5 * sizeof(float);
 constexpr std::size_t FALL_BYTES = 10 * sizeof(float);
+constexpr std::size_t RIVER_POINT_BYTES = 4 * sizeof(float);
 
 static_assert(std::endian::native == std::endian::little, "The pack is read as the bytes lie.");
 
@@ -187,6 +188,34 @@ void WritePoint(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _point)
   return reader.OkAndDone();
 }
 
+[[nodiscard]] bool ReadRiver(std::span<const std::byte> _bytes, std::vector<RiverPoint>& _outRiver)
+{
+  if (_bytes.size() % RIVER_POINT_BYTES != 0)
+  {
+    return false;
+  }
+  Neuron::ByteReader reader(_bytes);
+  _outRiver.reserve(_bytes.size() / RIVER_POINT_BYTES);
+  for (std::size_t at = 0; at < _bytes.size(); at += RIVER_POINT_BYTES)
+  {
+    RiverPoint point;
+    point.xMeters = reader.ReadFloat();
+    point.zMeters = reader.ReadFloat();
+    point.halfWidthMeters = reader.ReadFloat();
+    point.waterMeters = reader.ReadFloat();
+    // A point is somewhere, the river has a width there, and water never climbs.
+    if (!std::isfinite(point.xMeters) || !std::isfinite(point.zMeters) || !std::isfinite(point.halfWidthMeters) ||
+        point.halfWidthMeters <= 0.0f || !std::isfinite(point.waterMeters) ||
+        (!_outRiver.empty() && point.waterMeters > _outRiver.back().waterMeters))
+    {
+      return false;
+    }
+    _outRiver.push_back(point);
+  }
+  // One point is no river.
+  return reader.OkAndDone() && _outRiver.size() >= 2;
+}
+
 } // namespace
 
 std::vector<std::byte> WritePack(const WorldPackParts& _parts)
@@ -271,14 +300,27 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
       }
     }
   }
-  const std::array<Part, 8> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
+  std::vector<std::byte> river;
+  {
+    river.reserve(_parts.river.size() * RIVER_POINT_BYTES);
+    Neuron::ByteWriter writer(river);
+    for (const RiverPoint& point : _parts.river)
+    {
+      writer.WriteFloat(point.xMeters);
+      writer.WriteFloat(point.zMeters);
+      writer.WriteFloat(point.halfWidthMeters);
+      writer.WriteFloat(point.waterMeters);
+    }
+  }
+  const std::array<Part, 9> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
                                  {.kind = PackPart::Boxes, .bytes = boxes},
                                  {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
                                  {.kind = PackPart::Triangles, .bytes = triangles},
                                  {.kind = PackPart::Facets, .bytes = facets},
                                  {.kind = PackPart::Plants, .bytes = plants},
                                  {.kind = PackPart::Sea, .bytes = sea},
-                                 {.kind = PackPart::Falls, .bytes = falls}}};
+                                 {.kind = PackPart::Falls, .bytes = falls},
+                                 {.kind = PackPart::River, .bytes = river}}};
   const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
 
   std::vector<std::byte> bytes;
@@ -406,6 +448,12 @@ PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>&
       if (!ReadFalls(part, pack.falls))
       {
         return PackFault::BadFalls;
+      }
+      break;
+    case std::to_underlying(PackPart::River):
+      if (!ReadRiver(part, pack.river))
+      {
+        return PackFault::BadRiver;
       }
       break;
     default:
