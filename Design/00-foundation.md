@@ -37,7 +37,7 @@ Everything in this table is **Decided**.
 | Fiction | Everything is a print. A vector is the stored pattern a person or object is rebuilt from (section 5.1) |
 | Names | The island is Tessel. The regime is the Canon. The resistance is the Apocrypha |
 | World model | Dawn cycles: campaigns of eight weeks with a week of Dusk between them. Territory resets; characters, skills, blueprints, one vault and one capped purse cross ([the Dawn cycle](01-dawn-cycle.md)) |
-| The land | The wilderness's sites are placed by the system, never built by hand. No authored bosses and no underground routes (section 5.1) |
+| The land | The wilderness's sites are placed by the system, never built by hand. No authored bosses and no underground routes (section 5.1). Since 2026-12-23 the capital, the crashed spacecraft and about five named places are built by hand, with interiors only in the spacecraft and about six capital buildings ([the open world](06-open-world.md)) |
 | Faction model | Earned standing, with no faction choice at character creation: a permanent reputation and a per-Dawn contribution record (section 5.2) |
 | Skill acquisition | Experience is earned from any activity and spent on skills |
 | Skill ceiling | A character cannot learn everything. Permanent specialization exists only in fabrication and salvage; a combat role is always a loadout (section 5.5) |
@@ -55,7 +55,7 @@ Everything in this table is **Decided**.
 
 **True aim caps and shapes warfare.** Aimed combat needs a high server tick rate and lag compensation, so fights are designed for 5v5 up to about 30v30. Territory objectives must be sized so that 8–15 defenders can hold one. It also means a world serves one geographic region, because latency above roughly 120 ms makes aimed combat unfair.
 
-**Content must be systemic, not authored.** A custom engine and one developer cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small.
+**Content must be systemic, not authored.** A custom engine and one developer cannot produce quest lines, voiced story or hundreds of hand-built locations. The game has to generate its own situations from simulation and player action. The authored content budget in section 7 is deliberately small. The exception, *Decided on 2026-12-23*, is a short list of places: the capital, the crashed spacecraft and about five named locations ([the open world](06-open-world.md), decision 12).
 
 **Cheating is economically motivated.** True aim on PC combined with full loot means an aimbot or wallhack steals real player time. Server authority, server-side visibility filtering (never send what the client should not see) and an anti-cheat plan are design requirements from the first milestone, not a later operations task.
 
@@ -104,7 +104,7 @@ One similarity remains and was accepted knowingly: a regime that controls resurr
 
 **The wilderness is where the reconstruction failed.** *Proposed.* Between the settlements lie districts that the system began to rebuild and then abandoned, and fabricators that kept printing with nobody to stop them. Misprints come from there. So does salvage: printed matter that can be broken down and fed to a fabricator again.
 
-**The land is placed, not authored.** *Decided.* The sites where salvage is found are put there by the system, and none is built by hand. Authored bosses and underground routes were considered and not adopted. *Proposed:* a site runs dry and another appears somewhere else, during a Dawn and again when the next one opens, and a rare, stronger misprint is a variant the system places, as the target of a Hunt order already is. The wilderness gets its own document (section 9).
+**The land is placed, not authored.** *Decided.* The sites where salvage is found are put there by the system, and none is built by hand. The places that are built by hand since 2026-12-23 (the capital, the crashed spacecraft and about five named locations) are landmarks and not sites, and this rule is unchanged for sites. Authored bosses and underground routes were considered and not adopted. *Proposed:* a site runs dry and another appears somewhere else, during a Dawn and again when the next one opens, and a rare, stronger misprint is a variant the system places, as the target of a Hunt order already is. The wilderness gets its own document (section 9).
 
 ### 5.2 Open-world, high-stakes PvP
 

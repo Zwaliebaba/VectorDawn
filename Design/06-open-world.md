@@ -42,7 +42,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Decided** on 2026-12-23: the floor stays, no mesh shaders |
 | 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Decided** on 2026-12-23: a server of its own, bodies sent within 300 m |
 | 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Decided** on 2026-12-23: a rule |
-| 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §3; [first outing](04-first-outing.md) §5 | **Open** |
+| 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §2, §3 and §5.1, changed with this answer; [first outing](04-first-outing.md) §5 keeps its rule for the outing | **Decided** on 2026-12-23: a few hand-built places, few interiors |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Open** |
 | 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 if replaced | **Open** |
 | 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md), which has vertex colors only | **Open** |
@@ -183,7 +183,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 
 Collision gains boxes at any angle and triangle meshes (*Decided on 2026-12-23*), indexed per cell and standing on the height grid, in one `StaticWorld` that client and server build from the same pack. It is written in-house and covers static queries only: a capsule and a ray against triangles and boxes. Path finding becomes a portal graph over cells with layered grids where floors stack.
 
-The capital is built from one kit as prefabs on a street plan, about 600 buildings on 0.6 km², with citizens drawn by the client only. Sites stay system-placed in sockets. Interiors are shells that stream, confined to the spacecraft and a few capital buildings.
+*Decided on 2026-12-23:* the capital, the spacecraft and about five named places are built by hand, and interiors exist only in the spacecraft and about six capital buildings. The capital is built from one kit as prefabs on a street plan, about 600 buildings on 0.6 km², with citizens drawn by the client only. Sites stay system-placed in sockets. Interiors are shells that stream, confined to the spacecraft and a few capital buildings.
 
 ### Server
 
