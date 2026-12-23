@@ -212,6 +212,8 @@ Targets, not results. *Estimated,* to be replaced by phase 1's measurements.
 
 *Changed on 2026-12-23, later the same day:* Stefan, "Dont worry about the Snapdragon, lets focus on the x64 for now". For now the x64 laptop alone counts: no step waits for a run on the Snapdragon X, and its column below is not a limit anybody checks. This is a pause, not the end of ARM64; the solution still holds that configuration, and the low tier comes back when he says so.
 
+*Decided on 2026-12-23 (19:14Z):* the x64 laptop holds **120 frames a second at 1080p**, which is 8.3 ms a frame, the Medium column below. That figure is what a view may cost in trees, buildings and soldiers. How many of each fit in it is not known: the only measurements are of an empty hub (0.60 ms of GPU time for the picture) and say nothing of a view with many copies in it. Whether the laptop's panel shows 120 was not checked.
+
 | | Low tier (Snapdragon X, 1080p scaled) | Medium | High |
 |---|---|---|---|
 | Frame | 16.7 ms | 8.3 ms | 6.9 ms |
@@ -242,6 +244,13 @@ Eleven phases, about 100 engineering person-months, with the game playable after
 The renderer comes before the grid because tiles, proxies and streaming all need pooled buffers, instancing and culling. Collision changes together with the grid because both live in `Arena`. The server starts early because it is the longest chain and touches no rendering.
 
 **The team** (*Decided on 2026-12-23* as the planning assumption) is about 12 engineers for 10 to 12 months to the proof below, and 16 to 19 person-years of world content for the whole island. *Estimated, from the proposal and not from production rates.* The content figure does not yet hold the material palette or the color tables for a moving sun.
+
+### What comes next
+
+*Decided on 2026-12-23 (19:14Z),* by Stefan, on two cards:
+
+1. **Many copies of one model, so that the trees stand.** The renderer learns to draw many copies of a model in one draw, and the trees and tufts of grass of `Design/Art/Nature` are placed in the hub. The walked land stays 512 m meanwhile. This is the instancing of phase 2, taken first because it is the smallest step that can be seen and because larger land without it would be bare rock.
+2. **Then the walked land grows to a square of 2 km around the hub,** from the lines that are already drawn, with facets of 20 to 44 m between the places where people fight ([ADR-074](ADR/ADR-074-facets-are-the-ground.md)). It sets aside the rule of 2026-12-22 that 2 km come "when the outing is fun"; the card said so. The 2 km hold no new places until sites are put there, and the journey's first leg toward the pass was the choice not taken.
 
 ### Asked for, and not yet in a phase
 
