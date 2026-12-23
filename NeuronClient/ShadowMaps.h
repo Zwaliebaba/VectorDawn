@@ -13,6 +13,7 @@
 namespace Neuron
 {
 
+class FaceCopies;
 class FaceMesh;
 
 /// What the sun does not reach (ADR-048). Two depth maps, both drawn from the sun: one of everything that
@@ -82,6 +83,8 @@ public:
   void Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _mesh, const DirectX::XMFLOAT4X4& _world);
   /// The same for a mesh with shared corners (ADR-066), which casts by its places.
   void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const DirectX::XMFLOAT4X4& _world);
+  /// And for a mesh that stands in many copies (ADR-078), all of them in one draw.
+  void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const FaceCopies& _copies);
   /// Let a mesh cast in a pose, in the moving map, with the palette it is drawn with. False, with nothing
   /// drawn, when the frame has made its draws already or the palette is not the one the mesh needs.
   [[nodiscard]] bool Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const DirectX::XMFLOAT4X4> _palette);
@@ -103,6 +106,7 @@ private:
 
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_meshState;
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_copiesState;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_skinnedState;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_still;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_moving;

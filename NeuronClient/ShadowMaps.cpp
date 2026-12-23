@@ -5,6 +5,7 @@
 #include "FacePipeline.h"
 #include "GraphicsFault.h"
 
+#include "CompiledShader/ShadowCopiesVS.h"
 #include "CompiledShader/ShadowMeshVS.h"
 #include "CompiledShader/ShadowSkinnedVS.h"
 
@@ -57,6 +58,12 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 // The fields of Neuron::MeshVertex and Neuron::SkinnedVertex that a depth needs.
 constexpr D3D12_INPUT_ELEMENT_DESC MESH_ELEMENTS[] = {
   {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+};
+// A mesh in many copies (ADR-078): a place, and once for each copy a Neuron::MeshCopy from a second buffer.
+constexpr D3D12_INPUT_ELEMENT_DESC COPIES_ELEMENTS[] = {
+  {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+  {"COPYPLACE", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA, 1},
+  {"COPYTURN", 0, DXGI_FORMAT_R32_FLOAT, 1, 16, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA, 1},
 };
 constexpr D3D12_INPUT_ELEMENT_DESC SKINNED_ELEMENTS[] = {
   {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
@@ -188,6 +195,7 @@ void Transition(ID3D12GraphicsCommandList* _commandList, ID3D12Resource* _map, D
 ShadowMaps::ShadowMaps(GraphicsDevice& _graphics)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
     m_meshState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_ShadowMeshVS, MESH_ELEMENTS)),
+    m_copiesState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_ShadowCopiesVS, COPIES_ELEMENTS)),
     m_skinnedState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_ShadowSkinnedVS, SKINNED_ELEMENTS)),
     m_still(CreateMap(_graphics.Device(), STILL_WIDTH_TEXELS, STILL_HEIGHT_TEXELS)),
     m_moving(CreateMap(_graphics.Device(), MOVING_SIZE_TEXELS, MOVING_SIZE_TEXELS))
@@ -304,6 +312,13 @@ void ShadowMaps::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _
   _commandList->SetPipelineState(m_meshState.Get());
   _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, MATRIX_VALUES, &_world, 0);
   _mesh.DrawPlaces(_commandList);
+}
+
+void ShadowMaps::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const FaceCopies& _copies)
+{
+  // Each copy says where it stands, so there is no world matrix to set.
+  _commandList->SetPipelineState(m_copiesState.Get());
+  _mesh.DrawPlaces(_commandList, _copies);
 }
 
 bool ShadowMaps::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette)

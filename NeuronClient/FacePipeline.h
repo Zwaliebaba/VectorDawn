@@ -5,12 +5,16 @@
 #include "FlatPipeline.h"
 #include "GraphicsDevice.h"
 #include "IndexedMesh.h"
+#include "MeshCopy.h"
 #include "ShadowMaps.h"
 
 #include <cstdint>
+#include <span>
 
 namespace Neuron
 {
+
+class FaceCopies;
 
 /// A mesh with shared corners on the GPU (ADR-066): its places, the corners of its triangles, and a
 /// record for each face. It does not change after it is made.
@@ -35,6 +39,9 @@ public:
   /// shadow map needs of a mesh.
   void DrawPlaces(ID3D12GraphicsCommandList* _commandList) const;
 
+  /// The same, once for each of some copies, with a pipeline that reads a copy for each instance.
+  void DrawPlaces(ID3D12GraphicsCommandList* _commandList, const FaceCopies& _copies) const;
+
   /// How many bytes it takes on the GPU.
   [[nodiscard]] std::uint64_t Bytes() const noexcept
   {
@@ -54,6 +61,33 @@ private:
   std::uint32_t m_triangleCount = 0;
 };
 
+/// Where the copies of a mesh stand (ADR-078), on the GPU. They do not change after they are made.
+class FaceCopies
+{
+public:
+  /// Not to be called between BeginFrame and EndFrame.
+  FaceCopies(GraphicsDevice& _graphics, std::span<const MeshCopy> _copies);
+
+  [[nodiscard]] std::uint32_t Count() const noexcept
+  {
+    return m_count;
+  }
+
+  /// How many bytes they take on the GPU.
+  [[nodiscard]] std::uint64_t Bytes() const noexcept
+  {
+    return m_view.SizeInBytes;
+  }
+
+private:
+  friend class FaceMesh;
+  friend class FacePipeline;
+
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_buffer;
+  D3D12_VERTEX_BUFFER_VIEW m_view{};
+  std::uint32_t m_count = 0;
+};
+
 /// Draws meshes with shared corners (ADR-068): flat faces whose color and normal the pixel stage reads
 /// from a record for each triangle. It draws in the flat pipeline's light, so a frame begins that one first.
 class FacePipeline
@@ -69,9 +103,13 @@ public:
   /// Draw a mesh. `_world` takes the mesh's space to the world's, as a row-vector matrix.
   void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const DirectX::XMFLOAT4X4& _world) const;
 
+  /// Draw a mesh once for each of its copies, in one draw (ADR-078). Each copy says where it stands.
+  void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const FaceCopies& _copies) const;
+
 private:
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipelineState;
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_copiesState;
 };
 
 } // namespace Neuron

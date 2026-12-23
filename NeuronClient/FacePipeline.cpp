@@ -4,6 +4,7 @@
 
 #include "GraphicsFault.h"
 
+#include "CompiledShader/FaceCopiesVS.h"
 #include "CompiledShader/FacePS.h"
 #include "CompiledShader/FaceVS.h"
 
@@ -90,18 +91,29 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   return rootSignature;
 }
 
-[[nodiscard]] ComPtr<ID3D12PipelineState> CreatePipelineState(ID3D12Device* _device, ID3D12RootSignature* _rootSignature)
-{
-  // A corner is a place and nothing more.
-  const D3D12_INPUT_ELEMENT_DESC inputElements[] = {
-    {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-  };
+// A corner is a place and nothing more.
+constexpr D3D12_INPUT_ELEMENT_DESC MESH_ELEMENTS[] = {
+  {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+};
+// And with it, once for each copy, a Neuron::MeshCopy from a second buffer.
+constexpr D3D12_INPUT_ELEMENT_DESC COPIES_ELEMENTS[] = {
+  {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+  {"COPYPLACE", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA, 1},
+  {"COPYTURN", 0, DXGI_FORMAT_R32_FLOAT, 1, 16, D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA, 1},
+};
+static_assert(offsetof(MeshCopy, scale) == 12 && offsetof(MeshCopy, turnRadians) == 16);
 
+constexpr XMFLOAT4X4 NO_MOVE{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+
+[[nodiscard]] ComPtr<ID3D12PipelineState> CreatePipelineState(ID3D12Device* _device, ID3D12RootSignature* _rootSignature,
+                                                              std::span<const BYTE> _vertexShader,
+                                                              std::span<const D3D12_INPUT_ELEMENT_DESC> _elements)
+{
   // Every state is spelled out. Several of these enumerations have no zero value, so a field left to
   // default would hold a value that names nothing.
   const D3D12_GRAPHICS_PIPELINE_STATE_DESC pipelineDesc{
     .pRootSignature = _rootSignature,
-    .VS = {.pShaderBytecode = g_FaceVS, .BytecodeLength = sizeof(g_FaceVS)},
+    .VS = {.pShaderBytecode = _vertexShader.data(), .BytecodeLength = _vertexShader.size()},
     .PS = {.pShaderBytecode = g_FacePS, .BytecodeLength = sizeof(g_FacePS)},
     .BlendState = {.AlphaToCoverageEnable = FALSE,
                    .IndependentBlendEnable = FALSE,
@@ -128,7 +140,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
                           .StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK,
                           .FrontFace = NO_STENCIL,
                           .BackFace = NO_STENCIL},
-    .InputLayout = {.pInputElementDescs = inputElements, .NumElements = static_cast<UINT>(std::size(inputElements))},
+    .InputLayout = {.pInputElementDescs = _elements.data(), .NumElements = static_cast<UINT>(_elements.size())},
     .IBStripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED,
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
@@ -192,9 +204,24 @@ FaceMesh::FaceMesh(GraphicsDevice& _graphics, const IndexedMesh& _mesh)
   m_bytes += faces.size_bytes();
 }
 
+FaceCopies::FaceCopies(GraphicsDevice& _graphics, std::span<const MeshCopy> _copies)
+  : m_count(static_cast<std::uint32_t>(_copies.size()))
+{
+  // A buffer of no bytes cannot be created, and no copies draw nothing.
+  if (_copies.empty())
+  {
+    return;
+  }
+  m_buffer = _graphics.CreateStaticBuffer(std::as_bytes(_copies));
+  m_view = {.BufferLocation = m_buffer->GetGPUVirtualAddress(),
+            .SizeInBytes = static_cast<UINT>(_copies.size_bytes()),
+            .StrideInBytes = sizeof(MeshCopy)};
+}
+
 FacePipeline::FacePipeline(GraphicsDevice& _graphics)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
-    m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get()))
+    m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_FaceVS, MESH_ELEMENTS)),
+    m_copiesState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_FaceCopiesVS, COPIES_ELEMENTS))
 {
 }
 
@@ -220,12 +247,39 @@ void FaceMesh::DrawPlaces(ID3D12GraphicsCommandList* _commandList) const
   _commandList->DrawIndexedInstanced(m_triangleCount * CORNERS_PER_TRIANGLE, 1, 0, 0, 0);
 }
 
+void FaceMesh::DrawPlaces(ID3D12GraphicsCommandList* _commandList, const FaceCopies& _copies) const
+{
+  if (m_triangleCount == 0 || _copies.m_count == 0)
+  {
+    return;
+  }
+  _commandList->IASetVertexBuffers(0, 1, &m_placesView);
+  _commandList->IASetVertexBuffers(1, 1, &_copies.m_view);
+  _commandList->IASetIndexBuffer(&m_indicesView);
+  _commandList->DrawIndexedInstanced(m_triangleCount * CORNERS_PER_TRIANGLE, _copies.m_count, 0, 0, 0);
+}
+
+void FacePipeline::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const FaceCopies& _copies) const
+{
+  if (_mesh.m_triangleCount == 0 || _copies.m_count == 0)
+  {
+    return;
+  }
+  // The copies say where they stand, so the mesh's own matrix moves nothing: the pixel stage still turns by it.
+  _commandList->SetPipelineState(m_copiesState.Get());
+  _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, WORLD_MATRIX_VALUES, &NO_MOVE, 0);
+  _commandList->SetGraphicsRootShaderResourceView(FACES_PARAMETER, _mesh.m_faces->GetGPUVirtualAddress());
+  // A triangle's number starts again with every copy, so it is the number of its record in each of them.
+  _mesh.DrawPlaces(_commandList, _copies);
+}
+
 void FacePipeline::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const XMFLOAT4X4& _world) const
 {
   if (_mesh.m_triangleCount == 0)
   {
     return;
   }
+  _commandList->SetPipelineState(m_pipelineState.Get());
   _commandList->SetGraphicsRoot32BitConstants(WORLD_PARAMETER, WORLD_MATRIX_VALUES, &_world, 0);
   _commandList->SetGraphicsRootShaderResourceView(FACES_PARAMETER, _mesh.m_faces->GetGPUVirtualAddress());
   _commandList->IASetVertexBuffers(0, 1, &_mesh.m_placesView);
