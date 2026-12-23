@@ -63,7 +63,7 @@ MOST_MATERIALS = {
 # Base color, emission or None, specular, and how tight the highlight is. Colors are sRGB and are the style guide's palette.
 MATERIALS = {
     "Slab": ("#4A5560", None, 0.16, 24.0), "SlabLight": ("#758187", None, 0.22, 30.0), "SlabDeep": ("#2B343E", None, 0.05, 10.0),
-    "Pavement": ("#56606C", None, 0.30, 40.0), "Glow": ("#6ED914", "#8CFF1F", 0.0, 1.0), "Lamp": ("#F0B040", "#F0B040", 0.0, 1.0),
+    "Pavement": ("#3A4759", None, 0.30, 40.0), "Glow": ("#6ED914", "#8CFF1F", 0.0, 1.0), "Lamp": ("#F0B040", "#F0B040", 0.0, 1.0),
     "Screen": ("#2B343E", "#483513", 0.3, 60.0), "Rock": ("#8F8C88", None, 0.05, 10.0), "Sea": ("#3E5568", None, 0.3, 40.0),
     "Gunmetal": ("#161C27", None, 0.5, 56.0), "Polymer": ("#05070A", None, 0.1, 20.0),
     "Archive": ("#46C8FF", "#46C8FF", 0.0, 1.0), "Lens": ("#AD4706", "#2B0D01", 0.9, 96.0),

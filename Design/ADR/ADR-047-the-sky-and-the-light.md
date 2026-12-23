@@ -37,3 +37,13 @@ It costs the print hall: its front faces north and is in shade, where the board 
 Checked in the cloud: all ten shader stages compile to shader model 6.7 under `dxc` 1.8.2505 with warnings as errors; the new test in `CameraTests.cpp` passes under g++ 13; and pictures of nine places, with the sun in five directions, were drawn on the CPU from the game's own triangles with the same formulas.
 
 Not checked: nothing was drawn by a GPU. The order marker, the HUD and the effects were not in the pictures. The marker and the HUD's bars have a dark backing of their own.
+
+## Amended on 2026-12-22: a deeper sky, smaller clouds, and a start that faces the print hall
+
+The picture was brighter than the concept in the middle, and the upper sky was one reason.
+
+- **The zenith is (0.028, 0.14, 0.46) and the horizon (0.25, 0.50, 0.88)**, in linear light. The gradient reaches its deepest at 0.5 of the ray's height, where it was 0.75, so the deep blue is inside the picture of a player who looks level.
+- **The clouds are smaller**: `CLOUDS_PER_LAYER` is 2.2, where it was 0.9.
+- **A session starts facing the print hall** and not the way out of the hub. The direction is computed from where the hall stands.
+
+Measured on pictures drawn on the CPU with the shaders' formulas, together with the darker paving: facing the print hall from 14 meters north of the middle and looking a little up, the median luminance is 0.17 where it was 0.23, and the concept's is 0.15. The top of the sky, looking north, is `#366EB8` where it was `#5F92D4`; the concept's is `#3975BC`. Not seen in the running game.

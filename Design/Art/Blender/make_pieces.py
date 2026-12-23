@@ -719,13 +719,13 @@ def plaza():
         corners.extend((x, y, z) for x, y in points)
         materials.append(material)
 
-    flat(octagon(33.6), 0.01, "SlabDeep")
+    flat(octagon(33.25), 0.01, "SlabLight")
     for column in range(-9, 9):
         for row in range(-9, 9):
-            slab = clip(rect(column * 4 + 0.02, column * 4 + 3.98, row * 4 + 0.02, row * 4 + 3.98), 33.55)
+            slab = clip(rect(column * 4 + 0.02, column * 4 + 3.98, row * 4 + 0.02, row * 4 + 3.98), 33.2)
             if slab:
                 flat(slab, 0.03, "Pavement")
-    for inner, outer, material in ((33.55, 33.7, "Glow"), (33.7, 34.0, "Pavement")):
+    for inner, outer, material in ((33.2, 33.7, "Glow"), (33.7, 34.0, "Pavement")):
         a, b = octagon(inner), octagon(outer)
         for n in range(8):
             flat([a[n], b[n], b[(n + 1) % 8], a[(n + 1) % 8]], 0.03, material)
