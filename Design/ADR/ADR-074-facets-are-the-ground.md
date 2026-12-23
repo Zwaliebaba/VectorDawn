@@ -43,6 +43,10 @@ The landscape build makes triangles of about 11 m from the artist's lines and ca
 
 Walking was asked of the facets too, with the rule the game holds a body off steep ground by (slope over 0.839, and only uphill), from the hub over every square meter: 222,280 m² can be reached where today's grid gives 222,328, all eight sites among them, and no place on the bank or behind it. The first tries failed this at three places before they passed. The check was a program of its own and becomes a test with the step that stands bodies on the facets.
 
+## The far land meets the facets (added on 2026-12-23)
+
+The far land was built to the grid's edge, a height every 2 m. The ground that is drawn now has a corner every 4 m there, so the two could differ by centimeters along the edge. `make_far_land` takes the corners the facets have on the edge instead, and `FarLand.cmo` was built again: 20,165 triangles where it had 20,677. The two meshes share every corner on the edge by construction; nobody has looked at the seam in the game.
+
 ## Open
 
 - **How large a facet is** was open when this was written and was **decided by Stefan later on 2026-12-23**: 11 m at the hub and at sites, where people fight; 20 to 44 m on open land between them; and a cliff's brink and foot are edges of the facets. He had seen a mock-up (Blender, from the build's own facets; not the game) in which facets of 11 m drawn as they are still read fairly smooth on a far hillside and made a ragged cliff. The mix itself has not been pictured yet.
