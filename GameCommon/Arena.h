@@ -7,6 +7,7 @@
 #include "Heightfield.h"
 #include "SiteKit.h"
 #include "SitePiece.h"
+#include "Solids.h"
 #include "WorldHash.h"
 
 #include <filesystem>
@@ -120,6 +121,7 @@ private:
   WorldHash m_hash = NO_WORLD_HASH;
   Heightfield m_ground;
   std::vector<Box> m_cover;
+  Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;
   StartDesc m_start;
   std::vector<SiteDesc> m_sites;

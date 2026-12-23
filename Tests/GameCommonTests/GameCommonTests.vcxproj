@@ -88,6 +88,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="ArenaTests.cpp" />
+    <ClCompile Include="SolidsTests.cpp" />
     <ClCompile Include="GroundFileTests.cpp" />
     <ClCompile Include="SitePieceTests.cpp" />
     <ClCompile Include="MotionTests.cpp" />
