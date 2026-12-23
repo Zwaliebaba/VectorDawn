@@ -266,10 +266,10 @@ struct BoxedBody
 constexpr std::uint32_t GROUND_WAY_COUNT = 4;
 constexpr std::array<float, GROUND_WAY_COUNT> GROUND_WAY_PIXELS{0.0f, 1.0f, 2.0f, 4.0f};
 
-// The flight F7 starts (ADR-056): around the ground that is drawn in tiles, once in every way and from the
-// same places, because what F4 counts is whatever was looked at while a way was on. Once around is 25
-// seconds at 60 frames a second.
-constexpr Game::GroundFlightDesc GROUND_FLIGHT{.ways = GROUND_WAY_COUNT, .settleFrames = 30, .countedFrames = 1500};
+// The flight F7 starts (ADR-056): around the ground that is drawn in tiles, once in every way and along
+// the same path, because what F4 counts is whatever was looked at while a way was on. Once around is 30
+// seconds on every machine, slow enough to see the ground change its version.
+constexpr Game::GroundFlightDesc GROUND_FLIGHT{.ways = GROUND_WAY_COUNT, .settleSeconds = 0.5f, .countedSeconds = 30.0f};
 constexpr float GROUND_FLIGHT_PITCH_RADIANS = -0.2f;
 
 // How long the GPU was at work on the frames of a run, and how large the last of them was.
@@ -431,8 +431,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
     writeWays(_gpu.groundWays);
     if (_gpu.flightWays[0].frames > 0)
     {
-      out << "the same on a flight around the ground in tiles (F7), every way from the same " << GROUND_FLIGHT.countedFrames
-          << " places:\n";
+      out << "the same on a flight around the ground in tiles (F7), every way along the same path for " << GROUND_FLIGHT.countedSeconds
+          << " seconds:\n";
       writeWays(_gpu.flightWays);
     }
   }
@@ -656,7 +656,7 @@ enum class RunEnd : std::uint8_t
   // F8 draws the meshes that stand still with their corners shared (ADR-068), and back. The picture is meant to be the same.
   PressedKey sharedKey(VK_F8);
   bool drawsShared = false;
-  std::optional<std::uint32_t> flightFrame;
+  std::optional<std::chrono::steady_clock::time_point> flightStart;
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
@@ -694,7 +694,7 @@ enum class RunEnd : std::uint8_t
     }
     if (flightKey.WasPressed(window) && tiledGround.has_value())
     {
-      flightFrame = flightFrame.has_value() ? std::nullopt : std::optional<std::uint32_t>(0);
+      flightStart = flightStart.has_value() ? std::nullopt : std::optional(std::chrono::steady_clock::now());
     }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
@@ -852,18 +852,19 @@ enum class RunEnd : std::uint8_t
     camera.pitchRadians = view.pitchRadians;
     // On a flight the picture is taken from the flight's place and in its way, whatever the player does.
     const std::optional<Game::GroundFlightFrame> flight =
-      flightFrame.has_value() && tiledGround.has_value() ? Game::GroundFlightFrameOf(GROUND_FLIGHT, *flightFrame) : std::nullopt;
+      flightStart.has_value() && tiledGround.has_value()
+        ? Game::GroundFlightAt(GROUND_FLIGHT, std::chrono::duration<float>(now - *flightStart).count())
+        : std::nullopt;
     if (flight.has_value())
     {
       const Game::GroundFlightEye eye = Game::GroundFlightEyeAt(tiledGround->Ground(), flight->around);
       camera.positionMeters = eye.positionMeters;
       camera.yawRadians = eye.yawRadians;
       camera.pitchRadians = GROUND_FLIGHT_PITCH_RADIANS;
-      ++*flightFrame;
     }
     else
     {
-      flightFrame.reset();
+      flightStart.reset();
     }
     const std::uint32_t drawnWay = flight.has_value() ? flight->way : groundWay;
 

@@ -4,6 +4,7 @@
 
 #include <DirectXMath.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 
@@ -11,19 +12,20 @@ namespace Game
 {
 
 // A flight over ground on a set path, once for every way of drawing it (ADR-056): the ways are then
-// compared on the same pictures, and whoever watches sees every part of the ground come near and go far.
-// Where the camera is depends on the frame's number and not on the clock, so that every way draws the same pictures.
+// compared along the same path, and whoever watches sees every part of the ground come near and go far.
+// Where the camera is depends on the clock, so that the flight is as fast on every machine and can be
+// watched: a way draws as many pictures of the path as the machine has time for.
 
 /// What a flight goes through.
 struct GroundFlightDesc
 {
   std::uint32_t ways = 0;
-  // Frames drawn and not counted at the start of each way: the GPU's time for a frame arrives a frame or two later.
-  std::uint32_t settleFrames = 0;
-  std::uint32_t countedFrames = 0; // once around
+  // Time at the start of each way that is drawn and not counted: the GPU's time for a frame arrives a frame or two later.
+  float settleSeconds = 0.0f;
+  float countedSeconds = 0.0f; // once around
 };
 
-/// One frame of a flight.
+/// One moment of a flight.
 struct GroundFlightFrame
 {
   std::uint32_t way = 0;
@@ -31,27 +33,27 @@ struct GroundFlightFrame
   bool counted = false;
 };
 
-/// How many frames a flight is.
-[[nodiscard]] constexpr std::uint32_t GroundFlightFrames(const GroundFlightDesc& _desc) noexcept
+/// How long a flight is.
+[[nodiscard]] constexpr float GroundFlightSeconds(const GroundFlightDesc& _desc) noexcept
 {
-  return _desc.ways * (_desc.settleFrames + _desc.countedFrames);
+  return static_cast<float>(_desc.ways) * (_desc.settleSeconds + _desc.countedSeconds);
 }
 
-/// Which way a frame of a flight is drawn in and where on the path, counted from zero, or nothing once the
-/// flight is over. While a way settles the camera waits at the start of the path.
-[[nodiscard]] constexpr std::optional<GroundFlightFrame> GroundFlightFrameOf(const GroundFlightDesc& _desc, std::uint32_t _frame) noexcept
+/// Which way a flight is drawn in and where on the path it is, `_seconds` after it began, or nothing once
+/// the flight is over. While a way settles the camera waits at the start of the path.
+[[nodiscard]] constexpr std::optional<GroundFlightFrame> GroundFlightAt(const GroundFlightDesc& _desc, float _seconds) noexcept
 {
-  if (_frame >= GroundFlightFrames(_desc))
+  const float stretch = _desc.settleSeconds + _desc.countedSeconds;
+  if (_desc.ways == 0 || _desc.countedSeconds <= 0.0f || _seconds < 0.0f || _seconds >= GroundFlightSeconds(_desc))
   {
     return std::nullopt;
   }
-  const std::uint32_t stretch = _desc.settleFrames + _desc.countedFrames;
-  const std::uint32_t within = _frame % stretch;
-  const bool counted = within >= _desc.settleFrames;
-  return GroundFlightFrame{.way = _frame / stretch,
-                           .around =
-                             counted ? static_cast<float>(within - _desc.settleFrames) / static_cast<float>(_desc.countedFrames) : 0.0f,
-                           .counted = counted};
+  // The last way is the one the end falls in, whatever rounding says.
+  const std::uint32_t way = std::min(static_cast<std::uint32_t>(_seconds / stretch), _desc.ways - 1);
+  const float within = _seconds - static_cast<float>(way) * stretch;
+  const bool counted = within >= _desc.settleSeconds;
+  return GroundFlightFrame{
+    .way = way, .around = counted ? std::min((within - _desc.settleSeconds) / _desc.countedSeconds, 0.999999f) : 0.0f, .counted = counted};
 }
 
 /// Where the camera of a flight is and where it looks.
