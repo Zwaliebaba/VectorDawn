@@ -21,7 +21,7 @@ Accepted on 2026-12-23, with the code that implements it. It is the first step o
 
 How orders work for several players is a question of the game's design that nobody has answered: [the first outing](../04-first-outing.md), section 7, leaves parties and contested orders for later. Until it is answered the server does the least that keeps the game whole for everyone:
 
-- **Every player has their own fight.** On ground with a hub and sites each session has an `OrderDirector` of its own: its own board, its own money, its own order and its own garrison. Anywhere else each has a `WaveDirector` of its own. Two players can take orders for the same site, and then two garrisons stand there.
+- **Every player has their own fight.** Each session has an `OrderDirector` of its own: its own board, its own money, its own order and its own garrison. Two players can take orders for the same site, and then two garrisons stand there.
 - **A garrison fights its own player.** It can be shot by anyone, since every body is in the one hit test, and a hit wakes it, but it goes for the player it was stood up for.
 - **The save file belongs to the first player the server welcomes**, for as long as the server runs ([ADR-042](ADR-042-pay-and-the-save.md)). In the game as it ships that is the one player there is. Whoever comes later starts with nothing and keeps nothing: there are no accounts to keep it under.
 

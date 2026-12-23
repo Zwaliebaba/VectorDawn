@@ -55,7 +55,7 @@ struct SoldierAiTuning
   std::uint8_t restTicks = 45;
   // The part of the light frame's shield and plating it stands up with. The combat document builds NPC
   // soldiers from the players' frames; the MVP departs from that, because a soldier as tough as the
-  // player took too long to fell (ADR-014). It counts from the wave after it is changed.
+  // player took too long to fell (ADR-014). It counts from the next garrison after it is changed.
   float strength = 0.6f;
 
   [[nodiscard]] friend bool operator==(const SoldierAiTuning&, const SoldierAiTuning&) = default;
@@ -86,7 +86,7 @@ public:
   void Retune(const SoldierAiTuning& _tuning) noexcept;
 
   /// Which way round it goes when cover is between it and its target: to its own right when positive.
-  /// Soldiers of one wave are given different sides, so that cover does not hide from all of them at once.
+  /// Soldiers of one garrison are given different sides, so that cover does not hide from all of them at once.
   void SetFlank(float _sign) noexcept
   {
     m_flankSign = _sign < 0.0f ? -1.0f : 1.0f;

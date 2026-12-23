@@ -2,6 +2,7 @@
 
 #include "ServerHost.h"
 
+#include "GroundFile.h"
 #include "Protocol.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
@@ -35,6 +36,13 @@ template <typename Fn> bool Eventually(Fn&& _condition)
   return false;
 }
 
+// Level land with a hub and three pads.
+Game::Arena OrderLand()
+{
+  return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                  Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\n"));
+}
+
 } // namespace
 
 TEST_CLASS(ServerHostTests)
@@ -46,7 +54,7 @@ public:
     const Neuron::QuicApi api;
     Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
 
-    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
     Assert::IsTrue(host != nullptr, L"the server did not start");
     Assert::IsTrue(host->Port() != 0, L"the server has no port");
 
@@ -115,7 +123,7 @@ public:
   {
     const Neuron::QuicApi api;
     Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
-    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
     Assert::IsTrue(host != nullptr, L"the server did not start");
 
     std::vector<std::unique_ptr<Neuron::QuicConnection>> clients;
@@ -179,7 +187,7 @@ public:
   {
     const Neuron::QuicApi api;
     Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
-    std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
     Assert::IsTrue(host != nullptr, L"the server did not start");
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     host.reset();
@@ -189,7 +197,7 @@ public:
   {
     const Neuron::QuicApi api;
     Assert::IsTrue(api.IsOpen(), L"MsQuic did not open");
-    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, Game::MakeMvpArena(), 0);
+    const std::unique_ptr<Game::ServerHost> host = Game::ServerHost::Start(api, OrderLand(), 0);
     Assert::IsTrue(host != nullptr, L"the server did not start");
     Assert::AreEqual(static_cast<int>(Game::DEFAULT_DIFFICULTY), static_cast<int>(host->Difficulty()));
     host->SetDifficulty(0);

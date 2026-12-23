@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 using namespace DirectX;
@@ -49,7 +50,7 @@ struct Outing
 
   void StandAtTerminal()
   {
-    const Game::Arena::HubDesc hub = simulation.World().Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = simulation.World().Hub();
     // Two meters in front of it, toward the middle of the hub.
     const float towardX = hub.xMeters - hub.terminalXMeters;
     const float towardZ = hub.zMeters - hub.terminalZMeters;
@@ -64,6 +65,21 @@ struct Outing
     const Game::OrderOffer offer = director.Board().offers[_index];
     Assert::IsTrue(director.Take(_index, offer, simulation));
     return offer;
+  }
+
+  // Where on the board the strongest offer stands.
+  [[nodiscard]] std::size_t Strongest() const
+  {
+    const Game::OrderBoard& board = director.Board();
+    std::size_t strongest = 0;
+    for (std::size_t offer = 1; offer < Game::BOARD_OFFERS; ++offer)
+    {
+      if (board.offers[offer].strength > board.offers[strongest].strength)
+      {
+        strongest = offer;
+      }
+    }
+    return strongest;
   }
 
   [[nodiscard]] const Game::Arena::SiteDesc& SiteOf(const Game::OrderOffer& _offer) const
@@ -82,7 +98,7 @@ struct Outing
   [[nodiscard]] float MetersFromHub() const
   {
     const Game::Soldier* body = simulation.Find(player);
-    const Game::Arena::HubDesc hub = simulation.World().Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = simulation.World().Hub();
     return std::hypot(body->motion.feet.x - hub.xMeters, body->motion.feet.z - hub.zMeters);
   }
 
@@ -355,7 +371,7 @@ public:
     const Game::GarrisonDesc desc = Game::GarrisonOf(offer.strength);
     const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
     const Game::Arena& world = outing.simulation.World();
-    const Game::Arena::HubDesc hub = world.Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = world.Hub();
 
     // How far a point is from the nearest face of the nearest cover, on the level.
     const auto metersToCover = [&world](const XMFLOAT3& _feet)
@@ -440,7 +456,7 @@ public:
     Assert::IsTrue(outing.director.Board().completed == 0);
 
     // Walking into the hub completes it, and the board is open again.
-    const Game::Arena::HubDesc hub = outing.simulation.World().Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub();
     outing.simulation.Place(outing.player, hub.xMeters + Game::HUB_RADIUS_METERS - 2.0f, hub.zMeters);
     outing.Run(1);
     const Game::OrderBoard& board = outing.director.Board();
@@ -568,7 +584,7 @@ public:
     Assert::IsTrue(outing.director.Board().stage == Game::OrderStage::Homeward);
     Assert::IsTrue(outing.director.Money() == 250);
 
-    const Game::Arena::HubDesc hub = outing.simulation.World().Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub();
     outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
     const std::uint32_t revision = outing.director.Revision();
     outing.Run(1);
@@ -599,7 +615,7 @@ public:
     const Game::OrderOffer offer = outing.TakeAtTerminal();
     outing.FellGarrison();
     outing.Run(2);
-    const Game::Arena::HubDesc hub = outing.simulation.World().Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub();
     outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
     outing.Run(1);
     Assert::IsTrue(offer.reward > 50);
@@ -671,6 +687,136 @@ public:
     Assert::IsTrue(Game::IsAlive(outing.simulation.Find(outing.player)->vitals));
     Assert::IsTrue(outing.director.Board().modules == Game::EVERY_MODULE);
     Assert::IsTrue(outing.simulation.Find(outing.player)->motion.modules == Game::EVERY_MODULE);
+  }
+
+  TEST_METHOD(AGarrisonCrowdsThePlayerWithoutStandingInEachOther)
+  {
+    // Wild shots and the longest rest between blows, so that the player stands there long enough to be crowded.
+    Game::OrderTuning tuning;
+    tuning.runner = Game::RunnerTuningFor(4);
+    tuning.runner.restTicks = 255;
+    tuning.soldier.aimErrorRadians = 1.5f;
+    Outing outing(tuning);
+    (void)outing.TakeAtTerminal(outing.Strongest());
+    const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
+    std::vector<Game::SoldierId> pack;
+    for (const Game::SoldierId id : garrison)
+    {
+      if (outing.simulation.Find(id)->kind == Game::BodyKind::Runner)
+      {
+        pack.push_back(id);
+      }
+    }
+    Assert::IsTrue(pack.size() >= 3);
+    const auto apartMeters = [&outing](Game::SoldierId _one, Game::SoldierId _other)
+    {
+      const XMFLOAT3 one = outing.simulation.Find(_one)->motion.feet;
+      const XMFLOAT3 other = outing.simulation.Find(_other)->motion.feet;
+      return std::hypot(one.x - other.x, one.z - other.z);
+    };
+
+    const XMFLOAT3 waits = outing.simulation.Find(pack.front())->motion.feet;
+    outing.simulation.Place(outing.player, waits.x + 6.0f, waits.z);
+    float nearestPairMeters = 1.0e9f;
+    float furthestFromPlayerMeters = 0.0f;
+    for (int tick = 0; tick < 540; ++tick)
+    {
+      outing.simulation.Restore(outing.player);
+      outing.Run(1);
+      if (tick < 240)
+      {
+        continue;
+      }
+      for (std::size_t first = 0; first < pack.size(); ++first)
+      {
+        furthestFromPlayerMeters = std::max(furthestFromPlayerMeters, apartMeters(pack[first], outing.player));
+        // Nobody stands in the player either.
+        Assert::IsTrue(apartMeters(pack[first], outing.player) > Game::CHARACTER_RADIUS_METERS + Game::RUNNER_HALF_WIDTH_METERS - 0.05f);
+        for (std::size_t second = first + 1; second < pack.size(); ++second)
+        {
+          nearestPairMeters = std::min(nearestPairMeters, apartMeters(pack[first], pack[second]));
+        }
+      }
+    }
+    // Each runner is 1.2 meters wide. Pressed together they give a little, and no more than a hand's width.
+    Assert::IsTrue(nearestPairMeters > 2.0f * Game::RUNNER_HALF_WIDTH_METERS - 0.1f);
+    // And all of them are within reach of a blow, around the player and not in a queue behind one another.
+    Assert::IsTrue(furthestFromPlayerMeters < tuning.runner.strikeFromMeters);
+  }
+
+  TEST_METHOD(TheGarrisonHoldsItsFireWhileThePlayerIsDown)
+  {
+    Game::OrderTuning tuning;
+    tuning.soldier = Game::SoldierTuningFor(5);
+    tuning.playerRespawnTicks = 300;
+    Outing outing(tuning);
+    (void)outing.TakeAtTerminal(outing.Strongest());
+    const XMFLOAT3 post = outing.simulation.Find(outing.director.Garrison().front())->motion.feet;
+    outing.simulation.Place(outing.player, post.x + 10.0f, post.z);
+    for (int tick = 0; tick < 1800 && Game::IsAlive(outing.simulation.Find(outing.player)->vitals); ++tick)
+    {
+      outing.Run(1);
+    }
+    Assert::IsFalse(Game::IsAlive(outing.simulation.Find(outing.player)->vitals));
+    // Bolts already in the air land in the first moments; after that nothing is fired until the player is back.
+    outing.Run(10);
+    for (int tick = 0; tick < 200; ++tick)
+    {
+      outing.Run(1);
+      Assert::IsTrue(outing.simulation.Events().empty());
+    }
+  }
+
+  TEST_METHOD(TheSameSeedGivesTheSameOuting)
+  {
+    // A minute under fire at a site, twice.
+    const auto play = []
+    {
+      auto outing = std::make_unique<Outing>();
+      (void)outing->TakeAtTerminal(outing->Strongest());
+      const XMFLOAT3 post = outing->simulation.Find(outing->director.Garrison().front())->motion.feet;
+      outing->simulation.Place(outing->player, post.x + 10.0f, post.z);
+      for (int tick = 0; tick < 1800; ++tick)
+      {
+        outing->simulation.Restore(outing->player);
+        outing->Run(1);
+      }
+      return outing;
+    };
+    const std::unique_ptr<Outing> first = play();
+    const std::unique_ptr<Outing> second = play();
+    Assert::AreEqual(static_cast<int>(first->simulation.Soldiers().size()), static_cast<int>(second->simulation.Soldiers().size()));
+    for (std::size_t index = 0; index < first->simulation.Soldiers().size(); ++index)
+    {
+      const Game::Soldier& one = first->simulation.Soldiers()[index];
+      const Game::Soldier& other = second->simulation.Soldiers()[index];
+      Assert::IsTrue(one.motion.feet.x == other.motion.feet.x && one.motion.feet.z == other.motion.feet.z);
+      Assert::IsTrue(one.vitals.platingPoints == other.vitals.platingPoints);
+    }
+  }
+
+  TEST_METHOD(RiflemenStandWithTheStrengthOfTheirTuning)
+  {
+    // The soldiers are built weaker than the player (ADR-014), and the player is not.
+    Game::OrderTuning tuning;
+    tuning.soldier.strength = 0.5f;
+    Outing outing(tuning);
+    // Other numbers count from the next garrison on.
+    for (const float strength : {0.5f, 1.0f})
+    {
+      Game::SoldierAiTuning soldier = tuning.soldier;
+      soldier.strength = strength;
+      outing.director.SetSoldierTuning(soldier);
+      (void)outing.TakeAtTerminal();
+      const Game::Soldier* rifleman = outing.simulation.Find(outing.director.Garrison().front());
+      Assert::IsTrue(rifleman->kind == Game::BodyKind::Soldier);
+      Assert::AreEqual(Game::LIGHT_SHIELD_POINTS * strength, rifleman->vitals.shieldPoints, 1.0e-4f);
+      Assert::AreEqual(Game::LIGHT_PLATING_POINTS * strength, rifleman->vitals.platingPoints, 1.0e-4f);
+      Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, outing.simulation.Find(outing.player)->vitals.shieldPoints, 1.0e-4f);
+      outing.FellGarrison();
+      outing.Run(2); // the player stands in the hub, so the order is home at once
+      Assert::IsTrue(outing.director.Board().stage == Game::OrderStage::None);
+    }
   }
 };
 

@@ -13,19 +13,15 @@ using namespace DirectX;
 namespace Game
 {
 
-GameServer::GameServer(Arena _arena, const WaveTuning& _waves, std::filesystem::path _save)
+GameServer::GameServer(Arena _arena, const OrderTuning& _tuning, std::filesystem::path _save)
   : m_simulation(std::move(_arena)),
-    m_waveTuning(_waves),
+    m_tuning(_tuning),
+    m_waysReady(m_simulation.World()),
     m_savePath(std::move(_save))
 {
   if (!m_savePath.empty())
   {
     m_save = ReadSave(m_savePath);
-  }
-  const Arena& world = m_simulation.World();
-  if (world.Hub().has_value() && !world.Sites().empty())
-  {
-    m_waysReady.emplace(world);
   }
 }
 
@@ -42,14 +38,10 @@ bool GameServer::Attach(std::unique_ptr<Neuron::Transport> _client)
 
 void GameServer::SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
 {
-  m_waveTuning.soldier = _tuning;
+  m_tuning.soldier = _tuning;
   for (const std::unique_ptr<Session>& held : m_sessions)
   {
     Session& session = *held;
-    if (session.waves.has_value())
-    {
-      session.waves->SetSoldierTuning(_tuning);
-    }
     if (session.orders.has_value())
     {
       session.orders->SetSoldierTuning(_tuning);
@@ -59,14 +51,10 @@ void GameServer::SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept
 
 void GameServer::SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept
 {
-  m_waveTuning.runner = _tuning;
+  m_tuning.runner = _tuning;
   for (const std::unique_ptr<Session>& held : m_sessions)
   {
     Session& session = *held;
-    if (session.waves.has_value())
-    {
-      session.waves->SetRunnerTuning(_tuning);
-    }
     if (session.orders.has_value())
     {
       session.orders->SetRunnerTuning(_tuning);
@@ -126,12 +114,6 @@ void GameServer::LetGoOfTheClosed()
     }
     // A player that has gone takes its body along, and with it everyone who was there to fight it.
     std::vector<SoldierId> leaving{session.player};
-    if (session.waves.has_value())
-    {
-      const WaveDirector& waves = *session.waves;
-      leaving.insert(leaving.end(), waves.Soldiers().begin(), waves.Soldiers().end());
-      leaving.insert(leaving.end(), waves.Runners().begin(), waves.Runners().end());
-    }
     if (session.orders.has_value())
     {
       const std::vector<SoldierId> garrison = session.orders->Bodies();
@@ -161,10 +143,6 @@ void GameServer::StepFightOf(Session& _session)
         (void)WriteSave(m_savePath, m_save);
       }
     }
-  }
-  else if (_session.waves.has_value())
-  {
-    _session.waves->Step(m_simulation);
   }
 }
 
@@ -252,38 +230,23 @@ void GameServer::TakeHello(Session& _session, const HelloMessage& _hello)
   {
     return;
   }
-  const Arena& world = m_simulation.World();
   const XMFLOAT3 spot = FreeSpotAtStart();
   _session.player = m_simulation.Spawn(spot.x, spot.z, 0.0f);
   if (_session.player == 0)
   {
     return;
   }
-  // Where there is a hub to take orders at and sites to send the player to, the fight is about orders,
-  // and nobody comes for a player who has taken none. Anywhere else the waves come.
-  if (world.Hub().has_value() && !world.Sites().empty())
+  // Nobody comes for a player who has taken no order.
+  _session.orders.emplace(_session.player, m_simulation.World(), m_tuning);
+  // The file is the first player's, for as long as the server runs: a later one does not come into its money.
+  if (!m_saveTaken)
   {
-    OrderTuning orders;
-    orders.soldier = m_waveTuning.soldier;
-    orders.runner = m_waveTuning.runner;
-    _session.orders.emplace(_session.player, world, orders);
-    // The file is the first player's, for as long as the server runs: a later one does not come into its money.
-    if (!m_saveTaken)
-    {
-      m_saveTaken = true;
-      _session.keepsSave = true;
-      _session.orders->SetMoney(m_save.money);
-      _session.orders->SetModules(m_save.modules, m_simulation);
-    }
-    if (m_waysReady.has_value())
-    {
-      _session.orders->GiveWays(WayField(*m_waysReady));
-    }
+    m_saveTaken = true;
+    _session.keepsSave = true;
+    _session.orders->SetMoney(m_save.money);
+    _session.orders->SetModules(m_save.modules, m_simulation);
   }
-  else
-  {
-    _session.waves.emplace(_session.player, m_waveTuning);
-  }
+  _session.orders->GiveWays(WayField(m_waysReady));
 
   Encode(WelcomeMessage{.soldier = _session.player, .serverTick = m_simulation.Tick()}, m_bytes);
   _session.link->Send(Neuron::Delivery::Reliable, m_bytes);
@@ -350,17 +313,9 @@ void GameServer::SendSnapshot(const Session& _session)
   snapshot.serverTick = m_simulation.Tick();
   snapshot.lastClientTickApplied = _session.lastClientTickApplied;
   snapshot.ownId = _session.player;
-  if (_session.waves.has_value())
+  if (_session.orders.has_value())
   {
     // The counts are held to what their fields carry; a fight that long has other problems.
-    const WaveDirector& waves = *_session.waves;
-    snapshot.wave = static_cast<std::uint16_t>(std::min(waves.Wave(), 0xFFFFU));
-    snapshot.standing = static_cast<std::uint8_t>(std::min(waves.Standing(), 0xFFU));
-    snapshot.playerDeaths = static_cast<std::uint16_t>(std::min(waves.PlayerDeaths(), 0xFFFFU));
-  }
-  else if (_session.orders.has_value())
-  {
-    // There are no waves to count. Those still standing are the garrison of the order that is out.
     snapshot.standing = static_cast<std::uint8_t>(std::min(_session.orders->Standing(), 0xFFU));
     snapshot.playerDeaths = static_cast<std::uint16_t>(std::min(_session.orders->PlayerDeaths(), 0xFFFFU));
   }

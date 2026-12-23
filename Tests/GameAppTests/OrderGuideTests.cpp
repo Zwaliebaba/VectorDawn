@@ -100,13 +100,12 @@ public:
   TEST_METHOD(TheTerminalIsInReachFromTwoMetersAndNotFromTheMiddleOfTheHub)
   {
     const Game::Arena arena = OrderLand();
-    const Game::Arena::HubDesc hub = arena.Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = arena.Hub();
     Assert::IsTrue(Game::IsAtTerminal(arena, XMVectorSet(hub.terminalXMeters + 2.0f, 0.0f, hub.terminalZMeters, 0.0f)));
     Assert::IsTrue(Game::IsAtTerminal(arena, XMVectorSet(hub.terminalXMeters, 5.0f, hub.terminalZMeters - 2.9f, 0.0f)));
     Assert::IsFalse(Game::IsAtTerminal(arena, XMVectorSet(hub.terminalXMeters + 3.1f, 0.0f, hub.terminalZMeters, 0.0f)));
     Assert::IsFalse(Game::IsAtTerminal(arena, XMVectorSet(hub.xMeters, 0.0f, hub.zMeters, 0.0f)));
     // Ground without a hub has no terminal to be at.
-    Assert::IsFalse(Game::IsAtTerminal(Game::MakeMvpArena(), XMVectorZero()));
   }
 
   TEST_METHOD(TheOrderSendsThePlayerToItsSiteAndThenHome)
@@ -177,15 +176,6 @@ public:
       Assert::IsTrue(mark.xPixels >= MARGIN_PIXELS && mark.xPixels <= static_cast<float>(WIDTH_PIXELS) - MARGIN_PIXELS);
       Assert::IsTrue(mark.yPixels >= MARGIN_PIXELS && mark.yPixels <= static_cast<float>(HEIGHT_PIXELS) - MARGIN_PIXELS);
     }
-  }
-
-  TEST_METHOD(GroundWithoutAHubSaysNothingOfOrders)
-  {
-    const Game::Arena arena = Game::MakeMvpArena();
-    Game::OrderGuide guide;
-    std::vector<Neuron::OverlayVertex> vertices;
-    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, {}, arena, ViewOf(ViewFrom(0.0f, 0.0f, 0.0f), 0.0f, 0.0f), vertices);
-    Assert::IsTrue(vertices.empty());
   }
 
   TEST_METHOD(TheMarkFloatsOverTheHighestThingAtAPlace)

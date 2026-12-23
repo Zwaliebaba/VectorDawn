@@ -3,7 +3,6 @@
 #include "Arena.h"
 #include "GameServer.h"
 #include "StepRecord.h"
-#include "WaveDirector.h"
 
 #include <atomic>
 #include <cstdint>
@@ -36,11 +35,11 @@ public:
   /// zero lets Windows choose; `Port` says which. Null when the certificate or the listener could not be had.
   /// `_save` is the file the player's money is kept in (ADR-042); without one nothing is kept.
   [[nodiscard]] static std::unique_ptr<ServerHost> Start(const Neuron::QuicApi& _api, Arena _arena, std::uint16_t _port,
-                                                         const WaveTuning& _waves = {}, const std::filesystem::path& _save = {});
+                                                         const std::filesystem::path& _save = {});
 
   /// Take over a listener that is already running. `Start` is the only caller.
   ServerHost(std::unique_ptr<Neuron::DevCertificate> _certificate, std::unique_ptr<Neuron::QuicListener> _listener, Arena _arena,
-             const WaveTuning& _waves, const std::filesystem::path& _save = {});
+             const std::filesystem::path& _save = {});
   ServerHost(const ServerHost&) = delete;
   ServerHost& operator=(const ServerHost&) = delete;
   /// Stops the fight, closes the connection and stops listening. Destroy it before the `QuicApi` it was started with.
