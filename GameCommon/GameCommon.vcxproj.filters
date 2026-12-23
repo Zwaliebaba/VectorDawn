@@ -30,6 +30,9 @@
     <ClInclude Include="Box.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="FacetGround.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="GroundFile.h">
       <Filter>World</Filter>
     </ClInclude>
@@ -73,6 +76,9 @@
       <Filter>Combat</Filter>
     </ClInclude>
     <ClCompile Include="Arena.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="FacetGround.cpp">
       <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="GroundFile.cpp">
