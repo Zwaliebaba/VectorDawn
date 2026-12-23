@@ -167,6 +167,46 @@ def misprint_halved():
         slice_of(low, high, radius, 8, turn=math.pi / 8, under=0.86, over=0.84, cut=(0.6, 0.3 - 0.15 * n) if n else None)
 
 
+# ---- the far trees
+
+
+def far_crown(name, rings, sides, top):
+    """Slices of a far crown in one mesh, each a ring at the bottom and one at the top: height, radius, then X and Y of the middle."""
+    corners, faces, materials = [], [], []
+    for number, pair in enumerate(rings):
+        first = len(corners)
+        for z, radius, x, y in pair:
+            corners += [(x + math.cos(a) * radius, y + math.sin(a) * radius, z)
+                        for a in (math.tau * n / sides + 0.7 * number for n in range(sides))]
+        faces.append(tuple(range(first + sides - 1, first - 1, -1)))
+        materials.append("LeafDeep")
+        for n in range(sides):
+            m = (n + 1) % sides
+            faces.append((first + n, first + m, first + sides + m, first + sides + n))
+            materials.append("Leaf")
+        if number == len(rings) - 1 or top:
+            faces.append(tuple(range(first + sides, first + 2 * sides)))
+            materials.append("Leaf")
+    return kit.make(name, corners, faces, materials)
+
+
+def far_trunk(x, y, high, radius):
+    """Three upright faces and no ends."""
+    ways = [math.tau * n / 3 for n in range(3)]
+    corners = [(px + math.cos(a) * radius, py + math.sin(a) * radius, z) for px, py, z in ((0, 0, SUNK), (x, y, high)) for a in ways]
+    return kit.make("Trunk", corners, [(n, (n + 1) % 3, (n + 1) % 3 + 3, n + 3) for n in range(3)], ["Bark"] * 3)
+
+
+def far_tall():
+    far_trunk(0, 0, 3.4, 0.4)
+    far_crown("Crown", (((3.1, 2.7, 0, 0), (6.4, 1.1, 0, 0)), ((6.0, 2.0, 0.2, 0.1), (9.0, 0.8, 0.2, 0.1)), ((8.7, 1.4, 0, 0.2), (12.0, 0.2, 0, 0.2))), 5, False)
+
+
+def far_wide():
+    far_trunk(0.5, 0.2, 6.4, 0.38)
+    far_crown("Crown", (((3.9, 2.1, -1.2, -0.5), (4.8, 1.5, -1.2, -0.5)), ((6.2, 3.1, 0.6, 0.3), (7.2, 2.0, 0.6, 0.3))), 5, True)
+
+
 # ---- under them
 
 
@@ -193,6 +233,7 @@ PLANTS = {
     "TreeWideB": lambda: wide(9, 6.2, ((0.71, 2.0, 1.8, 0.4), (1.0, 3.1, 0.8, 3.3))),
     "TreeWideC": lambda: wide(14, 8.9, ((0.5, 1.6, 1.6, 4.4), (0.65, 2.2, 1.5, 1.1), (0.82, 2.1, 1.4, 3.2), (1.0, 2.3, 0.9, 5.6))),
     "TreeMisprintA": misprint_shifted, "TreeMisprintB": misprint_bare, "TreeMisprintC": misprint_halved,
+    "TreeFarTall": far_tall, "TreeFarWide": far_wide,
     "GrassA": lambda: grass(1, 7), "GrassB": lambda: grass(2, 11),
 }
 
@@ -204,7 +245,7 @@ def stands_clear(name):
     for thing in kit.addon.model_objects():
         for corner in thing.data.vertices:
             x, y, z = thing.matrix_world @ corner.co
-            if name in pieces.TREES and z < pieces.CROWN_METERS - 0.06 and max(abs(x), abs(y)) > pieces.TRUNK:
+            if name in pieces.TREES + pieces.FAR_TREES and z < pieces.CROWN_METERS - 0.06 and max(abs(x), abs(y)) > pieces.TRUNK:
                 found.append(f"{thing.name} has a corner at {z:.2f} m that is outside the trunk's block")
     return sorted(set(found))
 

@@ -48,11 +48,12 @@ SPACES = {
 # misprinted ones are errors.
 TREES = ("TreeOrchard", "TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeWideC",
          "TreeMisprintA", "TreeMisprintB", "TreeMisprintC")
+FAR_TREES = ("TreeFarTall", "TreeFarWide")  # for hills that nobody walks on, 250 m away and more
 UNDERGROWTH = ("GrassA", "GrassB")
 TRUNK = 0.45  # half the width of the block around a trunk; the only thing below the crown, and what will stop shots
 CROWN_METERS = 3.0  # nothing but the trunk stands lower
 UNDERGROWTH_METERS = 0.3
-SPACES |= {name: ((-4.6, -4.6, -0.5), (4.6, 4.6, 15.0)) for name in TREES}
+SPACES |= {name: ((-4.6, -4.6, -0.5), (4.6, 4.6, 15.0)) for name in TREES + FAR_TREES}
 SPACES |= {name: ((-0.7, -0.7, -0.1), (0.7, 0.7, UNDERGROWTH_METERS)) for name in UNDERGROWTH}
 
 # The highest point, where something that stops nothing stands on the solid: a dish, a mast, a chimney.
@@ -65,7 +66,7 @@ TRIANGLES = {
     "JumpGate": 2000, "JumpField": 400, "SignOrders": 400, "SignMarket": 400, "SignWorks": 400,
 }
 
-TRIANGLES |= {name: 400 for name in TREES} | {name: 40 for name in UNDERGROWTH}
+TRIANGLES |= {name: 400 for name in TREES} | {name: 50 for name in FAR_TREES} | {name: 40 for name in UNDERGROWTH}
 
 # How many materials a piece may use, from the style guide: each one is a draw of its own.
 MOST_MATERIALS = {
@@ -74,7 +75,7 @@ MOST_MATERIALS = {
     "JumpGate": 5, "JumpField": 1, "SignOrders": 3, "SignMarket": 3, "SignWorks": 3,
 }
 
-MOST_MATERIALS |= {name: 4 for name in TREES} | {name: 2 for name in UNDERGROWTH}
+MOST_MATERIALS |= {name: 4 for name in TREES} | {name: 3 for name in FAR_TREES} | {name: 2 for name in UNDERGROWTH}
 
 # Base color, emission or None, specular, and how tight the highlight is. Colors are sRGB and are the style guide's palette.
 MATERIALS = {

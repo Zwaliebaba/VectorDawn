@@ -34,7 +34,7 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 19 | FarLand | Scenery | 1 | *Made* |
 | 24 | River | Scenery | 1 | *Made.* |
 | 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
-| 25 | Trees, ten models | Scenery | Hundreds of copies | *Made.* The game does not draw them yet |
+| 25 | Trees, twelve models | Scenery | Hundreds of copies | *Made.* The game does not draw them yet |
 | 26 | GrassA, GrassB | Scenery | Many copies | *Made.* The game does not draw them yet |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
 | 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
@@ -356,10 +356,11 @@ The style guide, section 9, has the rules. They are made by [make_trees.py](Blen
 | TreeTallA, B, C | Grown, narrow, 9 to 14 m high |
 | TreeWideA, B, C | Grown, a few wide slices on branches, 6 to 9 m high |
 | TreeMisprintA, B, C | Errors: the upper half jumped sideways, slices doubled and left out, the orchard's tree half printed |
+| TreeFarTall, TreeFarWide | Simple ones of 48 and 38 triangles, for hills that nobody walks on. Use them from 250 m away; nearer, take a grown one |
 | GrassA, GrassB | Tufts under 0.3 m |
 
-- **A tree is up to 400 triangles and four materials,** a tuft up to 40 and two. The ones made have 156 to 344 and 21 to 33.
-- **Where they stand is *Decided*:** at the river, in the orchard and around the abandoned fabricators, and simpler ones on hills that nobody walks on. The simpler ones are not made yet.
+- **A tree is up to 400 triangles and four materials,** a tuft up to 40 and two. The ones made have 156 to 344 and 21 to 33, and a far tree is up to 50.
+- **Where they stand is *Decided*:** at the river, in the orchard and around the abandoned fabricators, and simpler ones on hills that nobody walks on. Those stand in close woods with bare rock between them, because single trees spread evenly look like specks.
 - **Only the trunk is solid:** an upright block of 0.9 by 0.9 m from the ground to the crown. Everything lower than 3 m stays inside it, and make_trees.py checks that. Nothing in the game stops a shot there yet.
 - **Turn the grown ones freely and make them up to 1.2 times larger, never smaller,** because a smaller one hangs lower than 3 m.
 - **Keep trees off slopes over 24 degrees.** Uphill the ground rises toward the crown, and past that angle the widest one can hide a soldier.

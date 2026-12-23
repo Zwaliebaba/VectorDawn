@@ -28,7 +28,7 @@ bl_info = {
 PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "DepotHall", "Fabricator", "Case", "Terminal", "PrintHall",
                "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "FarLand", "River", "Capital", "JumpGate", "JumpField", "SignOrders", "SignMarket", "SignWorks",
                "TreeOrchard", "TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeWideC",
-               "TreeMisprintA", "TreeMisprintB", "TreeMisprintC", "GrassA", "GrassB")
+               "TreeMisprintA", "TreeMisprintB", "TreeMisprintC", "TreeFarTall", "TreeFarWide", "GrassA", "GrassB")
 HELD = ("MarksmanRifle",)  # pieces the game loads from Assets/Models, and not from Assets/Sites
 PARTS = ("Capital",)  # pieces that are built into another one, and that the game does not load
 WAITING = tuple(name for name in PIECE_NAMES if name.startswith(("Tree", "Grass")))  # until the game can draw many copies of a model
