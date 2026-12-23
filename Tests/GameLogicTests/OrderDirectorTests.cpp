@@ -845,6 +845,124 @@ public:
       Assert::IsTrue(outing.director.Board().stage == Game::OrderStage::None);
     }
   }
+
+  TEST_METHOD(AClearedSiteOffersOneMoreOrderAtTheNearestOtherSiteAndAPointStronger)
+  {
+    Outing outing;
+    const Game::OrderOffer offer = outing.TakeAtTerminal();
+    Assert::IsFalse(outing.director.Board().hasFurther);
+    const Game::Arena::SiteDesc& site = outing.SiteOf(offer);
+    outing.simulation.Place(outing.player, site.xMeters + 60.0f, site.zMeters);
+    outing.FellGarrison();
+    outing.Run(2);
+
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(board.stage == Game::OrderStage::Homeward && board.hasFurther);
+    Assert::IsTrue(board.pressOffers == 1 && board.pressesTaken == 0);
+    Assert::IsTrue(board.further.site != offer.site);
+    Assert::IsTrue(board.further.strength == std::min<int>(offer.strength + 1, Game::STRONGEST_ORDER_STRENGTH));
+    Assert::IsTrue(board.further.reward == board.further.strength * Game::PRESS_ON_REWARD_PER_STRENGTH);
+    // No other site is nearer to the one that was cleared.
+    const std::vector<Game::Arena::SiteDesc>& sites = outing.simulation.World().Sites();
+    const Game::Arena::SiteDesc& next = sites[board.further.site];
+    const float nextMeters = std::hypot(next.xMeters - site.xMeters, next.zMeters - site.zMeters);
+    for (std::size_t index = 0; index < sites.size(); ++index)
+    {
+      Assert::IsTrue(index == offer.site ||
+                     std::hypot(sites[index].xMeters - site.xMeters, sites[index].zMeters - site.zMeters) >= nextMeters);
+    }
+  }
+
+  TEST_METHOD(PressingOnStandsTheNextGarrisonAndBothOrdersArePaidAtTheHub)
+  {
+    Outing outing;
+    outing.director.SetMoney(40);
+    const Game::OrderOffer first = outing.TakeAtTerminal();
+    const Game::Arena::SiteDesc& site = outing.SiteOf(first);
+    outing.simulation.Place(outing.player, site.xMeters + 60.0f, site.zMeters);
+    outing.FellGarrison();
+    outing.Run(2);
+    const Game::OrderOffer further = outing.director.Board().further;
+
+    // An order that is not the one offered is not given.
+    Game::OrderOffer other = further;
+    other.reward = 9999;
+    Assert::IsFalse(outing.director.PressOn(other, outing.simulation));
+    Assert::IsTrue(outing.director.PressOn(further, outing.simulation));
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(board.stage == Game::OrderStage::Out && board.active == further);
+    Assert::IsTrue(board.carried == first.reward && !board.hasFurther && board.pressesTaken == 1);
+    Assert::IsTrue(outing.director.Money() == 40);
+    const Game::GarrisonDesc garrison = Game::GarrisonOf(further.strength);
+    Assert::IsTrue(outing.director.Garrison().size() == garrison.riflemen + garrison.runners);
+    // It stands at the further site, alive.
+    const Game::Arena::SiteDesc& next = outing.SiteOf(further);
+    for (const Game::SoldierId id : outing.director.Garrison())
+    {
+      const Game::Soldier* body = outing.simulation.Find(id);
+      Assert::IsTrue(Game::IsAlive(body->vitals));
+      Assert::IsTrue(std::hypot(body->motion.feet.x - next.xMeters, body->motion.feet.z - next.zMeters) < 40.0f);
+    }
+    // Asked twice, it is given once.
+    Assert::IsFalse(outing.director.PressOn(further, outing.simulation));
+
+    // The second site cleared: home, and no third order.
+    outing.simulation.Place(outing.player, next.xMeters + 60.0f, next.zMeters);
+    outing.FellGarrison();
+    outing.Run(2);
+    Assert::IsTrue(board.stage == Game::OrderStage::Homeward && !board.hasFurther);
+    Assert::IsTrue(board.pressOffers == 1);
+    Assert::IsTrue(outing.director.Money() == 40);
+
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub();
+    outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
+    outing.Run(1);
+    Assert::IsTrue(outing.director.Money() == 40U + first.reward + further.reward);
+    Assert::IsTrue(board.lastPay == first.reward + further.reward);
+    Assert::IsTrue(board.completed == 2 && board.failed == 0 && board.carried == 0);
+    Assert::IsTrue(board.stage == Game::OrderStage::None);
+  }
+
+  TEST_METHOD(DyingAfterPressingOnLosesThePayOfBothOrders)
+  {
+    Outing outing;
+    outing.director.SetMoney(40);
+    const Game::OrderOffer first = outing.TakeAtTerminal();
+    const Game::Arena::SiteDesc& site = outing.SiteOf(first);
+    outing.simulation.Place(outing.player, site.xMeters + 60.0f, site.zMeters);
+    outing.FellGarrison();
+    outing.Run(2);
+    Assert::IsTrue(outing.director.PressOn(outing.director.Board().further, outing.simulation));
+
+    outing.simulation.Restore(outing.player, 0.0f);
+    outing.Run(2);
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Failed);
+    Assert::IsTrue(outing.director.Money() == 40 && board.lastPay == 0);
+    Assert::IsTrue(board.completed == 0 && board.failed == 2 && board.carried == 0 && !board.hasFurther);
+    Assert::IsTrue(outing.director.Garrison().empty());
+  }
+
+  TEST_METHOD(GoingHomeWithoutPressingOnPaysTheOneOrderAndTheOfferIsGone)
+  {
+    Outing outing;
+    const Game::OrderOffer first = outing.TakeAtTerminal();
+    // Before the site is cleared there is nothing to press on with.
+    Assert::IsFalse(outing.director.PressOn(outing.director.Board().further, outing.simulation));
+    const Game::Arena::SiteDesc& site = outing.SiteOf(first);
+    outing.simulation.Place(outing.player, site.xMeters + 60.0f, site.zMeters);
+    outing.FellGarrison();
+    outing.Run(2);
+    const Game::OrderOffer further = outing.director.Board().further;
+
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub();
+    outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
+    outing.Run(1);
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(outing.director.Money() == first.reward && board.completed == 1);
+    Assert::IsTrue(!board.hasFurther && board.pressOffers == 1 && board.pressesTaken == 0);
+    Assert::IsFalse(outing.director.PressOn(further, outing.simulation));
+  }
 };
 
 } // namespace GameLogicTests

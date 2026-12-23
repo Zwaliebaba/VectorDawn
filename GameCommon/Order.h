@@ -33,6 +33,10 @@ inline constexpr std::uint8_t STRONGEST_ORDER_STRENGTH = 5;
 /// What an order pays for each point of its strength.
 inline constexpr std::uint16_t REWARD_PER_STRENGTH = 100;
 
+/// What an order that is pressed on to pays for each point of its strength: one and a half times the
+/// usual (ADR-058; Design/04-first-outing.md, section 6).
+inline constexpr std::uint16_t PRESS_ON_REWARD_PER_STRENGTH = 150;
+
 /// How many offers stand on the board, where there are sites enough for them.
 inline constexpr std::size_t BOARD_OFFERS = 3;
 
@@ -66,6 +70,15 @@ struct OrderBoard
   std::uint32_t money = 0;   // what the player has (ADR-042)
   std::uint16_t lastPay = 0; // what the last order paid: nothing when it failed
   ModuleSet modules = 0;     // the modules the player has bought (ADR-045)
+
+  // Pressing on (ADR-058). When a site is cleared the player is offered one more order from the
+  // field. If it is taken, the pay of the order that is done is carried, and both are paid at the hub
+  // or neither.
+  bool hasFurther = false;        // `further` is offered: only while `stage` is Homeward, and once an outing
+  OrderOffer further;             // the order to press on with
+  std::uint16_t carried = 0;      // the pay of the order already done, while the player has pressed on
+  std::uint16_t pressOffers = 0;  // how often pressing on was offered
+  std::uint16_t pressesTaken = 0; // and how often it was taken
 
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
 };

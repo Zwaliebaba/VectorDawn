@@ -385,6 +385,7 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   const Game::OrderBoard& board = _client.Board();
   out << "orders brought home: " << board.completed << ", failed: " << board.failed << '\n';
   out << "money: " << board.money << ", the last order paid " << board.lastPay << '\n';
+  out << "pressing on: offered " << board.pressOffers << ", taken " << board.pressesTaken << '\n';
   out << "modules: overcharge " << (Game::Owns(board.modules, Game::ModuleKind::Overcharge) ? "owned" : "not owned") << ", jump jet "
       << (Game::Owns(board.modules, Game::ModuleKind::JumpJet) ? "owned" : "not owned") << '\n';
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
@@ -646,6 +647,11 @@ enum class RunEnd : std::uint8_t
     else if (!panel.IsOpen() && usePressed && atTerminal)
     {
       panel.Open(window.WidthPixels(), window.HeightPixels());
+    }
+    else if (usePressed && !atTerminal && client.Board().hasFurther)
+    {
+      // In the field the same key presses on (ADR-058). The server decides, and the board that comes back says so.
+      client.PressOn();
     }
     if (panel.IsOpen())
     {
