@@ -240,6 +240,10 @@ The renderer comes before the grid because tiles, proxies and streaming all need
 
 **The team** (*Decided on 2026-12-23* as the planning assumption) is about 12 engineers for 10 to 12 months to the proof below, and 16 to 19 person-years of world content for the whole island. *Estimated, from the proposal and not from production rates.* The content figure does not yet hold the material palette or the color tables for a moving sun.
 
+### Asked for, and not yet in a phase
+
+- **Water that moves.** Stefan on 2026-12-23: "a waterfall should be moving. A static waterwall does not look good." The falls first, then the river. The near fall and the river are `River.cmo` ([ADR-053](ADR/ADR-053-the-river.md)) and stand still today. The far fall is part of the far land, which is due to be replaced by generated geometry (decision 6), so what replaces it has to move too. It belongs with phase 4, which already holds what the sky and the light do over time; no estimate has been made, and the months above do not hold it.
+
 ## 7. Proof
 
 ### First experiment
