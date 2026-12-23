@@ -113,6 +113,8 @@ In simulated deuteranopia the difference between green and amber falls from 81 t
 
 **Color does not say friend or foe.** Two players of one faction can be enemies, and friendly fire is always on. Allies carry a small mark, and an unmarked soldier is a threat (section 13).
 
+**A wide light may have a pale core.** *Decided* for amber, green and cyan, never for red and never for a thin line. The game does it: the middle of a pane goes pale when it is wide on the screen, and its edge keeps the color. Amber panes take it from about 15 pixels, green from about 50. Do not model it or paint it.
+
 **Never bake the faction into a model.** Everything that shows ownership is one material named `Glow`, which the game recolors. Amber and cyan parts get materials of their own. Look at every asset in green, red and violet. Color-blind players get another set of faction colors as a setting (*Decided*), which only works if this rule is kept.
 
 ## 6. Materials and daylight
