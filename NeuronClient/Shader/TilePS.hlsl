@@ -1,4 +1,4 @@
-// The tile pipeline's pixel stage (ADR-055): the flat pipeline's light (FlatPS.hlsl, and the two are kept the
+// The tile pipeline's pixel stage (ADR-056): the flat pipeline's light (FlatPS.hlsl, and the two are kept the
 // same by hand), on a triangle whose color and normal come from a record of its own and not from its vertices.
 // That is what lets the vertices of a tile be shared and its faces still be flat.
 

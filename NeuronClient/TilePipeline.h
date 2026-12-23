@@ -13,7 +13,7 @@
 namespace Neuron
 {
 
-/// The ground in tiles (ADR-055): squares of a height grid that share where their vertices are and the
+/// The ground in tiles (ADR-056): squares of a height grid that share where their vertices are and the
 /// triangles between them, and differ in their heights and in a record for each triangle. It draws in the
 /// flat pipeline's light, so a frame begins that one first.
 class TilePipeline

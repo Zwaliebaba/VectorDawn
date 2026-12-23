@@ -44,6 +44,7 @@
 #include "SoundTable.h"
 #include "SplashPicture.h"
 #include "StepRecord.h"
+#include "TiledGround.h"
 #include "Tuning.h"
 #include "Weapon.h"
 #include "Window.h"
@@ -258,6 +259,11 @@ struct BoxedBody
   XMFLOAT4X4 world{};
 };
 
+// The ways F4 goes through to draw the ground (ADR-056): as one mesh, which is how the game is played, and
+// in tiles whose versions may be this many pixels off on screen.
+constexpr std::uint32_t GROUND_WAY_COUNT = 4;
+constexpr std::array<float, GROUND_WAY_COUNT> GROUND_WAY_PIXELS{0.0f, 1.0f, 2.0f, 4.0f};
+
 // How long the GPU was at work on the frames of a run, and how large the last of them was.
 struct GpuRecord
 {
@@ -272,6 +278,17 @@ struct GpuRecord
   Game::StepRecord cpuWork;
   std::string adapterName;
   Neuron::GraphicsDevice::VideoMemory videoMemory;
+  // The experiment with the ground in tiles (ADR-056): the picture's time on the GPU and what was drawn of
+  // the ground, for each way the ground was drawn in this run.
+  struct GroundWay
+  {
+    Game::StepRecord picture;
+    std::uint64_t frames = 0;
+    std::uint64_t tiles = 0;
+    std::uint64_t triangles = 0;
+  };
+  std::array<GroundWay, GROUND_WAY_COUNT> groundWays;
+  std::uint32_t tileCount = 0;
 };
 
 // Which build this is: a time measured in Debug says nothing about Release.
@@ -339,6 +356,31 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << _gpu.cpuWork.QuantileMilliseconds(0.99) << ", longest " << _gpu.cpuWork.LongestMilliseconds() << '\n';
   out << "video memory at the end, megabytes: " << static_cast<double>(_gpu.videoMemory.usedBytes) / BYTES_PER_MEGABYTE << " in use of "
       << static_cast<double>(_gpu.videoMemory.budgetBytes) / BYTES_PER_MEGABYTE << " granted\n\n";
+  if (_gpu.tileCount > 0)
+  {
+    out << "the ground in tiles (F4), of " << _gpu.tileCount << " tiles, and the GPU's milliseconds for the picture:\n";
+    for (std::uint32_t way = 0; way < GROUND_WAY_COUNT; ++way)
+    {
+      const GpuRecord::GroundWay& record = _gpu.groundWays[way];
+      if (record.frames == 0)
+      {
+        continue;
+      }
+      const double frames = static_cast<double>(record.frames);
+      if (way == 0)
+      {
+        out << "  as one mesh with the far land: ";
+      }
+      else
+      {
+        out << "  in tiles within " << GROUND_WAY_PIXELS[way] << " pixels: a frame drew " << static_cast<double>(record.tiles) / frames
+            << " tiles and " << static_cast<double>(record.triangles) / frames << " triangles of ground; ";
+      }
+      out << record.frames << " frames, mean " << record.picture.MeanMilliseconds() << ", 99% within "
+          << record.picture.QuantileMilliseconds(0.99) << '\n';
+    }
+    out << '\n';
+  }
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
   if (_hasOrders)
@@ -419,6 +461,10 @@ enum class RunEnd : std::uint8_t
   // The water of the sculpted land, in the bed that was cut for it (ADR-053).
   const Neuron::Mesh river(graphics, sculpted ? Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()))
                                               : std::vector<Neuron::MeshVertex>{});
+  // The land for 1,024 m around, in tiles (ADR-056). An experiment: F4 draws it in place of the ground and the far land.
+  const std::optional<Game::TiledGround> tiledGround =
+    sculpted ? Game::TiledGround::Load(graphics, Game::FindLandscapeDirectory(ExecutableDirectory()) / Game::WIDE_GROUND_FILE)
+             : std::nullopt;
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -525,6 +571,9 @@ enum class RunEnd : std::uint8_t
   // F9 reads the ground from its files again and starts the session over, for sculpting: export, press, walk.
   // It ends this session, and its run report is written first.
   PressedKey reloadKey(VK_F9);
+  // F4 goes through the ways to draw the ground (ADR-056).
+  PressedKey groundKey(VK_F4);
+  std::uint32_t groundWay = 0;
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
@@ -552,6 +601,10 @@ enum class RunEnd : std::uint8_t
     {
       end = RunEnd::Again;
       break;
+    }
+    if (groundKey.WasPressed(window) && tiledGround.has_value())
+    {
+      groundWay = (groundWay + 1) % GROUND_WAY_COUNT;
     }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
@@ -791,14 +844,31 @@ enum class RunEnd : std::uint8_t
 
     graphics.BeginPicture();
     pipeline.Begin(commandList, graphics.FrameIndex(), frame, shadows);
-    pipeline.Draw(commandList, ground, IDENTITY);
+    if (groundWay == 0)
+    {
+      pipeline.Draw(commandList, ground, IDENTITY);
+      pipeline.Draw(commandList, farLand, IDENTITY);
+    }
     pipeline.Draw(commandList, cover, IDENTITY);
     pipeline.Draw(commandList, site, IDENTITY);
-    pipeline.Draw(commandList, farLand, IDENTITY);
     pipeline.Draw(commandList, river, IDENTITY);
     for (const BoxedBody& box : boxes)
     {
       pipeline.Draw(commandList, *box.mesh, box.world);
+    }
+    GpuRecord::GroundWay& groundRecord = gpu.groundWays[groundWay];
+    ++groundRecord.frames;
+    if (groundWay != 0 && tiledGround.has_value())
+    {
+      // After everything the flat pipeline draws, because the tiles bind a pipeline of their own in its light.
+      const Game::TiledGround::Drawn drawn =
+        tiledGround->Draw(commandList, graphics.FrameIndex(), pipeline, shadows,
+                          {.viewProjection = frame.viewProjection,
+                           .cameraPositionMeters = camera.positionMeters,
+                           .pixelsPerMeter = Game::PixelsPerMeterAtOneMeter(camera.verticalFovRadians, graphics.HeightPixels()),
+                           .pixelsAllowed = GROUND_WAY_PIXELS[groundWay]});
+      groundRecord.tiles += drawn.tiles;
+      groundRecord.triangles += drawn.triangles;
     }
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
@@ -857,12 +927,15 @@ enum class RunEnd : std::uint8_t
     {
       gpu.shadows.Add(time->beforePicture);
       gpu.picture.Add(time->picture);
+      // The time is of a frame or two ago, which a press of F4 in between puts with the wrong way: a frame in thousands.
+      groundRecord.picture.Add(time->picture);
       gpu.screen.Add(time->afterPicture);
     }
   }
   gpu.widthPixels = graphics.WidthPixels();
   gpu.heightPixels = graphics.HeightPixels();
   gpu.adapterName = graphics.AdapterName();
+  gpu.tileCount = tiledGround.has_value() ? tiledGround->TileCount() : 0;
   gpu.videoMemory = graphics.VideoMemoryNow();
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(),

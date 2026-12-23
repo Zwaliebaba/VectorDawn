@@ -83,9 +83,15 @@ constexpr float NORMAL_STEPS = 32767.0f;
   return 0;
 }
 
-// The height of a version's surface over a sample of the tile.
-[[nodiscard]] float VersionHeight(const std::vector<float>& _heightsMeters, std::uint32_t _version, std::uint32_t _sampleX,
-                                  std::uint32_t _sampleZ) noexcept
+// How far a version's surface is from a sample of the tile: straight down, and to the flat of the triangle over it.
+struct Apart
+{
+  float downMeters = 0.0f;
+  float toFlatMeters = 0.0f;
+};
+
+[[nodiscard]] Apart ApartAt(const std::vector<float>& _heightsMeters, float _spacingMeters, std::uint32_t _version, std::uint32_t _sampleX,
+                            std::uint32_t _sampleZ) noexcept
 {
   const std::uint32_t step = 1U << _version;
   const std::uint32_t cellX = std::min(_sampleX / step, TileCellsOf(_version) - 1);
@@ -96,24 +102,29 @@ constexpr float NORMAL_STEPS = 32767.0f;
   const float nearRight = _heightsMeters[GridVertex((cellX + 1) * step, cellZ * step)];
   const float farLeft = _heightsMeters[GridVertex(cellX * step, (cellZ + 1) * step)];
   const float farRight = _heightsMeters[GridVertex((cellX + 1) * step, (cellZ + 1) * step)];
-  // The same two triangles as Heightfield::HeightMeters.
-  if (alongX >= alongZ)
-  {
-    return nearLeft + alongX * (nearRight - nearLeft) + alongZ * (farRight - nearRight);
-  }
-  return nearLeft + alongX * (farRight - farLeft) + alongZ * (farLeft - nearLeft);
+  // The same two triangles as Heightfield::HeightMeters: how each rises across the cell toward +X and toward +Z.
+  const bool isFirst = alongX >= alongZ;
+  const float riseX = isFirst ? nearRight - nearLeft : farRight - farLeft;
+  const float riseZ = isFirst ? farRight - nearRight : farLeft - nearLeft;
+  const float down = std::abs(nearLeft + alongX * riseX + alongZ * riseZ - _heightsMeters[GridVertex(_sampleX, _sampleZ)]);
+  // On a slope a step straight down is longer than the way to the slope, by how steep it is.
+  const float cellMeters = static_cast<float>(step) * _spacingMeters;
+  const float slopeX = riseX / cellMeters;
+  const float slopeZ = riseZ / cellMeters;
+  return {.downMeters = down, .toFlatMeters = down / std::sqrt(1.0f + slopeX * slopeX + slopeZ * slopeZ)};
 }
 
 // Both versions are flat between the samples of version 0, so the farthest they are apart is at one of them.
-[[nodiscard]] float ErrorOf(const std::vector<float>& _heightsMeters, std::uint32_t _version) noexcept
+[[nodiscard]] Apart ErrorOf(const std::vector<float>& _heightsMeters, float _spacingMeters, std::uint32_t _version) noexcept
 {
-  float error = 0.0f;
+  Apart error;
   for (std::uint32_t sampleZ = 0; sampleZ < TILE_SAMPLES; ++sampleZ)
   {
     for (std::uint32_t sampleX = 0; sampleX < TILE_SAMPLES; ++sampleX)
     {
-      error =
-        std::max(error, std::abs(VersionHeight(_heightsMeters, _version, sampleX, sampleZ) - _heightsMeters[GridVertex(sampleX, sampleZ)]));
+      const Apart apart = ApartAt(_heightsMeters, _spacingMeters, _version, sampleX, sampleZ);
+      error.downMeters = std::max(error.downMeters, apart.downMeters);
+      error.toFlatMeters = std::max(error.toFlatMeters, apart.toFlatMeters);
     }
   }
   return error;
@@ -260,6 +271,8 @@ std::vector<GroundTile> MakeGroundTiles(const Heightfield& _ground)
   const std::vector<std::uint16_t> indices = MakeTileIndices();
 
   std::vector<GroundTile> tiles(std::size_t{tilesX} * tilesZ);
+  // How far the last version of each tile is from its first, straight down: the step a skirt has to close.
+  std::vector<float> stepMeters(tiles.size());
   for (std::uint32_t tileZ = 0; tileZ < tilesZ; ++tileZ)
   {
     for (std::uint32_t tileX = 0; tileX < tilesX; ++tileX)
@@ -283,7 +296,9 @@ std::vector<GroundTile> MakeGroundTiles(const Heightfield& _ground)
       }
       for (std::uint32_t version = 1; version < TILE_VERSION_COUNT; ++version)
       {
-        tile.errorMeters[version] = ErrorOf(tile.heightsMeters, version);
+        const Apart error = ErrorOf(tile.heightsMeters, desc.spacingMeters, version);
+        tile.errorMeters[version] = error.toFlatMeters;
+        stepMeters[std::size_t{tileZ} * tilesX + tileX] = std::max(stepMeters[std::size_t{tileZ} * tilesX + tileX], error.downMeters);
       }
     }
   }
@@ -293,18 +308,17 @@ std::vector<GroundTile> MakeGroundTiles(const Heightfield& _ground)
     for (std::uint32_t tileX = 0; tileX < tilesX; ++tileX)
     {
       GroundTile& tile = tiles[std::size_t{tileZ} * tilesX + tileX];
-      // Two tiles that meet in different versions are each off the true edge by their own error at most,
+      // Two tiles that meet in different versions are each off the true edge by their own step at most,
       // so a skirt that hangs the sum of the largest two lower closes every step between them.
-      float neighborErrorMeters = 0.0f;
+      float neighborStepMeters = 0.0f;
       for (std::uint32_t nearZ = tileZ == 0 ? 0 : tileZ - 1; nearZ <= std::min(tileZ + 1, tilesZ - 1); ++nearZ)
       {
         for (std::uint32_t nearX = tileX == 0 ? 0 : tileX - 1; nearX <= std::min(tileX + 1, tilesX - 1); ++nearX)
         {
-          neighborErrorMeters =
-            std::max(neighborErrorMeters, tiles[std::size_t{nearZ} * tilesX + nearX].errorMeters[TILE_VERSION_COUNT - 1]);
+          neighborStepMeters = std::max(neighborStepMeters, stepMeters[std::size_t{nearZ} * tilesX + nearX]);
         }
       }
-      const float skirtMeters = tile.errorMeters[TILE_VERSION_COUNT - 1] + neighborErrorMeters + SKIRT_MARGIN_METERS;
+      const float skirtMeters = stepMeters[std::size_t{tileZ} * tilesX + tileX] + neighborStepMeters + SKIRT_MARGIN_METERS;
       for (std::uint32_t edge = 0; edge < TILE_EDGE_COUNT; ++edge)
       {
         for (std::uint32_t along = 0; along < TILE_SAMPLES; ++along)

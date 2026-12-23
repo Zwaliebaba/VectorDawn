@@ -11,7 +11,7 @@
 namespace Game
 {
 
-// The ground in tiles, each with versions for farther away (ADR-055). A tile is a square of the height
+// The ground in tiles, each with versions for farther away (ADR-056). A tile is a square of the height
 // grid. Its nearest version is the two triangles per cell that movement and shots are tested against
 // (ADR-008); each later one takes every second sample of the one before.
 
@@ -87,7 +87,9 @@ struct GroundTile
   std::vector<float> heightsMeters;
   /// A record for each of its TILE_TRIANGLES triangles, in the order of `MakeTileIndices`.
   std::vector<TileFace> faces;
-  /// How far the surface of each version is from that of version 0, at most, straight up or down. Version 0 has none.
+  /// How far the surface of each version is from that of version 0, at most: from a sample of version 0 to the
+  /// flat of the triangle that the version has over it. On a cliff that is much less than the step straight
+  /// down. Version 0 has none.
   std::array<float, TILE_VERSION_COUNT> errorMeters{};
 };
 

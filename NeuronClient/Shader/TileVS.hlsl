@@ -1,4 +1,4 @@
-// The tile pipeline's vertex stage (ADR-055): a vertex of a tile of the ground to clip space. Where a vertex is
+// The tile pipeline's vertex stage (ADR-056): a vertex of a tile of the ground to clip space. Where a vertex is
 // within its tile is the same for every tile, and its height is the tile's own.
 // The constant buffers are declared in both stages, because Shader/ holds no include files.
 
