@@ -3,10 +3,6 @@
 #include "Arena.h"
 #include "Tuning.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-
 using namespace DirectX;
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -61,27 +57,6 @@ public:
     Assert::AreEqual(15.5f, XMVectorGetZ(onTop), 1.0e-4f);
     Assert::AreEqual(2.0f, arena.FloorMeters(XMVectorSet(20.0f, 2.0f, 15.5f, 0.0f)), 1.0e-4f);
     Assert::AreEqual(0.0f, arena.FloorMeters(XMVectorSet(20.0f, 0.0f, 15.5f, 0.0f)), 1.0e-4f);
-  }
-
-  TEST_METHOD(TheMvpArenaIsTheSizeTheDesignAsksFor)
-  {
-    const Game::Arena arena = Game::MakeMvpArena();
-    Assert::AreEqual(250.0f, arena.Ground().MaxXMeters() - arena.Ground().MinXMeters(), 1.0e-3f);
-    Assert::AreEqual(250.0f, arena.Ground().MaxZMeters() - arena.Ground().MinZMeters(), 1.0e-3f);
-    Assert::IsFalse(arena.Cover().empty());
-    // Gentle enough to run on: no cell edge climbs more than one meter over its two.
-    const Game::Heightfield& ground = arena.Ground();
-    float steepestMeters = 0.0f;
-    for (std::uint32_t sampleZ = 0; sampleZ < ground.Description().cellsZ; ++sampleZ)
-    {
-      for (std::uint32_t sampleX = 0; sampleX < ground.Description().cellsX; ++sampleX)
-      {
-        const float here = ground.SampleMeters(sampleX, sampleZ);
-        steepestMeters = std::max(steepestMeters, std::abs(ground.SampleMeters(sampleX + 1, sampleZ) - here));
-        steepestMeters = std::max(steepestMeters, std::abs(ground.SampleMeters(sampleX, sampleZ + 1) - here));
-      }
-    }
-    Assert::IsTrue(steepestMeters < 1.0f);
   }
 };
 

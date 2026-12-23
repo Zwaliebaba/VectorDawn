@@ -107,10 +107,7 @@ void AddMinimap(HudPainter& _painter, const HudLayout& _layout, const Arena& _ar
                   WithAlpha(HUD_INK_COLOR, 0.7f));
     _painter.Rect({middle.x - half, middle.y - half, middle.x + half, middle.y + half}, HUD_PALE_COLOR);
   }
-  if (_arena.Hub().has_value())
-  {
-    AddMark(_painter, map, reach, HudIcon::Hub, awayTo(_arena.Hub()->xMeters, _arena.Hub()->zMeters));
-  }
+  AddMark(_painter, map, reach, HudIcon::Hub, awayTo(_arena.Hub().xMeters, _arena.Hub().zMeters));
   if (_board.stage == OrderStage::Out && _board.active.site < _arena.Sites().size())
   {
     const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];

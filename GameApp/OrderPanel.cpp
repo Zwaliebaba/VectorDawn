@@ -211,10 +211,10 @@ void OrderPanel::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     AddText(_vertices, TitleOf(_arena, offer), row.left + inner, nameTop, nameCell, nameColor);
 
     // How far the site is from the hub, at the right of the name.
-    if (offer.site < _arena.Sites().size() && _arena.Hub().has_value())
+    if (offer.site < _arena.Sites().size())
     {
       const Arena::SiteDesc& site = _arena.Sites()[offer.site];
-      const float meters = std::hypot(site.xMeters - _arena.Hub()->xMeters, site.zMeters - _arena.Hub()->zMeters);
+      const float meters = std::hypot(site.xMeters - _arena.Hub().xMeters, site.zMeters - _arena.Hub().zMeters);
       const std::string distance = std::to_string(std::lround(meters)) + " M";
       AddText(_vertices, distance, row.right - inner - TextWidthPixels(distance, nameCell), nameTop, nameCell, nameColor);
     }

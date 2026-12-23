@@ -71,11 +71,7 @@ std::string TitleOf(const Arena& _arena, const OrderOffer& _offer)
 
 bool XM_CALLCONV IsAtTerminal(const Arena& _arena, FXMVECTOR _feet) noexcept
 {
-  if (!_arena.Hub().has_value())
-  {
-    return false;
-  }
-  return std::hypot(XMVectorGetX(_feet) - _arena.Hub()->terminalXMeters, XMVectorGetZ(_feet) - _arena.Hub()->terminalZMeters) <=
+  return std::hypot(XMVectorGetX(_feet) - _arena.Hub().terminalXMeters, XMVectorGetZ(_feet) - _arena.Hub().terminalZMeters) <=
          TERMINAL_REACH_METERS;
 }
 
@@ -86,9 +82,9 @@ std::optional<XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _bo
     const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];
     return XMFLOAT3{site.xMeters, site.padMeters + DESTINATION_ABOVE_GROUND_METERS, site.zMeters};
   }
-  if (_board.stage == OrderStage::Homeward && _arena.Hub().has_value())
+  if (_board.stage == OrderStage::Homeward)
   {
-    const Arena::HubDesc& hub = *_arena.Hub();
+    const Arena::HubDesc& hub = _arena.Hub();
     return XMFLOAT3{hub.xMeters, _arena.Ground().HeightMeters(hub.xMeters, hub.zMeters) + DESTINATION_ABOVE_GROUND_METERS, hub.zMeters};
   }
   return std::nullopt;
@@ -287,10 +283,6 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
                        const ViewDesc& _view, std::vector<Neuron::OverlayVertex>& _vertices) const
 {
   // Ground without a hub has no orders, and nothing is said about them there.
-  if (!_arena.Hub().has_value())
-  {
-    return;
-  }
   const HudLayout layout = LayOutHud(_widthPixels, _heightPixels);
   const float scale = layout.scale;
   HudPainter painter(_vertices, scale, m_hasIcons);

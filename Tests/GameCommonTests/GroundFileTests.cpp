@@ -10,9 +10,10 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <optional>
+#include <fstream>
+#include <ios>
 #include <span>
-#include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -175,7 +176,6 @@ public:
     }
     // One tower at each site and one in the hub.
     Assert::IsTrue(printHalls == 1 && towers == 3 && fabricators == 1);
-    Assert::IsTrue(arena.LooseCover().empty());
     // The player starts in the middle of the hub, where nothing stands.
     Assert::AreEqual(40.0f, arena.Start().xMeters, 1.0e-6f);
     Assert::AreEqual(40.0f, arena.Start().zMeters, 1.0e-6f);
@@ -198,8 +198,7 @@ public:
     Assert::AreEqual(3.0f, arena.Sites()[1].padMeters, 1.0e-6f);
 
     // The hub is where its marker is, and its terminal is where the terminal's piece stands.
-    Assert::IsTrue(arena.Hub().has_value());
-    const Game::Arena::HubDesc hub = arena.Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = arena.Hub();
     Assert::AreEqual(40.0f, hub.xMeters, 1.0e-6f);
     Assert::AreEqual(40.0f, hub.zMeters, 1.0e-6f);
     bool found = false;
@@ -216,10 +215,41 @@ public:
     // The terminal can be walked up to from the middle of the hub: it is inside the hub and off its middle.
     const float fromMiddle = std::hypot(hub.terminalXMeters - 40.0f, hub.terminalZMeters - 40.0f);
     Assert::IsTrue(fromMiddle > Game::TERMINAL_REACH_METERS && fromMiddle < Game::HUB_RADIUS_METERS);
+  }
 
-    // Ground without a hub has no orders to take, and the MVP's arena is such ground.
-    Assert::IsFalse(Game::MakeMvpArena().Hub().has_value());
-    Assert::IsTrue(Game::MakeMvpArena().Sites().empty());
+  TEST_METHOD(ALandscapeWithoutAGroundAHubOrAPadIsRefused)
+  {
+    const std::filesystem::path directory = std::filesystem::temp_directory_path() / "VectorDawnTests" / "Landscape";
+    std::filesystem::create_directories(directory);
+    const auto write = [&directory](const char* _file, std::span<const std::byte> _bytes)
+    {
+      std::ofstream out(directory / _file, std::ios::binary | std::ios::trunc);
+      out.write(reinterpret_cast<const char*>(_bytes.data()), static_cast<std::streamsize>(_bytes.size()));
+    };
+    const auto loadsWith = [&](std::string_view _places)
+    {
+      write("Landscape.places", std::as_bytes(std::span(_places)));
+      return Game::LoadLandscapeArena(directory).has_value();
+    };
+
+    write("Landscape.ground", SmallGround());
+    Assert::IsTrue(loadsWith("Hub 0 0 0\nPad.001 1 1 0\n"));
+    Assert::IsFalse(loadsWith("Pad.001 1 1 0\n"));
+    Assert::IsFalse(loadsWith("Hub 0 0 0\n"));
+    Assert::IsFalse(loadsWith(""));
+    std::filesystem::remove(directory / "Landscape.places");
+    Assert::IsFalse(Game::LoadLandscapeArena(directory).has_value());
+
+    std::vector<std::byte> cutShort = SmallGround();
+    cutShort.resize(20);
+    write("Landscape.ground", cutShort);
+    Assert::IsFalse(loadsWith("Hub 0 0 0\nPad.001 1 1 0\n"));
+    std::filesystem::remove(directory / "Landscape.ground");
+    Assert::IsFalse(Game::LoadLandscapeArena(directory).has_value());
+    Assert::IsFalse(Game::LoadLandscapeArena({}).has_value());
+
+    std::error_code failed;
+    std::filesystem::remove_all(directory, failed);
   }
 
   TEST_METHOD(AKitTurnsAboutTheMiddleOfItsPad)
@@ -293,12 +323,12 @@ public:
     // The front line is visible from home (Design/04-first-outing.md, section 5): seen from the middle of the hub, its
     // buildings hide no tower but the one behind the workshop.
     const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
-    if (!arena.has_value() || !arena->Hub().has_value())
+    if (!arena.has_value())
     {
-      Assert::Fail(L"The deployed landscape was refused or has no hub.");
+      Assert::Fail(L"The deployed landscape was refused.");
       return;
     }
-    const Game::Arena::HubDesc hub = arena->Hub().value_or(Game::Arena::HubDesc{});
+    const Game::Arena::HubDesc hub = arena->Hub();
     const DirectX::XMVECTOR eye =
       DirectX::XMVectorSet(hub.xMeters, arena->Ground().HeightMeters(hub.xMeters, hub.zMeters) + 1.7f, hub.zMeters, 0.0f);
     std::vector<Game::Box> blocks;

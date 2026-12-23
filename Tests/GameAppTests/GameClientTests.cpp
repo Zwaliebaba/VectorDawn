@@ -99,7 +99,6 @@ struct StandInServer
     snapshot.ownId = PLAYER;
     snapshot.ownMotion = motion;
     snapshot.ownVitals = vitals;
-    snapshot.wave = 3;
     snapshot.standing = 2;
     snapshot.playerDeaths = 1;
     Game::SoldierView walker;
@@ -196,7 +195,7 @@ public:
     Assert::IsTrue(table.client.IsPlaying());
     Assert::IsTrue(table.client.Own() == PLAYER);
     const Game::GameClient::Standing& standing = table.client.FightStanding();
-    Assert::IsTrue(standing.wave == 3U && standing.soldiers == 2U && standing.playerDeaths == 1U);
+    Assert::IsTrue(standing.soldiers == 2U && standing.playerDeaths == 1U);
     Assert::AreEqual(1, table.server.hellos);
     Assert::IsTrue(stepsUntilPlaying >= 4); // there and back took the 100 milliseconds
     Assert::AreEqual(100.0f, table.client.OwnMotion().feet.x, 0.0f);

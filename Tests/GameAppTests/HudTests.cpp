@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-#include <optional>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -129,9 +128,6 @@ public:
                                     Game::HUD_HEAD_HIT_COLOR,
                                     Game::HUD_SHIELD_BROKE_COLOR,
                                     Game::HUD_KILL_COLOR,
-                                    Game::HUD_WAVE_COLOR,
-                                    Game::HUD_SOLDIER_COLOR,
-                                    Game::HUD_DEATH_COLOR,
                                     Game::HUD_INK_COLOR,
                                     Game::HUD_DEEP_COLOR,
                                     Game::HUD_SLATE_COLOR,
@@ -481,125 +477,12 @@ public:
     Assert::IsFalse(hud.IsShieldFlashing());
   }
 
-  TEST_METHOD(ATallyIsFivesAndOnes)
-  {
-    Assert::IsTrue(Game::TallyOf(0).fives == 0 && Game::TallyOf(0).ones == 0);
-    Assert::IsTrue(Game::TallyOf(4).fives == 0 && Game::TallyOf(4).ones == 4);
-    Assert::IsTrue(Game::TallyOf(5).fives == 1 && Game::TallyOf(5).ones == 0);
-    Assert::IsTrue(Game::TallyOf(13).fives == 2 && Game::TallyOf(13).ones == 3);
-    // A count past the most a tally shows is drawn as the most.
-    Assert::IsTrue(Game::TallyOf(Game::MAX_TALLY).fives == 9 && Game::TallyOf(Game::MAX_TALLY).ones == 4);
-    Assert::IsTrue(Game::TallyOf(1000000).fives == 9 && Game::TallyOf(1000000).ones == 4);
-  }
-
-  TEST_METHOD(BeforeTheFirstWaveNothingStandsAtTheTop)
-  {
-    Game::Hud hud;
-    StepWith(hud, {});
-    const std::vector<Neuron::OverlayVertex> vertices = Built(hud);
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_WAVE_COLOR).count == 0);
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_SOLDIER_COLOR).count == 0);
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_DEATH_COLOR).count == 0);
-    // No plate without a row to lie under: only the two bars have a back.
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_BAR_BACK_COLOR).count == 12);
-  }
-
-  TEST_METHOD(TheWaveIsATallyInTheMiddleOfTheTop)
-  {
-    Game::Hud hud;
-    hud.SetStanding({.wave = 7});
-    Assert::IsTrue(hud.Standing().wave == 7);
-    const Game::HudLayout layout = Game::LayOutHud(WIDTH_PIXELS, HEIGHT_PIXELS);
-    const Extent wave = ExtentOf(Built(hud), Game::HUD_WAVE_COLOR);
-    // One block for five and two bars: three marks of two triangles each.
-    Assert::IsTrue(wave.count == 18);
-    Assert::AreEqual(layout.centerX, (wave.left + wave.right) * 0.5f, 1.0f);
-    Assert::AreEqual(layout.waveRowY, (wave.top + wave.bottom) * 0.5f, 1.0e-3f);
-    Assert::IsTrue(wave.top > 0.0f);
-    Assert::IsTrue(wave.bottom < 0.1f * static_cast<float>(HEIGHT_PIXELS));
-  }
-
-  TEST_METHOD(FiveWavesTakeLessRoomThanFour)
-  {
-    // That is what the block is for: the row does not grow without end.
-    Game::Hud hud;
-    hud.SetStanding({.wave = 4});
-    const Extent four = ExtentOf(Built(hud), Game::HUD_WAVE_COLOR);
-    hud.SetStanding({.wave = 5});
-    const Extent five = ExtentOf(Built(hud), Game::HUD_WAVE_COLOR);
-    Assert::IsTrue(four.count == 24);
-    Assert::IsTrue(five.count == 6);
-    Assert::IsTrue(five.right - five.left < four.right - four.left);
-    Assert::AreEqual(four.bottom - four.top, five.bottom - five.top, 1.0e-3f);
-  }
-
-  TEST_METHOD(EverySoldierStillStandingIsAMarkBelowTheWave)
-  {
-    Game::Hud hud;
-    hud.SetStanding({.wave = 3, .soldiers = 4});
-    const Game::HudLayout layout = Game::LayOutHud(WIDTH_PIXELS, HEIGHT_PIXELS);
-    const std::vector<Neuron::OverlayVertex> vertices = Built(hud);
-    const Extent soldiers = ExtentOf(vertices, Game::HUD_SOLDIER_COLOR);
-    const Extent wave = ExtentOf(vertices, Game::HUD_WAVE_COLOR);
-    Assert::IsTrue(soldiers.count == 24);
-    Assert::AreEqual(layout.centerX, (soldiers.left + soldiers.right) * 0.5f, 1.0f);
-    Assert::AreEqual(layout.soldierRowY, (soldiers.top + soldiers.bottom) * 0.5f, 1.0e-3f);
-    Assert::IsTrue(soldiers.top > wave.bottom);
-
-    // One falls: one mark fewer, and the row is shorter.
-    hud.SetStanding({.wave = 3, .soldiers = 3});
-    const Extent fewer = ExtentOf(Built(hud), Game::HUD_SOLDIER_COLOR);
-    Assert::IsTrue(fewer.count == 18);
-    Assert::IsTrue(fewer.right - fewer.left < soldiers.right - soldiers.left);
-
-    // The quiet between waves: nobody stands, and the wave is still shown.
-    hud.SetStanding({.wave = 3, .soldiers = 0});
-    Assert::IsTrue(ExtentOf(Built(hud), Game::HUD_SOLDIER_COLOR).count == 0);
-    Assert::IsTrue(ExtentOf(Built(hud), Game::HUD_WAVE_COLOR).count == 18);
-  }
-
-  TEST_METHOD(NoMoreSoldiersAreMarkedThanTheRowHolds)
-  {
-    Game::Hud hud;
-    hud.SetStanding({.wave = 1, .soldiers = 1000});
-    Assert::IsTrue(ExtentOf(Built(hud), Game::HUD_SOLDIER_COLOR).count == static_cast<std::size_t>(Game::MAX_SOLDIER_MARKS) * 6);
-  }
-
-  TEST_METHOD(ThePlayersDeathsAreCrossesAtTheTopRight)
-  {
-    Game::Hud hud;
-    hud.SetStanding({.wave = 2, .soldiers = 2, .playerDeaths = 7});
-    const Game::HudLayout layout = Game::LayOutHud(WIDTH_PIXELS, HEIGHT_PIXELS);
-    const Extent deaths = ExtentOf(Built(hud), Game::HUD_DEATH_COLOR);
-    // A large cross for five and two small ones, each of two strokes.
-    Assert::IsTrue(deaths.count == 36);
-    Assert::IsTrue(deaths.left > 0.75f * static_cast<float>(WIDTH_PIXELS));
-    Assert::IsTrue(deaths.right < static_cast<float>(WIDTH_PIXELS));
-    Assert::AreEqual(layout.deathRowRight, deaths.right, 2.0f);
-    Assert::AreEqual(layout.deathRowY, (deaths.top + deaths.bottom) * 0.5f, 1.0e-3f);
-  }
-
-  TEST_METHOD(ADeadPlayerStillSeesHowTheFightStands)
-  {
-    Game::Hud hud;
-    hud.Step(VitalsOf(0.0f, 0.0f), {}, PLAYER, Game::WeaponKind::PulseRifle);
-    hud.SetStanding({.wave = 6, .soldiers = 5, .playerDeaths = 1});
-    const std::vector<Neuron::OverlayVertex> vertices = Built(hud);
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_CROSSHAIR_COLOR).count == 0);
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_WAVE_COLOR).count == 12);
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_SOLDIER_COLOR).count == 30);
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_DEATH_COLOR).count == 12);
-    // Each row lies on a plate of its own, with the two bars' backs.
-    Assert::IsTrue(ExtentOf(vertices, Game::HUD_BAR_BACK_COLOR).count == 30);
-  }
-
   TEST_METHOD(TheFullestHudFitsInEveryPicture)
   {
     Game::Hud hud;
     const std::vector<Game::CombatEvent> events{EventOf(Game::CombatEventKind::Killed, PLAYER, FOE),
                                                 EventOf(Game::CombatEventKind::ShieldBroke, FOE, PLAYER)};
     hud.Step(VitalsOf(40.0f, 70.0f), events, PLAYER, Game::WeaponKind::PulseRifle);
-    hud.SetStanding({.wave = 1000, .soldiers = 1000, .playerDeaths = 1000});
     struct Size
     {
       std::uint32_t widthPixels;
@@ -615,14 +498,6 @@ public:
       {
         Assert::IsTrue(vertex.xPixels >= 0.0f && vertex.xPixels <= static_cast<float>(size.widthPixels));
         Assert::IsTrue(vertex.yPixels >= 0.0f && vertex.yPixels <= static_cast<float>(size.heightPixels));
-      }
-      // In a picture wider than it is high, the deaths at the right do not run into the wave in the middle.
-      // In an upright one the two fullest tallies share a row and do; nothing is done about that.
-      if (size.widthPixels > size.heightPixels)
-      {
-        const Extent wave = ExtentOf(vertices, Game::HUD_WAVE_COLOR);
-        const Extent deaths = ExtentOf(vertices, Game::HUD_DEATH_COLOR);
-        Assert::IsTrue(deaths.left > wave.right);
       }
     }
   }

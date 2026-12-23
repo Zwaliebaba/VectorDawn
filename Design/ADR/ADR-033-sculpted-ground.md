@@ -2,7 +2,7 @@
 
 Accepted on 2026-12-22, with the code that implements it. Stefan decided that the land is sculpted in Blender ([Design/04-first-outing.md](../04-first-outing.md), section 5) and said yes the same day to the game loading it from `VectorDawn/Assets/Landscape`.
 
-This replaces [ADR-008](ADR-008-computed-terrain.md) wherever the two files are deployed. ADR-008 foresaw it: "a chunk that is authored, not computed, needs a file format and a baker, and this ADR is replaced". The baker is the export of [`Design/Art/Blender/vectordawn.py`](../Art/Blender/README.md). The computed arena stays as what the game falls back to.
+This replaces [ADR-008](ADR-008-computed-terrain.md) wherever the two files are deployed. ADR-008 foresaw it: "a chunk that is authored, not computed, needs a file format and a baker, and this ADR is replaced". The baker is the export of [`Design/Art/Blender/vectordawn.py`](../Art/Blender/README.md). The computed arena is gone since 2026-12-23, and without these files there is no game ([ADR-057](ADR-057-the-land-is-the-only-ground.md)).
 
 ## Context
 
@@ -17,8 +17,8 @@ Buildings are placed as [ADR-030](ADR-030-buildings.md) has them.
 - **`Landscape.places` is text**: a line is a name, X, Z and the quarter turns of the front, and the kind of a marker is its name up to the first dot. A line that is not that is skipped.
 - **`Game::MakeLandscapeArena` stands things on the markers.** `Hub` gets the hub of `pieces.py` (paving, print hall, workshop, two pylons, the terminal). Each `Pad` gets a kit, turned as the marker is: relay, depot and outpost take turns in the order of the file, which is what the export shows in Blender as "Mixed". Each `Fabricator` gets a fabricator. A piece stands at the height the ground has at its marker; the export has checked that the ground is level there.
 - **The player starts in the middle of the hub.** `Game::Arena::Start` says where, and the server spawns the player there. An arena that says nothing starts in the middle of its field, as before.
-- **The executable looks for `Assets/Landscape` beside itself** and loads it when the ground is there, and makes the MVP's arena when it is not or is refused. The server and the client are each handed a copy of the one arena that was loaded.
-- **F9 reads the ground again and starts the session over**, for sculpting: export from Blender, press, walk. F8 did the same onto the MVP's computed arena until the owner no longer needed it; no key leads there now, and it is what the game falls back to. A session is everything from the window to the run report, so the key ends one and begins the next: the window closes and opens, the server starts anew, and the report of the session that ended is written first.
+- **The executable looks for `Assets/Landscape` beside itself** and loads it. When the ground is missing or refused the game says so and ends ([ADR-057](ADR-057-the-land-is-the-only-ground.md)). The server and the client are each handed a copy of the one arena that was loaded.
+- **F9 reads the ground again and starts the session over**, for sculpting: export from Blender, press, walk. A session is everything from the window to the run report, so the key ends one and begins the next: the window closes and opens, the server starts anew, and the report of the session that ended is written first.
 - **The fog is thinner on the sculpted land**: about 45% at 500 meters, where the MVP's setting gives 71%, so that the towers show from the hub as the outing asks. It is thinner again, and closes at the end of sight, since [ADR-040](ADR-040-the-far-land.md).
 - **The hub's pieces join `Game::SitePieceKind`**, with the blocks of `pieces.py`, and their models are deployed in `Assets/Sites`.
 

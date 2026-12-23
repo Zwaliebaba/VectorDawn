@@ -7,7 +7,6 @@
 #include "Save.h"
 #include "Simulation.h"
 #include "Transport.h"
-#include "WaveDirector.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -28,19 +27,19 @@ inline constexpr std::size_t MAX_WAITING_INPUTS = 3;
 inline constexpr std::size_t MAX_SESSIONS = 250;
 
 /// The server: the fight, what the fight is about, and the clients that play in it. Each connection has a
-/// session of its own (ADR-055): its player, the inputs that wait for it, and what its fight is about. On
-/// ground with a hub and sites that is orders (ADR-037), and every player has a board and a garrison of
-/// their own; anywhere else it is the MVP's endless waves. The server talks to a client through the
+/// session of its own (ADR-055): its player, the inputs that wait for it, and its orders (ADR-037): every
+/// player has a board and a garrison of their own. The server talks to a client through the
 /// transport seam and by no other path, so it runs the same whether a client is in this process or not (ADR-015).
 ///
 /// It belongs to one thread, which calls `Step` thirty times a second.
 class GameServer
 {
 public:
+  /// `_arena` must have a hub and at least one site, as `LoadLandscapeArena` sees to.
   /// `_save` is the file a player's money is kept in from one run to the next (ADR-042). It is read
   /// here and written whenever the money changes. It belongs to the first player this server welcomes,
   /// and nobody else keeps anything. Without one nothing is kept.
-  explicit GameServer(Arena _arena, const WaveTuning& _waves = {}, std::filesystem::path _save = {});
+  explicit GameServer(Arena _arena, const OrderTuning& _tuning = {}, std::filesystem::path _save = {});
 
   /// A client has connected. The server keeps the connection until it has closed, and then lets it go.
   /// False when the server is full: the connection is let go at once.
@@ -72,17 +71,7 @@ public:
   {
     return _session < m_sessions.size() ? m_sessions[_session]->player : SoldierId{0};
   }
-  /// The waves of a client, or null while it does not play or its fight is about orders.
-  [[nodiscard]] const WaveDirector* Waves(std::size_t _session = 0) const noexcept
-  {
-    if (_session >= m_sessions.size())
-    {
-      return nullptr;
-    }
-    const Session& session = *m_sessions[_session];
-    return session.waves.has_value() ? &*session.waves : nullptr;
-  }
-  /// The orders of a client, or null while it does not play or the ground has no hub to take them at.
+  /// The orders of a client, or null while it does not play.
   [[nodiscard]] const OrderDirector* Orders(std::size_t _session = 0) const noexcept
   {
     if (_session >= m_sessions.size())
@@ -100,7 +89,7 @@ private:
     InputFrame frame;
   };
 
-  // One client: its connection, its player, and what its fight is about. It stays where it was made.
+  // One client: its connection, its player, and its orders. It stays where it was made.
   struct Session
   {
     Session() = default;
@@ -109,8 +98,7 @@ private:
 
     std::unique_ptr<Neuron::Transport> link;
     SoldierId player = 0;
-    std::optional<WaveDirector> waves;
-    std::optional<OrderDirector> orders;
+    std::optional<OrderDirector> orders; // from the moment it has a player
     std::deque<WaitingInput> waiting;
     InputFrame lastFrame;
     std::uint32_t newestClientTickTaken = 0;
@@ -131,8 +119,8 @@ private:
   void SendBoard(Session& _session);
 
   Simulation m_simulation;
-  WaveTuning m_waveTuning;
-  std::optional<WayField> m_waysReady; // made before anyone plays, and copied for the orders of each player
+  OrderTuning m_tuning;
+  WayField m_waysReady; // made before anyone plays, and copied for the orders of each player
   std::filesystem::path m_savePath;
   Save m_save; // as it is in the file
   bool m_saveTaken = false;

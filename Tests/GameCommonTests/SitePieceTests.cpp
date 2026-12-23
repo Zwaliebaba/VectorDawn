@@ -211,44 +211,6 @@ public:
     Assert::AreEqual(203.0f, placed.back().zMeters, 1.0e-5f);
   }
 
-  TEST_METHOD(TheMvpArenaHasAnOutpostOnLevelGround)
-  {
-    const Game::Arena arena = Game::MakeMvpArena();
-    Assert::IsFalse(arena.Pieces().empty());
-    Assert::IsTrue(arena.LooseCover().size() == 16);
-
-    std::vector<Game::Box> blocks;
-    for (const Game::SitePlacement& piece : arena.Pieces())
-    {
-      Game::AppendSolids(piece, blocks);
-    }
-    Assert::IsTrue(arena.Cover().size() == arena.LooseCover().size() + blocks.size());
-
-    // The tower stands in the middle of the pad.
-    const Game::SitePlacement& tower = arena.Pieces().front();
-    Assert::IsTrue(tower.kind == Game::SitePieceKind::LightTower);
-    constexpr int REACH_METERS = static_cast<int>(Game::SITE_PAD_RADIUS_METERS) - 2;
-    for (int stepZ = -REACH_METERS; stepZ <= REACH_METERS; ++stepZ)
-    {
-      for (int stepX = -REACH_METERS; stepX <= REACH_METERS; ++stepX)
-      {
-        const auto xMeters = static_cast<float>(stepX);
-        const auto zMeters = static_cast<float>(stepZ);
-        if (std::hypot(xMeters, zMeters) <= static_cast<float>(REACH_METERS))
-        {
-          Assert::AreEqual(tower.baseMeters, arena.Ground().HeightMeters(tower.xMeters + xMeters, tower.zMeters + zMeters), 1.0e-4f);
-        }
-      }
-    }
-    // No loose box is on the pad or on the ground that was moved to meet it.
-    for (const Game::Box& box : arena.LooseCover())
-    {
-      const float fromTowerMeters =
-        std::hypot((box.min.x + box.max.x) * 0.5f - tower.xMeters, (box.min.z + box.max.z) * 0.5f - tower.zMeters);
-      Assert::IsTrue(fromTowerMeters > Game::SITE_PAD_RADIUS_METERS + 12.0f);
-    }
-  }
-
   TEST_METHOD(ABuildingStopsAShotWhereItIsAndNotWhereItLeansAway)
   {
     const Game::Heightfield ground = Game::Heightfield::Flat({.cellsX = 40, .cellsZ = 40, .spacingMeters = 2.0f}, 0.0f);

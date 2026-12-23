@@ -29,7 +29,8 @@ public:
     constexpr float ARRIVE_METERS = 45.0f;
     constexpr int MOST_TICKS = 15 * Game::TICKS_PER_SECOND;
 
-    const Game::Arena arena = Game::MakeMvpArena();
+    const Game::Arena arena(Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 0.0f), {},
+                            Game::PlaceKit(Game::SiteKitKind::Outpost, Game::SiteHolder::Apocrypha, 100.0f, 0.0f, 100.0f));
     const Game::SitePlacement& tower = arena.Pieces().front();
     Game::SoldierAiTuning wildShots;
     wildShots.aimErrorRadians = 1.5f; // the test is about the way there and not the fight

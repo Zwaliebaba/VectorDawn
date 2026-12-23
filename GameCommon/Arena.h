@@ -8,7 +8,6 @@
 #include "SiteKit.h"
 #include "SitePiece.h"
 
-#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -22,7 +21,7 @@ namespace Game
 class Arena
 {
 public:
-  /// `_cover` is boxes that are nothing but boxes. The blocks of `_pieces` are added to it (ADR-030).
+  /// The blocks of `_pieces` are added to `_cover` (ADR-030). The land the game is played on has no other cover.
   Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlacement> _pieces = {});
 
   [[nodiscard]] const Heightfield& Ground() const noexcept
@@ -33,11 +32,6 @@ public:
   [[nodiscard]] const std::vector<Box>& Cover() const noexcept
   {
     return m_cover;
-  }
-  /// The boxes that are no part of a piece: they are drawn as boxes, and a piece is drawn as its model.
-  [[nodiscard]] std::span<const Box> LooseCover() const noexcept
-  {
-    return std::span<const Box>(m_cover).first(m_looseCoverCount);
   }
   /// The buildings, walls and props that stand here.
   [[nodiscard]] const std::vector<SitePlacement>& Pieces() const noexcept
@@ -68,7 +62,7 @@ public:
     float padMeters = 0.0f; // the height of the pad
     float zMeters = 0.0f;
   };
-  /// The sites orders can be for, in the order the land names them. None on ground that has no pads.
+  /// The sites orders can be for, in the order the land names them.
   [[nodiscard]] const std::vector<SiteDesc>& Sites() const noexcept
   {
     return m_sites;
@@ -86,8 +80,7 @@ public:
     float terminalXMeters = 0.0f;
     float terminalZMeters = 0.0f;
   };
-  /// Nothing on ground that has no hub: there are no orders there.
-  [[nodiscard]] const std::optional<HubDesc>& Hub() const noexcept
+  [[nodiscard]] const HubDesc& Hub() const noexcept
   {
     return m_hub;
   }
@@ -113,25 +106,20 @@ public:
 
 private:
   Heightfield m_ground;
-  std::vector<Box> m_cover; // the loose boxes first, then the blocks of the pieces
+  std::vector<Box> m_cover;
   std::vector<SitePlacement> m_pieces;
-  std::size_t m_looseCoverCount = 0;
   StartDesc m_start;
   std::vector<SiteDesc> m_sites;
-  std::optional<HubDesc> m_hub;
+  HubDesc m_hub;
 };
 
-/// The one chunk of Tessel the MVP is fought on: about 250 meters across, rolling, with boxes as cover
-/// around the middle and an outpost on a level pad to the north of them (ADR-030).
-/// It is computed, not loaded, so the server and the client cannot hold different ground (ADR-008).
-[[nodiscard]] Arena MakeMvpArena();
-
 /// A sculpted piece of land with what its markers say stands on it (ADR-033): the hub, a site on every
-/// pad, and the fabricators in the wild. The player starts in the middle of the hub.
+/// pad, and the fabricators in the wild. The player starts in the middle of the hub. `_places` names a
+/// hub and at least one pad, or there is nowhere to take an order and nothing to take one for.
 [[nodiscard]] Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places);
 
 /// The arena of the `Landscape.ground` and `Landscape.places` in a directory, or nothing when the ground
-/// is not there or is refused.
+/// is not there or is refused, or when the places name no hub or no pad.
 [[nodiscard]] std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory);
 
 /// The directory the landscape is in: `Assets/Landscape` under `_start` or under the nearest directory
