@@ -295,7 +295,7 @@ struct GpuRecord
     std::uint64_t bytes = 0;
   };
   Plants plants;
-  // The water of the falls (ADR-084): the most copies a frame drew of its pieces, and their triangles then.
+  // The water of the falls (ADR-084) and the river (ADR-086): the most copies a frame drew of its pieces, and their triangles then.
   struct Falls
   {
     std::uint32_t mostCopies = 0;
@@ -408,8 +408,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
         << " triangles have corners that disagree and are drawn by their first\n";
     out << "plants, drawn in copies: " << _gpu.plants.copies << " of " << _gpu.plants.models << " models, " << _gpu.plants.triangles
         << " triangles a frame, " << static_cast<double>(_gpu.plants.bytes) / BYTES_PER_MEGABYTE << " megabytes\n";
-    out << "the water of the falls, in copies that move: at most " << _gpu.falls.mostCopies << " in a frame, " << _gpu.falls.mostTriangles
-        << " triangles\n";
+    out << "the water of the falls and the river, in copies that move: at most " << _gpu.falls.mostCopies << " in a frame, "
+        << _gpu.falls.mostTriangles << " triangles\n";
     out << '\n';
   }
   out << "client ticks: " << _clientTicks << '\n';
@@ -518,8 +518,8 @@ enum class RunEnd : std::uint8_t
     const Neuron::Bounds around = Neuron::BoundsOfCopies(model.Around(), copies);
     plants.push_back({.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .around = around});
   }
-  // The water of the falls (ADR-084): a model for each kind of piece, and room for as many copies as a moment has.
-  const Game::FallWater fallWater(arena.Falls());
+  // The water of the falls (ADR-084) and of the river (ADR-086): a model for each kind of piece, and room for as many copies as a moment has.
+  const Game::FallWater fallWater(arena.Falls(), arena.River());
   Game::FallCopies fallCopies;
   std::vector<FallPiece> fallPieces;
   fallPieces.reserve(Game::FALL_PIECE_KIND_COUNT);
@@ -917,7 +917,7 @@ enum class RunEnd : std::uint8_t
     {
       facePipeline.Draw(commandList, plant.model, plant.copies);
     }
-    // The falls come down: where their slabs and shards are is a matter of the time alone.
+    // The falls come down and the river flows: where their slabs, shards and streaks are is a matter of the time alone.
     fallWater.At(std::chrono::duration<double>(now - start).count(), fallCopies);
     std::uint32_t fallCopiesDrawn = 0;
     std::uint64_t fallTrianglesDrawn = 0;

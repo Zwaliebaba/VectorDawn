@@ -209,6 +209,40 @@ public:
     Assert::IsTrue(FaultOf(bytes) != Game::PackFault::None);
   }
 
+  TEST_METHOD(TheRiverIsAPartOfItsOwnAndARiverThatClimbsIsRefused)
+  {
+    const std::array<Game::RiverPoint, 3> river{{{.xMeters = -95.0f, .zMeters = 232.0f, .halfWidthMeters = 8.0f, .waterMeters = 3.1f},
+                                                 {.xMeters = -96.2f, .zMeters = 228.0f, .halfWidthMeters = 8.0f, .waterMeters = 3.1f},
+                                                 {.xMeters = -99.0f, .zMeters = 225.0f, .halfWidthMeters = 8.5f, .waterMeters = 2.9f}}};
+    std::vector<std::byte> bytes = Game::WritePack({.boxes = BOXES, .river = river});
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(bytes, read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::AreEqual(BOXES.size(), pack.boxes.size());
+    Assert::AreEqual(river.size(), pack.river.size());
+    for (std::size_t point = 0; point < pack.river.size(); ++point)
+    {
+      Assert::AreEqual(river.at(point).xMeters, pack.river.at(point).xMeters);
+      Assert::AreEqual(river.at(point).zMeters, pack.river.at(point).zMeters);
+      Assert::AreEqual(river.at(point).halfWidthMeters, pack.river.at(point).halfWidthMeters);
+      Assert::AreEqual(river.at(point).waterMeters, pack.river.at(point).waterMeters);
+    }
+
+    // The last point is the file's last 16 bytes: x, z, half the width and the height of the water.
+    const std::size_t last = bytes.size() - 16;
+    std::vector<std::byte> climbs = bytes;
+    PutAt(climbs, last + 12, 3.5f);
+    Assert::IsTrue(FaultOf(climbs) == Game::PackFault::BadRiver);
+    std::vector<std::byte> noWidth = bytes;
+    PutAt(noWidth, last + 8, 0.0f);
+    Assert::IsTrue(FaultOf(noWidth) == Game::PackFault::BadRiver);
+    // One point is no river.
+    const std::vector<std::byte> onePoint = Game::WritePack({.boxes = BOXES, .river = {river.data(), 1}});
+    Assert::IsTrue(FaultOf(onePoint) == Game::PackFault::BadRiver);
+    bytes.pop_back();
+    Assert::IsTrue(FaultOf(bytes) != Game::PackFault::None);
+  }
+
   TEST_METHOD(WhatGrowsIsAPartOfItsOwnAndAPlantThatIsNoneIsRefused)
   {
     const std::array<Game::PlacedPlant, 2> plants{

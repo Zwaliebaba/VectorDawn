@@ -536,17 +536,20 @@ PACK_FACETS = 6  # the kind of the part that holds the facets (ADR-072)
 PACK_PLANTS = 7  # and of the part that holds what grows (ADR-080)
 PACK_SEA = 8  # and of the part that says how high the sea stands (ADR-082)
 PACK_FALLS = 9  # and of the part that holds the falls (ADR-084)
+PACK_RIVER = 10  # and of the part that holds the middle of the river (ADR-086)
 
 
-def export_pack(corners, faces, plants, falls):
+def export_pack(corners, faces, plants, falls, river):
     """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z,
     after them the plants, each as its number in PLANTS and its x, y, z, turn and size, then how high the sea stands, and
-    then the falls as fall_rows gives them."""
+    then the falls as fall_rows gives them, and the middle of the river downstream as x, z, half its width and the height
+    of its water."""
     facets = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4").tobytes()
     rows = np.zeros(len(plants), np.dtype([("kind", "<u4"), ("place", "<f4", 3), ("turn", "<f4"), ("size", "<f4")]))
     rows["kind"], rows["place"], rows["turn"], rows["size"] = plants[:, 0], plants[:, (1, 3, 2)], plants[:, 4], plants[:, 5]
     parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes()), (PACK_SEA, struct.pack("<f", SEA_LEVEL)),
-                                                  (PACK_FALLS, falls.tobytes())) if part]
+                                                  (PACK_FALLS, falls.tobytes()),
+                                                  (PACK_RIVER, np.asarray(river, "<f4").tobytes())) if part]
     header, start = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, len(parts)), 20 + 12 * len(parts)
     for kind, part in parts:
         header += struct.pack("<III", kind, start, len(part))
@@ -865,7 +868,7 @@ def main():
     # The facets of the heights first, as they always were, then those of the land around them out to where it is walked.
     faces = np.concatenate([faces, around_faces[walked] + len(corners)])
     corners = np.concatenate([corners, around])
-    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around, around_faces))
+    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around, around_faces), water)
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
     print(f"Landscape.pack: {len(faces)} facets, {trees} trees and {len(plants) - trees} tufts of grass; "
           + ("; ".join(found) or "the game's project lists it"))
