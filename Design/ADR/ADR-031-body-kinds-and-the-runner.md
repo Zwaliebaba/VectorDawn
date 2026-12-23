@@ -27,9 +27,9 @@ Until now every body in `Game::Simulation` was a soldier of the light frame, and
 | `strength`, of 60 points | 0.6 | 0.75 | 0.9 | 1 | 1 |
 
   The blow's damage does not change with the difficulty, as a rifle's does not. Every difficulty is faster than a sprint, or it is no runner.
-- **Waves mix the two, and can be told not to.** `WaveTuning::mixesRunners`, on at the start. A wave's pack grows as its soldiers do, one wave out of step: with soldiers at 1, 1, 2, 2, 3 the packs are 1, 2, 2, 3, 3, to at most five, so that each wave is one body more than the last. A pack arrives together, 45 meters from the player, from one side, in every wave: unlike a soldier, a runner does not stand up where it fell. F7 switches between mixed waves and soldiers alone through `ServerHost::SetMixedWaves`, a setting of whoever runs the server like the difficulty, and it counts from the next wave.
+- **Waves mix the two, and can be told not to.** `WaveTuning::mixesRunners`, on at the start. A wave's pack grows as its soldiers do, one wave out of step: with soldiers at 1, 1, 2, 2, 3 the packs are 1, 2, 2, 3, 3, to at most five, so that each wave is one body more than the last. A pack arrives together, 45 meters from the player, from one side, in every wave: unlike a soldier, a runner does not stand up where it fell. F7 switched between mixed waves and soldiers alone while that was the question; the owner found the mixed wave the better fight, and the key is gone. The field stays for the tests of the soldiers by themselves.
 - **On the wire**, protocol version 5: the kind shares the byte that held a view's weapon and its dash, and the wind-up is one byte more, 23 bytes a body.
-- **On screen a runner is its hit box**, pale, rearing up and turning white as its blow winds up. A fallen one is gone. The run report counts blows struck and landed apart from the soldiers' shots, and says how the waves were left.
+- **On screen a runner is its hit box**, pale, rearing up and turning white as its blow winds up. A fallen one is gone. The run report counts blows struck and landed apart from the soldiers' shots.
 
 ## What it departs from
 
@@ -53,7 +53,7 @@ A script that changes target at once and aims to 0.04 radians lets no runner arr
 
 ## What it leaves open
 
-- Whether a mixed wave is the better fight, which is the question of the step and the owner's to answer.
+- Whether a mixed wave is the better fight was the question of the step. The owner played it on 2026-12-22 and it is.
 - Whether the leap reads as a leap. The alternatives are a climb with a clip of its own, or cover that stops a runner as it stops a soldier.
 - A blow has no sound of its own and a runner none at all, so one that comes from behind is not heard coming. It is the first thing to add if runners feel unfair.
 - Bodies did not collide, so a pack could stand in one spot. [ADR-035](ADR-035-bodies-give-way.md) keeps them apart.

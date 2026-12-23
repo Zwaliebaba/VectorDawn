@@ -66,17 +66,6 @@ public:
     return m_difficulty.load();
   }
 
-  /// Whether runners come with the soldiers, or the soldiers come alone. Set like the difficulty, from
-  /// any thread, and it counts from the next wave.
-  void SetMixedWaves(bool _isMixed) noexcept
-  {
-    m_isMixed.store(_isMixed);
-  }
-  [[nodiscard]] bool HasMixedWaves() const noexcept
-  {
-    return m_isMixed.load();
-  }
-
 private:
   void Run(const std::stop_token& _stop);
 
@@ -88,7 +77,6 @@ private:
   mutable std::mutex m_paceMutex;
   Pace m_pace;
   std::atomic<std::uint8_t> m_difficulty = DEFAULT_DIFFICULTY;
-  std::atomic<bool> m_isMixed;
   std::jthread m_thread;
 };
 

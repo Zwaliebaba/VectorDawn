@@ -65,17 +65,6 @@ inline constexpr float EAR_HEIGHT_METERS = 1.67f;
 [[nodiscard]] Neuron::SoundListener XM_CALLCONV ListenerAt(DirectX::FXMVECTOR _feet, DirectX::FXMVECTOR _velocity, float _yawRadians,
                                                            float _pitchRadians) noexcept;
 
-/// A check for the ears: one tick after another, first in a level circle around the head that starts ahead
-/// and goes round by the right, then in an arc from ahead over the top to behind.
-inline constexpr std::size_t CIRCLE_LEVEL_STOPS = 12;
-inline constexpr std::size_t CIRCLE_OVERHEAD_STOPS = 5;
-inline constexpr std::size_t CIRCLE_STOPS = CIRCLE_LEVEL_STOPS + CIRCLE_OVERHEAD_STOPS;
-inline constexpr float CIRCLE_METERS = 4.0f;
-inline constexpr float CIRCLE_STOP_SECONDS = 0.35f;
-
-/// Where stop `_stop` of that check is for these ears.
-[[nodiscard]] DirectX::XMFLOAT3 CircleStopAt(const Neuron::SoundListener& _listener, std::size_t _stop) noexcept;
-
 /// The sounds of one step's events for the player whose soldier is `_own`, each as loud, as high and
 /// carrying as far as `_table` says for its use. Replaces `_outCues`.
 void CuesOf(std::span<const CombatEvent> _events, SoldierId _own, const Neuron::SoundListener& _listener, const SoundTable& _table,

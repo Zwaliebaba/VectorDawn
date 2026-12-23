@@ -9,7 +9,7 @@ Accepted on 2026-12-22, with the code that implements it. The owner chose the ar
 ## Decision
 
 - **`Game::HudPainter` is what the parts are made with:** plates with a lit edge, icons, text and the colors of the design. It knows whether there are icons and leaves them out when there are none, so no part has to ask.
-- **`Game::Hud` is the soldier and the fight, `Game::OrderGuide` is the order, the money and the map.** The guide draws nothing on ground without a hub, as before, so the arena on F8 has no map and keeps its rows for the wave and the deaths. On land with orders those rows are not shown.
+- **`Game::Hud` is the soldier and the fight, `Game::OrderGuide` is the order, the money and the map.** The guide draws nothing on ground without a hub, as before, so the MVP's arena has no map and keeps its rows for the wave and the deaths. On land with orders those rows are not shown.
 - **The corners of the HUD are those of a 16:9 picture in the middle of a wider one.** In a picture narrower than 1500 pixels at 1080 lines the whole HUD shrinks, so that its corners keep clear of the order between them.
 - **The map's ground is made when the session starts, from the heights** (`Game::MakeGroundRelief`): 512 texels square, one channel, one mip, 128 KB on the GPU. It cannot be out of date, and there is no file to keep.
 - **The overlay may show one picture besides its icons.** A vertex that names the layer `OVERLAY_PICTURE_LAYER` shows it. `Neuron::TextureLayers` holds a texture for each set of images it is given, in one descriptor heap, because only one such heap can be bound at a time. Still one pipeline state and one draw a frame.

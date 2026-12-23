@@ -86,7 +86,7 @@ The order's mark over the site with the distance under it, or the emblem over th
 
 ### What goes
 
-The deaths at the top right. Dying fails the order and the terminal already counts failed orders. In the arena on F8, where waves are fought, the wave and the deaths stay as they are, and there is no minimap.
+The deaths at the top right. Dying fails the order and the terminal already counts failed orders. In the MVP's arena, which the game falls back to and where waves are fought, the wave and the deaths stay as they are, and there is no minimap.
 
 ## 4. The look
 

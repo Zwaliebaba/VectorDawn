@@ -227,33 +227,6 @@ public:
     Assert::AreEqual(0.0f, across, TOLERANCE);
     Assert::AreEqual(1.0f, upLength, TOLERANCE);
   }
-
-  TEST_METHOD(TheCheckForTheEarsStartsAheadAndGoesRoundByTheRight)
-  {
-    const XMFLOAT3 first = Game::CircleStopAt(LISTENER, 0);
-    Assert::AreEqual(0.0f, first.x, TOLERANCE);
-    Assert::AreEqual(Game::CIRCLE_METERS, first.z, TOLERANCE);
-    const XMFLOAT3 quarter = Game::CircleStopAt(LISTENER, 3);
-    Assert::AreEqual(Game::CIRCLE_METERS, quarter.x, TOLERANCE);
-    Assert::AreEqual(0.0f, quarter.z, TOLERANCE);
-    const XMFLOAT3 half = Game::CircleStopAt(LISTENER, 6);
-    Assert::AreEqual(-Game::CIRCLE_METERS, half.z, TOLERANCE);
-    const XMFLOAT3 threeQuarters = Game::CircleStopAt(LISTENER, 9);
-    Assert::AreEqual(-Game::CIRCLE_METERS, threeQuarters.x, TOLERANCE);
-  }
-
-  TEST_METHOD(TheCheckForTheEarsEndsWithAnArcOverTheHead)
-  {
-    const XMFLOAT3 ahead = Game::CircleStopAt(LISTENER, Game::CIRCLE_LEVEL_STOPS);
-    Assert::AreEqual(Game::CIRCLE_METERS, ahead.z, TOLERANCE);
-    Assert::AreEqual(0.0f, ahead.y, TOLERANCE);
-    const XMFLOAT3 above = Game::CircleStopAt(LISTENER, Game::CIRCLE_LEVEL_STOPS + 2);
-    Assert::AreEqual(Game::CIRCLE_METERS, above.y, TOLERANCE);
-    Assert::AreEqual(0.0f, above.z, TOLERANCE);
-    const XMFLOAT3 behind = Game::CircleStopAt(LISTENER, Game::CIRCLE_STOPS - 1);
-    Assert::AreEqual(-Game::CIRCLE_METERS, behind.z, TOLERANCE);
-    Assert::AreEqual(0.0f, behind.y, TOLERANCE);
-  }
 };
 
 } // namespace GameAppTests
