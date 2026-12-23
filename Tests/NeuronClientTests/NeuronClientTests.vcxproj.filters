@@ -24,6 +24,9 @@
     <ClCompile Include="IndexedMeshTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="MeshCopyTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="OverlayVertexTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

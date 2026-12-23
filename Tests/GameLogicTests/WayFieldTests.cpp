@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -31,6 +34,28 @@ Game::Arena LevelArena(std::vector<Game::Box> _cover = {})
 Game::Arena LevelArenaWithTurnedCover(std::vector<Game::TurnedBox> _turnedCover)
 {
   return {Game::Heightfield::Flat(FIELD, 0.0f), {}, std::move(_turnedCover), {}};
+}
+
+// The deployed landscape, found from the working directory as the game finds it from its own.
+[[nodiscard]] std::filesystem::path LandscapeDirectory()
+{
+  std::error_code ignored;
+  std::filesystem::path at = std::filesystem::absolute(std::filesystem::current_path(), ignored);
+  while (!at.empty())
+  {
+    const std::filesystem::path found = Game::FindLandscapeDirectory(at / "VectorDawn");
+    if (!found.empty())
+    {
+      return found;
+    }
+    const std::filesystem::path above = at.parent_path();
+    if (above == at)
+    {
+      break;
+    }
+    at = above;
+  }
+  return {};
 }
 
 // Level ground with a ridge across it along X at z 100: ten meters high, six meters from foot to crest,
@@ -175,6 +200,39 @@ public:
     Game::WayField ways(arena);
     ways.LeadTo(At(110.0f, 110.0f));
     Assert::IsTrue(ways.MetersFrom(At(90.0f, 90.0f)) < 30.0f);
+  }
+
+  TEST_METHOD(OnTheDeployedLandscapeATrunkIsWalkedAroundInAFewSteps)
+  {
+    const std::optional<Game::Arena> land = Game::LoadLandscapeArena(LandscapeDirectory());
+    if (!land.has_value())
+    {
+      Assert::Fail(L"The deployed landscape was refused.");
+      return;
+    }
+    Game::WayField way(*land);
+    // From one side of a trunk to the other, where both sides can be stood on: around it, and never the long
+    // way around a wood whose trunks stand too near each other to pass between.
+    constexpr float BESIDE_METERS = 2.0f;
+    constexpr float AROUND_A_TRUNK_METERS = 9.0f;
+    constexpr std::size_t EVERY = 6;
+    std::size_t walkedAround = 0;
+    std::size_t trees = 0;
+    for (const Game::PlacedPlant& plant : land->Plants())
+    {
+      if (!Game::IsTree(plant.kind) || trees++ % EVERY != 0)
+      {
+        continue;
+      }
+      const float x = plant.placeMeters.x;
+      const float z = plant.placeMeters.z;
+      way.LeadTo(XMVectorSet(x, land->GroundMeters(x, z + BESIDE_METERS), z + BESIDE_METERS, 0.0f));
+      const float meters = way.MetersFrom(XMVectorSet(x, land->GroundMeters(x, z - BESIDE_METERS), z - BESIDE_METERS, 0.0f));
+      Assert::IsTrue(meters >= 2.0f * BESIDE_METERS - 0.5f, L"The way goes through a trunk.");
+      Assert::IsTrue(meters <= AROUND_A_TRUNK_METERS, L"A trunk is not walked around in a few steps.");
+      ++walkedAround;
+    }
+    Assert::IsTrue(walkedAround >= 20);
   }
 
   TEST_METHOD(ARidgeIsWalkedAroundAndNeverOnto)

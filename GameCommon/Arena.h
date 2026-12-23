@@ -6,6 +6,7 @@
 #include "GroundFile.h"
 #include "FacetGround.h"
 #include "Heightfield.h"
+#include "Plant.h"
 #include "SiteKit.h"
 #include "SitePiece.h"
 #include "Solids.h"
@@ -62,6 +63,15 @@ public:
   [[nodiscard]] const std::vector<SolidTriangle>& Decks() const noexcept
   {
     return m_solids.Triangles();
+  }
+  /// What grows here (ADR-080). The trunks of its trees are among the cover.
+  [[nodiscard]] const std::vector<PlacedPlant>& Plants() const noexcept
+  {
+    return m_plants;
+  }
+  void SetPlants(std::vector<PlacedPlant> _plants) noexcept
+  {
+    m_plants = std::move(_plants);
   }
   /// The buildings, walls and props that stand here.
   [[nodiscard]] const std::vector<SitePlacement>& Pieces() const noexcept
@@ -150,6 +160,7 @@ private:
   Heightfield m_ground;
   std::optional<FacetGround> m_facets;
   std::vector<Box> m_cover;
+  std::vector<PlacedPlant> m_plants;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;
   StartDesc m_start;
@@ -161,13 +172,14 @@ private:
 /// pad, and the fabricators in the wild. The player starts in the middle of the hub. `_places` names a
 /// hub and at least one pad, or there is nowhere to take an order and nothing to take one for.
 /// With `_facets` the ground is those (ADR-074), and `_ground` says only where the grid derived from them has its samples.
+/// `_plants` grow on it (ADR-080): the trunk of every tree among them stops people and shots.
 [[nodiscard]] Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places,
-                                       std::optional<FacetGround> _facets = std::nullopt);
+                                       std::optional<FacetGround> _facets = std::nullopt, std::span<const PlacedPlant> _plants = {});
 
 /// The arena of the `Landscape.ground` and `Landscape.places` in a directory, or nothing when the ground
 /// is not there or is refused, or when the places name no hub or no pad.
-/// When a `Landscape.pack` lies beside them, its facets are the ground (ADR-074), and a pack that is refused
-/// is nothing as well.
+/// When a `Landscape.pack` lies beside them, its facets are the ground (ADR-074) and its plants grow on it
+/// (ADR-080), and a pack that is refused is nothing as well.
 [[nodiscard]] std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory);
 
 /// The directory the landscape is in: `Assets/Landscape` under `_start` or under the nearest directory

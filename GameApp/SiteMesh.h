@@ -1,7 +1,9 @@
 #pragma once
 
 #include "CmoModel.h"
+#include "MeshCopy.h"
 #include "MeshVertex.h"
+#include "Plant.h"
 #include "SitePiece.h"
 
 #include <array>
@@ -44,5 +46,12 @@ private:
 /// The river and the fall it comes down (ADR-053): `River.cmo` of `_directory`, read and placed as the
 /// far land is. It stops nothing. Empty when the file is not there or is refused.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeRiverVertices(const std::filesystem::path& _directory);
+
+/// One plant's model (ADR-080) in its own space, as the same kind of triangles: its foot at the origin and
+/// +Y up. Empty when its file is not in `_directory` or is refused.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakePlantVertices(const std::filesystem::path& _directory, PlantKind _kind);
+
+/// Where the plants of one kind stand, as the copies their model is drawn in (ADR-078).
+[[nodiscard]] std::vector<Neuron::MeshCopy> MakePlantCopies(std::span<const PlacedPlant> _plants, PlantKind _kind);
 
 } // namespace Game

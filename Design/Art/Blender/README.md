@@ -30,7 +30,7 @@ So choose for each piece: change the code, or open the `.blend` and never use `-
 
 ## The trees
 
-[make_trees.py](make_trees.py) models the trees and the grass of the brief, section 9, in the same way and with the same `--replace`. It also checks that nothing but the trunk stands lower than 3 m. The models go to `Design/Art/Nature` only, not to the game: take their names out of `WAITING` in vectordawn.py when the game can draw them.
+[make_trees.py](make_trees.py) models the trees and the grass of the brief, section 9, in the same way and with the same `--replace`. It also checks that nothing but the trunk stands lower than 3 m. The models go to `Design/Art/Nature` and, like every piece the game loads, to its `Assets/Sites`: the game draws each in as many copies as the landscape build placed ([ADR-080](../../ADR/ADR-080-what-grows-is-placed-by-the-build.md)).
 
 ```
 blender -b --factory-startup --python make_trees.py -- --replace TreeWideB
@@ -65,6 +65,8 @@ After sculpting, run the script, or use the buttons:
 `Landscape.ground` is little-endian: the letters `VDGR`, the version (1), the number of samples along X and Z as 32-bit integers, then as floats the spacing, the first X, the first Z, the height of step 0 and the height of one step, all in meters. The heights follow as 16-bit steps, in rows along X from south to north. A line of `Landscape.places` is a name, X, Z, and the quarter turns of its front: 0 looks north and 1 east. The game reads both ([ADR-033](../../ADR/ADR-033-sculpted-ground.md)).
 
 `Landscape.pack` is the same ground as the facets the game is to draw and stand on ([ADR-074](../../ADR/ADR-074-facets-are-the-ground.md)): a pack of [ADR-072](../../ADR/ADR-072-the-world-pack.md) with one part, the facets, each three corners of x, y and z as floats, clockwise seen from above. `build_landscape.py` writes it from the heights as they are after corrections by hand, so sculpting still works as before. The game does not read it yet.
+
+The pack also holds what grows ([ADR-080](../../ADR/ADR-080-what-grows-is-placed-by-the-build.md)): the build places grown trees at the river, misprinted ones around the abandoned fabricators and tufts of grass around both, and the Canon's orchard as a part of its own. The numbers at the top of that part of the script say how thick a wood is and what it keeps clear of; `ORCHARD = None` takes the orchard out.
 
 ## Without a window
 

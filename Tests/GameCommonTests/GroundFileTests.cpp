@@ -366,6 +366,76 @@ public:
     }
   }
 
+  TEST_METHOD(ATrunkStopsShotsAndPeopleAndACrownAndGrassStopNothing)
+  {
+    const Game::Heightfield level =
+      Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .originXMeters = -100.0f, .originZMeters = -100.0f}, 0.0f);
+    const std::array<Game::GroundPlace, 2> places{
+      {{.kind = "Hub", .xMeters = -60.0f, .zMeters = -60.0f}, {.kind = "Pad", .xMeters = 60.0f, .zMeters = 60.0f}}};
+    const std::array<Game::PlacedPlant, 2> plants{
+      {{.kind = Game::PlantKind::TreeTallB, .placeMeters = {10.0f, 0.0f, 20.0f}, .turnRadians = 0.8f, .scale = 1.2f},
+       {.kind = Game::PlantKind::GrassA, .placeMeters = {10.0f, 0.0f, -20.0f}, .turnRadians = 0.0f, .scale = 1.0f}}};
+    const Game::Arena arena = Game::MakeLandscapeArena(level, places, std::nullopt, plants);
+    Assert::AreEqual(plants.size(), arena.Plants().size());
+
+    const DirectX::XMVECTOR east = DirectX::XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f);
+    // At chest height a shot from the west stops at the trunk's near side: half of 0.9 m, and a fifth more for its size.
+    const std::optional<float> chest = arena.RayMeters(DirectX::XMVectorSet(0.0f, 1.4f, 20.0f, 0.0f), east, 50.0f);
+    Assert::AreEqual(10.0f - Game::TRUNK_HALF_METERS * 1.2f, chest.value_or(-1.0f), 1.0e-3f);
+    // Through the crown, above 3 m and a fifth more, it flies on.
+    Assert::IsFalse(arena.RayMeters(DirectX::XMVectorSet(0.0f, 3.7f, 20.0f, 0.0f), east, 50.0f).has_value());
+    // And beside the trunk, where the crown hangs over.
+    Assert::IsFalse(arena.RayMeters(DirectX::XMVectorSet(0.0f, 1.4f, 21.0f, 0.0f), east, 50.0f).has_value());
+    // Over a tuft of grass too.
+    Assert::IsFalse(arena.RayMeters(DirectX::XMVectorSet(0.0f, 0.2f, -20.0f, 0.0f), east, 50.0f).has_value());
+
+    // Somebody who stands in the trunk is put beside it, and on the grass stays where they are.
+    const DirectX::XMVECTOR beside = arena.KeepClear(DirectX::XMVectorSet(10.1f, 0.0f, 20.0f, 0.0f));
+    Assert::IsTrue(std::abs(DirectX::XMVectorGetX(beside) - 10.0f) >= Game::TRUNK_HALF_METERS * 1.2f);
+    const DirectX::XMVECTOR onGrass = arena.KeepClear(DirectX::XMVectorSet(10.0f, 0.0f, -20.0f, 0.0f));
+    Assert::AreEqual(10.0f, DirectX::XMVectorGetX(onGrass), 1.0e-5f);
+    Assert::AreEqual(-20.0f, DirectX::XMVectorGetZ(onGrass), 1.0e-5f);
+  }
+
+  TEST_METHOD(OnTheDeployedLandscapeEveryPlantStandsOnTheGroundAndNoTreeOnASiteOrASteepSlope)
+  {
+    const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
+    std::optional<Game::WorldPack> pack;
+    Assert::IsTrue(Game::LoadPack(LandscapeDirectory() / L"Landscape.pack", pack) == Game::PackFault::None);
+    if (!arena.has_value() || !pack.has_value())
+    {
+      Assert::Fail(L"The deployed landscape was refused.");
+      return;
+    }
+    Assert::IsFalse(pack->plants.empty(), L"Nothing grows on the deployed landscape.");
+    // Steeper than 24 degrees, the widest crown hides someone who stands uphill (style guide, section 9).
+    constexpr float STEEPEST_UNDER_A_TREE = 0.4453f;
+    constexpr float CLEAR_OF_A_PAD_METERS = 10.0f;
+    constexpr float ON_THE_GROUND_METERS = 0.02f;
+    std::size_t trees = 0;
+    for (const Game::PlacedPlant& plant : pack->plants)
+    {
+      const float x = plant.placeMeters.x;
+      const float z = plant.placeMeters.z;
+      Assert::AreEqual(arena->GroundMeters(x, z), plant.placeMeters.y, ON_THE_GROUND_METERS);
+      if (!Game::IsTree(plant.kind))
+      {
+        continue;
+      }
+      ++trees;
+      Assert::IsTrue(plant.scale >= 1.0f && plant.scale <= 1.2f, L"A tree is smaller or larger than it may be.");
+      const DirectX::XMFLOAT2 slope = arena->GroundSlopeAt(x, z);
+      Assert::IsTrue(slope.x * slope.x + slope.y * slope.y <= STEEPEST_UNDER_A_TREE * STEEPEST_UNDER_A_TREE * 1.01f,
+                     L"A tree stands on a slope of more than 24 degrees.");
+      for (const Game::Arena::SiteDesc& site : arena->Sites())
+      {
+        const float away = std::hypot(x - site.xMeters, z - site.zMeters);
+        Assert::IsTrue(away > Game::SITE_PAD_RADIUS_METERS + CLEAR_OF_A_PAD_METERS, L"A tree stands at a site, where people fight.");
+      }
+    }
+    Assert::IsTrue(trees > 0);
+  }
+
   TEST_METHOD(OnTheDeployedLandscapeEverySiteIsWalkedToAndTheBankIsNot)
   {
     // From the hub over every square meter, with the rule a body is held off steep ground by: no step up

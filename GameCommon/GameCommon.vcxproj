@@ -88,6 +88,7 @@
     <ClInclude Include="Heightfield.h" />
     <ClInclude Include="Solids.h" />
     <ClInclude Include="WorldPack.h" />
+    <ClInclude Include="Plant.h" />
     <ClInclude Include="SiteKit.h" />
     <ClInclude Include="SitePiece.h" />
     <ClInclude Include="Motion.h" />

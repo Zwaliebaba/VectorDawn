@@ -54,6 +54,12 @@
     <ClInclude Include="IndexedMesh.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="MeshCopy.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="MeshCopy.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClInclude Include="Mesh.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -79,6 +85,12 @@
       <Filter>Shader</Filter>
     </FXCompile>
     <FXCompile Include="Shader\FaceVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\FaceCopiesVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\ShadowCopiesVS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
     <FXCompile Include="Shader\SkyVS.hlsl">
