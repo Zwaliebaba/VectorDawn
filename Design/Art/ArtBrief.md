@@ -34,6 +34,8 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 19 | FarLand | Scenery | 1 | *Made* |
 | 24 | River | Scenery | 1 | *Made.* |
 | 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
+| 25 | Trees, ten models | Scenery | Hundreds of copies | *Made.* The game does not draw them yet |
+| 26 | GrassA, GrassB | Scenery | Many copies | *Made.* The game does not draw them yet |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
 | 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
 | 22 | SignOrders, SignMarket, SignWorks | On a Terminal | 1 on each | SignOrders 3, the others not in this outing |
@@ -81,6 +83,8 @@ Use these names exactly, on every model. The colors are sRGB hex values, as type
 | Screen | `#2B343E` | `#483513` | The terminal's screen, a dim amber on which the game draws |
 | Rock | `#8F8C88` | | The far land |
 | Sea | `#3E5568` | | The sea, one flat tone |
+| Bark | `#5E5A58` | | Trunks and branches |
+| LeafLight, Leaf, LeafDeep | `#86A79A`, `#658A80`, `#4B6E68` | | The top, the rim and the underside of a slice of a crown |
 
 **How many a piece may use:** a building 5 (*Decided*), and the tower, cover, pylon and props 3.
 
@@ -340,6 +344,25 @@ The player only sees it in enemy hands, at 40 to 120 m, so its outline has to sa
 
 A print hall at the scale of a mountain, with a city of plain blocks at its foot, 2 km from the hub across the bay. Walls lean 10 degrees, the crown has three setbacks, and the emblem is on all four sides. It is made for its distance: the lines are 3 to 4 m thick and a square of the emblem is 5 m. **Do not use it near a player.** It has no solid size.
 
+### Trees and grass
+
+![The trees, with a soldier for scale. A mock-up, not the game](Nature/preview.jpg)
+
+The style guide, section 9, has the rules. They are made by [make_trees.py](Blender/make_trees.py) and lie in [Nature](Nature). Sizes, shapes and budgets are *Proposed.*
+
+| Model | What it is |
+|---|---|
+| TreeOrchard | The Canon's tree, exact and 6.6 m high. Planted on a grid, always at the same size and turn |
+| TreeTallA, B, C | Grown, narrow, 9 to 14 m high |
+| TreeWideA, B, C | Grown, a few wide slices on branches, 6 to 9 m high |
+| TreeMisprintA, B, C | Errors: the upper half jumped sideways, slices doubled and left out, the orchard's tree half printed |
+| GrassA, GrassB | Tufts under 0.3 m |
+
+- **A tree is up to 400 triangles and four materials,** a tuft up to 40 and two. The ones made have 156 to 344 and 21 to 33.
+- **Only the trunk is solid:** an upright block of 0.9 by 0.9 m from the ground to the crown. Everything lower than 3 m stays inside it, and make_trees.py checks that. Nothing in the game stops a shot there yet.
+- **Turn the grown ones freely and make them up to 1.2 times larger, never smaller,** because a smaller one hangs lower than 3 m.
+- **Keep trees off slopes over 24 degrees.** Uphill the ground rises toward the crown, and past that angle the widest one can hide a soldier.
+
 ## 10. Still open for the MVP
 
 These are separate from the outing and were already agreed to follow the MVP's play test. All three are made ahead of it.
@@ -354,7 +377,7 @@ The clips are in the existing file with its bones unchanged, because the game fi
 
 ## 11. Export
 
-**Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub` or `Design/Art/Model`, with the `.blend` beside it. The export also puts it where the game loads it from, under `VectorDawn/Assets`.
+**Models become `.cmo` files,** the format the soldier has and the game reads. Name a file after its piece, `LowWall.cmo`, and put it in `Design/Art/Site`, `Design/Art/Hub`, `Design/Art/Nature` or `Design/Art/Model`, with the `.blend` beside it. The export also puts it where the game loads it from, under `VectorDawn/Assets`.
 
 **The add-on does the writing.** [Blender/vectordawn.py](Blender/vectordawn.py) sets up a file for a piece, with its materials, its solid size as a wire block and a soldier for scale, and exports it with a list of what differs from this brief. It also exports the landscape to a height file, as in the design, section 5, and checks that every pad can be reached. [How to use it](Blender/README.md). The land is built from [Layout.blend](Landscape/Layout.blend), as in section 4. Skeletons and clips are not in the add-on yet, so the runner and the citizens are written by the scripts in [Model/tools](Model/tools). The soldier and the rifles have no generator: their `.cmo` files are the originals.
 
@@ -362,7 +385,7 @@ The clips are in the existing file with its bones unchanged, because the game fi
 
 ## 12. Not needed
 
-Interiors, a quartermaster, textures, signs, trees or plants (they come after the water, see the style guide, section 9), vehicles and aircraft, the light beam and hologram of the concept (an effect in code, if it comes), jump-jet flames and other effects, simpler versions for distance, a separate marksman body, and the heavy, the brute, the scatter caster and the heavy frame, which belong to the rest of the arena.
+Interiors, a quartermaster, textures, signs, vehicles and aircraft, the light beam and hologram of the concept (an effect in code, if it comes), jump-jet flames and other effects, simpler versions for distance, a separate marksman body, and the heavy, the brute, the scatter caster and the heavy frame, which belong to the rest of the arena.
 
 ## 13. Citizens
 
