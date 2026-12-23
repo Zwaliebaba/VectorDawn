@@ -17,9 +17,9 @@ Accepted on 2026-12-23, with the code that implements it. It is the first step o
 - **At most 250 sessions** (`MAX_SESSIONS`), the population target with room over it. One more is turned away: `Attach` lets go of its connection. The number is not measured; it is there so that the count has a bound at all.
 - **Players arrive around the start and not on it.** A player's body gives way to nobody ([ADR-035](ADR-035-bodies-give-way.md)), so two on one spot would stay there. The first stands on the start, and each next one on the nearest free spot of a sunflower's pattern around it, 1.5 m apart.
 
-### What each player's fight is about: *Proposed*
+### What each player's fight is about: *Decided on 2026-12-23*
 
-How orders work for several players is a question of the game's design that nobody has answered: [the first outing](../04-first-outing.md), section 7, leaves parties and contested orders for later. Until it is answered the server does the least that keeps the game whole for everyone:
+How orders work for several players was a question of the game's design that nobody had answered when this was built: [the first outing](../04-first-outing.md), section 7, leaves parties and contested orders for later. The server did the least that keeps the game whole for everyone, and Stefan then decided that this is how it is: each player their own, and orders neither shared nor contested.
 
 - **Every player has their own fight.** Each session has an `OrderDirector` of its own: its own board, its own money, its own order and its own garrison. Two players can take orders for the same site, and then two garrisons stand there.
 - **A garrison fights its own player.** It can be shot by anyone, since every body is in the one hit test, and a hit wakes it, but it goes for the player it was stood up for.
