@@ -14,7 +14,7 @@ The HUD had no text ([ADR-022](ADR-022-hud-overlay.md)), and an offer cannot be 
 
 ### Where the fight is about orders
 
-- **The ground decides.** `Game::Arena` now says where its sites are (`Sites`) and where its hub and terminal are (`Hub`); `MakeLandscapeArena` fills both from the markers. A server whose ground has a hub with a terminal and at least one site runs `Game::OrderDirector`, and no waves. Any other ground, the MVP's computed arena among them, keeps `WaveDirector` exactly as it was. F8 still goes between the two.
+- **The ground decides.** `Game::Arena` now says where its sites are (`Sites`) and where its hub and terminal are (`Hub`); `MakeLandscapeArena` fills both from the markers. A server whose ground has a hub with a terminal and at least one site runs `Game::OrderDirector`, and no waves. Any other ground, the MVP's computed arena among them, keeps `WaveDirector` exactly as it was. F8 went between the two until it was taken out ([ADR-033](ADR-033-sculpted-ground.md)).
 - **Without an order nobody comes.** The hub is safe, as the design says it is in the outing.
 
 ### An order

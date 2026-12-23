@@ -259,8 +259,8 @@ struct GpuRecord
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
 void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient& _client, std::uint64_t _clientTicks,
-                    const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, bool _hasMixedWaves,
-                    bool _hasOrders, const GpuRecord& _gpu, std::span<const std::string> _soundProblems)
+                    const Game::ChaseRig& _rig, const Game::FightTally& _tally, std::uint8_t _difficulty, bool _hasOrders,
+                    const GpuRecord& _gpu, std::span<const std::string> _soundProblems)
 {
   std::error_code failed;
   const std::filesystem::path directory = std::filesystem::temp_directory_path(failed);
@@ -276,7 +276,6 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   // When the run ended, and the soldiers it was fought against: together they say which build this was.
   out << "Vector:Dawn, the last run, ended "
       << std::format("{:%Y-%m-%d %H:%M} UTC", std::chrono::floor<std::chrono::minutes>(std::chrono::system_clock::now())) << "\n\n";
-  const Game::WaveTuning waves;
   const Game::SoldierAiTuning soldier = Game::SoldierTuningFor(_difficulty);
   out << "difficulty as it was left: " << static_cast<int>(_difficulty) << " of " << static_cast<int>(Game::HARDEST_DIFFICULTY)
       << " (F5 easier, F6 harder)\n";
@@ -285,14 +284,10 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << static_cast<int>(soldier.restTicks) << ", move every " << soldier.repositionTicks << " ticks, have " << soldier.strength
       << " of the player's shield and plating\n";
   const Game::RunnerAiTuning runner = Game::RunnerTuningFor(_difficulty);
-  out << "the waves as they were left: " << (_hasMixedWaves ? "soldiers and runners" : "soldiers alone") << " (F7 switches)\n";
   out << "the runners at that difficulty: run at " << runner.runMetersPerSecond << " meters a second, wind a blow up for "
       << static_cast<int>(runner.windUpTicks) << " ticks and rest for " << static_cast<int>(runner.restTicks) << " after it, have "
       << runner.strength << " of " << Game::RUNNER_PLATING_POINTS << " points of plating\n";
-  out << "bolts fly at " << Game::PULSE_RIFLE.boltMetersPerSecond << " meters a second\n";
-  out << "the waves: grow every " << waves.wavesOfEachSize << " waves to at most " << waves.mostSoldiers << " soldiers, "
-      << waves.ticksBetweenWaves << " ticks apart, the player " << (waves.mendsPlayerBetweenWaves ? "mended" : "not mended")
-      << " between them\n\n";
+  out << "bolts fly at " << Game::PULSE_RIFLE.boltMetersPerSecond << " meters a second\n\n";
   _pace.stepTime.Write(out);
   out << "how late a step started, milliseconds: mean " << _pace.lateness.MeanMilliseconds() << ", 99% within "
       << _pace.lateness.QuantileMilliseconds(0.99) << ", longest " << _pace.lateness.LongestMilliseconds() << "\n\n";
@@ -317,6 +312,10 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   }
   else
   {
+    const Game::WaveTuning waves;
+    out << "the waves: grow every " << waves.wavesOfEachSize << " waves to at most " << waves.mostSoldiers << " soldiers, "
+        << waves.ticksBetweenWaves << " ticks apart, the player " << (waves.mendsPlayerBetweenWaves ? "mended" : "not mended")
+        << " between them\n";
     out << "wave reached: " << _client.FightStanding().wave << '\n';
   }
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
@@ -337,14 +336,6 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   }
 }
 
-// Which ground a session is played on. The sculpted land is the game's; the MVP's computed arena stays
-// within reach, because a test that compares two fights wants ground that does not change under it.
-enum class Ground : std::uint8_t
-{
-  Sculpted,
-  Computed
-};
-
 // How a session ended: with the game, or with the wish for another session.
 enum class RunEnd : std::uint8_t
 {
@@ -352,17 +343,12 @@ enum class RunEnd : std::uint8_t
   Again
 };
 
-// One session from the window to the run report. `_ground` is the ground it is played on, and the one
-// the next session is wanted on when it ends with `Again`.
-[[nodiscard]] RunEnd Run(Ground& _ground)
+// One session from the window to the run report.
+[[nodiscard]] RunEnd Run()
 {
-  // The sculpted land when it is asked for and deployed (ADR-033), and the MVP's computed arena when it
-  // is not (ADR-008). The server and the client are each handed a copy of what is drawn here.
-  std::optional<Game::Arena> landscape;
-  if (_ground == Ground::Sculpted)
-  {
-    landscape = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(ExecutableDirectory()));
-  }
+  // The sculpted land (ADR-033), and the MVP's computed arena when its files are not deployed or are
+  // refused (ADR-008). The server and the client are each handed a copy of what is drawn here.
+  std::optional<Game::Arena> landscape = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(ExecutableDirectory()));
   const bool sculpted = landscape.has_value();
   const Game::Arena arena = landscape.has_value() ? std::move(*landscape) : Game::MakeMvpArena();
 
@@ -490,18 +476,13 @@ enum class RunEnd : std::uint8_t
   PressedKey styleKey(VK_F11);
   PressedKey linkKey(VK_F2);
   PressedKey earsKey(VK_F3);
-  PressedKey circleKey(VK_F4);
   // F5 makes the soldiers easier and F6 harder, one step of five at a time. The run report says where it was left.
   PressedKey easierKey(VK_F5);
   PressedKey harderKey(VK_F6);
   // F9 reads the ground from its files again and starts the session over, for sculpting: export, press, walk.
-  // F8 starts over on the other ground. Both end this session, and its run report is written first.
+  // It ends this session, and its run report is written first.
   PressedKey reloadKey(VK_F9);
-  PressedKey groundKey(VK_F8);
   RunEnd end = RunEnd::Quit;
-  // F7 goes between waves of soldiers and runners and waves of soldiers alone, from the next wave on,
-  // to tell which of the two is the better fight. The run report says how it was left.
-  PressedKey mixKey(VK_F7);
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
   PressedKey useKey('E');
@@ -528,12 +509,6 @@ enum class RunEnd : std::uint8_t
       end = RunEnd::Again;
       break;
     }
-    if (groundKey.WasPressed(window))
-    {
-      _ground = _ground == Ground::Sculpted ? Ground::Computed : Ground::Sculpted;
-      end = RunEnd::Again;
-      break;
-    }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
     {
@@ -550,11 +525,6 @@ enum class RunEnd : std::uint8_t
     {
       sound.SetHeadRelated(!sound.IsHeadRelated());
     }
-    // F4 sends a tick around the head and then over it, to check that ahead is ahead and above is above.
-    if (circleKey.WasPressed(window))
-    {
-      audio.StartCircle();
-    }
     if (easierKey.WasPressed(window) && server->Difficulty() > Game::EASIEST_DIFFICULTY)
     {
       server->SetDifficulty(static_cast<std::uint8_t>(server->Difficulty() - 1));
@@ -562,10 +532,6 @@ enum class RunEnd : std::uint8_t
     if (harderKey.WasPressed(window))
     {
       server->SetDifficulty(static_cast<std::uint8_t>(server->Difficulty() + 1));
-    }
-    if (mixKey.WasPressed(window))
-    {
-      server->SetMixedWaves(!server->HasMixedWaves());
     }
     if (!connection->IsOpen())
     {
@@ -845,7 +811,7 @@ enum class RunEnd : std::uint8_t
   gpu.widthPixels = graphics.WidthPixels();
   gpu.heightPixels = graphics.HeightPixels();
 
-  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), server->HasMixedWaves(),
+  WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(),
                  arena.Hub().has_value() && !arena.Sites().empty(), gpu, soundProblems);
   // What this session put on the GPU is let go when it returns, and the last frame may still be drawing with it.
   graphics.WaitForGpu();
@@ -858,8 +824,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
 {
   try
   {
-    Ground ground = Ground::Sculpted;
-    while (Run(ground) == RunEnd::Again)
+    while (Run() == RunEnd::Again)
     {
       // A window that is closed says so to the whole thread. The next session's window must not hear it.
       MSG message{};

@@ -430,31 +430,6 @@ public:
     Assert::IsTrue(ApartMeters(other, fight.Player()) > 44.9f && ApartMeters(other, fight.Player()) < 45.1f);
   }
 
-  TEST_METHOD(RunnersCanBeSwitchedOffAndOnBetweenWaves)
-  {
-    Game::WaveTuning tuning = WildShots();
-    tuning.mixesRunners = true;
-    tuning.runner.runMetersPerSecond = 0.0f;
-    Fight fight(tuning);
-    Assert::IsTrue(fight.StepToNextWave(false, 200));
-    Assert::AreEqual(2, fight.RunnersAlive());
-
-    // Switched off in the middle of a wave: the pack that is here stays until it has fallen.
-    fight.director.SetMixesRunners(false);
-    fight.Step(false);
-    Assert::AreEqual(2, fight.RunnersAlive());
-    Assert::AreEqual(3U, fight.director.Standing());
-    Assert::IsTrue(fight.StepToNextWave(true, 3000));
-    Assert::AreEqual(0, fight.RunnersAlive());
-    Assert::AreEqual(2, fight.Alive());
-    Assert::AreEqual(2U, fight.director.Standing());
-
-    fight.director.SetMixesRunners(true);
-    Assert::IsTrue(fight.StepToNextWave(true, 3000));
-    Assert::AreEqual(4, fight.RunnersAlive());
-    Assert::AreEqual(3, fight.Alive());
-  }
-
   TEST_METHOD(RunnersOfAWaveReachThePlayerAndTheirTuningCanBeChanged)
   {
     Game::WaveTuning tuning = WildShots();

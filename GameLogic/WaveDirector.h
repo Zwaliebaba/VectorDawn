@@ -33,9 +33,8 @@ struct WaveTuning
   // A soldier that is new to the fight arrives this far from the player.
   float arriveMeters = 45.0f;
   SoldierAiTuning soldier;
-  // Runners come with the soldiers (Design/04-first-outing.md, section 8, step 1). Switched off, a wave is
-  // soldiers alone, as the MVP had it, so that the two can be played one after the other and compared.
-  // A change counts from the next wave.
+  // Runners come with the soldiers (Design/04-first-outing.md, section 8, step 1). Without them a wave
+  // is soldiers alone, as the MVP had it, which is how the tests look at the soldiers by themselves.
   bool mixesRunners = true;
   // A wave's pack grows as its soldiers do, one wave out of step with them: with the soldiers at
   // 1, 1, 2, 2, 3 the packs are 1, 2, 2, 3, 3, so that every wave is one body more than the last.
@@ -65,11 +64,6 @@ public:
   void SetSoldierTuning(const SoldierAiTuning& _tuning) noexcept;
   /// The same for the runners.
   void SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept;
-  /// Send runners with the soldiers, or soldiers alone, from the next wave on.
-  void SetMixesRunners(bool _mixesRunners) noexcept
-  {
-    m_tuning.mixesRunners = _mixesRunners;
-  }
 
   /// The wave being fought, counted from one, or the one that was last fought while it is quiet. Zero before the first.
   [[nodiscard]] std::uint32_t Wave() const noexcept

@@ -57,9 +57,6 @@ public:
   /// land, a dash to start and a runner to draw back for its blow (ADR-039).
   void FollowBodies(std::span<const SoldierView> _bodies, SoldierId _own);
 
-  /// Start the check for the ears from its first stop.
-  void StartCircle() noexcept;
-
 private:
   // A bolt that hums, and the sound that is its hum.
   struct Hum
@@ -96,8 +93,6 @@ private:
   std::vector<Hum> m_hums;
   bool m_followedBolts = false; // since the last `Update`
   Neuron::SoundListener m_listener;
-  std::size_t m_circleStop = CIRCLE_STOPS; // past the last one: not running
-  float m_secondsToNextStop = 0.0f;
 };
 
 } // namespace Game

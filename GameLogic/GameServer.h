@@ -72,16 +72,6 @@ public:
     }
   }
 
-  /// Send runners with the soldiers, or soldiers alone, from the next wave on.
-  void SetMixesRunners(bool _mixesRunners) noexcept
-  {
-    m_waveTuning.mixesRunners = _mixesRunners;
-    if (m_waves.has_value())
-    {
-      m_waves->SetMixesRunners(_mixesRunners);
-    }
-  }
-
   [[nodiscard]] const Simulation& Fight() const noexcept
   {
     return m_simulation;

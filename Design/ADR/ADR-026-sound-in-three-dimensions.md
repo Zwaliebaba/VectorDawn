@@ -56,6 +56,6 @@ Everything else in ADR-021 stands: XAudio2 2.9 from the SDK, mono float clips at
 
 - The arithmetic, the choice of a voice, the waiting list and the cues are unit tested: 27 tests in `NeuronClientTests`, 18 in `GameAppTests`.
 - `XAUDIO2_1024_QUANTUM`, the output at two channels and 48 kHz, and the effect on a voice of its own are written from memory of Microsoft's sample. Microsoft's page for `XAudio2Create` does not list the flag. The first build on Windows is the check that it exists.
-- The axes of the effect's frame are from memory: +X right, +Y up, -Z ahead. Microsoft's page says only that it is right-handed. F4 in the executable plays a tick around the head and over it; that check is by ear and is the owner's.
+- The axes of the effect's frame are from memory: +X right, +Y up, -Z ahead. Microsoft's page says only that it is right-handed. The owner has checked them by ear, with a tick that went around the head and over it on F4, and that check is taken out again.
 - That "one meter away" is where the effect's own fade is none is an assumption. If it is wrong every placed sound is evenly too loud or too quiet against the fallback, which F3 shows.
 - Nothing here has been heard. Every volume, distance and cutoff is a starting value.

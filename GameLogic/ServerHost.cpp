@@ -46,7 +46,6 @@ ServerHost::ServerHost(std::unique_ptr<Neuron::DevCertificate> _certificate, std
   : m_certificate(std::move(_certificate)),
     m_listener(std::move(_listener)),
     m_server(std::move(_arena), _waves, _save),
-    m_isMixed(_waves.mixesRunners),
     m_thread([this](const std::stop_token& _stop) { Run(_stop); })
 {
 }
@@ -75,7 +74,6 @@ void ServerHost::Run(const std::stop_token& _stop)
   const Neuron::PreciseTimer timer;
   std::chrono::steady_clock::time_point nextTick = std::chrono::steady_clock::now();
   std::uint8_t difficulty = DEFAULT_DIFFICULTY;
-  bool isMixed = m_isMixed.load();
   while (!_stop.stop_requested())
   {
     if (const std::uint8_t wanted = m_difficulty.load(); wanted != difficulty)
@@ -83,11 +81,6 @@ void ServerHost::Run(const std::stop_token& _stop)
       difficulty = wanted;
       m_server.SetSoldierTuning(SoldierTuningFor(difficulty));
       m_server.SetRunnerTuning(RunnerTuningFor(difficulty));
-    }
-    if (const bool wanted = m_isMixed.load(); wanted != isMixed)
-    {
-      isMixed = wanted;
-      m_server.SetMixesRunners(isMixed);
     }
     if (m_client == nullptr)
     {
