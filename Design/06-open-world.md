@@ -27,7 +27,7 @@ Two things follow. The world is drawn today with vertex colors only and its tria
 
 ## 2. Decisions
 
-Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until he answers, and the recommendation beside it is a proposal. An answer is written here with its date, and the sections below are brought in line with it.
+Fifteen decisions were put to Stefan on 2026-12-23. All fifteen are answered. Three answers went against the recommendation (2, 5 and 14), and the sections below follow the answers. What a decision did not ask stays *Proposed*: the numbers, the formats and the order of work.
 
 | # | Decision | Recommended | Changes if taken | Status |
 |---|---|---|---|---|
@@ -45,7 +45,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §2, §3 and §5.1, changed with this answer; [first outing](04-first-outing.md) §5 keeps its rule for the outing | **Decided** on 2026-12-23: a few hand-built places, few interiors |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Decided** on 2026-12-23: Blender plus an edit mode in the game |
 | 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 and §7, changed with this answer | **Decided** on 2026-12-23, against the recommendation to record both plans: plan for the full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise |
-| 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md), which has vertex colors only | **Open** |
+| 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md) §5, changed with this answer | **Decided** on 2026-12-23: shared tiling surface materials |
 
 Decision 14 is the one the others rest on, and it is decided for the full team, so sections 6 and 7 are sized for one. The foundation's other cuts for one developer (weapons, modules, skills, the arena) were not part of the question and stand. Until that team exists, the work one person can start is phase 1 and the first experiment.
 
@@ -126,7 +126,7 @@ A landmark is one asset of the world, not of a cell, with its own chain of versi
 
 ### Textures
 
-**The world gets textures later.** *Decided, 2026-12-23.* Which kind is decision 15, and the kinds differ by more than anything else in this document. *Sizes calculated for BC7 with mips: 1.4 MB at 1024², 5.6 MB at 2048².*
+**The world gets textures later.** *Decided, 2026-12-23.* The kind is **shared tiling materials**, the first row below. *Decided on 2026-12-23.* The other two rows are kept to show what was not chosen and what it would have cost. *Sizes calculated for BC7 with mips: 1.4 MB at 1024², 5.6 MB at 2048².*
 
 | Kind | What it asks of the architecture | Memory |
 |---|---|---|
@@ -141,7 +141,7 @@ What holds for all three, and is therefore built in from phase 2 on whatever the
 - **Residency can carry mips.** The state machine of *Streaming* below is the same for a mip level as for a cell's detail, with its own budget.
 - **The fairness rule extends to them:** texture quality is a setting, and no texture decides whether a player is seen.
 
-With unwrapped or unique textures, three statements elsewhere in this document stop holding: that only detail streams, the 170 MB resident figure, and that virtual texturing and DirectStorage are left out.
+So the palette is resident, about 90 to 270 MB on top of the geometry, and the low tier may hold it at half size. Had unwrapped or unique textures been chosen, three statements elsewhere in this document would have stopped holding: that only detail streams, the resident memory figure, and that virtual texturing and DirectStorage are left out. *Open:* how many surfaces, at what size, with or without normal and roughness maps, and how they meet the fixed color table when the sun moves.
 
 ### Streaming
 
@@ -163,7 +163,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 - **Later, only if measured.** The draw list is shaped so that it can move to `ExecuteIndirect` and a depth-hierarchy occlusion pass without changing its producers.
 - **Light.** Four cascades near. Fog gains a height term and ends at 16 km. Site lights carry a holder index and take their color from a table. The sun moves; see *Time of day*.
 - **Fairness.** *Decided on 2026-12-23.* No setting changes fog, how far a player is shown, or whether anything with a collider is drawn. Clutter above 0.3 m has a collider or does not exist, which is the plants rule already decided for the landscape.
-- **Left out on purpose:** mesh shaders, virtualized geometry and impostors. The style gives them nothing to do. Virtual texturing and DirectStorage are left out only under the recommended answer to decision 15.
+- **Left out on purpose:** mesh shaders, virtualized geometry and impostors. The style gives them nothing to do. Virtual texturing and DirectStorage are left out as well, since decision 15 chose shared materials.
 
 ### Time of day
 

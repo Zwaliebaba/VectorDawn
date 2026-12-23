@@ -122,7 +122,7 @@ In simulated deuteranopia the difference between green and amber falls from 81 t
 
 ## 6. Materials and daylight
 
-There are no surface textures. The model materials are in the game; reuse one before adding one.
+There are no surface textures today. They come later as a small shared palette of tiling surfaces (plate, rock, paving) laid over the facets and tinted by the colors below. *Decided on 2026-12-23;* see [the open world](../../06-open-world.md), decision 15. No model gets a texture of its own, and principle 1 holds: a shape that needs a texture to read is redesigned. How the surfaces look is *Open*. The model materials are in the game; reuse one before adding one.
 
 | Material | Diffuse | Specular power | Use |
 |---|---|---|---|
