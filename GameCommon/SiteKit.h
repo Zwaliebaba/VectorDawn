@@ -41,8 +41,11 @@ struct SiteKitPiece
 /// The hub stays inside this distance of its middle, and its paving is that wide.
 inline constexpr float HUB_RADIUS_METERS = 34.0f;
 
-/// The hub as it stands on its level ground: the paving, the print hall, the workshop, two pylons and the terminal.
-/// The hub is the Canon's.
+/// The buildings of the hub, as Design/Art/Landscape/tools/pieces.py lays them out. The paving and the lamps are not among them.
+[[nodiscard]] std::span<const SiteKitPiece> HubPieces() noexcept;
+
+/// The hub as it stands on its level ground: the paving, its buildings with the Canon's emblem on the tower, and the
+/// lamps. The hub is the Canon's.
 [[nodiscard]] std::vector<SitePlacement> PlaceHub(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns = 0);
 
 } // namespace Game

@@ -18,7 +18,7 @@ constexpr float SUNK_METERS = 0.5f;
 // In the order of `SitePieceKind`.
 constexpr std::array<std::wstring_view, SITE_PIECE_KIND_COUNT> NAMES = {
   L"LowWall", L"HighBlock",    L"GuardHut",  L"LightTower", L"RelayHouse", L"DepotHall", L"Fabricator", L"Case",
-  L"Emblem",  L"EmblemBroken", L"PrintHall", L"Workshop",   L"Pylon",      L"Terminal",  L"Plaza"};
+  L"Emblem",  L"EmblemBroken", L"PrintHall", L"Workshop",   L"Pylon",      L"Terminal",  L"Plaza",      L"Lamp"};
 
 // The sizes are those of Design/Art/Landscape/tools/pieces.py, which the models are checked against when
 // they are exported. That table is in Blender's axes and this one in the world's: a middle that is off
@@ -89,6 +89,7 @@ std::span<const SiteSolid> SolidsOf(SitePieceKind _kind) noexcept
   case SitePieceKind::Emblem:
   case SitePieceKind::EmblemBroken:
   case SitePieceKind::Plaza:
+  case SitePieceKind::Lamp:
     break;
   }
   return {};

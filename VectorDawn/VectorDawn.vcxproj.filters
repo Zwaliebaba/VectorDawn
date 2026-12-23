@@ -256,6 +256,9 @@
     <None Include="Assets\Sites\HighBlock.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
+    <None Include="Assets\Sites\Lamp.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
     <None Include="Assets\Sites\LightTower.cmo">
       <Filter>Assets\Sites</Filter>
     </None>

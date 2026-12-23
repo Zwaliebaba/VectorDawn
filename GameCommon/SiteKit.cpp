@@ -37,9 +37,17 @@ constexpr float EMBLEM_UP_METERS = 0.8f;
 // The way the front of a piece faces after each quarter turn.
 constexpr Spot FRONTS[] = {{0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, -1.0f}, {-1.0f, 0.0f}};
 
-// The paving first, so that what stands on it is listed after it.
-constexpr SiteKitPiece HUB[] = {{Plaza, 0.0f, 0.0f, 0},   {PrintHall, 0.0f, -21.0f, 0}, {Workshop, 26.0f, 2.0f, 3},
-                                {Pylon, -9.0f, 27.0f, 0}, {Pylon, 9.0f, 27.0f, 0},      {Terminal, -10.0f, -5.0f, 1}};
+// Seen from the middle, the relay house stands between the towers of two pads and hides neither (TheHubHidesOneTowerAtMost).
+constexpr SiteKitPiece HUB[] = {{PrintHall, 0.0f, -21.0f, 0},   {Workshop, 26.0f, 2.0f, 3},     {Pylon, -9.0f, 27.0f, 0},
+                                {Pylon, 9.0f, 27.0f, 0},        {Terminal, -10.0f, -5.0f, 1},   {DepotHall, -27.0f, -5.0f, 1},
+                                {RelayHouse, -19.5f, 18.5f, 2}, {LightTower, -18.0f, -22.0f, 0}};
+// Along the way from the print hall's gate out between the pylons, facing who walks it, beside the doors, and where the paving ends.
+constexpr SiteKitPiece HUB_LAMPS[] = {
+  {Lamp, -6.5f, 6.0f, 0},     {Lamp, 6.5f, 6.0f, 0},      {Lamp, -6.5f, 12.0f, 0},  {Lamp, 6.5f, 12.0f, 0},    {Lamp, -6.5f, 18.0f, 0},
+  {Lamp, 6.5f, 18.0f, 0},     {Lamp, -6.5f, 24.0f, 0},    {Lamp, 6.5f, 24.0f, 0},   {Lamp, -6.0f, -11.0f, 0},  {Lamp, 6.0f, -11.0f, 0},
+  {Lamp, -22.25f, 13.25f, 0}, {Lamp, -16.75f, 13.25f, 0}, {Lamp, -22.5f, 3.0f, 1},  {Lamp, -22.5f, -13.0f, 1}, {Lamp, 19.5f, 13.5f, 1},
+  {Lamp, 19.5f, -9.5f, 1},    {Lamp, -14.0f, 28.5f, 0},   {Lamp, 14.0f, 28.5f, 0},  {Lamp, 20.5f, 24.0f, 0},   {Lamp, 26.0f, 18.0f, 1},
+  {Lamp, -30.5f, 8.0f, 1},    {Lamp, -25.5f, -17.5f, 1},  {Lamp, 27.0f, -15.5f, 1}, {Lamp, 21.5f, -23.0f, 0},  {Lamp, 17.0f, -15.0f, 1}};
 
 // A piece of a layout as it stands when the layout is turned about its middle and put somewhere.
 [[nodiscard]] SitePlacement Placed(const SiteKitPiece& _piece, float _xMeters, float _padMeters, float _zMeters,
@@ -59,6 +67,19 @@ constexpr SiteKitPiece HUB[] = {{Plaza, 0.0f, 0.0f, 0},   {PrintHall, 0.0f, -21.
           .baseMeters = _padMeters,
           .zMeters = _zMeters + zMeters,
           .quarterTurns = static_cast<std::uint8_t>((_piece.quarterTurns + _quarterTurns) % 4U)};
+}
+
+// The emblem on each side of a tower's foot.
+void AppendEmblems(const SitePlacement& _tower, SitePieceKind _emblem, std::vector<SitePlacement>& _placements)
+{
+  for (std::uint8_t turns = 0; turns < 4; ++turns)
+  {
+    _placements.push_back({.kind = _emblem,
+                           .xMeters = _tower.xMeters + FRONTS[turns].xMeters * EMBLEM_OUT_METERS,
+                           .baseMeters = _tower.baseMeters + EMBLEM_UP_METERS,
+                           .zMeters = _tower.zMeters + FRONTS[turns].zMeters * EMBLEM_OUT_METERS,
+                           .quarterTurns = turns});
+  }
 }
 
 } // namespace
@@ -89,14 +110,7 @@ std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, SiteHolder _holder, float 
     placements.push_back(placed);
     if (piece.kind == LightTower)
     {
-      for (std::uint8_t turns = 0; turns < 4; ++turns)
-      {
-        placements.push_back({.kind = emblem,
-                              .xMeters = placed.xMeters + FRONTS[turns].xMeters * EMBLEM_OUT_METERS,
-                              .baseMeters = _padMeters + EMBLEM_UP_METERS,
-                              .zMeters = placed.zMeters + FRONTS[turns].zMeters * EMBLEM_OUT_METERS,
-                              .quarterTurns = turns});
-      }
+      AppendEmblems(placed, emblem, placements);
     }
   }
   const Spot& caseAt = CASES[static_cast<std::size_t>(_kit)];
@@ -109,12 +123,27 @@ std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, SiteHolder _holder, float 
   return placements;
 }
 
+std::span<const SiteKitPiece> HubPieces() noexcept
+{
+  return HUB;
+}
+
 std::vector<SitePlacement> PlaceHub(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns)
 {
-  std::vector<SitePlacement> placements;
+  // The paving first, so that what stands on it is listed after it.
+  std::vector<SitePlacement> placements = {Placed({.kind = Plaza}, _xMeters, _padMeters, _zMeters, _quarterTurns)};
   for (const SiteKitPiece& piece : HUB)
   {
-    placements.push_back(Placed(piece, _xMeters, _padMeters, _zMeters, _quarterTurns));
+    const SitePlacement placed = Placed(piece, _xMeters, _padMeters, _zMeters, _quarterTurns);
+    placements.push_back(placed);
+    if (piece.kind == LightTower)
+    {
+      AppendEmblems(placed, Emblem, placements);
+    }
+  }
+  for (const SiteKitPiece& lamp : HUB_LAMPS)
+  {
+    placements.push_back(Placed(lamp, _xMeters, _padMeters, _zMeters, _quarterTurns));
   }
   return placements;
 }
