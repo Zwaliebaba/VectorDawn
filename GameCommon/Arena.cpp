@@ -90,6 +90,27 @@ constexpr float PUSH_SLACK_METERS = 2.0f;
   return feet;
 }
 
+// The same for a box that is turned: seen from the box it lies along the axes.
+[[nodiscard]] XMVECTOR XM_CALLCONV ClearOf(const TurnedBox& _box, FXMVECTOR _feet) noexcept
+{
+  const Box seen{.min = {-_box.halfMeters.x, _box.centerMeters.y - _box.halfMeters.y, -_box.halfMeters.z},
+                 .max = {_box.halfMeters.x, _box.centerMeters.y + _box.halfMeters.y, _box.halfMeters.z}};
+  const XMVECTOR from = IntoTurnedBox(_box, _feet);
+  const XMVECTOR cleared = ClearOf(seen, from);
+  // A character the box does not touch stays where it is to the last bit, which a turn there and back would not give.
+  return XMVector3Equal(cleared, from) ? _feet : OutOfTurnedBox(_box, cleared);
+}
+
+// Whether a triangle is level enough to be stood on: no steeper than ground may be climbed.
+[[nodiscard]] bool IsFloor(const SolidTriangle& _triangle) noexcept
+{
+  const XMVECTOR first = XMLoadFloat3(&_triangle.first);
+  const XMVECTOR across =
+    XMVector3Cross(XMVectorSubtract(XMLoadFloat3(&_triangle.second), first), XMVectorSubtract(XMLoadFloat3(&_triangle.third), first));
+  const float level = std::hypot(XMVectorGetX(across), XMVectorGetZ(across));
+  return level <= std::abs(XMVectorGetY(across)) * STEEPEST_CLIMB_RISE_PER_METER;
+}
+
 } // namespace
 
 Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlacement> _pieces)
@@ -104,6 +125,13 @@ Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlace
     AppendSolids(piece, m_cover);
   }
   m_solids = Solids(m_cover, {}, {});
+}
+
+Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<TurnedBox> _turnedCover, std::vector<SolidTriangle> _decks,
+             std::vector<SitePlacement> _pieces)
+  : Arena(std::move(_ground), std::move(_cover), std::move(_pieces))
+{
+  m_solids = Solids(m_cover, std::move(_turnedCover), std::move(_decks));
 }
 
 float XM_CALLCONV Arena::FloorMeters(FXMVECTOR _feet) const noexcept
@@ -125,11 +153,59 @@ float XM_CALLCONV Arena::FloorMeters(FXMVECTOR _feet) const noexcept
   if (count > near.size())
   {
     std::ranges::for_each(m_cover, stepOnto);
-    return floorMeters;
   }
-  for (std::size_t index = 0; index < count; ++index)
+  else
   {
-    stepOnto(m_cover[near[index]]);
+    for (std::size_t index = 0; index < count; ++index)
+    {
+      stepOnto(m_cover[near[index]]);
+    }
+  }
+
+  const std::vector<TurnedBox>& turned = m_solids.TurnedBoxes();
+  const auto stepOntoTurned = [&](const TurnedBox& _box)
+  {
+    const XMVECTOR seen = XMVectorAbs(IntoTurnedBox(_box, _feet));
+    const float topMeters = _box.centerMeters.y + _box.halfMeters.y;
+    const bool over = XMVectorGetX(seen) <= _box.halfMeters.x && XMVectorGetZ(seen) <= _box.halfMeters.z;
+    if (over && feet.y + STEP_HEIGHT_METERS >= topMeters)
+    {
+      floorMeters = std::max(floorMeters, topMeters);
+    }
+  };
+  const std::size_t turnedCount = turned.empty() ? 0 : m_solids.TurnedBoxesNear(feet.x, feet.z, 0.0f, near);
+  if (turnedCount > near.size())
+  {
+    std::ranges::for_each(turned, stepOntoTurned);
+  }
+  else
+  {
+    for (std::size_t index = 0; index < turnedCount; ++index)
+    {
+      stepOntoTurned(turned[near[index]]);
+    }
+  }
+
+  const std::vector<SolidTriangle>& decks = m_solids.Triangles();
+  const auto stepOntoDeck = [&](const SolidTriangle& _deck)
+  {
+    const std::optional<float> deckMeters = HeightOnTriangleMeters(_deck, feet.x, feet.z);
+    if (deckMeters.has_value() && feet.y + STEP_HEIGHT_METERS >= *deckMeters && IsFloor(_deck))
+    {
+      floorMeters = std::max(floorMeters, *deckMeters);
+    }
+  };
+  const std::size_t deckCount = decks.empty() ? 0 : m_solids.TrianglesNear(feet.x, feet.z, 0.0f, near);
+  if (deckCount > near.size())
+  {
+    std::ranges::for_each(decks, stepOntoDeck);
+  }
+  else
+  {
+    for (std::size_t index = 0; index < deckCount; ++index)
+    {
+      stepOntoDeck(decks[near[index]]);
+    }
   }
   return floorMeters;
 }
@@ -139,28 +215,43 @@ XMVECTOR XM_CALLCONV Arena::KeepClear(FXMVECTOR _feet) const noexcept
   // The boxes are passed in their order, each pushing on from where the one before left the character.
   // Reading only the boxes near where it started gives the same result as reading all, as long as it
   // was never pushed farther than those boxes were looked for (ADR-058). When it was, all are read.
-  std::array<std::uint32_t, MOST_BOXES_NEAR> near{};
-  const std::size_t count = m_solids.BoxesNear(XMVectorGetX(_feet), XMVectorGetZ(_feet), CHARACTER_RADIUS_METERS + PUSH_SLACK_METERS, near);
-  if (count <= near.size())
+  // The turned boxes follow in the same way, from where the boxes left it (ADR-062).
+  const auto passed = [](FXMVECTOR _from, const auto& _all, std::span<const std::uint32_t> _near, std::size_t _count)
   {
-    XMVECTOR feet = _feet;
-    bool stayedNear = true;
-    for (std::size_t index = 0; index < count && stayedNear; ++index)
+    if (_count <= _near.size())
     {
-      feet = ClearOf(m_cover[near[index]], feet);
-      const XMVECTOR pushed = XMVectorSetY(XMVectorSubtract(feet, _feet), 0.0f);
-      stayedNear = XMVectorGetX(XMVector3LengthSq(pushed)) <= PUSH_SLACK_METERS * PUSH_SLACK_METERS;
+      XMVECTOR feet = _from;
+      bool stayedNear = true;
+      for (std::size_t index = 0; index < _count && stayedNear; ++index)
+      {
+        feet = ClearOf(_all[_near[index]], feet);
+        const XMVECTOR pushed = XMVectorSetY(XMVectorSubtract(feet, _from), 0.0f);
+        stayedNear = XMVectorGetX(XMVector3LengthSq(pushed)) <= PUSH_SLACK_METERS * PUSH_SLACK_METERS;
+      }
+      if (stayedNear)
+      {
+        return feet;
+      }
     }
-    if (stayedNear)
+    XMVECTOR feet = _from;
+    for (const auto& solid : _all)
     {
-      return KeepInside(feet);
+      feet = ClearOf(solid, feet);
     }
-  }
+    return feet;
+  };
 
-  XMVECTOR feet = _feet;
-  for (const Box& box : m_cover)
+  constexpr float REACH_METERS = CHARACTER_RADIUS_METERS + PUSH_SLACK_METERS;
+  std::array<std::uint32_t, MOST_BOXES_NEAR> near{};
+  const std::size_t count = m_solids.BoxesNear(XMVectorGetX(_feet), XMVectorGetZ(_feet), REACH_METERS, near);
+  XMVECTOR feet = passed(_feet, m_cover, near, count);
+
+  const std::vector<TurnedBox>& turned = m_solids.TurnedBoxes();
+  if (!turned.empty())
   {
-    feet = ClearOf(box, feet);
+    const XMVECTOR from = feet;
+    const std::size_t turnedCount = m_solids.TurnedBoxesNear(XMVectorGetX(from), XMVectorGetZ(from), REACH_METERS, near);
+    feet = passed(from, turned, near, turnedCount);
   }
   return KeepInside(feet);
 }

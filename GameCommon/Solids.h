@@ -32,6 +32,16 @@ struct SolidTriangle
   DirectX::XMFLOAT3 third{};
 };
 
+/// A point seen from a turned box: along its right, at its own height, and along its front, from the box's center on the ground.
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV IntoTurnedBox(const TurnedBox& _box, DirectX::FXMVECTOR _point) noexcept;
+
+/// The reverse of `IntoTurnedBox`.
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV OutOfTurnedBox(const TurnedBox& _box, DirectX::FXMVECTOR _point) noexcept;
+
+/// How high a triangle is straight above or below a place on the ground, if it is over that place. A
+/// triangle that stands on its edge is over no place.
+[[nodiscard]] std::optional<float> HeightOnTriangleMeters(const SolidTriangle& _triangle, float _xMeters, float _zMeters) noexcept;
+
 /// The distance along a ray at which it enters a turned box, if it does so within `_maxMeters`.
 /// `_direction` has length one. A ray that starts inside the box hits at distance zero.
 [[nodiscard]] std::optional<float> XM_CALLCONV RayTurnedBoxMeters(DirectX::FXMVECTOR _origin, DirectX::FXMVECTOR _direction,
@@ -75,6 +85,12 @@ public:
   /// When there are more than `_outBoxes` holds, it returns one more than that and the caller reads every box.
   [[nodiscard]] std::size_t BoxesNear(float _xMeters, float _zMeters, float _reachMeters,
                                       std::span<std::uint32_t> _outBoxes) const noexcept;
+  /// The same for the turned boxes, as numbers into `TurnedBoxes()`.
+  [[nodiscard]] std::size_t TurnedBoxesNear(float _xMeters, float _zMeters, float _reachMeters,
+                                            std::span<std::uint32_t> _outBoxes) const noexcept;
+  /// The same for the triangles, as numbers into `Triangles()`.
+  [[nodiscard]] std::size_t TrianglesNear(float _xMeters, float _zMeters, float _reachMeters,
+                                          std::span<std::uint32_t> _outTriangles) const noexcept;
 
 private:
   // What a square holds: a run of `m_items`.
@@ -86,6 +102,9 @@ private:
 
   [[nodiscard]] std::int32_t SquareAlongX(float _xMeters) const noexcept;
   [[nodiscard]] std::int32_t SquareAlongZ(float _zMeters) const noexcept;
+  // The solids numbered from `_firstItem` up to `_lastItem` that can be within reach, counted from `_firstItem`.
+  [[nodiscard]] std::size_t ItemsNear(float _xMeters, float _zMeters, float _reachMeters, std::uint32_t _firstItem, std::uint32_t _lastItem,
+                                      std::span<std::uint32_t> _outItems) const noexcept;
   [[nodiscard]] std::optional<float> XM_CALLCONV RayItemMeters(std::uint32_t _item, DirectX::FXMVECTOR _origin,
                                                                DirectX::FXMVECTOR _direction, float _maxMeters) const noexcept;
 

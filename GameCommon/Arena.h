@@ -25,6 +25,10 @@ class Arena
 public:
   /// The blocks of `_pieces` are added to `_cover` (ADR-030). The land the game is played on has no other cover.
   Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<SitePlacement> _pieces = {});
+  /// The same with what is no box along the axes (ADR-062): turned boxes, which stop people and shots as
+  /// boxes do, and triangles, which stop shots and are stood on where they are no steeper than the ground may be.
+  Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<TurnedBox> _turnedCover, std::vector<SolidTriangle> _decks,
+        std::vector<SitePlacement> _pieces = {});
 
   [[nodiscard]] const Heightfield& Ground() const noexcept
   {
@@ -34,6 +38,16 @@ public:
   [[nodiscard]] const std::vector<Box>& Cover() const noexcept
   {
     return m_cover;
+  }
+  /// Every turned box that stops people and shots.
+  [[nodiscard]] const std::vector<TurnedBox>& TurnedCover() const noexcept
+  {
+    return m_solids.TurnedBoxes();
+  }
+  /// Every triangle that stops shots, and is stood on where it is level enough.
+  [[nodiscard]] const std::vector<SolidTriangle>& Decks() const noexcept
+  {
+    return m_solids.Triangles();
   }
   /// The buildings, walls and props that stand here.
   [[nodiscard]] const std::vector<SitePlacement>& Pieces() const noexcept
@@ -91,8 +105,8 @@ public:
     m_hub = _hub;
   }
 
-  /// What a character with its feet at `_feet` stands on: the ground, or the top of a box it is over
-  /// and can step onto.
+  /// What a character with its feet at `_feet` stands on: the ground, or the top of a box or the deck
+  /// it is over and can step onto. A deck more than a step above its feet is a roof over it and no floor.
   [[nodiscard]] float XM_CALLCONV FloorMeters(DirectX::FXMVECTOR _feet) const noexcept;
 
   /// Push a character out of the boxes it cannot step onto, and keep it inside the field.
