@@ -147,6 +147,41 @@ public:
     Assert::IsTrue(FaultOf(Game::WritePack({})) == Game::PackFault::None);
   }
 
+  TEST_METHOD(WhatGrowsIsAPartOfItsOwnAndAPlantThatIsNoneIsRefused)
+  {
+    const std::array<Game::PlacedPlant, 2> plants{
+      {{.kind = Game::PlantKind::TreeWideB, .placeMeters = {-120.0f, 3.5f, 210.0f}, .turnRadians = 2.5f, .scale = 1.15f},
+       {.kind = Game::PlantKind::GrassB, .placeMeters = {64.0f, -1.0f, 90.0f}, .turnRadians = 0.25f, .scale = 1.0f}}};
+    // After the parts the other tests count on, so that where those lie stays as it was.
+    std::vector<std::byte> bytes = Game::WritePack({.boxes = BOXES, .plants = plants});
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(bytes, read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::AreEqual(BOXES.size(), pack.boxes.size());
+    Assert::AreEqual(plants.size(), pack.plants.size());
+    for (std::size_t plant = 0; plant < pack.plants.size(); ++plant)
+    {
+      Assert::IsTrue(plants.at(plant).kind == pack.plants.at(plant).kind);
+      Assert::IsTrue(Same(plants.at(plant).placeMeters, pack.plants.at(plant).placeMeters));
+      Assert::AreEqual(plants.at(plant).turnRadians, pack.plants.at(plant).turnRadians);
+      Assert::AreEqual(plants.at(plant).scale, pack.plants.at(plant).scale);
+    }
+    Assert::IsTrue(Game::IsTree(pack.plants.at(0).kind));
+    Assert::IsFalse(Game::IsTree(pack.plants.at(1).kind));
+
+    // The last plant is the file's last 24 bytes: its kind, three floats of place, its turn and its size.
+    const std::size_t last = bytes.size() - 24;
+    std::vector<std::byte> noSize = bytes;
+    PutAt(noSize, last + 20, 0.0f);
+    Assert::IsTrue(FaultOf(noSize) == Game::PackFault::BadPlants);
+    std::vector<std::byte> nowhere = bytes;
+    PutAt(nowhere, last + 8, std::numeric_limits<float>::quiet_NaN());
+    Assert::IsTrue(FaultOf(nowhere) == Game::PackFault::BadPlants);
+    std::vector<std::byte> unknown = bytes;
+    PutAt(unknown, last, static_cast<std::uint32_t>(Game::PLANT_KIND_COUNT));
+    Assert::IsTrue(FaultOf(unknown) == Game::PackFault::BadPlants);
+  }
+
   TEST_METHOD(TheFacetsOfTheGroundAreAPartOfTheirOwn)
   {
     // After the four parts the other tests count on, so that where those lie stays as it was.

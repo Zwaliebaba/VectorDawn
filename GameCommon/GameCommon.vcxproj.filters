@@ -45,6 +45,9 @@
     <ClInclude Include="WorldPack.h">
       <Filter>World</Filter>
     </ClInclude>
+    <ClInclude Include="Plant.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="SiteKit.h">
       <Filter>World</Filter>
     </ClInclude>

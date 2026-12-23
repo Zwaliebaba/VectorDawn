@@ -30,6 +30,7 @@ constexpr std::uint32_t MOST_PARTS = 64;
 constexpr std::size_t BOX_BYTES = 6 * sizeof(float);
 constexpr std::size_t TURNED_BOX_BYTES = 7 * sizeof(float);
 constexpr std::size_t TRIANGLE_BYTES = 9 * sizeof(float);
+constexpr std::size_t PLANT_BYTES = sizeof(std::uint32_t) + 5 * sizeof(float);
 
 static_assert(std::endian::native == std::endian::little, "The pack is read as the bytes lie.");
 
@@ -127,6 +128,33 @@ void WritePoint(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _point)
   return reader.OkAndDone();
 }
 
+[[nodiscard]] bool ReadPlants(std::span<const std::byte> _bytes, std::vector<PlacedPlant>& _outPlants)
+{
+  if (_bytes.size() % PLANT_BYTES != 0)
+  {
+    return false;
+  }
+  Neuron::ByteReader reader(_bytes);
+  _outPlants.reserve(_bytes.size() / PLANT_BYTES);
+  for (std::size_t at = 0; at < _bytes.size(); at += PLANT_BYTES)
+  {
+    const std::uint32_t kind = reader.ReadU32();
+    PlacedPlant plant;
+    plant.placeMeters = ReadPoint(reader);
+    plant.turnRadians = reader.ReadFloat();
+    plant.scale = reader.ReadFloat();
+    // A kind this game has no model for, a place that is nowhere, and a size of nothing or less are not plants.
+    if (kind >= PLANT_KIND_COUNT || !IsAPoint(plant.placeMeters) || !std::isfinite(plant.turnRadians) || !std::isfinite(plant.scale) ||
+        plant.scale <= 0.0f)
+    {
+      return false;
+    }
+    plant.kind = static_cast<PlantKind>(kind);
+    _outPlants.push_back(plant);
+  }
+  return reader.OkAndDone();
+}
+
 } // namespace
 
 std::vector<std::byte> WritePack(const WorldPackParts& _parts)
@@ -135,6 +163,18 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
   std::vector<std::byte> turnedBoxes;
   std::vector<std::byte> triangles;
   std::vector<std::byte> facets;
+  std::vector<std::byte> plants;
+  {
+    plants.reserve(_parts.plants.size() * PLANT_BYTES);
+    Neuron::ByteWriter writer(plants);
+    for (const PlacedPlant& plant : _parts.plants)
+    {
+      writer.WriteU32(std::uint32_t{std::to_underlying(plant.kind)});
+      WritePoint(writer, plant.placeMeters);
+      writer.WriteFloat(plant.turnRadians);
+      writer.WriteFloat(plant.scale);
+    }
+  }
   {
     facets.reserve(_parts.facets.size() * TRIANGLE_BYTES);
     Neuron::ByteWriter writer(facets);
@@ -180,11 +220,12 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
     PackPart kind = PackPart::Ground;
     std::span<const std::byte> bytes;
   };
-  const std::array<Part, 5> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
+  const std::array<Part, 6> all{{{.kind = PackPart::Ground, .bytes = _parts.groundBytes},
                                  {.kind = PackPart::Boxes, .bytes = boxes},
                                  {.kind = PackPart::TurnedBoxes, .bytes = turnedBoxes},
                                  {.kind = PackPart::Triangles, .bytes = triangles},
-                                 {.kind = PackPart::Facets, .bytes = facets}}};
+                                 {.kind = PackPart::Facets, .bytes = facets},
+                                 {.kind = PackPart::Plants, .bytes = plants}}};
   const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
 
   std::vector<std::byte> bytes;
@@ -289,6 +330,12 @@ PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>&
       if (!ReadTriangles(part, pack.facets))
       {
         return PackFault::BadSolids;
+      }
+      break;
+    case std::to_underlying(PackPart::Plants):
+      if (!ReadPlants(part, pack.plants))
+      {
+        return PackFault::BadPlants;
       }
       break;
     default:
