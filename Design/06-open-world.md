@@ -47,7 +47,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. All fifteen are answered. Th
 | 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 and §7, changed with this answer | **Decided** on 2026-12-23, against the recommendation to record both plans: plan for the full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise |
 | 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md) §6, changed with this answer | **Decided** on 2026-12-23: shared tiling surface materials |
 
-Decision 14 is the one the others rest on, and it is decided for the full team, so sections 6 and 7 are sized for one. The foundation's other cuts for one developer (weapons, modules, skills, the arena) were not part of the question and stand. Until that team exists, the work one person can start is phase 1 and the first experiment.
+Decision 14 is the one the others rest on, and it is decided for the full team, so sections 6 and 7 are sized for one. The foundation's other cuts for one developer (weapons, armor, modules, skills, the arena) stand for now, *Decided on 2026-12-23*, and are looked at again when the team exists. Until that team exists, the work one person can start is phase 1 and the first experiment.
 
 ## 3. The world
 
