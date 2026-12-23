@@ -24,6 +24,9 @@
     <ClCompile Include="WorldPackTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="FacetGroundTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="GroundFileTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
