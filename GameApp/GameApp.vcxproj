@@ -80,6 +80,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="ArenaMesh.h" />
+    <ClInclude Include="GroundTiles.h" />
     <ClInclude Include="LightSpill.h" />
     <ClInclude Include="SiteMesh.h" />
     <ClInclude Include="ChaseCamera.h" />
@@ -132,6 +133,7 @@
     <ClCompile Include="BodySound.cpp" />
     <ClCompile Include="SoundOcclusion.cpp" />
     <ClCompile Include="ArenaMesh.cpp" />
+    <ClCompile Include="GroundTiles.cpp" />
     <ClCompile Include="LightSpill.cpp" />
     <ClCompile Include="SiteMesh.cpp" />
     <ClCompile Include="ChaseCamera.cpp" />

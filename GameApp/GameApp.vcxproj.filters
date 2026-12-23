@@ -45,6 +45,9 @@
     <ClInclude Include="ArenaMesh.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="GroundTiles.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="LightSpill.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -55,6 +58,9 @@
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClCompile Include="ArenaMesh.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="GroundTiles.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="SiteMesh.cpp">
