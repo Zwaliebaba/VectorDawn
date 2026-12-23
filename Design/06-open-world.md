@@ -45,7 +45,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. All fifteen are answered. Th
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §2, §3 and §5.1, changed with this answer; [first outing](04-first-outing.md) §5 keeps its rule for the outing | **Decided** on 2026-12-23: a few hand-built places, few interiors |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Decided** on 2026-12-23: Blender plus an edit mode in the game |
 | 14 | Which team the plan assumes | Keep the one-developer plan as it is and record the full-team plan beside it | [Foundation](00-foundation.md) §2 and §7, changed with this answer | **Decided** on 2026-12-23, against the recommendation to record both plans: plan for the full team, about 12 engineers and about 12 world content staff, as a planning assumption and not a hiring promise |
-| 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md) §6, changed with this answer | **Decided** on 2026-12-23: shared tiling surface materials |
+| 15 | What kind of textures come later | Shared tiling surface materials on the facets; far versions stay vertex-colored | [Style guide](Art/Style/README.md) §6, changed with this answer | **Decided** on 2026-12-23: shared tiling surface materials, with color, normal and roughness |
 
 Decision 14 is the one the others rest on, and it is decided for the full team, so sections 6 and 7 are sized for one. The foundation's other cuts for one developer (weapons, armor, modules, skills, the arena) stand for now, *Decided on 2026-12-23*, and are looked at again when the team exists. Until that team exists, the work one person can start is phase 1 and the first experiment.
 
@@ -130,7 +130,7 @@ A landmark is one asset of the world, not of a cell, with its own chain of versi
 
 | Kind | What it asks of the architecture | Memory |
 |---|---|---|
-| **Shared tiling materials**: a palette of surfaces (plate, rock, paving) laid over the facets, tinted by vertex color | A material index in the face record, texture coordinates from position or in the vertex, one texture array. Stays resident. Streaming, far versions and the server are unchanged | 64 materials at 1024² are about 90 MB with color only and about 270 MB with normal and roughness maps |
+| **Shared tiling materials**: a palette of surfaces (plate, rock, paving) laid over the facets, tinted by vertex color | A material index in the face record, texture coordinates from position or in the vertex, one texture array. Stays resident. Streaming, far versions and the server are unchanged | 64 materials at 1024² are about 180 MB with color, normal and roughness, the roughness stored in the color map's alpha. Color only would be about 90 MB |
 | **Unwrapped textures per model** | Texture coordinates in every vertex, mip streaming as a second residency tier, baked atlases for every proxy, a texture stage in the build | Hundreds of megabytes to gigabytes; the low tier's 1 GB of VRAM becomes the binding limit |
 | **Unique texture over the terrain** | Virtual texturing or a clipmap of texture, and painting tools | Set by the cache, about 250 to 500 MB; the largest engineering cost of the three |
 
@@ -141,7 +141,17 @@ What holds for all three, and is therefore built in from phase 2 on whatever the
 - **Residency can carry mips.** The state machine of *Streaming* below is the same for a mip level as for a cell's detail, with its own budget.
 - **The fairness rule extends to them:** texture quality is a setting, and no texture decides whether a player is seen.
 
-So the palette is resident, about 90 to 270 MB on top of the geometry, and the low tier may hold it at half size. Had unwrapped or unique textures been chosen, three statements elsewhere in this document would have stopped holding: that only detail streams, the resident memory figure, and that virtual texturing and DirectStorage are left out. *Open:* how many surfaces and at what size. Whether they carry color only or also normal and roughness maps is decided from a mock-up of the plaza and a rock face drawn both ways (*Decided on 2026-12-23*); until then the formats leave room for all three maps.
+So the palette is resident, about 180 MB on top of the geometry, and the low tier may hold it at half size. Had unwrapped or unique textures been chosen, three statements elsewhere in this document would have stopped holding: that only detail streams, the resident memory figure, and that virtual texturing and DirectStorage are left out. *Open:* how many surfaces and at what size.
+
+**A surface carries color, normal and roughness.** *Decided on 2026-12-23,* from a mock-up of the plaza and a rock face, by day and with the sun 9 degrees up. It was drawn on the CPU with the game's daylight and is not a game frame. What it showed, and what follows:
+
+- **The moving sun is the reason.** By day the plaza gains little from the two extra maps. At a low sun the relief follows the light, which relief painted into a color map cannot do.
+- **Two textures a surface, not three.** Roughness goes in the alpha of the color map, which BC7 stores at no extra size.
+- **The flat pipeline needs a sun highlight,** which it does not have today. Most of the shine on the plaza at a low sun comes from it and not from the maps, so it is worth building first.
+- **Relief stays gentle.** Strong relief on the rock drowned the facets, against the style guide's first principle.
+- *Proposed:* the highlight is the same at every graphics setting, because its glare can hide a player. Lower settings shrink the maps and never remove it.
+- *Proposed:* far versions stay vertex-colored but take the highlight too, with one roughness a face. Otherwise a low sun would show where the detail ends.
+- *Not checked:* flicker in motion. The game has no antialiasing ([ADR-012](ADR/ADR-012-renderer-shape.md)), and fine relief with a highlight is where it would show. *Proposed:* the build adds the slope that a smaller mip loses to that mip's roughness, as the mock-up did.
 
 ### Streaming
 
