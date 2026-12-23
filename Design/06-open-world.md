@@ -245,7 +245,7 @@ The renderer comes before the grid because tiles, proxies and streaming all need
 
 ### Asked for, and not yet in a phase
 
-- **Water that moves.** Stefan on 2026-12-23: "a waterfall should be moving. A static waterwall does not look good." The falls first, then the river. The near fall and the river are `River.cmo` ([ADR-053](ADR/ADR-053-the-river.md)) and stand still today. The far fall is part of the far land, which is due to be replaced by generated geometry (decision 6), so what replaces it has to move too. It belongs with phase 4, which already holds what the sky and the light do over time; no estimate has been made, and the months above do not hold it.
+- **Water that moves.** Stefan on 2026-12-23: "a waterfall should be moving. A static waterwall does not look good." The falls first, then the river, then a slow swell on the sea. A fall is slabs that slide down at different speeds and break into shards, never a smooth texture (*Decided on 2026-12-23*). The near fall and the river are `River.cmo` ([ADR-053](ADR/ADR-053-the-river.md)) and stand still today. The far fall is part of the far land, which is due to be replaced by generated geometry (decision 6), so what replaces it has to move too. It belongs with phase 4, which already holds what the sky and the light do over time; no estimate has been made, and the months above do not hold it.
 
 ## 7. Proof
 

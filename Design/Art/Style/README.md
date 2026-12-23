@@ -206,16 +206,19 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 
 ## 9. Terrain, props and aircraft
 
-- **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Rock is cool gray near and far (*Decided on 2026-12-23*; it was warm on slopes near the hub, and beside the far land that read as another land). Slopes over 40° are walls and look like it. Ridgelines stay calm.
+- **Terrain** is large flat facets, and they are what is walked on ([ADR-074](../../ADR/ADR-074-the-facets-are-the-ground.md)). Shape comes from the slope, not from small bumps. Rock is cool gray near and far (*Decided on 2026-12-23*; it was warm on slopes near the hub, and beside the far land that read as another land). Slopes over 40° are walls and look like it. Ridgelines stay calm.
 - **Nature is printed too.** *Decided.* Trees are stacks of flat slices, like everything else on Tessel. The Canon plants one tree again and again on an exact grid. Trees that grew on beside the river differ from each other. Around the abandoned fabricators the slices are shifted, missing or doubled. They are modeled, and the game does not draw them yet ([art brief](../ArtBrief.md), section 9).
+- **Trees stand in three woods and on the far hills.** *Decided on 2026-12-23.* The woods are at the river, in the Canon's orchard and around the abandoned fabricators. Hills that nobody walks on get simpler trees. The open ground between sites stays free of them, because every trunk is cover and would change the fights there.
+- **The ground under trees is the same gray rock,** with tufts of grass. *Decided on 2026-12-23.* No facets in another color.
 - **Plants never hide a player.** *Decided.* Trunks are solid and stop shots. Crowns start at 3 m, undergrowth stays under 0.3 m, and nothing soft stands between. A soldier run by the server sees through whatever is not solid, and a player does not.
 - **Leaves are blue-green, never the Canon's green.** *Decided.* Measured between surface colors (CIE76), they lie 51 to 53 from the Canon's armor and 67 to 74 from the Apocrypha's. A natural green lies 18 to 26 from the Canon's, which would hide one side only.
-- **Water that can be reached is ankle-deep,** 0.35 m. Nobody swims. A fall is upright slabs of white water at uneven depths, with shards where they land, and the rock stands close behind it so that nobody can hide there. *Proposed.*
+- **Water that can be reached is ankle-deep,** 0.35 m, and nobody swims. *Decided on 2026-12-23.* Deep sea lies behind a bank or a cliff. So no river is a barrier.
+- **A fall is faceted, also when it moves.** *Decided on 2026-12-23.* Its slabs slide down at different speeds and break into shards at the foot, with no smooth texture and no mist. It stands still in the game today. A fall is upright slabs of white water at uneven depths, with shards where they land, and the rock stands close behind it so that nobody can hide there. *Proposed.*
 - **The skyline is planned.** Each direction has one shape that is known at once, such as a pointed peak, a level table or the capital. *Proposed.*
-- **Facets grow with distance:** about 11 m on walked ground, 20 to 80 m beyond it. The game's 2 m grid makes the edges of the large facets slightly jagged up close. *Proposed.*
+- **Facets are small where people fight and large between:** 11 m at the hub and the sites, 20 to 44 m on open land, and up to 82 m on land that is only looked at. The top and the foot of a cliff are edges of facets. *Decided on 2026-12-23.*
 - **Haze ends in the color of the sky at the horizon,** never in a gray of its own. *In the game.* Lights fade less than rock, so that a tower still shows who holds it. *In the game,* at half the fog.
 - **The sky is a gradient,** deep blue above and pale at the horizon, with white clouds. *In the game.*
-- **The sea is still, flat and dark.** No waves and no reflections. *Proposed.* A river is lighter, and is meant to move when the engine can do it.
+- **The sea is dark, with a slow swell.** *Decided on 2026-12-23.* Its large facets rise and fall slowly, without breaking waves or reflections. It stands still in the game today, and moves after the falls and the river do. A river is lighter.
 - **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*
 - **Far buildings keep the rules of near ones,** drawn coarser: a line has the width that the table in section 5 gives for its distance. *Proposed.*
 - **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m, dark, with joints in slate light.

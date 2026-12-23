@@ -359,6 +359,7 @@ The style guide, section 9, has the rules. They are made by [make_trees.py](Blen
 | GrassA, GrassB | Tufts under 0.3 m |
 
 - **A tree is up to 400 triangles and four materials,** a tuft up to 40 and two. The ones made have 156 to 344 and 21 to 33.
+- **Where they stand is *Decided*:** at the river, in the orchard and around the abandoned fabricators, and simpler ones on hills that nobody walks on. The simpler ones are not made yet.
 - **Only the trunk is solid:** an upright block of 0.9 by 0.9 m from the ground to the crown. Everything lower than 3 m stays inside it, and make_trees.py checks that. Nothing in the game stops a shot there yet.
 - **Turn the grown ones freely and make them up to 1.2 times larger, never smaller,** because a smaller one hangs lower than 3 m.
 - **Keep trees off slopes over 24 degrees.** Uphill the ground rises toward the crown, and past that angle the widest one can hide a soldier.
