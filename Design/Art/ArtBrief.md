@@ -32,7 +32,7 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 17 | Runner | Creature, rigged | Up to 5 | 5 |
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
 | 19 | FarLand | Scenery | 1 | *Made* |
-| 24 | River | Scenery | 1 | *Made.* The game does not draw it yet |
+| 24 | River | Scenery | 1 | *Made.* |
 | 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
 | 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
@@ -140,7 +140,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 
 **The river** comes down a fall of about 18 m on the northern edge, runs 150 m west and ends in a lagoon behind the western bank. It is 435 m on foot from the hub, crosses no path, and leaves every way to a pad as long as it was. The water never climbs and is 0.35 m deep. The cliff cannot be walked up, and its ends turn to the edge so that nobody gets onto it from the side.
 
-**`River` is one model of the water and the near fall,** up to 2,000 triangles and four materials: River, RiverLight, WhiteWater and WhiteWaterShade. It stops nothing. **The game has to draw it at the origin of the world, without a turn,** as it draws the far land. Until it does, the bed is dry and the cliff has no fall. The file lies in [Site](Site) and is not in the game's `Assets` yet.
+**`River` is one model of the water and the near fall,** up to 2,000 triangles and four materials: River, RiverLight, WhiteWater and WhiteWaterShade. It stops nothing. The game draws it at the origin of the world, without a turn, as it draws the far land ([ADR-053](../ADR/ADR-053-the-river.md)).
 
 **Stay out of the range from 35 to 45 degrees.** Up to 40 a soldier can walk and beyond it not, so a slope in between looks climbable and is not. 40 degrees is a rise of 1.7 m from one vertex to the next.
 
