@@ -88,6 +88,7 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="IndexedMeshTests.cpp" />
     <ClCompile Include="OverlayVertexTests.cpp" />
     <ClCompile Include="SoundClipTests.cpp" />
     <ClCompile Include="SoundSpaceTests.cpp" />

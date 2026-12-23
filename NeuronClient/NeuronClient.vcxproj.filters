@@ -51,9 +51,15 @@
     <ClCompile Include="SkyPipeline.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClInclude Include="IndexedMesh.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="Mesh.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClCompile Include="IndexedMesh.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="Mesh.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>

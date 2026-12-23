@@ -98,6 +98,7 @@
     <ClInclude Include="GroundLight.h" />
     <ClInclude Include="HaloPipeline.h" />
     <ClInclude Include="GraphicsFault.h" />
+    <ClInclude Include="IndexedMesh.h" />
     <ClInclude Include="Mesh.h" />
     <ClInclude Include="MeshVertex.h" />
     <ClInclude Include="BonePose.h" />
@@ -137,6 +138,7 @@
     <ClCompile Include="ShadowView.cpp" />
     <ClCompile Include="GraphicsDevice.cpp" />
     <ClCompile Include="HaloPipeline.cpp" />
+    <ClCompile Include="IndexedMesh.cpp" />
     <ClCompile Include="Mesh.cpp" />
     <ClCompile Include="SplashPicture.cpp" />
     <ClCompile Include="Window.cpp" />
