@@ -58,6 +58,7 @@ The world is slate, stone and sky. Saturated color belongs to light.
 | Sea | `#3E5568` | | | | The sea, one flat tone. *Proposed* |
 | River | `#4A7488`, some facets `#8FB0BC` | | | | Rivers and pools. *Proposed* |
 | White water | `#DDE7EA`, in shade `#A9C0CB` | | | | Falls. *Proposed* |
+| Bark | `#5E5A58` | | | | Trunks and branches. *Proposed* |
 | Leaves | `#86A79A`, `#658A80`, `#4B6E68` | | | | Light, middle and deep parts of a crown. Blue-green is *Decided*, the tones are *Proposed* |
 
 **The sun stands at 33 degrees,** in the west and a little to the south. *Decided* for the height; the direction is [ADR-047](../../ADR/ADR-047-the-sky-and-the-light.md)'s. The sun is warm and the shade is lit blue by the sky, so facets show the shape of the land. The three calculated columns hold for this light, and are calculated again when it changes.
@@ -206,7 +207,7 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 ## 9. Terrain, props and aircraft
 
 - **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Rock is cool gray near and far (*Decided on 2026-12-23*; it was warm on slopes near the hub, and beside the far land that read as another land). Slopes over 40° are walls and look like it. Ridgelines stay calm.
-- **Nature is printed too.** *Decided.* Trees are stacks of flat slices, like everything else on Tessel. The Canon plants one tree again and again on an exact grid. Trees that grew on beside the river differ from each other. Around the abandoned fabricators the slices are shifted, missing or doubled. None are modeled yet: the woods wait for a frame time on the slowest PC.
+- **Nature is printed too.** *Decided.* Trees are stacks of flat slices, like everything else on Tessel. The Canon plants one tree again and again on an exact grid. Trees that grew on beside the river differ from each other. Around the abandoned fabricators the slices are shifted, missing or doubled. They are modeled, and the game does not draw them yet ([art brief](../ArtBrief.md), section 9).
 - **Plants never hide a player.** *Decided.* Trunks are solid and stop shots. Crowns start at 3 m, undergrowth stays under 0.3 m, and nothing soft stands between. A soldier run by the server sees through whatever is not solid, and a player does not.
 - **Leaves are blue-green, never the Canon's green.** *Decided.* Measured between surface colors (CIE76), they lie 51 to 53 from the Canon's armor and 67 to 74 from the Apocrypha's. A natural green lies 18 to 26 from the Canon's, which would hide one side only.
 - **Water that can be reached is ankle-deep,** 0.35 m. Nobody swims. A fall is upright slabs of white water at uneven depths, with shards where they land, and the rock stands close behind it so that nobody can hide there. *Proposed.*

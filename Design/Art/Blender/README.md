@@ -28,6 +28,14 @@ blender -b --factory-startup --python make_pieces.py -- --replace GuardHut Light
 
 So choose for each piece: change the code, or open the `.blend` and never use `--replace` on it. It was run with the `bpy` package 5.3.1 and not in Blender's own window.
 
+## The trees
+
+[make_trees.py](make_trees.py) models the trees and the grass of the brief, section 9, in the same way and with the same `--replace`. It also checks that nothing but the trunk stands lower than 3 m. The models go to `Design/Art/Nature` only, not to the game: take their names out of `WAITING` in vectordawn.py when the game can draw them.
+
+```
+blender -b --factory-startup --python make_trees.py -- --replace TreeWideB
+```
+
 ## The landscape
 
 [Layout.blend](../Landscape/Layout.blend) holds the land as lines, and [build_landscape.py](build_landscape.py) builds it:
