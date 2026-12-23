@@ -16,6 +16,7 @@ static_assert(sizeof(TileFace) == Neuron::TilePipeline::FACE_BYTES);
 
 TiledGround::TiledGround(Neuron::GraphicsDevice& _graphics, const Heightfield& _ground)
   : m_pipeline(_graphics, MakeTilePlaces(_ground.Description().spacingMeters), MakeTileIndices()),
+    m_ground(_ground),
     m_tiles(MakeGroundTiles(_ground))
 {
   m_onGpu.reserve(m_tiles.size());

@@ -48,6 +48,9 @@
     <ClInclude Include="GroundTiles.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="GroundFlight.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="TiledGround.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -61,6 +64,9 @@
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClCompile Include="ArenaMesh.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="GroundFlight.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="GroundTiles.cpp">

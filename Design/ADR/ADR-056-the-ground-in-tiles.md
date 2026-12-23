@@ -19,6 +19,7 @@ The game drew the ground as one mesh of three vertices to a triangle, each carry
 - **A tile outside the picture is not drawn** (`Game::IsTileInView`): its box against the six sides of the picture.
 - **`WideGround.ground` is 2,048 m of land on the 2 m grid** (`Design/Art/Blender/build_wide_ground.py`): Landscape.ground in the middle, sample for sample, and around it the far land's shape in facets of 11 m, cast onto the grid the way the ground is. It is drawn and nothing is tested against it.
 - **F4 goes through four ways to draw the ground:** as one mesh with the far land, which is how the game starts, and in tiles within 1, 2 and 4 pixels. The run's report gives, for each way that was used, the frames, the picture's time on the GPU, and the tiles and triangles of ground a frame drew.
+- **F7 flies the camera once around the ground in tiles in each of the four ways** (added on 2026-12-23, after the first run on the Snapdragon): a circle of half the ground's width, 40 m over the ground, from the same 1,500 places in every way, with its own lines in the run's report. The first run showed why. What F4 counts is whatever was looked at while a way was on, so its three figures for the tiles were of different pictures and of 271 to 1,139 frames. And the player cannot leave the 512 m that are walked on, where nearly every tile is drawn whole, so walking could not show a change of version. The ways follow one another, so a machine that warms up counts against the later ones.
 
 ## What was measured, and what was not
 
