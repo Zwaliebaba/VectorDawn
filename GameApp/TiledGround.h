@@ -52,6 +52,12 @@ public:
     return static_cast<std::uint32_t>(m_tiles.size());
   }
 
+  /// The ground the tiles were made of.
+  [[nodiscard]] const Heightfield& Ground() const noexcept
+  {
+    return m_ground;
+  }
+
   /// Draw the tiles that can be in the picture. `_light` must have begun this frame, and has to begin
   /// again before it draws more.
   Drawn Draw(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const Neuron::FlatPipeline& _light,
@@ -59,6 +65,7 @@ public:
 
 private:
   Neuron::TilePipeline m_pipeline;
+  Heightfield m_ground; // kept for whoever asks how high it is: a flight over it (ADR-056)
   // Each tile without its heights and records, which the GPU has, and with what says when to draw it.
   std::vector<GroundTile> m_tiles;
   std::vector<Neuron::TilePipeline::Tile> m_onGpu;

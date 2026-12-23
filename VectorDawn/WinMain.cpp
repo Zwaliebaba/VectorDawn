@@ -16,6 +16,7 @@
 #include "FlatPipeline.h"
 #include "GameClient.h"
 #include "GraphicsDevice.h"
+#include "GroundFlight.h"
 #include "GroundRelief.h"
 #include "HaloPipeline.h"
 #include "Hud.h"
@@ -263,6 +264,12 @@ struct BoxedBody
 constexpr std::uint32_t GROUND_WAY_COUNT = 4;
 constexpr std::array<float, GROUND_WAY_COUNT> GROUND_WAY_PIXELS{0.0f, 1.0f, 2.0f, 4.0f};
 
+// The flight F7 starts (ADR-056): around the ground that is drawn in tiles, once in every way and from the
+// same places, because what F4 counts is whatever was looked at while a way was on. Once around is 25
+// seconds at 60 frames a second.
+constexpr Game::GroundFlightDesc GROUND_FLIGHT{.ways = GROUND_WAY_COUNT, .settleFrames = 30, .countedFrames = 1500};
+constexpr float GROUND_FLIGHT_PITCH_RADIANS = -0.2f;
+
 // How long the GPU was at work on the frames of a run, and how large the last of them was.
 struct GpuRecord
 {
@@ -287,6 +294,8 @@ struct GpuRecord
     std::uint64_t triangles = 0;
   };
   std::array<GroundWay, GROUND_WAY_COUNT> groundWays;
+  // The same for the frames of the flights F7 started, which are not in the above.
+  std::array<GroundWay, GROUND_WAY_COUNT> flightWays;
   std::uint32_t tileCount = 0;
 };
 
@@ -357,28 +366,38 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << static_cast<double>(_gpu.videoMemory.budgetBytes) / BYTES_PER_MEGABYTE << " granted\n\n";
   if (_gpu.tileCount > 0)
   {
-    out << "the ground in tiles (F4), of " << _gpu.tileCount << " tiles, and the GPU's milliseconds for the picture:\n";
-    for (std::uint32_t way = 0; way < GROUND_WAY_COUNT; ++way)
+    const auto writeWays = [&](const std::array<GpuRecord::GroundWay, GROUND_WAY_COUNT>& _ways)
     {
-      const GpuRecord::GroundWay& record = _gpu.groundWays[way];
-      if (record.frames == 0)
+      for (std::uint32_t way = 0; way < GROUND_WAY_COUNT; ++way)
       {
-        continue;
+        const GpuRecord::GroundWay& record = _ways[way];
+        if (record.frames == 0)
+        {
+          continue;
+        }
+        const double frames = static_cast<double>(record.frames);
+        if (way == 0)
+        {
+          out << "  as one mesh with the far land: ";
+        }
+        else
+        {
+          out << "  in tiles within " << GROUND_WAY_PIXELS[way] << " pixels: a frame drew " << static_cast<double>(record.tiles) / frames
+              << " tiles and " << static_cast<double>(record.triangles) / frames << " triangles of ground; ";
+        }
+        out << record.frames << " frames, mean " << record.picture.MeanMilliseconds() << ", 99% within "
+            << record.picture.QuantileMilliseconds(0.99) << '\n';
       }
-      const double frames = static_cast<double>(record.frames);
-      if (way == 0)
-      {
-        out << "  as one mesh with the far land: ";
-      }
-      else
-      {
-        out << "  in tiles within " << GROUND_WAY_PIXELS[way] << " pixels: a frame drew " << static_cast<double>(record.tiles) / frames
-            << " tiles and " << static_cast<double>(record.triangles) / frames << " triangles of ground; ";
-      }
-      out << record.frames << " frames, mean " << record.picture.MeanMilliseconds() << ", 99% within "
-          << record.picture.QuantileMilliseconds(0.99) << '\n';
+      out << '\n';
+    };
+    out << "the ground in tiles (F4), of " << _gpu.tileCount << " tiles, and the GPU's milliseconds for the picture:\n";
+    writeWays(_gpu.groundWays);
+    if (_gpu.flightWays[0].frames > 0)
+    {
+      out << "the same on a flight around the ground in tiles (F7), every way from the same " << GROUND_FLIGHT.countedFrames
+          << " places:\n";
+      writeWays(_gpu.flightWays);
     }
-    out << '\n';
   }
   out << "client ticks: " << _clientTicks << '\n';
   out << "snapshots that corrected the prediction: " << _client.Corrections() << '\n';
@@ -569,6 +588,10 @@ enum class RunEnd : std::uint8_t
   // F4 goes through the ways to draw the ground (ADR-056).
   PressedKey groundKey(VK_F4);
   std::uint32_t groundWay = 0;
+  // F7 starts a flight around the ground in tiles, once in every way (ADR-056), and ends one that is under
+  // way. The game goes on meanwhile.
+  PressedKey flightKey(VK_F7);
+  std::optional<std::uint32_t> flightFrame;
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
@@ -599,6 +622,10 @@ enum class RunEnd : std::uint8_t
     if (groundKey.WasPressed(window) && tiledGround.has_value())
     {
       groundWay = (groundWay + 1) % GROUND_WAY_COUNT;
+    }
+    if (flightKey.WasPressed(window) && tiledGround.has_value())
+    {
+      flightFrame = flightFrame.has_value() ? std::nullopt : std::optional<std::uint32_t>(0);
     }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
@@ -754,6 +781,22 @@ enum class RunEnd : std::uint8_t
     camera.positionMeters = view.eyeMeters;
     camera.yawRadians = view.yawRadians;
     camera.pitchRadians = view.pitchRadians;
+    // On a flight the picture is taken from the flight's place and in its way, whatever the player does.
+    const std::optional<Game::GroundFlightFrame> flight =
+      flightFrame.has_value() && tiledGround.has_value() ? Game::GroundFlightFrameOf(GROUND_FLIGHT, *flightFrame) : std::nullopt;
+    if (flight.has_value())
+    {
+      const Game::GroundFlightEye eye = Game::GroundFlightEyeAt(tiledGround->Ground(), flight->around);
+      camera.positionMeters = eye.positionMeters;
+      camera.yawRadians = eye.yawRadians;
+      camera.pitchRadians = GROUND_FLIGHT_PITCH_RADIANS;
+      ++*flightFrame;
+    }
+    else
+    {
+      flightFrame.reset();
+    }
+    const std::uint32_t drawnWay = flight.has_value() ? flight->way : groundWay;
 
     graphics.Resize(window.WidthPixels(), window.HeightPixels());
     halo.Resize(graphics);
@@ -833,7 +876,7 @@ enum class RunEnd : std::uint8_t
 
     graphics.BeginPicture();
     pipeline.Begin(commandList, graphics.FrameIndex(), frame, shadows);
-    if (groundWay == 0)
+    if (drawnWay == 0)
     {
       pipeline.Draw(commandList, ground, IDENTITY);
       pipeline.Draw(commandList, farLand, IDENTITY);
@@ -844,9 +887,16 @@ enum class RunEnd : std::uint8_t
     {
       pipeline.Draw(commandList, *box.mesh, box.world);
     }
-    GpuRecord::GroundWay& groundRecord = gpu.groundWays[groundWay];
+    // A flight's frames are kept apart, and those right after a change are in neither record.
+    GpuRecord::GroundWay uncounted;
+    GpuRecord::GroundWay* kept = &gpu.groundWays[drawnWay];
+    if (flight.has_value())
+    {
+      kept = flight->counted ? &gpu.flightWays[drawnWay] : &uncounted;
+    }
+    GpuRecord::GroundWay& groundRecord = *kept;
     ++groundRecord.frames;
-    if (groundWay != 0 && tiledGround.has_value())
+    if (drawnWay != 0 && tiledGround.has_value())
     {
       // After everything the flat pipeline draws, because the tiles bind a pipeline of their own in its light.
       const Game::TiledGround::Drawn drawn =
@@ -854,7 +904,7 @@ enum class RunEnd : std::uint8_t
                           {.viewProjection = frame.viewProjection,
                            .cameraPositionMeters = camera.positionMeters,
                            .pixelsPerMeter = Game::PixelsPerMeterAtOneMeter(camera.verticalFovRadians, graphics.HeightPixels()),
-                           .pixelsAllowed = GROUND_WAY_PIXELS[groundWay]});
+                           .pixelsAllowed = GROUND_WAY_PIXELS[drawnWay]});
       groundRecord.tiles += drawn.tiles;
       groundRecord.triangles += drawn.triangles;
     }
