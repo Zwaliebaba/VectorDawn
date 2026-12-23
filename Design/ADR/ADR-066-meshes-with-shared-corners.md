@@ -1,6 +1,6 @@
 # ADR-066 — A mesh shares its corners and says its light once a face
 
-Accepted on 2026-12-23, with the code that makes such a mesh. It is the first of the four parts of the renderer's groundwork in [the open world](../06-open-world.md), phase 2, which decision 8 approved. It builds on [ADR-012](ADR-012-flat-pipeline.md), whose list of three vertices to a triangle stays what everything in the game builds, and on [ADR-056](ADR-056-the-ground-in-tiles.md), which drew the ground this way first.
+Accepted on 2026-12-23, with the code that makes such a mesh. It is the first of the four parts of the renderer's groundwork in [the open world](../06-open-world.md), phase 2, which decision 8 approved. It builds on [ADR-012](ADR-012-renderer-shape.md), whose list of three vertices to a triangle stays what everything in the game builds, and on [ADR-056](ADR-056-the-ground-in-tiles.md), which drew the ground this way first.
 
 ## Context
 
