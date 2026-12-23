@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Box.h"
+
 #include <DirectXMath.h>
 
 #include <array>
@@ -52,5 +54,22 @@ struct PlacedPlant
   float turnRadians = 0.0f;
   float scale = 1.0f; // 1 to 1.2: a smaller tree's crown would hang lower than 3 m
 };
+
+/// Half the width of the block around a trunk, and how high it reaches: to where the crown starts. Both are
+/// of a tree at its own size (TRUNK and CROWN_METERS in Design/Art/Landscape/tools/pieces.py).
+inline constexpr float TRUNK_HALF_METERS = 0.45f;
+inline constexpr float TRUNK_TOP_METERS = 3.0f;
+/// And how far it reaches into the ground, as every block that stands on the ground does.
+inline constexpr float TRUNK_SUNK_METERS = 0.5f;
+
+/// What a tree stops people and shots with: an upright block around its trunk, from the ground to its crown.
+/// Its sides lie along the axes however the tree is turned. The crown stops nothing, and neither does grass,
+/// so this is asked of trees only.
+[[nodiscard]] inline Box TrunkOf(const PlacedPlant& _tree) noexcept
+{
+  const float half = TRUNK_HALF_METERS * _tree.scale;
+  return {.min = {_tree.placeMeters.x - half, _tree.placeMeters.y - TRUNK_SUNK_METERS, _tree.placeMeters.z - half},
+          .max = {_tree.placeMeters.x + half, _tree.placeMeters.y + TRUNK_TOP_METERS * _tree.scale, _tree.placeMeters.z + half}};
+}
 
 } // namespace Game

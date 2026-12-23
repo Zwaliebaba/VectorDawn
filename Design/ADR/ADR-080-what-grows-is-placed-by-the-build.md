@@ -21,3 +21,20 @@ On 2026-12-23, on the hub's land as built: 156 trees (53 grown, 67 misprinted, 3
 - **The ground of the orchard is not level:** it varies by 3.7 m over the grid. An orchard the Canon planted would stand on ground it leveled; that changes the land and waits for the decision on its place.
 - **Whether the woods are too thick or too thin** is a matter of pictures and of a run with them drawn.
 - **Site towers hidden by trees.** The build's count of towers seen from the hub does not know trees.
+
+## Trunks are solid (2026-12-23)
+
+- **The trunk of every tree is a box among the arena's cover** (`Game::TrunkOf`): 0.9 m square, from half a meter in the ground to 3 m, where the crown starts, and larger by the tree's size. It stops shots and bodies as any box does, and the way finding of soldiers walks around it. A crown and a tuft of grass stop nothing.
+- **Its sides lie along the axes however the tree is turned.** A turned trunk's corners reach 0.19 m past such a box, which is less than the bark is rough.
+- **The arena keeps the plants** (`Arena::Plants`) for what draws them, and the pack is part of the world's hash when it holds plants.
+
+*Checked on 2026-12-23* with g++ 13: a shot at chest height stops at a trunk and one through the crown flies on; on the deployed land the way from one side of a trunk to the other is at most 9 m for every sixth tree, so no two trunks close a gap that the wood's edge would have to be walked around. Not checked: a fight among trees with soldiers in it.
+
+## The game draws them (2026-12-23)
+
+- **Each kind of plant is one model and one list of copies** ([ADR-078](ADR-078-many-copies-of-one-model.md)): `Game::MakePlantVertices` reads the kind's model from `Assets/Sites` as every standing model is read, and `Game::MakePlantCopies` takes the places of that kind from the arena. A kind that stands nowhere is not loaded, and a kind whose model is missing is not drawn while its trunks stay solid.
+- **They are in the picture and in the still shadow map**, whose view now also holds the box around every copy. Nothing is left out by distance or by the view: on 512 m every plant is drawn in every frame.
+- **The models are deployed with the game.** The names are out of `WAITING` in `vectordawn.py`, which is gone.
+- **The run report says** how many copies of how many models are drawn, their triangles a frame and their bytes.
+
+*Checked on 2026-12-23* with g++ 13: every one of the twelve kinds has a deployed model that stands on its foot (trees 5 to 15.5 m tall, grass at most 0.3 m), and the copies of all kinds together are the pack's plants, each on the ground. Not checked: the drawing itself, which was compiled by the CI only and seen by nobody, and what it costs of the 8.3 ms a frame.
