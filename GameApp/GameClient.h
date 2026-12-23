@@ -117,6 +117,8 @@ public:
   void TakeOrder(std::size_t _offer);
   /// Ask the server to sell a module. Whether it did shows on the board that comes back.
   void BuyModule(ModuleKind _module);
+  /// Ask the server for the further order the board offers. Whether it gave it shows on the board that comes back.
+  void PressOn();
 
   /// The moment of the server's fight the others are drawn at, in server ticks, as of the last step.
   [[nodiscard]] double ViewTicks() const noexcept

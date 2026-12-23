@@ -370,7 +370,7 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
   }
 }
 
-void OrderDirector::End(OrderEnding _ending, Simulation& _simulation)
+void OrderDirector::Dismiss(Simulation& _simulation)
 {
   // Whoever of the garrison still stands is taken out of the fight where it was posted, so that nobody
   // follows the player into the next order. The bodies are stood up again for the next garrison.
@@ -393,15 +393,75 @@ void OrderDirector::End(OrderEnding _ending, Simulation& _simulation)
   m_runnersOut = 0;
   m_groupAwake.clear();
   m_standing = 0;
+}
+
+std::optional<OrderOffer> OrderDirector::FurtherOrder() const noexcept
+{
+  // The nearest other site: pressing on is a walk on from here, not a walk across the land.
+  const Arena::SiteDesc& here = m_sites[m_board.active.site];
+  std::optional<std::size_t> nearest;
+  float nearestMeters = 0.0f;
+  for (std::size_t index = 0; index < m_sites.size(); ++index)
+  {
+    const float meters = std::hypot(m_sites[index].xMeters - here.xMeters, m_sites[index].zMeters - here.zMeters);
+    if (index != m_board.active.site && (!nearest.has_value() || meters < nearestMeters))
+    {
+      nearest = index;
+      nearestMeters = meters;
+    }
+  }
+  if (!nearest.has_value())
+  {
+    return std::nullopt;
+  }
+  // One point stronger than the order that is done, where there is a stronger, and paid one and a half times.
+  const auto strength = static_cast<std::uint8_t>(std::min<std::uint32_t>(m_board.active.strength + 1U, STRONGEST_ORDER_STRENGTH));
+  return OrderOffer{.kind = OrderKind::Clear,
+                    .site = static_cast<std::uint8_t>(*nearest),
+                    .strength = strength,
+                    .reward = static_cast<std::uint16_t>(strength * PRESS_ON_REWARD_PER_STRENGTH)};
+}
+
+bool OrderDirector::PressOn(const OrderOffer& _seen, Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  if (m_board.stage != OrderStage::Homeward || !m_board.hasFurther || m_board.further != _seen || player == nullptr ||
+      !IsAlive(player->vitals))
+  {
+    return false;
+  }
+  Dismiss(_simulation);
+  m_board.carried = m_board.active.reward;
+  m_board.active = m_board.further;
+  m_board.hasFurther = false;
+  m_board.further = {};
+  m_board.stage = OrderStage::Out;
+  m_board.pressesTaken = static_cast<std::uint16_t>(std::min<std::uint32_t>(m_board.pressesTaken + 1U, MOST_COUNTED));
+  // The further order has its own fifteen minutes.
+  m_orderTicks = 0;
+  StandGarrison(_simulation);
+  ++m_revision;
+  return true;
+}
+
+void OrderDirector::End(OrderEnding _ending, Simulation& _simulation)
+{
+  Dismiss(_simulation);
 
   // The order pays at the hub, and only when it is brought home (Design/04-first-outing.md, section 6).
-  m_board.lastPay = _ending == OrderEnding::Completed ? m_board.active.reward : std::uint16_t{0};
+  // With an order that was pressed on from, both are paid there or neither is.
+  const std::uint32_t orders = m_board.carried > 0 ? 2U : 1U;
+  m_board.lastPay =
+    _ending == OrderEnding::Completed ? static_cast<std::uint16_t>(m_board.active.reward + m_board.carried) : std::uint16_t{0};
   m_board.money += std::min<std::uint32_t>(m_board.lastPay, MOST_MONEY - m_board.money);
   m_board.stage = OrderStage::None;
   m_board.active = {};
+  m_board.hasFurther = false;
+  m_board.further = {};
+  m_board.carried = 0;
   m_board.lastEnding = _ending;
   std::uint16_t& count = _ending == OrderEnding::Completed ? m_board.completed : m_board.failed;
-  count = static_cast<std::uint16_t>(std::min<std::uint32_t>(count + 1U, MOST_COUNTED));
+  count = static_cast<std::uint16_t>(std::min<std::uint32_t>(count + orders, MOST_COUNTED));
   ++m_revision;
 }
 
@@ -531,6 +591,13 @@ void OrderDirector::Step(Simulation& _simulation)
   if (m_standing == 0)
   {
     m_board.stage = OrderStage::Homeward;
+    // One more order is offered from here, once: an order that was pressed on to is not pressed on from.
+    if (const std::optional<OrderOffer> further = m_board.carried == 0 ? FurtherOrder() : std::nullopt)
+    {
+      m_board.hasFurther = true;
+      m_board.further = *further;
+      m_board.pressOffers = static_cast<std::uint16_t>(std::min<std::uint32_t>(m_board.pressOffers + 1U, MOST_COUNTED));
+    }
     ++m_revision;
     return;
   }

@@ -339,6 +339,50 @@ public:
     guide.Step(board);
     Assert::IsTrue(guide.ShownMoney(board) == 400);
   }
+
+  TEST_METHOD(InTheFieldItSaysWhatPressingOnIsAndWhatItStakes)
+  {
+    const Game::Arena arena = OrderLand();
+    Game::OrderGuide guide;
+    Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, 0.0f), 60.0f, 60.0f);
+    Game::OrderBoard board;
+    board.stage = Game::OrderStage::Homeward;
+    board.active = {.site = 0, .strength = 2, .reward = 200};
+    std::vector<Neuron::OverlayVertex> without;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, without);
+
+    board.hasFurther = true;
+    board.further = {.site = 1, .strength = 3, .reward = 450};
+    std::vector<Neuron::OverlayVertex> with;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, with);
+    Assert::IsTrue(CountOf(with, Game::HUD_DEEP_COLOR) == CountOf(without, Game::HUD_DEEP_COLOR) + VerticesOf("E"));
+    Assert::IsTrue(CountOf(with, Game::HUD_PALE_COLOR) ==
+                   CountOf(without, Game::HUD_PALE_COLOR) + VerticesOf("PRESS ON: " + Game::TitleOf(arena, board.further) + "  +450") + 6);
+    Assert::IsTrue(CountOf(with, Game::HUD_LIME_COLOR) ==
+                   CountOf(without, Game::HUD_LIME_COLOR) + VerticesOf("BOTH PAID AT THE HUB OR NEITHER  200 AT STAKE"));
+
+    // At the terminal the key opens the terminal, and the prompt says that and not this.
+    view.showsPrompt = true;
+    std::vector<Neuron::OverlayVertex> atTerminal;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, atTerminal);
+    Assert::IsTrue(CountOf(atTerminal, Game::HUD_LIME_COLOR) == CountOf(without, Game::HUD_LIME_COLOR));
+  }
+
+  TEST_METHOD(WhatIsCarriedIsSaidWithTheOrderThatWasPressedOnTo)
+  {
+    const Game::Arena arena = OrderLand();
+    Game::OrderGuide guide;
+    const Game::OrderGuide::ViewDesc view = ViewOf(ViewFrom(60.0f, 60.0f, 0.0f), 60.0f, 60.0f);
+    Game::OrderBoard board;
+    board.stage = Game::OrderStage::Homeward;
+    board.active = {.site = 1, .strength = 3, .reward = 450};
+    std::vector<Neuron::OverlayVertex> plain;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, plain);
+    board.carried = 200;
+    std::vector<Neuron::OverlayVertex> carrying;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, view, carrying);
+    Assert::IsTrue(CountOf(carrying, Game::HUD_PALE_COLOR) == CountOf(plain, Game::HUD_PALE_COLOR) + VerticesOf("+200 CARRIED"));
+  }
 };
 
 } // namespace GameAppTests
