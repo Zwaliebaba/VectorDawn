@@ -36,7 +36,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 3 | Overhangs, bridges, turned buildings, mesh collision | Allow them | ADR-030, ADR-033 | **Decided** on 2026-12-23: allowed |
 | 4 | Collision and path code in-house or from a library | In-house; rule R14 stays | Nothing; confirms `AGENTS.md` R14 | **Decided** on 2026-12-23: in-house |
 | 5 | The sun | Keep it fixed | ADR-047, ADR-048 and the style guide's color table | **Decided** on 2026-12-23, against the recommendation: plan for time of day |
-| 6 | The hand-made far land and skyline capital | Retire them; all far geometry is generated from the real land and city | ADR-040; ArtBrief §12 | **Open** |
+| 6 | The hand-made far land and skyline capital | Retire them; all far geometry is generated from the real land and city | ADR-040; ArtBrief §12 | **Decided** on 2026-12-23: all far geometry is generated; `FarLand.cmo` and `Capital.cmo` go when the build makes their replacements |
 | 7 | The color of a site's lights | From a table by holder, while the game runs | ADR-046, ADR-049 | **Open** |
 | 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Open** |
 | 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Open** |
@@ -106,7 +106,7 @@ flowchart LR
 - **What it costs.** A tile at full detail has 32,768 triangles, about five times the facets for the same land. With heights in 2 bytes and a record per face it is about 0.3 MB on the client, so about 170 MB if the whole island were kept at full detail, and 19 MB of heights on the server. *Calculated from an estimated layout.* All tiles share one index buffer per distance version, because the grid is regular.
 - **The ground file has to change.** Its heights span 131 m, and the pass lies at about 520 m. Each tile gets its own base height, or heights become wider; this is a new version of the format and an ADR with the code.
 - **Distance versions** of a grid are every second, fourth and eighth sample, which is cheap to build and needs skirts or stitched borders where two versions meet. Whether such a switch shows on flat-shaded ground is the first experiment (section 7).
-- **Beyond the island,** where nobody walks, the frame's land has no grid and is drawn from facets as the far land is today.
+- **Beyond the island,** where nobody walks, the frame's land has no grid and is drawn from facets that the build generates from the same lines as the island.
 - **Flat shading** comes from a record per face (color, normal), read in the pixel shader by `SV_PrimitiveID`, so vertices are shared and indexed.
 - **Overhangs, bridges and holes are allowed.** *Decided on 2026-12-23.* A grid holds one height per point, so they are not terrain: a bridge, a cliff that leans out and a deck are triangle-mesh colliders standing on the grid, and an opening into the ground is a hole mask on the tile with a mesh behind it.
 - **Not chosen:** clipmaps and continuous distance morphing. Their vertices move with the camera, and on flat-shaded ground every move changes a triangle's brightness. That is an inference; no source on it was found.
