@@ -20,10 +20,10 @@ namespace GameAppTests
 namespace
 {
 
-// A frame that the flight has: the test fails when it has none.
-[[nodiscard]] Game::GroundFlightFrame FrameAt(const Game::GroundFlightDesc& _desc, std::uint32_t _frame)
+// A moment that the flight has: the test fails when it has none.
+[[nodiscard]] Game::GroundFlightFrame At(const Game::GroundFlightDesc& _desc, float _seconds)
 {
-  const std::optional<Game::GroundFlightFrame> at = Game::GroundFlightFrameOf(_desc, _frame);
+  const std::optional<Game::GroundFlightFrame> at = Game::GroundFlightAt(_desc, _seconds);
   Assert::IsTrue(at.has_value());
   return at.value_or(Game::GroundFlightFrame{});
 }
@@ -33,39 +33,36 @@ namespace
 TEST_CLASS(GroundFlightTests)
 {
 public:
-  TEST_METHOD(EveryWayCountsTheSamePlacesOnThePath)
+  TEST_METHOD(EveryWayGoesAlongTheSamePathInTheSameTime)
   {
-    constexpr Game::GroundFlightDesc FLIGHT{.ways = 4, .settleFrames = 5, .countedFrames = 8};
-    Assert::AreEqual(52U, Game::GroundFlightFrames(FLIGHT));
-    std::array<std::uint32_t, 4> counted{};
-    for (std::uint32_t frame = 0; frame < Game::GroundFlightFrames(FLIGHT); ++frame)
+    constexpr Game::GroundFlightDesc FLIGHT{.ways = 4, .settleSeconds = 0.5f, .countedSeconds = 8.0f};
+    Assert::AreEqual(34.0f, Game::GroundFlightSeconds(FLIGHT), 0.0f);
+    // Every eighth of a second of the flight: the same moment of every way is at the same place.
+    for (std::uint32_t eighth = 0; eighth < 34 * 8; ++eighth)
     {
-      const Game::GroundFlightFrame at = FrameAt(FLIGHT, frame);
-      Assert::IsTrue(at.way < FLIGHT.ways);
+      const Game::GroundFlightFrame at = At(FLIGHT, static_cast<float>(eighth) / 8.0f);
+      Assert::AreEqual(eighth / 68, at.way);
       Assert::IsTrue(at.around >= 0.0f && at.around < 1.0f);
-      // The same frame of every way is at the same place.
-      const Game::GroundFlightFrame first = FrameAt(FLIGHT, frame % 13);
-      Assert::AreEqual(first.around, at.around, 0.0f);
+      const Game::GroundFlightFrame first = At(FLIGHT, static_cast<float>(eighth % 68) / 8.0f);
+      Assert::AreEqual(first.around, at.around, 1.0e-5f);
       Assert::AreEqual(first.counted, at.counted);
-      counted[at.way] += at.counted ? 1U : 0U;
     }
-    for (const std::uint32_t frames : counted)
-    {
-      Assert::AreEqual(8U, frames);
-    }
-    Assert::IsFalse(Game::GroundFlightFrameOf(FLIGHT, Game::GroundFlightFrames(FLIGHT)).has_value());
-    Assert::IsFalse(Game::GroundFlightFrameOf({}, 0).has_value());
+    Assert::IsFalse(Game::GroundFlightAt(FLIGHT, 34.0f).has_value());
+    Assert::IsFalse(Game::GroundFlightAt(FLIGHT, -0.1f).has_value());
+    Assert::IsFalse(Game::GroundFlightAt({}, 0.0f).has_value());
   }
 
   TEST_METHOD(AWaySettlesAtTheStartOfThePath)
   {
-    constexpr Game::GroundFlightDesc FLIGHT{.ways = 2, .settleFrames = 3, .countedFrames = 4};
-    Assert::IsFalse(FrameAt(FLIGHT, 2).counted);
-    Assert::AreEqual(0.0f, FrameAt(FLIGHT, 2).around, 0.0f);
-    Assert::IsTrue(FrameAt(FLIGHT, 3).counted);
-    Assert::AreEqual(0.0f, FrameAt(FLIGHT, 3).around, 0.0f);
-    Assert::AreEqual(0.75f, FrameAt(FLIGHT, 6).around, 0.0f);
-    Assert::IsTrue(FrameAt(FLIGHT, 7).way == 1 && !FrameAt(FLIGHT, 7).counted);
+    constexpr Game::GroundFlightDesc FLIGHT{.ways = 2, .settleSeconds = 1.0f, .countedSeconds = 4.0f};
+    Assert::IsFalse(At(FLIGHT, 0.75f).counted);
+    Assert::AreEqual(0.0f, At(FLIGHT, 0.75f).around, 0.0f);
+    Assert::IsTrue(At(FLIGHT, 1.0f).counted);
+    Assert::AreEqual(0.0f, At(FLIGHT, 1.0f).around, 0.0f);
+    Assert::AreEqual(0.75f, At(FLIGHT, 4.0f).around, 0.0f);
+    Assert::IsTrue(At(FLIGHT, 5.5f).way == 1 && !At(FLIGHT, 5.5f).counted);
+    // The very end of the flight is still on the path of its last way.
+    Assert::IsTrue(At(FLIGHT, 9.999999f).way == 1 && At(FLIGHT, 9.999999f).around < 1.0f);
   }
 
   TEST_METHOD(TheEyeCirclesTheMiddleAndLooksWhereItGoes)
