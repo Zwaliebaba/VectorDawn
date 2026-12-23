@@ -93,6 +93,21 @@ std::vector<SoldierId> OrderDirector::Garrison() const
   return garrison;
 }
 
+std::vector<SoldierId> OrderDirector::Bodies() const
+{
+  std::vector<SoldierId> bodies;
+  bodies.reserve(m_riflemen.size() + m_runners.size());
+  for (const Guard& guard : m_riflemen)
+  {
+    bodies.push_back(guard.id);
+  }
+  for (const Guard& guard : m_runners)
+  {
+    bodies.push_back(guard.id);
+  }
+  return bodies;
+}
+
 bool OrderDirector::IsAwake(SoldierId _id) const noexcept
 {
   const auto isAwake = [this, _id](const std::vector<Guard>& _guards, std::size_t _out)

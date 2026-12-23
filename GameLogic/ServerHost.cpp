@@ -82,19 +82,16 @@ void ServerHost::Run(const std::stop_token& _stop)
       m_server.SetSoldierTuning(SoldierTuningFor(difficulty));
       m_server.SetRunnerTuning(RunnerTuningFor(difficulty));
     }
-    if (m_client == nullptr)
+    // Whoever has knocked since the last step is let in. A full server turns the rest away by letting go of them.
+    while (std::unique_ptr<Neuron::QuicConnection> arrived = m_listener->Accept())
     {
-      m_client = m_listener->Accept();
-      if (m_client != nullptr)
-      {
-        m_server.Attach(*m_client);
-      }
+      (void)m_server.Attach(std::move(arrived));
     }
     const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
     m_server.Step();
     const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-    // Only a fight is worth timing: before the client is in, a step does nothing.
-    if (m_server.Player() != 0)
+    // Only a fight is worth timing: while nobody plays, a step does nothing.
+    if (m_server.Players() != 0)
     {
       const std::scoped_lock lock(m_paceMutex);
       m_pace.stepTime.Add(now - started);

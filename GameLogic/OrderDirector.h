@@ -119,6 +119,9 @@ public:
   }
   /// The garrison of the order that is out: its riflemen, then its runners.
   [[nodiscard]] std::vector<SoldierId> Garrison() const;
+  /// Every body that was ever stood up for this player, out at a site or not: what leaves the fight
+  /// when the player does.
+  [[nodiscard]] std::vector<SoldierId> Bodies() const;
   /// Whether a body of the garrison has been woken.
   [[nodiscard]] bool IsAwake(SoldierId _id) const noexcept;
 

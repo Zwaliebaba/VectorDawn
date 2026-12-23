@@ -663,6 +663,38 @@ public:
     simulation.Place(owner, 120.0f, 120.0f);
     Assert::IsTrue(simulation.Find(owner)->motion.modules == Game::EVERY_MODULE);
   }
+
+  TEST_METHOD(ABodyThatIsRemovedIsGoneAndTheRestStay)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId first = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    const Game::SoldierId second = simulation.Spawn(110.0f, 100.0f, 0.0f);
+    const Game::SoldierId third = simulation.Spawn(120.0f, 100.0f, 0.0f);
+    simulation.Step();
+    simulation.Remove(second);
+    simulation.Remove(second); // and once more changes nothing
+    simulation.Step();
+
+    Assert::AreEqual(2, static_cast<int>(simulation.Soldiers().size()));
+    Assert::IsNull(simulation.Find(second));
+    Assert::AreEqual(100.0f, simulation.Find(first)->motion.feet.x, 1.0e-3f);
+    Assert::AreEqual(120.0f, simulation.Find(third)->motion.feet.x, 1.0e-3f);
+  }
+
+  TEST_METHOD(ANumberIsNotGivenTwiceWhileItsBodyStands)
+  {
+    Game::Simulation simulation(LevelArena());
+    const Game::SoldierId stays = simulation.Spawn(100.0f, 100.0f, 0.0f);
+    // Bodies come and go until the numbers have come round once and more.
+    for (int round = 0; round < 0x10010; ++round)
+    {
+      const Game::SoldierId comes = simulation.Spawn(110.0f, 100.0f, 0.0f);
+      Assert::IsTrue(comes != 0 && comes != stays);
+      simulation.Remove(comes);
+    }
+    Assert::AreEqual(1, static_cast<int>(simulation.Soldiers().size()));
+    Assert::IsNotNull(simulation.Find(stays));
+  }
 };
 
 } // namespace GameLogicTests

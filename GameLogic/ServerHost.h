@@ -28,7 +28,7 @@ namespace Game
 /// on localhost with a certificate it made for itself (ADR-017). It shares nothing with the client but
 /// the network, so the day it gets an executable of its own this class moves there as it is.
 ///
-/// It serves the first client that connects, for as long as it lives.
+/// It serves every client that connects, each in a session of its own (ADR-055), for as long as it lives.
 class ServerHost
 {
 public:
@@ -69,11 +69,11 @@ public:
 private:
   void Run(const std::stop_token& _stop);
 
-  // In the order they must outlive each other: the thread goes first, then the connection, then the listener.
+  // In the order they must outlive each other: the thread goes first, then the server with the connections
+  // it holds, then the listener.
   std::unique_ptr<Neuron::DevCertificate> m_certificate;
   std::unique_ptr<Neuron::QuicListener> m_listener;
   GameServer m_server;
-  std::unique_ptr<Neuron::QuicConnection> m_client;
   mutable std::mutex m_paceMutex;
   Pace m_pace;
   std::atomic<std::uint8_t> m_difficulty = DEFAULT_DIFFICULTY;
