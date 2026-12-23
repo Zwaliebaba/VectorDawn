@@ -48,4 +48,5 @@
 
 # The landscape as Blender exports it: the heights, and the markers as text the game reads.
 *.ground        binary
+*.pack          binary
 *.places        text eol=lf
