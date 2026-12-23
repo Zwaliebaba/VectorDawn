@@ -39,7 +39,7 @@ An order ([ADR-037](ADR-037-orders-and-the-terminal.md)) goes from Out to Homewa
 
 Checked in the cloud, with g++ 13 and the address and undefined-behavior sanitizers against a stand-in for the test framework:
 
-- GameCommon 67 of 67, GameLogic 149 of 149, GameApp 320 of 320. New: four tests of the director (the offer: nearest other site, a point stronger, 150 a point; pressing on stands the next garrison, is given once, offers no third order and pays both at the hub; dying after pressing on loses both; going home without it pays the one and ends the offer), two of the wire and the further order on the board's round trip, two of the guide (the prompt in the field and not at the terminal; what is carried).
+- GameCommon 67 of 67, GameLogic 149 of 149, GameApp 333 of 333. New: four tests of the director (the offer: nearest other site, a point stronger, 150 a point; pressing on stands the next garrison, is given once, offers no third order and pays both at the hub; dying after pressing on loses both; going home without it pays the one and ends the offer), two of the wire and the further order on the board's round trip, two of the guide (the prompt in the field and not at the terminal; what is carried).
 - clang-tidy 22.1.8 in GNU mode on the changed files that are not Windows-only: clean.
 - Two pictures from the real guide code through a rasterizer on the CPU: the prompt, and the order plate after pressing on.
 
