@@ -100,6 +100,25 @@ public:
     }
   }
 
+  TEST_METHOD(AFacetIsDrawnAsItIsWithItsOwnNormal)
+  {
+    // One level facet and one that rises toward +X, both clockwise seen from above.
+    const Game::FacetGround ground({{.first = {0.0f, 2.0f, 0.0f}, .second = {0.0f, 2.0f, 4.0f}, .third = {4.0f, 2.0f, 0.0f}},
+                                    {.first = {4.0f, 2.0f, 0.0f}, .second = {0.0f, 2.0f, 4.0f}, .third = {4.0f, 6.0f, 4.0f}}});
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeFacetVertices(ground);
+    Assert::AreEqual(std::size_t{6}, vertices.size());
+    Assert::AreEqual(4.0f, vertices[2].position.x);
+    Assert::AreEqual(6.0f, vertices[5].position.y);
+    for (const Neuron::MeshVertex& vertex : vertices)
+    {
+      Assert::AreEqual(Game::RockColor(), vertex.colorSrgb);
+      Assert::IsTrue(vertex.normal.y > 0.0f);
+    }
+    Assert::AreEqual(1.0f, vertices[0].normal.y, 1.0e-5f);
+    // The second leans back from the rise: its normal points toward -X as much as up.
+    Assert::IsTrue(vertices[3].normal.x < -0.5f);
+  }
+
   TEST_METHOD(RockIsOneGrayWhateverTheSlope)
   {
     // A field that is level in its western half and rises at 45 degrees in its eastern one.

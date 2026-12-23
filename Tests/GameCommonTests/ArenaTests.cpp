@@ -43,6 +43,32 @@ public:
     Assert::AreEqual(4.0f, field.HeightMeters(9.0f, 9.0f), 1.0e-5f); // outside takes the edge
   }
 
+  TEST_METHOD(GroundWithFacetsIsStoodOnAndShotAtWhereTheFacetsAre)
+  {
+    // A grid that is level at zero, and over the same land one facet pair that rises a meter for every four toward +X.
+    const Game::Heightfield::Desc desc{.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f};
+    const XMFLOAT3 southWest{0.0f, 0.0f, 0.0f};
+    const XMFLOAT3 southEast{40.0f, 10.0f, 0.0f};
+    const XMFLOAT3 northWest{0.0f, 0.0f, 40.0f};
+    const XMFLOAT3 northEast{40.0f, 10.0f, 40.0f};
+    Game::Arena arena(Game::Heightfield::Flat(desc, 0.0f), {});
+    Assert::IsFalse(arena.Facets().has_value());
+    Assert::AreEqual(0.0f, arena.GroundMeters(20.0f, 20.0f));
+    arena.SetFacets(Game::FacetGround(
+      {{.first = southWest, .second = northWest, .third = northEast}, {.first = southWest, .second = northEast, .third = southEast}}));
+
+    Assert::IsTrue(arena.Facets().has_value());
+    Assert::AreEqual(5.0f, arena.GroundMeters(20.0f, 13.0f), 1.0e-4f);
+    Assert::AreEqual(0.25f, arena.GroundSlopeAt(20.0f, 13.0f).x, 1.0e-5f);
+    Assert::AreEqual(5.0f, arena.FloorMeters(XMVectorSet(20.0f, 5.0f, 13.0f, 0.0f)), 1.0e-4f);
+    // The grid is the facets at its samples: the one in the middle is 20 m along.
+    Assert::AreEqual(5.0f, arena.Ground().SampleMeters(10, 10), 1.0e-4f);
+    // Straight down from 12 m over the place where the facets are at 5 m.
+    const std::optional<float> hit = arena.RayMeters(XMVectorSet(20.0f, 12.0f, 13.0f, 0.0f), XMVectorSet(0.0f, -1.0f, 0.0f, 0.0f), 50.0f);
+    Assert::IsTrue(hit.has_value());
+    Assert::AreEqual(7.0f, hit.value_or(0.0f), 0.01f);
+  }
+
   TEST_METHOD(RayFindsLevelGround)
   {
     const Game::Heightfield field = Game::Heightfield::Flat({.cellsX = 20, .cellsZ = 20, .spacingMeters = 2.0f}, 1.0f);

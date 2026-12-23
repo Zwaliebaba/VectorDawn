@@ -4,6 +4,7 @@
 
 #include "SiteKit.h"
 #include "Tuning.h"
+#include "WorldPack.h"
 
 #include <algorithm>
 #include <array>
@@ -15,6 +16,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 using namespace DirectX;
 
@@ -134,11 +136,27 @@ Arena::Arena(Heightfield _ground, std::vector<Box> _cover, std::vector<TurnedBox
   m_solids = Solids(m_cover, std::move(_turnedCover), std::move(_decks));
 }
 
+void Arena::SetFacets(FacetGround _facets)
+{
+  m_ground = _facets.OnGrid(m_ground.Description());
+  m_facets.emplace(std::move(_facets));
+}
+
+float Arena::GroundMeters(float _xMeters, float _zMeters) const noexcept
+{
+  return m_facets.has_value() ? m_facets->HeightMeters(_xMeters, _zMeters) : m_ground.HeightMeters(_xMeters, _zMeters);
+}
+
+XMFLOAT2 Arena::GroundSlopeAt(float _xMeters, float _zMeters) const noexcept
+{
+  return m_facets.has_value() ? m_facets->SlopeAt(_xMeters, _zMeters) : m_ground.SlopeAt(_xMeters, _zMeters);
+}
+
 float XM_CALLCONV Arena::FloorMeters(FXMVECTOR _feet) const noexcept
 {
   XMFLOAT3 feet;
   XMStoreFloat3(&feet, _feet);
-  float floorMeters = m_ground.HeightMeters(feet.x, feet.z);
+  float floorMeters = GroundMeters(feet.x, feet.z);
   const auto stepOnto = [&](const Box& _box)
   {
     const bool over = feet.x >= _box.min.x && feet.x <= _box.max.x && feet.z >= _box.min.z && feet.z <= _box.max.z;
@@ -268,12 +286,13 @@ XMVECTOR XM_CALLCONV Arena::KeepInside(FXMVECTOR _feet) const noexcept
 
 std::optional<float> XM_CALLCONV Arena::RayMeters(FXMVECTOR _origin, FXMVECTOR _direction, float _maxMeters) const noexcept
 {
-  const std::optional<float> ground = m_ground.RayMeters(_origin, _direction, _maxMeters);
+  const std::optional<float> ground =
+    m_facets.has_value() ? m_facets->RayMeters(_origin, _direction, _maxMeters) : m_ground.RayMeters(_origin, _direction, _maxMeters);
   const std::optional<float> solid = m_solids.RayMeters(_origin, _direction, ground.value_or(_maxMeters));
   return solid.has_value() ? solid : ground;
 }
 
-Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places)
+Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places, std::optional<FacetGround> _facets)
 {
   // The kinds of site take turns over the pads, in the order of the file, which is the order the export
   // from Blender shows them in. Picking them from a seed comes with the orders.
@@ -286,7 +305,8 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   for (const GroundPlace& place : _places)
   {
     // The export has checked that the ground under a marker is level as far as what stands there reaches.
-    const float groundMeters = _ground.HeightMeters(place.xMeters, place.zMeters);
+    const float groundMeters =
+      _facets.has_value() ? _facets->HeightMeters(place.xMeters, place.zMeters) : _ground.HeightMeters(place.xMeters, place.zMeters);
     std::vector<SitePlacement> placed;
     if (place.kind == "Hub")
     {
@@ -321,6 +341,10 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   }
 
   Arena arena(std::move(_ground), {}, std::move(pieces));
+  if (_facets.has_value())
+  {
+    arena.SetFacets(std::move(*_facets));
+  }
   arena.SetStart({.xMeters = hub.xMeters, .zMeters = hub.zMeters});
   arena.SetHub(hub);
   arena.SetSites(std::move(sites));
@@ -333,6 +357,7 @@ namespace
 constexpr std::wstring_view LANDSCAPE_DIRECTORY = L"Assets/Landscape";
 constexpr std::wstring_view GROUND_FILE = L"Landscape.ground";
 constexpr std::wstring_view PLACES_FILE = L"Landscape.places";
+constexpr std::wstring_view PACK_FILE = L"Landscape.pack";
 
 } // namespace
 
@@ -349,14 +374,31 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   {
     return std::nullopt;
   }
-  // The same two files, read once more: what is hashed is what lies on the disk, not what was made of it.
-  const std::array<std::filesystem::path, 2> files{_directory / GROUND_FILE, _directory / PLACES_FILE};
+  // The pack beside them holds the ground's facets (ADR-074). Land without one is its grid, as before; a pack
+  // that cannot be read is no land at all, because what would be stood on is not what was built.
+  std::optional<FacetGround> facets;
+  std::vector<std::filesystem::path> files{_directory / GROUND_FILE, _directory / PLACES_FILE};
+  std::error_code ignored;
+  if (std::filesystem::is_regular_file(_directory / PACK_FILE, ignored))
+  {
+    std::optional<WorldPack> pack;
+    if (LoadPack(_directory / PACK_FILE, pack) != PackFault::None || !pack.has_value())
+    {
+      return std::nullopt;
+    }
+    if (!pack->facets.empty())
+    {
+      facets.emplace(std::move(pack->facets));
+      files.push_back(_directory / PACK_FILE);
+    }
+  }
+  // The same files, read once more: what is hashed is what lies on the disk, not what was made of it.
   const std::optional<WorldHash> hash = HashFiles(files);
   if (!hash.has_value())
   {
     return std::nullopt;
   }
-  Arena arena = MakeLandscapeArena(std::move(*ground), places);
+  Arena arena = MakeLandscapeArena(std::move(*ground), places, std::move(facets));
   arena.SetHash(*hash);
   return arena;
 }

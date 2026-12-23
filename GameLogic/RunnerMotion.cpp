@@ -86,7 +86,7 @@ constexpr float SLOWEST_LEAP_METERS_PER_SECOND = 1.0f;
     const float zMeters = XMVectorGetZ(point);
     const float floorMeters = RunnerFloorMeters(_arena, xMeters, zMeters, feetMeters);
     // Cover is what stands above the ground it is on. Rising ground is run up, not leapt at.
-    const bool isCover = floorMeters - _arena.Ground().HeightMeters(xMeters, zMeters) > STEP_HEIGHT_METERS;
+    const bool isCover = floorMeters - _arena.GroundMeters(xMeters, zMeters) > STEP_HEIGHT_METERS;
     if (!isCover || floorMeters - feetMeters <= STEP_HEIGHT_METERS)
     {
       continue;
@@ -115,7 +115,7 @@ float RunnerFloorMeters(const Arena& _arena, float _xMeters, float _zMeters) noe
 
 float RunnerFloorMeters(const Arena& _arena, float _xMeters, float _zMeters, float _feetMeters) noexcept
 {
-  float floorMeters = _arena.Ground().HeightMeters(_xMeters, _zMeters);
+  float floorMeters = _arena.GroundMeters(_xMeters, _zMeters);
   for (const Box& box : _arena.Cover())
   {
     const bool over = IsOver(box, _xMeters, _zMeters);

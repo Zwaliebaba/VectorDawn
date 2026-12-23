@@ -57,6 +57,18 @@ std::uint32_t RockColor() noexcept
   return Neuron::PackColor(ROCK_COLOR.red, ROCK_COLOR.green, ROCK_COLOR.blue);
 }
 
+std::vector<MeshVertex> MakeFacetVertices(const FacetGround& _ground)
+{
+  const std::uint32_t rock = RockColor();
+  std::vector<MeshVertex> vertices;
+  vertices.reserve(_ground.Facets().size() * 3);
+  for (const SolidTriangle& facet : _ground.Facets())
+  {
+    AddTriangle(vertices, XMLoadFloat3(&facet.first), XMLoadFloat3(&facet.second), XMLoadFloat3(&facet.third), rock);
+  }
+  return vertices;
+}
+
 std::vector<MeshVertex> MakeGroundVertices(const Heightfield& _ground)
 {
   const Heightfield::Desc& desc = _ground.Description();

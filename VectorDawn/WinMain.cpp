@@ -524,7 +524,9 @@ enum class RunEnd : std::uint8_t
   Neuron::ShadowMaps shadows(graphics);
   Neuron::HaloPipeline halo(graphics);
   const Neuron::FacePipeline facePipeline(graphics);
-  const std::vector<Neuron::MeshVertex> groundVertices = Game::MakeGroundVertices(arena.Ground());
+  // The ground that is drawn is the one that is stood on: its facets when it has them (ADR-074), and its grid when not.
+  const std::vector<Neuron::MeshVertex> groundVertices =
+    arena.Facets().has_value() ? Game::MakeFacetVertices(*arena.Facets()) : Game::MakeGroundVertices(arena.Ground());
   const Neuron::Mesh ground(graphics, groundVertices);
   const SharedMesh groundShared = MakeSharedMesh(graphics, groundVertices);
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
