@@ -235,6 +235,9 @@ void Simulation::Step()
   {
     if (!IsAlive(soldier.vitals))
     {
+      StepFallen(soldier.motion,
+                 soldier.kind == BodyKind::Runner ? RUNNER_LEAP_GRAVITY_METERS_PER_SECOND_SQUARED : GRAVITY_METERS_PER_SECOND_SQUARED,
+                 m_arena);
       continue;
     }
     if (soldier.kind == BodyKind::Runner)

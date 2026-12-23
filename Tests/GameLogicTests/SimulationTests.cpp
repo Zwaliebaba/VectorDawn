@@ -234,6 +234,44 @@ public:
     Assert::IsTrue(back->motion.feet.z > restedAtZ);
   }
 
+  TEST_METHOD(WhoeverIsKilledInTheAirComesDown)
+  {
+    for (const Game::BodyKind kind : {Game::BodyKind::Runner, Game::BodyKind::Soldier})
+    {
+      // A wall a runner leaps onto, to have it in the air. A soldier jumps.
+      Game::Simulation simulation(LevelArena({{.min = {90.0f, -0.5f, 120.0f}, .max = {110.0f, 2.0f, 124.0f}}}));
+      const Game::SoldierId shooter = simulation.Spawn(100.0f, 90.0f, 0.0f);
+      const Game::SoldierId target = simulation.Spawn(100.0f, 105.0f, 0.0f, kind);
+      simulation.Restore(target, 0.01f);
+      simulation.Command(target, {.move = {.forward = 1.0f, .buttons = Game::Button::JUMP}});
+      int ticks = 0;
+      while (simulation.Find(target)->motion.feet.y < 0.8f && ticks < 120)
+      {
+        simulation.Step();
+        ++ticks;
+      }
+      const XMFLOAT3 feet = simulation.Find(target)->motion.feet;
+      Assert::IsTrue(feet.y >= 0.8f && !simulation.Find(target)->motion.grounded);
+
+      // At the middle of the body, from the shooter's shot origin.
+      const float riseMeters = feet.y + 0.5f * Game::BodyHeightMeters(kind) - XMVectorGetY(Game::ShotOriginOf(*simulation.Find(shooter)));
+      simulation.Command(shooter, Firing(Game::WeaponKind::Autorifle, std::atan2(riseMeters, feet.z - 90.0f)));
+      simulation.Step();
+      Assert::IsFalse(Game::IsAlive(simulation.Find(target)->vitals));
+      Assert::IsTrue(simulation.Find(target)->motion.feet.y > 0.5f);
+
+      simulation.Command(shooter, {});
+      for (int step = 0; step < 90; ++step)
+      {
+        simulation.Step();
+      }
+      const Game::MotionState& landed = simulation.Find(target)->motion;
+      Assert::IsTrue(landed.grounded);
+      // On the ground, or on the wall if that is where its leap was going: never in between.
+      Assert::AreEqual(landed.feet.z >= 120.0f ? 2.0f : 0.0f, landed.feet.y, 1.0e-4f);
+    }
+  }
+
   TEST_METHOD(ASlugAimedAtWhereTheTargetWasSeenLands)
   {
     // The target runs across the line of fire. The shooter aims at where it was six ticks ago, which is

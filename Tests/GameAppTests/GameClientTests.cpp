@@ -92,6 +92,10 @@ struct StandInServer
     {
       Game::StepMotion(motion, lastFrame.move, arena);
     }
+    else
+    {
+      Game::StepFallen(motion, Game::GRAVITY_METERS_PER_SECOND_SQUARED, arena);
+    }
 
     Game::SnapshotMessage snapshot;
     snapshot.serverTick = tick;
@@ -368,6 +372,28 @@ public:
       table.Step({.forward = 1.0f});
     }
     Assert::AreEqual(fellAt.z, table.client.OwnMotion().feet.z, 0.0f);
+  }
+
+  TEST_METHOD(APlayerKilledInAJumpIsPredictedToComeDown)
+  {
+    Table table(HUNDRED_MILLISECONDS_ROUND_TRIP);
+    while (!table.client.IsPlaying())
+    {
+      table.Step({});
+    }
+    for (int tick = 0; tick < 12; ++tick)
+    {
+      table.Step({.forward = 1.0f, .buttons = Game::Button::JUMP});
+    }
+    Assert::IsTrue(table.server.motion.feet.y > 0.3f);
+    table.server.vitals.platingPoints = 0.0f;
+    for (int tick = 0; tick < 60; ++tick)
+    {
+      table.Step({.forward = 1.0f});
+    }
+    Assert::IsFalse(Game::IsAlive(table.client.OwnVitals()));
+    Assert::AreEqual(0.0f, table.client.OwnMotion().feet.y);
+    Assert::AreEqual(table.server.motion.feet.z, table.client.OwnMotion().feet.z, 1.0e-4f);
   }
 
   TEST_METHOD(EventsAreHandedOverForOneStep)
