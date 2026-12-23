@@ -13,6 +13,8 @@
 namespace Neuron
 {
 
+class FaceMesh;
+
 /// What the sun does not reach (ADR-048). Two depth maps, both drawn from the sun: one of everything that
 /// never moves, drawn once, and one of the bodies near the camera, drawn every frame. The flat and the
 /// skinned pipeline read both.
@@ -78,6 +80,8 @@ public:
 
   /// Let a mesh cast. `_world` takes the mesh's space to the world's, as a row-vector matrix.
   void Draw(ID3D12GraphicsCommandList* _commandList, const Mesh& _mesh, const DirectX::XMFLOAT4X4& _world);
+  /// The same for a mesh with shared corners (ADR-066), which casts by its places.
+  void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const DirectX::XMFLOAT4X4& _world);
   /// Let a mesh cast in a pose, in the moving map, with the palette it is drawn with. False, with nothing
   /// drawn, when the frame has made its draws already or the palette is not the one the mesh needs.
   [[nodiscard]] bool Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const DirectX::XMFLOAT4X4> _palette);

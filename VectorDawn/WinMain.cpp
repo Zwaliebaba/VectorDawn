@@ -273,41 +273,33 @@ struct GpuRecord
   Game::StepRecord cpuWork;
   std::string adapterName;
   Neuron::GraphicsDevice::VideoMemory videoMemory;
-  // The meshes that stand still, as lists of vertices and with shared corners (ADR-068): what each takes
-  // on the GPU, and the picture's time with F8 off and on.
-  struct SharedMeshes
+  // The meshes that stand still, which are drawn with shared corners (ADR-068): what they take on the GPU,
+  // what they would take as lists of vertices, and how many of their triangles are not drawn as they were made.
+  struct StillMeshes
   {
     std::uint64_t listedBytes = 0;
     std::uint64_t sharedBytes = 0;
     std::uint32_t meshes = 0;
-    std::uint32_t meshesShared = 0;
+    std::uint32_t triangles = 0;
     std::uint32_t mixedFaces = 0;
-    Game::StepRecord listedPicture;
-    Game::StepRecord sharedPicture;
-    std::uint64_t listedFrames = 0;
-    std::uint64_t sharedFrames = 0;
   };
-  SharedMeshes sharedMeshes;
+  StillMeshes stillMeshes;
 };
 
-// A still mesh a second time, with its corners shared (ADR-068), when none of its triangles has corners
-// that disagree; and what it would take either way.
-struct SharedMesh
+// A mesh that stands still, with its corners shared (ADR-068), and what the run report says of it.
+struct StillMesh
 {
-  std::optional<Neuron::FaceMesh> mesh;
+  Neuron::FaceMesh mesh;
   std::uint64_t listedBytes = 0;
+  // Triangles whose corners disagree are drawn by what their first corner says (ADR-066).
   std::uint32_t mixedFaces = 0;
 };
 
-[[nodiscard]] SharedMesh MakeSharedMesh(Neuron::GraphicsDevice& _graphics, std::span<const Neuron::MeshVertex> _vertices)
+[[nodiscard]] StillMesh MakeStillMesh(Neuron::GraphicsDevice& _graphics, std::span<const Neuron::MeshVertex> _vertices)
 {
   const Neuron::IndexedMesh indexed = Neuron::MakeIndexedMesh(_vertices);
-  SharedMesh shared{.mesh = std::nullopt, .listedBytes = Neuron::ListedBytes(_vertices.size()), .mixedFaces = indexed.mixedFaces};
-  if (indexed.mixedFaces == 0 && !indexed.faces.empty())
-  {
-    shared.mesh.emplace(_graphics, indexed);
-  }
-  return shared;
+  return {
+    .mesh = Neuron::FaceMesh(_graphics, indexed), .listedBytes = Neuron::ListedBytes(_vertices.size()), .mixedFaces = indexed.mixedFaces};
 }
 
 // Which build this is: a time measured in Debug says nothing about Release.
@@ -375,21 +367,12 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
       << _gpu.cpuWork.QuantileMilliseconds(0.99) << ", longest " << _gpu.cpuWork.LongestMilliseconds() << '\n';
   out << "video memory at the end, megabytes: " << static_cast<double>(_gpu.videoMemory.usedBytes) / BYTES_PER_MEGABYTE << " in use of "
       << static_cast<double>(_gpu.videoMemory.budgetBytes) / BYTES_PER_MEGABYTE << " granted\n\n";
-  if (const GpuRecord::SharedMeshes& shared = _gpu.sharedMeshes; shared.meshes > 0)
+  if (const GpuRecord::StillMeshes& still = _gpu.stillMeshes; still.meshes > 0)
   {
-    out << "meshes with shared corners (F8): " << shared.meshesShared << " of " << shared.meshes << " still meshes can be drawn so, "
-        << shared.mixedFaces << " triangles have corners that disagree; " << static_cast<double>(shared.listedBytes) / BYTES_PER_MEGABYTE
-        << " megabytes as lists, " << static_cast<double>(shared.sharedBytes) / BYTES_PER_MEGABYTE << " shared\n";
-    if (shared.listedFrames > 0)
-    {
-      out << "  the picture as lists: " << shared.listedFrames << " frames, mean " << shared.listedPicture.MeanMilliseconds()
-          << ", 99% within " << shared.listedPicture.QuantileMilliseconds(0.99) << '\n';
-    }
-    if (shared.sharedFrames > 0)
-    {
-      out << "  the picture with shared corners: " << shared.sharedFrames << " frames, mean " << shared.sharedPicture.MeanMilliseconds()
-          << ", 99% within " << shared.sharedPicture.QuantileMilliseconds(0.99) << '\n';
-    }
+    out << "still meshes, drawn with shared corners: " << still.meshes << " of " << still.triangles << " triangles, "
+        << static_cast<double>(still.sharedBytes) / BYTES_PER_MEGABYTE << " megabytes ("
+        << static_cast<double>(still.listedBytes) / BYTES_PER_MEGABYTE << " as lists); " << still.mixedFaces
+        << " triangles have corners that disagree and are drawn by their first\n";
     out << '\n';
   }
   out << "client ticks: " << _clientTicks << '\n';
@@ -466,23 +449,19 @@ enum class RunEnd : std::uint8_t
   // The ground that is drawn is the one that is stood on: its facets when it has them (ADR-074), and its grid when not.
   const std::vector<Neuron::MeshVertex> groundVertices =
     arena.Facets().has_value() ? Game::MakeFacetVertices(*arena.Facets()) : Game::MakeGroundVertices(arena.Ground());
-  const Neuron::Mesh ground(graphics, groundVertices);
-  const SharedMesh groundShared = MakeSharedMesh(graphics, groundVertices);
+  const StillMesh ground = MakeStillMesh(graphics, groundVertices);
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
   // blocks that stop a shot, so the fight is never against something unseen.
   const std::vector<Neuron::MeshVertex> siteVertices =
     Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces());
-  const Neuron::Mesh site(graphics, siteVertices);
-  const SharedMesh siteShared = MakeSharedMesh(graphics, siteVertices);
+  const StillMesh site = MakeStillMesh(graphics, siteVertices);
   pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
   const std::vector<Neuron::MeshVertex> farLandVertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
-  const Neuron::Mesh farLand(graphics, farLandVertices);
-  const SharedMesh farLandShared = MakeSharedMesh(graphics, farLandVertices);
+  const StillMesh farLand = MakeStillMesh(graphics, farLandVertices);
   // The water of the sculpted land, in the bed that was cut for it (ADR-053).
   const std::vector<Neuron::MeshVertex> riverVertices = Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
-  const Neuron::Mesh river(graphics, riverVertices);
-  const SharedMesh riverShared = MakeSharedMesh(graphics, riverVertices);
+  const StillMesh river = MakeStillMesh(graphics, riverVertices);
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -585,9 +564,6 @@ enum class RunEnd : std::uint8_t
   // F9 reads the ground from its files again and starts the session over, for sculpting: export, press, walk.
   // It ends this session, and its run report is written first.
   PressedKey reloadKey(VK_F9);
-  // F8 draws the meshes that stand still with their corners shared (ADR-068), and back. The picture is meant to be the same.
-  PressedKey sharedKey(VK_F8);
-  bool drawsShared = false;
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
@@ -614,10 +590,6 @@ enum class RunEnd : std::uint8_t
     {
       end = RunEnd::Again;
       break;
-    }
-    if (sharedKey.WasPressed(window))
-    {
-      drawsShared = !drawsShared;
     }
     // F11 goes between borderless and a framed window.
     if (styleKey.WasPressed(window))
@@ -828,10 +800,10 @@ enum class RunEnd : std::uint8_t
     // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map is drawn once.
     if (!shadows.HasStill())
     {
-      const std::array<Neuron::Bounds, 2> still{ground.Around(), site.Around()};
+      const std::array<Neuron::Bounds, 2> still{ground.mesh.Around(), site.mesh.Around()};
       shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still));
-      shadows.Draw(commandList, ground, IDENTITY);
-      shadows.Draw(commandList, site, IDENTITY);
+      shadows.Draw(commandList, ground.mesh, IDENTITY);
+      shadows.Draw(commandList, site.mesh, IDENTITY);
       shadows.End(commandList);
     }
     shadows.BeginMoving(commandList, graphics.FrameIndex(),
@@ -852,36 +824,16 @@ enum class RunEnd : std::uint8_t
 
     graphics.BeginPicture();
     pipeline.Begin(commandList, graphics.FrameIndex(), frame, shadows);
-    // A still mesh is drawn as a list here, or with shared corners after everything the flat pipeline draws.
-    std::array<const Neuron::FaceMesh*, 4> sharedToDraw{};
-    std::size_t sharedCount = 0;
-    const auto drawStill = [&](const Neuron::Mesh& _listed, const SharedMesh& _shared)
-    {
-      if (drawsShared && _shared.mesh.has_value())
-      {
-        sharedToDraw[sharedCount++] = &*_shared.mesh;
-      }
-      else
-      {
-        pipeline.Draw(commandList, _listed, IDENTITY);
-      }
-    };
-    drawStill(ground, groundShared);
-    drawStill(farLand, farLandShared);
-    drawStill(site, siteShared);
-    drawStill(river, riverShared);
     for (const BoxedBody& box : boxes)
     {
       pipeline.Draw(commandList, *box.mesh, box.world);
     }
-    if (sharedCount > 0)
+    // What stands still is drawn with shared corners (ADR-068), after everything the flat pipeline draws:
+    // the face pipeline binds a pipeline of its own in the flat pipeline's light.
+    facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline, shadows);
+    for (const StillMesh* still : {&ground, &farLand, &site, &river})
     {
-      // It binds a pipeline of its own in the flat pipeline's light.
-      facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline, shadows);
-      for (std::size_t index = 0; index < sharedCount; ++index)
-      {
-        facePipeline.Draw(commandList, *sharedToDraw[index], IDENTITY);
-      }
+      facePipeline.Draw(commandList, still->mesh, IDENTITY);
     }
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
@@ -940,18 +892,6 @@ enum class RunEnd : std::uint8_t
     {
       gpu.shadows.Add(time->beforePicture);
       gpu.picture.Add(time->picture);
-      // The time is of a frame or two ago, which a press of F8 in between puts with the wrong way: a frame in thousands.
-      GpuRecord::SharedMeshes& record = gpu.sharedMeshes;
-      if (drawsShared)
-      {
-        record.sharedPicture.Add(time->picture);
-        ++record.sharedFrames;
-      }
-      else
-      {
-        record.listedPicture.Add(time->picture);
-        ++record.listedFrames;
-      }
       gpu.screen.Add(time->afterPicture);
     }
   }
@@ -959,16 +899,13 @@ enum class RunEnd : std::uint8_t
   gpu.heightPixels = graphics.HeightPixels();
   gpu.adapterName = graphics.AdapterName();
   gpu.videoMemory = graphics.VideoMemoryNow();
-  for (const SharedMesh* shared : {&groundShared, &siteShared, &farLandShared, &riverShared})
+  for (const StillMesh* still : {&ground, &site, &farLand, &river})
   {
-    ++gpu.sharedMeshes.meshes;
-    gpu.sharedMeshes.listedBytes += shared->listedBytes;
-    gpu.sharedMeshes.mixedFaces += shared->mixedFaces;
-    if (shared->mesh.has_value())
-    {
-      ++gpu.sharedMeshes.meshesShared;
-      gpu.sharedMeshes.sharedBytes += shared->mesh->Bytes();
-    }
+    ++gpu.stillMeshes.meshes;
+    gpu.stillMeshes.triangles += still->mesh.TriangleCount();
+    gpu.stillMeshes.listedBytes += still->listedBytes;
+    gpu.stillMeshes.sharedBytes += still->mesh.Bytes();
+    gpu.stillMeshes.mixedFaces += still->mixedFaces;
   }
 
   WriteRunReport(server->PaceSoFar(), client, clientTicks, chase, tally, server->Difficulty(), gpu, soundProblems);

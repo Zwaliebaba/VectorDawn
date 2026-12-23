@@ -38,6 +38,24 @@ constexpr std::uint32_t MAP_TEXELS = 2048;
 TEST_CLASS(ShadowViewTests)
 {
 public:
+  TEST_METHOD(TheBoundsOfPlacesAreThoseOfTheirVertices)
+  {
+    const std::array<Neuron::MeshVertex, 3> vertices{
+      {{.position = {1.0f, -2.0f, 3.0f}}, {.position = {-4.0f, 5.0f, 0.0f}}, {.position = {0.0f, 0.0f, 9.0f}}}};
+    const std::array<DirectX::XMFLOAT3, 3> places{vertices[0].position, vertices[1].position, vertices[2].position};
+    const Neuron::Bounds listed = Neuron::BoundsOf(vertices);
+    const Neuron::Bounds shared = Neuron::BoundsOf(std::span<const DirectX::XMFLOAT3>(places));
+    Assert::AreEqual(listed.least.x, shared.least.x);
+    Assert::AreEqual(listed.least.y, shared.least.y);
+    Assert::AreEqual(listed.least.z, shared.least.z);
+    Assert::AreEqual(listed.most.x, shared.most.x);
+    Assert::AreEqual(listed.most.y, shared.most.y);
+    Assert::AreEqual(listed.most.z, shared.most.z);
+    const Neuron::Bounds none = Neuron::BoundsOf(std::span<const DirectX::XMFLOAT3>());
+    Assert::AreEqual(0.0f, none.least.x);
+    Assert::AreEqual(0.0f, none.most.z);
+  }
+
   TEST_METHOD(TheBoundsHoldEveryVertex)
   {
     const std::array<Neuron::MeshVertex, 3> vertices{

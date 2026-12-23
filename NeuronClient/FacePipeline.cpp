@@ -146,7 +146,8 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 } // namespace
 
 FaceMesh::FaceMesh(GraphicsDevice& _graphics, const IndexedMesh& _mesh)
-  : m_triangleCount(static_cast<std::uint32_t>(_mesh.faces.size()))
+  : m_bounds(BoundsOf(std::span<const XMFLOAT3>(_mesh.positions))),
+    m_triangleCount(static_cast<std::uint32_t>(_mesh.faces.size()))
 {
   // A buffer of no bytes cannot be created, and a mesh of no triangles draws nothing. Neither does one
   // whose parts do not fit one another.
@@ -206,6 +207,17 @@ void FacePipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t 
   _shadows.Bind(_commandList, SHADOW_MAPS_PARAMETER);
   _commandList->SetGraphicsRootShaderResourceView(GROUND_LIGHT_PARAMETER, _light.GroundLightSamples());
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+}
+
+void FaceMesh::DrawPlaces(ID3D12GraphicsCommandList* _commandList) const
+{
+  if (m_triangleCount == 0)
+  {
+    return;
+  }
+  _commandList->IASetVertexBuffers(0, 1, &m_placesView);
+  _commandList->IASetIndexBuffer(&m_indicesView);
+  _commandList->DrawIndexedInstanced(m_triangleCount * CORNERS_PER_TRIANGLE, 1, 0, 0, 0);
 }
 
 void FacePipeline::Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const XMFLOAT4X4& _world) const

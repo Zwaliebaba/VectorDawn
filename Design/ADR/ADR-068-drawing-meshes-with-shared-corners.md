@@ -28,3 +28,14 @@ On 2026-12-23: the two shaders compile with dxc 1.8 as Shader Model 6.7 with war
 - **Whether the picture is the same.** That takes a run: F8 on and off, looking at the ground, a site and the far land.
 - **Making shared corners the only way,** for the picture and the shadow maps, and removing the lists and F8. After the run.
 - **The bodies that are boxes, and everything that is skinned,** stay as they are.
+
+## Shared corners are the only way (2026-12-23)
+
+Stefan ran the game on the x64 laptop with F8 on and off: "F8 does not give a difference". The run's report had 4 of 4 still meshes drawn with shared corners. So the two open points above are closed:
+
+- **The ground, the sites, the far land and the river are made once,** as a `Neuron::FaceMesh`, and drawn by the face pipeline. The lists of vertices are no longer put on the GPU for them, and F8 is gone.
+- **The still shadow map draws the same meshes** (`ShadowMaps::Draw` for a `FaceMesh`). Its vertex stage reads a place and nothing else, so the pipeline state it had serves; the mesh binds its places and its indices (`FaceMesh::DrawPlaces`). A `FaceMesh` says the box around its places (`Around`), which the still map's view is made from.
+- **A mesh with triangles whose corners disagree is drawn all the same,** each such triangle by what its first corner says ([ADR-066](ADR-066-meshes-with-shared-corners.md)). Before, such a mesh fell back to its list. The run's report counts those triangles, so a model that is not drawn as it was made is seen there; in the run above there were none.
+- **The run's report** says how many still meshes and triangles there are, what they take on the GPU, and what they would take as lists. It no longer has the picture's time each way: there is one way.
+
+Not seen running yet in this form: the shadows of the ground and the sites drawn from shared corners. The bodies that are boxes, and everything that is skinned, stay as they are.
