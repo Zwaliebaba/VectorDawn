@@ -577,7 +577,15 @@ GROWN = ("TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeW
 ORCHARD = ((186.0, -196.0), 6, 6, 8.0)
 MISPRINTED = ("TreeMisprintA", "TreeMisprintB", "TreeMisprintC")
 pieces = addon.pieces_module()
-PLANTS = (*pieces.TREES, *pieces.UNDERGROWTH)  # a plant is written as its place in this row
+PLANTS = (*pieces.TREES, *pieces.UNDERGROWTH, *pieces.FAR_TREES)  # a plant is written as its place in this row
+# The woods on the land that is only looked at (ADR-088), of the simple trees that are made for it.
+FAR_WOOD_STEP = 13.0  # about how far apart their trees stand
+FAR_WOODS = (WALKED + 30.0, 2300.0)  # from where to where from the middle they grow: beyond, a tree is a few pixels
+FAR_WOOD_PATCH = 520.0  # about how far it is from one wood to the next
+FAR_WOOD_SHARE = 0.56  # the higher, the less of the land is wood
+FAR_TREE_SLOPE = math.tan(math.radians(33.0))
+FAR_TREE_LINE = (SEA_LEVEL + 5.0, 150.0)  # no tree lower, where the shore is, and none higher, where the mountains are bare
+FAR_TREE_SIZE = (1.0, 1.5)
 
 
 def facet_under(x, z, corners, faces):
@@ -657,6 +665,29 @@ def place_plants(corners, faces, layout):
     tufts = [(PLANTS.index(name), *row) for name, row in
              zip(dice.choice(pieces.UNDERGROWTH, len(gx)), zip(gx, gz, height, dice.uniform(0, 2 * math.pi, len(gx)), dice.uniform(*TUFT_SIZE, len(gx))))]
     return np.array(trees + tufts + place_orchard(corners, faces, layout), np.float64).reshape(-1, 6)
+
+
+def place_far_woods(corners, faces, layout):
+    """Where the trees of the far woods stand, on the facets that are only looked at: in patches, on land that is
+    neither steep nor high nor the shore, and not in the capital. Rows as place_plants gives them."""
+    dice = np.random.default_rng(seed_of("Far woods"))
+    x, z = scattered(FAR_WOOD_STEP, *FAR_WOODS, seed_of("Far trees")).T
+    # A cheap look first, at the land as it is meant, so that only what may grow is looked up among the facets.
+    meant = height_at(x, z, layout) + lifted(x, z, layout, 2 * FAR_BRINK)
+    grows = on_land(x, z, layout.coast) & (meant > FAR_TREE_LINE[0]) & (meant < FAR_TREE_LINE[1])
+    # A wood is thick in its middle and thins out toward its edge.
+    patch = waves(x, z, FAR_WOOD_PATCH, seed_of("Far wood patches"), 2)
+    grows &= dice.random(len(x)) < (patch - FAR_WOOD_SHARE) / 0.12
+    grows &= np.hypot(x - layout.capital[0], z - layout.capital[1]) > CITY_RADIUS + 40.0
+    for fall in layout.falls:
+        grows &= np.hypot(x - fall.x, z - fall.z) > fall.half_width + 3 * CLEAR_OF_FALL
+    x, z = x[grows], z[grows]
+    height, rise = facet_under(x, z, corners, faces)
+    grows = (rise >= 0) & (rise <= FAR_TREE_SLOPE) & (height > FAR_TREE_LINE[0]) & (height < FAR_TREE_LINE[1])
+    x, z, height = x[grows], z[grows], height[grows]
+    names = dice.choice(pieces.FAR_TREES, len(x))
+    return np.array([(PLANTS.index(name), *row) for name, row in
+                     zip(names, zip(x, z, height, dice.uniform(0, 2 * math.pi, len(x)), dice.uniform(*FAR_TREE_SIZE, len(x))))], np.float64).reshape(-1, 6)
 
 
 def place_orchard(corners, faces, layout):
@@ -865,12 +896,15 @@ def main():
     edge = corners[np.maximum(np.abs(corners[:, 0]), np.abs(corners[:, 1])) == HALF]
     plants = place_plants(corners, faces, layout)
     around, around_faces, walked = make_land_around(edge, layout)
+    far_trees = place_far_woods(around, around_faces[~walked], layout)
+    plants = np.concatenate([plants, far_trees])
     # The facets of the heights first, as they always were, then those of the land around them out to where it is walked.
     faces = np.concatenate([faces, around_faces[walked] + len(corners)])
     corners = np.concatenate([corners, around])
     found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around, around_faces), water)
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
-    print(f"Landscape.pack: {len(faces)} facets, {trees} trees and {len(plants) - trees} tufts of grass; "
+    print(f"Landscape.pack: {len(faces)} facets, {trees} trees, {len(plants) - trees - len(far_trees)} tufts of grass and "
+          f"{len(far_trees)} far trees; "
           + ("; ".join(found) or "the game's project lists it"))
     triangles, found = export_far_land(around, around_faces, walked, layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))

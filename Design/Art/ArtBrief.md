@@ -34,7 +34,7 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 19 | FarLand | Scenery | 1 | *Made* |
 | 24 | River | Scenery | 1 | *Made.* |
 | 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
-| 25 | Trees, twelve models | Scenery | Hundreds of copies | *Made.* The game draws all but the two for the far hills |
+| 25 | Trees, twelve models | Scenery | Hundreds of copies | *Made.* The game draws them all, the two simple ones in the far woods |
 | 26 | GrassA, GrassB | Scenery | Many copies | *Made.* |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
 | 21 | JumpGate, JumpField | Held places | 1 at each | Not in this outing |
@@ -356,7 +356,7 @@ The style guide, section 9, has the rules. They are made by [make_trees.py](Blen
 | TreeTallA, B, C | Grown, narrow, 9 to 14 m high |
 | TreeWideA, B, C | Grown, a few wide slices on branches, 6 to 9 m high |
 | TreeMisprintA, B, C | Errors: the upper half jumped sideways, slices doubled and left out, the orchard's tree half printed |
-| TreeFarTall, TreeFarWide | Simple ones of 48 and 38 triangles, for hills that nobody walks on. Use them from 250 m away; nearer, take a grown one |
+| TreeFarTall, TreeFarWide | Simple ones of 48 and 38 triangles, for hills that nobody walks on. The landscape build places them beyond the walked land, 1 km from the hub and more (ADR-088); nearer, take a grown one |
 | GrassA, GrassB | Tufts under 0.3 m |
 
 - **A tree is up to 400 triangles and four materials,** a tuft up to 40 and two. The ones made have 156 to 344 and 21 to 33, and a far tree is up to 50.
