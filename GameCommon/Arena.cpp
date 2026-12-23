@@ -292,7 +292,8 @@ std::optional<float> XM_CALLCONV Arena::RayMeters(FXMVECTOR _origin, FXMVECTOR _
   return solid.has_value() ? solid : ground;
 }
 
-Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places, std::optional<FacetGround> _facets)
+Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places, std::optional<FacetGround> _facets,
+                         std::span<const PlacedPlant> _plants)
 {
   // The kinds of site take turns over the pads, in the order of the file, which is the order the export
   // from Blender shows them in. Picking them from a seed comes with the orders.
@@ -340,7 +341,17 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
     pieces.insert(pieces.end(), placed.begin(), placed.end());
   }
 
-  Arena arena(std::move(_ground), {}, std::move(pieces));
+  std::vector<Box> trunks;
+  trunks.reserve(_plants.size());
+  for (const PlacedPlant& plant : _plants)
+  {
+    if (IsTree(plant.kind))
+    {
+      trunks.push_back(TrunkOf(plant));
+    }
+  }
+  Arena arena(std::move(_ground), std::move(trunks), std::move(pieces));
+  arena.SetPlants({_plants.begin(), _plants.end()});
   if (_facets.has_value())
   {
     arena.SetFacets(std::move(*_facets));
@@ -377,6 +388,7 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   // The pack beside them holds the ground's facets (ADR-074). Land without one is its grid, as before; a pack
   // that cannot be read is no land at all, because what would be stood on is not what was built.
   std::optional<FacetGround> facets;
+  std::vector<PlacedPlant> plants;
   std::vector<std::filesystem::path> files{_directory / GROUND_FILE, _directory / PLACES_FILE};
   std::error_code ignored;
   if (std::filesystem::is_regular_file(_directory / PACK_FILE, ignored))
@@ -389,6 +401,11 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
     if (!pack->facets.empty())
     {
       facets.emplace(std::move(pack->facets));
+    }
+    plants = std::move(pack->plants);
+    // What the pack adds to the land is part of what both sides must have the same.
+    if (facets.has_value() || !plants.empty())
+    {
       files.push_back(_directory / PACK_FILE);
     }
   }
@@ -398,7 +415,7 @@ std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory)
   {
     return std::nullopt;
   }
-  Arena arena = MakeLandscapeArena(std::move(*ground), places, std::move(facets));
+  Arena arena = MakeLandscapeArena(std::move(*ground), places, std::move(facets), plants);
   arena.SetHash(*hash);
   return arena;
 }
