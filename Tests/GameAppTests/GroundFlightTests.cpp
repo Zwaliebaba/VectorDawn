@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -92,8 +93,8 @@ public:
   {
     // Level ground with one sharp peak of 200 m on the path, at a quarter of the way around.
     Game::Heightfield::Desc desc{.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f};
-    std::vector<float> heights(201U * 201U, 0.0f);
-    heights[100U * 201U + 150U] = 200.0f; // x = 300, z = 200
+    std::vector<float> heights(std::size_t{201} * 201, 0.0f);
+    heights[std::size_t{100} * 201 + 150] = 200.0f; // x = 300, z = 200
     const Game::Heightfield ground(desc, std::move(heights));
     const Game::GroundFlightEye over = Game::GroundFlightEyeAt(ground, 0.25f);
     Assert::IsTrue(over.positionMeters.y >=
