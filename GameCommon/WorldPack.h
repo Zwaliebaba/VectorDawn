@@ -38,7 +38,8 @@ enum class PackPart : std::uint32_t
   Boxes = 2,       // for each box its least and its greatest corner, six floats
   TurnedBoxes = 3, // for each its center, its three half sizes and its yaw, seven floats
   Triangles = 4,   // for each its three corners, nine floats
-  Textures = 5     // kept for later; nothing reads it
+  Textures = 5,    // kept for later; nothing reads it
+  Facets = 6       // the ground itself (ADR-074): for each of its triangles its three corners, nine floats
 };
 
 /// Where a square lies, counted in squares from the world's origin.
@@ -52,17 +53,20 @@ struct PackSquare
 struct WorldPack
 {
   PackSquare square;
-  std::optional<Heightfield> ground; // a pack may be of solids only
+  // The grid of heights made from the facets, for what reads a grid (ADR-074). A pack may be of solids only.
+  std::optional<Heightfield> ground;
+  std::vector<SolidTriangle> facets; // the ground that is drawn, stood on and shot at
   std::vector<Box> boxes;
   std::vector<TurnedBox> turnedBoxes;
   std::vector<SolidTriangle> triangles;
 };
 
-/// What a pack is written from. The ground is the bytes of a `.ground` file, or none.
+/// What a pack is written from. The grid of heights is the bytes of a `.ground` file, or none.
 struct WorldPackParts
 {
   PackSquare square;
   std::span<const std::byte> groundBytes;
+  std::span<const SolidTriangle> facets;
   std::span<const Box> boxes;
   std::span<const TurnedBox> turnedBoxes;
   std::span<const SolidTriangle> triangles;
