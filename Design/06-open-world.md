@@ -177,7 +177,7 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 - **There is dusk and never dark.** *Decided on 2026-12-23.* The sun runs from dawn to a deep dusk and back, and a player stays readable at every hour. Darkness that hid players would be defeated by a brighter screen, against the fairness rule. How low the light goes is art direction: the darkest hour is the one checked with the soldier at 40 m.
 - **Cost.** More GPU time on the floor machine than a baked sun, by an amount nobody has measured. It joins the first measurements of phase 4.
 
-*Open:* how long a day lasts. *Proposed:* the server sets the time for everyone, or two players see different shadows, and the hub follows the same sun as the rest of the world.
+**A day lasts about two hours.** *Decided on 2026-12-23.* A session sees the light change once, and shadows move too slowly to shift under a fight. *Proposed:* the server sets the time for everyone, or two players see different shadows, and the hub follows the same sun as the rest of the world.
 
 ### Collision and places
 
