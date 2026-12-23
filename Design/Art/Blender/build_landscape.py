@@ -560,6 +560,9 @@ RIVER_WOOD = 36.0  # how far from the river's bank its wood reaches
 FABRICATOR_WOOD = (12.0, 40.0)  # from where to where around an abandoned fabricator the misprinted trees stand
 TREE_SLOPE = math.tan(math.radians(24.0))  # steeper than this, the widest crown hides someone who stands uphill
 TUFT_SLOPE = math.tan(math.radians(35.0))
+TUFTS_AT_A_TREE = (8, 14)  # the fewest and the most tufts of grass around one tree
+TUFT_REACH = (0.8, 6.0)  # from where to where around its trunk they stand
+TUFT_SIZE = (0.75, 1.0)  # never larger than modelled: a tuft stays under 0.3 m (style guide, section 9)
 CLEAR_OF_PATH = PAVED_METERS + 4.0  # from the middle of a path
 CLEAR_OF_PAD = 14.0  # beyond the rim of a pad or the hub: the ground people fight on stays as it is
 CLEAR_OF_FALL = 14.0  # so that the fall is seen from the ground before it
@@ -635,10 +638,10 @@ def place_plants(corners, faces, layout):
     size = np.where(at_river, dice.uniform(1.0, 1.2, len(x)), 1.0)
     trees = [(PLANTS.index(name), *row) for name, row in zip(names, zip(x, z, height, dice.uniform(0, 2 * math.pi, len(x)), size))]
 
-    # Tufts of grass: a few around each tree.
-    count = dice.integers(2, 5, len(x))
+    # Tufts of grass: the ground under a wood is rock with grass in it, around every tree.
+    count = dice.integers(TUFTS_AT_A_TREE[0], TUFTS_AT_A_TREE[1] + 1, len(x))
     around_tree = np.repeat(np.arange(len(x)), count)
-    turn, reach = dice.uniform(0, 2 * math.pi, len(around_tree)), dice.uniform(1.2, 5.0, len(around_tree))
+    turn, reach = dice.uniform(0, 2 * math.pi, len(around_tree)), dice.uniform(*TUFT_REACH, len(around_tree))
     gx, gz = x[around_tree] + reach * np.cos(turn), z[around_tree] + reach * np.sin(turn)
     grows = free_ground(gx, gz, layout)
     gx, gz = gx[grows], gz[grows]
@@ -646,7 +649,7 @@ def place_plants(corners, faces, layout):
     grows = (rise >= 0) & (rise <= TUFT_SLOPE)
     gx, gz, height = gx[grows], gz[grows], height[grows]
     tufts = [(PLANTS.index(name), *row) for name, row in
-             zip(dice.choice(pieces.UNDERGROWTH, len(gx)), zip(gx, gz, height, dice.uniform(0, 2 * math.pi, len(gx)), np.ones(len(gx))))]
+             zip(dice.choice(pieces.UNDERGROWTH, len(gx)), zip(gx, gz, height, dice.uniform(0, 2 * math.pi, len(gx)), dice.uniform(*TUFT_SIZE, len(gx))))]
     return np.array(trees + tufts + place_orchard(corners, faces, layout), np.float64).reshape(-1, 6)
 
 
