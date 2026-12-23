@@ -233,9 +233,9 @@ XMFLOAT3 GameServer::FreeSpotAtStart() const noexcept
     spot = {start.xMeters + outMeters * std::sin(turnRadians), 0.0f, start.zMeters + outMeters * std::cos(turnRadians)};
     const bool taken =
       std::ranges::any_of(m_sessions,
-                          [this, &spot](const Session& _session)
+                          [this, &spot](const std::unique_ptr<Session>& _session)
                           {
-                            const Soldier* body = m_simulation.Find(_session.player);
+                            const Soldier* body = m_simulation.Find(_session->player);
                             return body != nullptr && std::hypot(body->motion.feet.x - spot.x, body->motion.feet.z - spot.z) < ROOM_METERS;
                           });
     if (!taken)
