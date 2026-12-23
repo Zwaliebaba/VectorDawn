@@ -23,6 +23,7 @@
 #include "Hud.h"
 #include "HudIcon.h"
 #include "IndexedMesh.h"
+#include "LeaveMenu.h"
 #include "LightSpill.h"
 #include "Mesh.h"
 #include "Order.h"
@@ -571,6 +572,8 @@ enum class RunEnd : std::uint8_t
   // What is said about orders, and the panel of the hub's terminal (ADR-037). Both say nothing on ground without a hub.
   Game::OrderGuide guide(!hudIcons.empty());
   Game::OrderPanel panel;
+  // The menu that Escape opens over all of it (ADR-087).
+  Game::LeaveMenu menu;
   // The textures of the fight's lights, read from deployed Assets (ADR-027). Without them the lights are
   // drawn as the plain shapes they were before there were textures.
   const std::vector<Neuron::DdsImage> effectTextures = Game::LoadEffectTextures(Game::FindEffectTextureDirectory(ExecutableDirectory()));
@@ -636,6 +639,8 @@ enum class RunEnd : std::uint8_t
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
   PressedKey useKey('E');
   PressedKey clickKey(VK_LBUTTON);
+  // Escape goes one step back: it closes the terminal's panel, and otherwise opens the menu and closes it.
+  PressedKey escapeKey(VK_ESCAPE);
   std::vector<Game::SoldierView> others;
   std::vector<Game::SoldierView> upright; // those of `others` that are drawn as soldiers
   std::vector<BoxedBody> boxes;           // and those that have no model
@@ -649,9 +654,20 @@ enum class RunEnd : std::uint8_t
   bool hasDrawn = false;
   while (window.PumpMessages())
   {
-    if (window.IsKeyDown(VK_ESCAPE))
+    if (escapeKey.WasPressed(window))
     {
-      window.Close();
+      if (panel.IsOpen())
+      {
+        panel.Close();
+      }
+      else if (menu.IsOpen())
+      {
+        menu.Close();
+      }
+      else
+      {
+        menu.Open(window.WidthPixels(), window.HeightPixels());
+      }
     }
     if (reloadKey.WasPressed(window))
     {
@@ -696,7 +712,7 @@ enum class RunEnd : std::uint8_t
     const Neuron::Window::MouseDelta mouse = window.TakeMouseDelta();
     const bool atTerminal =
       client.IsPlaying() && Game::IsAlive(client.OwnVitals()) && Game::IsAtTerminal(arena, XMLoadFloat3(&client.OwnMotion().feet));
-    const bool usePressed = useKey.WasPressed(window);
+    const bool usePressed = useKey.WasPressed(window) && !menu.IsOpen();
     const bool clicked = clickKey.WasPressed(window);
     if (panel.IsOpen() && (usePressed || !atTerminal))
     {
@@ -711,7 +727,24 @@ enum class RunEnd : std::uint8_t
       // In the field the same key presses on (ADR-058). The server decides, and the board that comes back says so.
       client.PressOn();
     }
-    if (panel.IsOpen())
+    if (menu.IsOpen())
+    {
+      menu.Pointer().Move(static_cast<float>(mouse.xPixels), static_cast<float>(mouse.yPixels), window.WidthPixels(),
+                          window.HeightPixels());
+      if (const std::optional<Game::LeaveChoice> choice = menu.Pointed(window.WidthPixels(), window.HeightPixels());
+          clicked && choice.has_value())
+      {
+        if (*choice == Game::LeaveChoice::Quit)
+        {
+          window.Close();
+        }
+        else
+        {
+          menu.Close();
+        }
+      }
+    }
+    else if (panel.IsOpen())
     {
       panel.MovePointer(static_cast<float>(mouse.xPixels), static_cast<float>(mouse.yPixels), window.WidthPixels(), window.HeightPixels());
       if (clicked)
@@ -750,15 +783,15 @@ enum class RunEnd : std::uint8_t
     {
       secondsSinceTick -= Game::TICK_SECONDS;
       Game::PlayerInput input{.move = ReadMove(controls, window), .weapon = controls.weapon};
-      if (panel.IsOpen())
+      if (panel.IsOpen() || menu.IsOpen())
       {
-        // At the terminal the keys are the panel's: the soldier stands.
+        // At the terminal the keys are the panel's, and with the menu open the menu's: the soldier stands.
         input.move.forward = 0.0f;
         input.move.right = 0.0f;
       }
       // So are the buttons, and one that is still down when the panel closes stays the panel's until
       // it is let go: the click that takes an order is not also a burst.
-      input.move.buttons = panel.ButtonsFor(input.move.buttons);
+      input.move.buttons = menu.Pointer().ButtonsFor(panel.ButtonsFor(input.move.buttons));
       if (client.IsPlaying())
       {
         // The shot goes to what the crosshair is on, as the player sees it at this tick.
@@ -963,6 +996,7 @@ enum class RunEnd : std::uint8_t
     halo.Build(commandList);
     graphics.BeginScreen();
     halo.Compose(commandList);
+    hudVertices.clear();
     if (client.IsPlaying())
     {
       hud.Build(graphics.WidthPixels(), graphics.HeightPixels(), stepFraction, controls.yawRadians, hudVertices);
@@ -972,11 +1006,13 @@ enum class RunEnd : std::uint8_t
                    .ownFeet = ownFeet,
                    .yawRadians = controls.yawRadians,
                    .standing = client.FightStanding().soldiers,
-                   .showsPrompt = atTerminal && !panel.IsOpen()},
+                   .showsPrompt = atTerminal && !panel.IsOpen() && !menu.IsOpen()},
                   hudVertices);
       panel.Build(graphics.WidthPixels(), graphics.HeightPixels(), client.Board(), arena, hudVertices);
-      overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     }
+    // Over everything, and also before the server has answered: there is always a way out.
+    menu.Build(graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
+    overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     // Only frames that were drawn are counted, and the first has no frame before it.
     if (std::exchange(hasDrawn, true))
     {

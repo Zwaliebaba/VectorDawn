@@ -117,6 +117,12 @@
     <ClInclude Include="OrderGuide.h">
       <Filter>Hud</Filter>
     </ClInclude>
+    <ClInclude Include="LeaveMenu.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
+    <ClInclude Include="PanelPointer.h">
+      <Filter>Hud</Filter>
+    </ClInclude>
     <ClInclude Include="OrderPanel.h">
       <Filter>Hud</Filter>
     </ClInclude>
@@ -127,6 +133,12 @@
       <Filter>Hud</Filter>
     </ClCompile>
     <ClCompile Include="OrderGuide.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="LeaveMenu.cpp">
+      <Filter>Hud</Filter>
+    </ClCompile>
+    <ClCompile Include="PanelPointer.cpp">
       <Filter>Hud</Filter>
     </ClCompile>
     <ClCompile Include="OrderPanel.cpp">

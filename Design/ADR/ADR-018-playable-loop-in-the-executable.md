@@ -13,7 +13,7 @@ The server ([ADR-015](ADR-015-game-server-and-rewind.md), [ADR-017](ADR-017-serv
 - **The view turns every frame and the fight reads it once a tick.** Yaw and pitch belong to the executable, change with each mouse movement, and are copied into the tick's input. The camera therefore turns at the frame rate while movement and shots stay at the tick rate.
 - **The aim is computed at the tick**, from the camera as it stands on the predicted soldier at that tick and the others as drawn at that tick.
 - **The window can grab the mouse** (`Window::SetMouseGrab`): the pointer is hidden and held inside the window, and movement is read as raw input, in the device's own counts and without the desktop's acceleration. The grab is let go when the window loses the focus and taken again when it gets it back. Mouse buttons are reported with the keys, under their virtual-key codes.
-- **Controls**: the mouse to look, W A S D to move, Shift to sprint, Space to jump, Q to dash, the left button to fire, 1 and 2 for the pulse rifle and the autorifle, F11 for the window's frame, Escape to leave. They are constants in `WinMain.cpp`.
+- **Controls**: the mouse to look, W A S D to move, Shift to sprint, Space to jump, Q to dash, the left button to fire, 1 and 2 for the pulse rifle and the autorifle, F11 for the window's frame, Escape to leave. They are constants in `WinMain.cpp`. *Since 2026-12-23 Escape opens a menu ([ADR-087](ADR-087-a-menu-before-leaving.md)).*
 - **A soldier is drawn as its two hit boxes** until the skinned soldier is, and a fallen one is not drawn. What is seen is exactly what shots are tested against.
 
 ## What it forecloses
