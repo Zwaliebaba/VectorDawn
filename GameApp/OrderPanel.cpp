@@ -34,18 +34,10 @@ constexpr float NAME_CELL_PIXELS = 3.0f;
 constexpr float SMALL_CELL_PIXELS = 2.0f;
 constexpr float PIP_PIXELS = 14.0f;
 constexpr float PIP_GAP_PIXELS = 6.0f;
-constexpr float POINTER_PIXELS = 22.0f;
 
 constexpr std::uint32_t PANEL_COLOR = Neuron::PackColor(8, 12, 9, 228);
 constexpr std::uint32_t ROW_COLOR = Neuron::PackColor(26, 36, 26, 235);
 constexpr std::uint32_t ROW_POINTED_COLOR = Neuron::PackColor(52, 84, 30, 245);
-constexpr std::uint32_t POINTER_COLOR = Neuron::PackColor(255, 255, 255, 255);
-constexpr std::uint32_t POINTER_OUTLINE_COLOR = Neuron::PackColor(0, 0, 0, 220);
-
-[[nodiscard]] bool Holds(const HudRect& _rect, float _x, float _y) noexcept
-{
-  return _x >= _rect.left && _x < _rect.right && _y >= _rect.top && _y < _rect.bottom;
-}
 
 // What a module is called on the panel, and what it does in a few words.
 [[nodiscard]] constexpr std::string_view NameOf(ModuleKind _kind) noexcept
@@ -64,14 +56,6 @@ void AddFrame(std::vector<Neuron::OverlayVertex>& _vertices, const HudRect& _rec
   AddOverlayRect(_vertices, {_rect.left, _rect.bottom - _thickness, _rect.right, _rect.bottom}, _color);
   AddOverlayRect(_vertices, {_rect.left, _rect.top + _thickness, _rect.left + _thickness, _rect.bottom - _thickness}, _color);
   AddOverlayRect(_vertices, {_rect.right - _thickness, _rect.top + _thickness, _rect.right, _rect.bottom - _thickness}, _color);
-}
-
-// The pointer: an arrowhead with its tip at the point, pointing up and to the left.
-void AddPointer(std::vector<Neuron::OverlayVertex>& _vertices, float _x, float _y, float _size, std::uint32_t _color)
-{
-  _vertices.push_back({_x, _y, _color});
-  _vertices.push_back({_x + _size * 0.72f, _y + _size * 0.72f, _color});
-  _vertices.push_back({_x, _y + _size, _color});
 }
 
 } // namespace
@@ -115,35 +99,13 @@ OrderPanelLayout LayOutOrderPanel(std::uint32_t _widthPixels, std::uint32_t _hei
 
 void OrderPanel::Open(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept
 {
-  m_isOpen = true;
-  m_pointerX = static_cast<float>(_widthPixels) * 0.5f;
-  m_pointerY = static_cast<float>(_heightPixels) * 0.5f;
-}
-
-void OrderPanel::MovePointer(float _xCounts, float _yCounts, std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept
-{
-  // A count of the mouse is a pixel, as it is for the pointer of the desktop without its speeding up.
-  m_pointerX = std::clamp(m_pointerX + _xCounts, 0.0f, std::max(static_cast<float>(_widthPixels) - 1.0f, 0.0f));
-  m_pointerY = std::clamp(m_pointerY + _yCounts, 0.0f, std::max(static_cast<float>(_heightPixels) - 1.0f, 0.0f));
-}
-
-std::uint8_t OrderPanel::ButtonsFor(std::uint8_t _down) noexcept
-{
-  constexpr std::uint8_t ACT_ON_PRESS = Button::FIRE | Button::JUMP | Button::DASH | Button::JET | Button::OVERCHARGE;
-  if (m_isOpen)
-  {
-    // Whichever of them are down when it closes were pressed for the panel, or under it.
-    m_heldButtons = ACT_ON_PRESS;
-    return 0;
-  }
-  m_heldButtons = static_cast<std::uint8_t>(m_heldButtons & _down);
-  return static_cast<std::uint8_t>(_down & ~m_heldButtons);
+  m_pointer.Open(static_cast<float>(_widthPixels) * 0.5f, static_cast<float>(_heightPixels) * 0.5f);
 }
 
 std::optional<std::size_t> OrderPanel::Pointed(std::uint32_t _widthPixels, std::uint32_t _heightPixels,
                                                const OrderBoard& _board) const noexcept
 {
-  if (!m_isOpen || _board.stage != OrderStage::None)
+  if (!IsOpen() || _board.stage != OrderStage::None)
   {
     return std::nullopt;
   }
@@ -151,7 +113,7 @@ std::optional<std::size_t> OrderPanel::Pointed(std::uint32_t _widthPixels, std::
   const std::size_t offers = std::min<std::size_t>(_board.offerCount, BOARD_OFFERS);
   for (std::size_t index = 0; index < offers; ++index)
   {
-    if (Holds(layout.rows[index], m_pointerX, m_pointerY))
+    if (m_pointer.IsOn(layout.rows[index]))
     {
       return index;
     }
@@ -162,7 +124,7 @@ std::optional<std::size_t> OrderPanel::Pointed(std::uint32_t _widthPixels, std::
 std::optional<ModuleKind> OrderPanel::PointedModule(std::uint32_t _widthPixels, std::uint32_t _heightPixels,
                                                     const OrderBoard& _board) const noexcept
 {
-  if (!m_isOpen)
+  if (!IsOpen())
   {
     return std::nullopt;
   }
@@ -170,7 +132,7 @@ std::optional<ModuleKind> OrderPanel::PointedModule(std::uint32_t _widthPixels, 
   for (std::size_t index = 0; index < MODULES_FOR_SALE.size(); ++index)
   {
     const ModuleKind kind = MODULES_FOR_SALE[index];
-    if (Holds(layout.modules[index], m_pointerX, m_pointerY) && !Owns(_board.modules, kind) && _board.money >= PriceOf(kind))
+    if (m_pointer.IsOn(layout.modules[index]) && !Owns(_board.modules, kind) && _board.money >= PriceOf(kind))
     {
       return kind;
     }
@@ -181,7 +143,7 @@ std::optional<ModuleKind> OrderPanel::PointedModule(std::uint32_t _widthPixels, 
 void OrderPanel::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, const OrderBoard& _board, const Arena& _arena,
                        std::vector<Neuron::OverlayVertex>& _vertices) const
 {
-  if (!m_isOpen)
+  if (!IsOpen())
   {
     return;
   }
@@ -296,10 +258,8 @@ void OrderPanel::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
   const std::string_view closes = "E CLOSES";
   AddText(_vertices, closes, layout.panel.right - padding - TextWidthPixels(closes, smallCell), footTop, smallCell, ORDER_DIM_COLOR);
 
-  // The pointer goes over everything: dark and a little larger, then white.
-  const float size = POINTER_PIXELS * scale;
-  AddPointer(_vertices, m_pointerX - 2.0f * scale, m_pointerY - 3.0f * scale, size + 6.0f * scale, POINTER_OUTLINE_COLOR);
-  AddPointer(_vertices, m_pointerX, m_pointerY, size, POINTER_COLOR);
+  // The pointer goes over everything.
+  m_pointer.Build(scale, _vertices);
 }
 
 } // namespace Game

@@ -84,6 +84,10 @@ The order's mark over the site with the distance under it, or the emblem over th
 ![An order is paid](Art/Hud/paid.png)
 ![At the terminal](Art/Hud/terminal.png)
 
+### On Escape
+
+A small plate in the middle with Resume and Quit, over everything else on the HUD ([ADR-087](ADR/ADR-087-a-menu-before-leaving.md)). The choice under the pointer is pale. The game does not pause behind it, and the plate says so.
+
 ### What goes
 
 The deaths at the top right. Dying fails the order and the terminal already counts failed orders. The wave went with the waves ([ADR-057](ADR/ADR-057-the-land-is-the-only-ground.md)).

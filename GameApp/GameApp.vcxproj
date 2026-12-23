@@ -102,6 +102,8 @@
     <ClInclude Include="BlockText.h" />
     <ClInclude Include="OrderGuide.h" />
     <ClInclude Include="OrderPanel.h" />
+    <ClInclude Include="PanelPointer.h" />
+    <ClInclude Include="LeaveMenu.h" />
     <ClInclude Include="SoundCue.h" />
     <ClInclude Include="BoltSound.h" />
     <ClInclude Include="SoundTable.h" />
@@ -127,6 +129,8 @@
     <ClCompile Include="BlockText.cpp" />
     <ClCompile Include="OrderGuide.cpp" />
     <ClCompile Include="OrderPanel.cpp" />
+    <ClCompile Include="PanelPointer.cpp" />
+    <ClCompile Include="LeaveMenu.cpp" />
     <ClCompile Include="SoundCue.cpp" />
     <ClCompile Include="BoltSound.cpp" />
     <ClCompile Include="SoundTable.cpp" />

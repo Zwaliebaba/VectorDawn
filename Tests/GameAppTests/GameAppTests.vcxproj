@@ -93,6 +93,7 @@
     <ClCompile Include="BlockTextTests.cpp" />
     <ClCompile Include="OrderGuideTests.cpp" />
     <ClCompile Include="OrderPanelTests.cpp" />
+    <ClCompile Include="LeaveMenuTests.cpp" />
     <ClCompile Include="SoundCueTests.cpp" />
     <ClCompile Include="BoltSoundTests.cpp" />
     <ClCompile Include="SoundTableTests.cpp" />
