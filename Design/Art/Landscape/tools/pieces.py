@@ -44,6 +44,17 @@ SPACES = {
     "FarLand": ((-6000.0, -6000.0, -60.0), (6000.0, 6000.0, 600.0)), "Capital": ((-330.0, -330.0, -10.0), (330.0, 330.0, 370.0)),
 }
 
+# Plants, all in Design/Art/Nature (style guide, section 9). The Canon repeats one tree, the grown ones differ, and the
+# misprinted ones are errors.
+TREES = ("TreeOrchard", "TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeWideC",
+         "TreeMisprintA", "TreeMisprintB", "TreeMisprintC")
+UNDERGROWTH = ("GrassA", "GrassB")
+TRUNK = 0.45  # half the width of the block around a trunk; the only thing below the crown, and what will stop shots
+CROWN_METERS = 3.0  # nothing but the trunk stands lower
+UNDERGROWTH_METERS = 0.3
+SPACES |= {name: ((-4.6, -4.6, -0.5), (4.6, 4.6, 15.0)) for name in TREES}
+SPACES |= {name: ((-0.7, -0.7, -0.1), (0.7, 0.7, UNDERGROWTH_METERS)) for name in UNDERGROWTH}
+
 # The highest point, where something that stops nothing stands on the solid: a dish, a mast, a chimney.
 HIGHEST = {"RelayHouse": 13.0, "DepotHall": 4.6, "Fabricator": 7.4, "Workshop": 11.2, "LightTower": 26.0, "PrintHall": 34.0}
 
@@ -54,12 +65,16 @@ TRIANGLES = {
     "JumpGate": 2000, "JumpField": 400, "SignOrders": 400, "SignMarket": 400, "SignWorks": 400,
 }
 
+TRIANGLES |= {name: 400 for name in TREES} | {name: 40 for name in UNDERGROWTH}
+
 # How many materials a piece may use, from the style guide: each one is a draw of its own.
 MOST_MATERIALS = {
     "LowWall": 3, "HighBlock": 3, "GuardHut": 5, "LightTower": 3, "RelayHouse": 5, "DepotHall": 5, "Fabricator": 5, "PrintHall": 5,
     "Workshop": 5, "Pylon": 3, "Terminal": 3, "Case": 3, "Lamp": 3, "Plaza": 3, "MarksmanRifle": 4, "Emblem": 1, "EmblemBroken": 1, "FarLand": 9, "River": 4, "Capital": 5,
     "JumpGate": 5, "JumpField": 1, "SignOrders": 3, "SignMarket": 3, "SignWorks": 3,
 }
+
+MOST_MATERIALS |= {name: 4 for name in TREES} | {name: 2 for name in UNDERGROWTH}
 
 # Base color, emission or None, specular, and how tight the highlight is. Colors are sRGB and are the style guide's palette.
 MATERIALS = {
@@ -68,6 +83,8 @@ MATERIALS = {
     "Screen": ("#2B343E", "#483513", 0.3, 60.0), "Rock": ("#8F8C88", None, 0.05, 10.0), "Sea": ("#3E5568", None, 0.3, 40.0),
     "River": ("#4A7488", None, 0.3, 40.0), "RiverLight": ("#8FB0BC", None, 0.3, 40.0),
     "WhiteWater": ("#DDE7EA", None, 0.1, 10.0), "WhiteWaterShade": ("#A9C0CB", None, 0.1, 10.0),
+    "Bark": ("#5E5A58", None, 0.05, 10.0), "Leaf": ("#658A80", None, 0.05, 10.0),
+    "LeafLight": ("#86A79A", None, 0.05, 10.0), "LeafDeep": ("#4B6E68", None, 0.05, 10.0),
     "Gunmetal": ("#161C27", None, 0.5, 56.0), "Polymer": ("#05070A", None, 0.1, 20.0),
     "Archive": ("#46C8FF", "#46C8FF", 0.0, 1.0), "Lens": ("#AD4706", "#2B0D01", 0.9, 96.0),
 }
