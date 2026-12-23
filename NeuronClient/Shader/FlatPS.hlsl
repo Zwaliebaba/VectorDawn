@@ -103,6 +103,9 @@ float3 LampLight(float3 _place, float3 _normal)
   return lerp(near, far, between.y) * _normal.y;
 }
 
+// A light is fogged as if it stood this much nearer, so that a far tower still shows who holds it (ADR-040).
+static const float LIGHT_FOG_SHARE = 0.5f;
+
 float4 main(PixelInput _input) : SV_Target
 {
   float3 normal = normalize(_input.worldNormal);
@@ -117,7 +120,7 @@ float4 main(PixelInput _input) : SV_Target
   float3 lit = albedo * lerp(float3(1.0f, 1.0f, 1.0f), ambient + g_sunColor * sunlight + LampLight(_input.worldPosition, normal), _input.color.a);
 
   float distanceMeters = length(_input.worldPosition - g_cameraPosition);
-  float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
+  float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter * lerp(LIGHT_FOG_SHARE, 1.0f, _input.color.a));
   // Toward the end of sight the fog closes, so that the farthest land goes into the sky and has no edge.
   float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
   fog = lerp(fog, 1.0f, closing);

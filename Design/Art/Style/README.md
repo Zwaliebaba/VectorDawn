@@ -203,7 +203,7 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 - **Terrain** is one mesh on a 2 m grid. Shape comes from the slope, not from small bumps. Warm rock near and on contested hills, cool rock far away. Slopes over 40° are walls and look like it. Ridgelines stay calm. No plants in the first set.
 - **The skyline is planned.** Each direction has one shape that is known at once, such as a pointed peak, a level table or the capital. *Proposed.*
 - **Facets grow with distance:** about 11 m on walked ground, 20 to 80 m beyond it. The game's 2 m grid makes the edges of the large facets slightly jagged up close. *Proposed.*
-- **Haze ends in the color of the sky at the horizon,** never in a gray of its own. *In the game.* Lights fade less than rock, so that a tower still shows who holds it. *Proposed.*
+- **Haze ends in the color of the sky at the horizon,** never in a gray of its own. *In the game.* Lights fade less than rock, so that a tower still shows who holds it. *In the game,* at half the fog.
 - **The sky is a gradient,** deep blue above and pale at the horizon, with white clouds. *In the game.*
 - **The sea is still, flat and dark.** No waves and no reflections. *Proposed.*
 - **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*

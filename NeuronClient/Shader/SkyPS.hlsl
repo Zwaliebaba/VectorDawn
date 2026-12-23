@@ -28,11 +28,11 @@ struct PixelInput
 };
 
 // The gradient reaches its deepest at this height of the ray, 0 at the horizon and 1 overhead.
-static const float GRADIENT_TOP = 0.75f;
+static const float GRADIENT_TOP = 0.5f;
 static const float GRADIENT_CURVE = 0.55f;
 // The layer is bent toward the horizon by this much, so that clouds crowd there and do not shrink to nothing.
 static const float LAYER_BEND = 0.12f;
-static const float CLOUDS_PER_LAYER = 0.9f;
+static const float CLOUDS_PER_LAYER = 2.2f;
 // Which part of the noise is overhead at the start. Picked for the clouds it puts over the hub.
 static const float2 LAYER_START = float2(11.0f, 4.0f);
 // Noise below the first is clear sky, and above the second a cloud's body.

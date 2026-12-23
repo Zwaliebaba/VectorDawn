@@ -51,6 +51,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -73,8 +74,8 @@ namespace
 
 // The light of the place, in linear light (ADR-047): a warm sun 33 degrees up, against shade that is lit
 // blue by the sky. The fog ends in the color of the horizon.
-constexpr XMFLOAT3 HORIZON_COLOR{0.33f, 0.57f, 0.86f};
-constexpr XMFLOAT3 ZENITH_COLOR{0.05f, 0.2f, 0.6f};
+constexpr XMFLOAT3 HORIZON_COLOR{0.25f, 0.5f, 0.88f};
+constexpr XMFLOAT3 ZENITH_COLOR{0.028f, 0.14f, 0.46f};
 constexpr XMFLOAT3 CLOUD_LIT_COLOR{1.0f, 0.96f, 0.92f};
 constexpr XMFLOAT3 CLOUD_SHADE_COLOR{0.42f, 0.58f, 0.82f};
 constexpr XMFLOAT3 SUN_COLOR{1.65f, 1.38f, 1.1f};
@@ -85,8 +86,8 @@ constexpr XMFLOAT3 GROUND_LIGHT_COLOR{0.13f, 0.13f, 0.16f};
 constexpr XMVECTORF32 TOWARD_SUN{{{-0.57f, 0.391f, -0.19f, 0.0f}}};
 constexpr float FOG_PER_METER = 0.0025f;
 // The sculpted land has land around it that is only looked at (ADR-040): the capital stands two kilometers
-// from the hub and has to show, so the fog is thin, about a fifth at 500 meters and two thirds at the capital.
-constexpr float LANDSCAPE_FOG_PER_METER = 0.0005f;
+// from the hub and has to show, so the fog is thin, about a seventh at 500 meters and under half at the capital.
+constexpr float LANDSCAPE_FOG_PER_METER = 0.0003f;
 
 // A count of the mouse turns the view by this much. A setting, the day there are settings.
 constexpr float LOOK_RADIANS_PER_COUNT = 0.0022f;
@@ -142,6 +143,17 @@ struct PlayerControls
   float pitchRadians = 0.0f;
   Game::WeaponKind weapon = Game::WeaponKind::PulseRifle;
 };
+
+// Which way a session starts looking: from the middle of the hub at its print hall. North on ground without them.
+[[nodiscard]] float StartYawRadians(const Game::Arena& _arena) noexcept
+{
+  const auto hall = std::ranges::find(_arena.Pieces(), Game::SitePieceKind::PrintHall, &Game::SitePlacement::kind);
+  if (!_arena.Hub().has_value() || hall == _arena.Pieces().end())
+  {
+    return 0.0f;
+  }
+  return std::atan2(hall->xMeters - _arena.Hub()->xMeters, hall->zMeters - _arena.Hub()->zMeters);
+}
 
 // The controls: the mouse to look, W A S D to move, Shift to sprint, Space to jump, Q to dash,
 // the left button to fire, 1 and 2 for the pulse rifle and the autorifle, E for the terminal.
@@ -483,7 +495,7 @@ enum class RunEnd : std::uint8_t
                                              .towardSun = frame.towardSun};
 
   window.SetMouseGrab(true);
-  PlayerControls controls;
+  PlayerControls controls{.yawRadians = StartYawRadians(arena)};
   // The camera's place, for setting by eye: the arrow keys raise and lower it and move it across,
   // Page Up and Page Down move it away and closer, and Home puts it back. The run report says where it was left.
   Game::ChaseRig chase;

@@ -44,3 +44,13 @@ Not checked:
 
 - Nothing was drawn by a GPU before CI, and CI draws nothing. A mistake in the reversal shows as a world drawn inside out or not at all, at the first run.
 - Whether enemies at fighting distance and the order marker read as before. The fog between the player and both is thinner than it was, so they should read better; it has not been seen.
+
+## Amended on 2026-12-22: thinner fog, and lights fade less
+
+The picture was held against [the concept](../Art/EnvironmentConcept01.png), where the far mountains keep their light and shade.
+
+- **The fog of the sculpted land is 0.0003 for each meter**, where it was 0.0005. That is 1% at 25 meters, 4% at 150, 14% at 500 and 45% at the capital. The MVP's arena keeps its own.
+- **A light is fogged as if it stood half as far away**: `LIGHT_FOG_SHARE` in `FlatPS.hlsl`, for faces that are a light of their own. The green of the capital is 26% fog. The closing of the fog at the end of sight holds for lights as for everything else, so nothing shows at the far plane.
+- **Lights of soldiers are left as they were.** They are never far enough away for it to show.
+
+Checked on pictures drawn on the CPU with the shaders' formulas, and not in the running game.
