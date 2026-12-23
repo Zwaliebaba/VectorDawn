@@ -174,10 +174,10 @@ A cell's detail moves through Unloaded, Queued, Reading, Decoding, Uploading, Re
 - **Far shadows of buildings and the hull** come from one far shadow map over the proxies. The sun moves slowly, so it is redrawn in parts over many frames.
 - **Near cascades** are redrawn as now.
 - **Sky, fog and the color table follow the sun.** The style guide's table was calculated for a sun at 33 degrees. It becomes a set of tables for a few sun heights, or a rule, and that is art direction to be done with the first moving sun.
-- **Night is a fairness matter.** If darkness hides players, a brighter screen must not defeat it. The fairness rule is decided and says visibility is the same at every setting; how dark night is, and how a brightened screen is kept from defeating it, is *Open*.
+- **There is dusk and never dark.** *Decided on 2026-12-23.* The sun runs from dawn to a deep dusk and back, and a player stays readable at every hour. Darkness that hid players would be defeated by a brighter screen, against the fairness rule. How low the light goes is art direction: the darkest hour is the one checked with the soldier at 40 m.
 - **Cost.** More GPU time on the floor machine than a baked sun, by an amount nobody has measured. It joins the first measurements of phase 4.
 
-*Open:* how long a day lasts, whether there is night at all or only a low sun, whether the server sets the time for everyone (it should, or two players see different shadows), and whether the hub keeps a fixed light.
+*Open:* how long a day lasts. *Proposed:* the server sets the time for everyone, or two players see different shadows, and the hub follows the same sun as the rest of the world.
 
 ### Collision and places
 
