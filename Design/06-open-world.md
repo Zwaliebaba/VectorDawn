@@ -40,7 +40,7 @@ Fifteen decisions were put to Stefan on 2026-12-23. Each line is **Open** until 
 | 7 | The color of a site's lights | From a table by holder, while the game runs | ADR-046, ADR-049 | **Decided** on 2026-12-23: from a table, while the game runs |
 | 8 | Renderer groundwork | Indexed meshes with a record per face, pooled buffers with background uploads, instanced draws, recording on several threads | ADR-012 | **Decided** on 2026-12-23: all four approved |
 | 9 | Hardware floor | Feature level 12.0 and shader model 6.7; no mesh shaders | Nothing; confirms ADR-044 | **Decided** on 2026-12-23: the floor stays, no mesh shaders |
-| 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Open** |
+| 10 | A server of its own for many players | Yes, sending each player only the bodies within 300 m | ADR-002 (its open item), ADR-009, ADR-015 | **Decided** on 2026-12-23: a server of its own, bodies sent within 300 m |
 | 11 | Fairness across graphics settings | Fog, visibility of players and everything that can hide one are the same at every setting | New rule | **Open** |
 | 12 | Hand-built places and interiors | The capital, the spacecraft and about five named places; interiors only in the spacecraft and about six capital buildings | [Foundation](00-foundation.md) §3; [first outing](04-first-outing.md) §5 | **Open** |
 | 13 | How the world is authored | Blender, plus an edit mode in the game, and one build that makes the packs | New | **Open** |
@@ -187,7 +187,7 @@ The capital is built from one kit as prefabs on a street plan, about 600 buildin
 
 ### Server
 
-One process holds one world: a session per connection, a grid of 32 m cells for bodies, and an interest manager that sends a client the bodies within 300 m, which is 2.5 times the longest reach in the code. Snapshots are deltas of quantized values. Regions with no player near go dormant. A client whose pack hash differs is refused at the welcome. From a ridge a player sees the capital and its lights, and not the players in it.
+*Decided on 2026-12-23:* the server is a program of its own for many players, and a client is sent only the bodies within 300 m. One process holds one world: a session per connection, a grid of 32 m cells for bodies, and an interest manager that sends a client the bodies within 300 m, which is 2.5 times the longest reach in the code. Snapshots are deltas of quantized values. Regions with no player near go dormant. A client whose pack hash differs is refused at the welcome. From a ridge a player sees the capital and its lights, and not the players in it.
 
 ## 5. Budgets
 
