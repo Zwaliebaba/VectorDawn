@@ -27,7 +27,7 @@ Every session was sent every event of the fight and the first 40 bodies in the o
 - **The ways on foot are what a step with many players spends its time on**, and they are not part of this step. Each player's fight keeps a `WayField` of its own and leads it to its player every ten ticks. That is navigation, phase 10 of the open world.
 - **Regions with no player near going dormant.** Every body in the fight today was stood up for a player and is led by that player's fight, so there is nothing yet that could sleep.
 - **What is hidden behind ground and buildings.** A client is told of a body it cannot see when that body is near. The foundation's visibility filtering against wallhacks is a later rule on top of this one.
-- **More than 40 bodies near one client.** The far ones of them wait until the snapshot is sent as deltas of quantized values, which is the next step.
+- **More than 40 bodies near one client.** The far ones of them wait until the snapshot is sent as deltas of quantized values, which is the next step. *Since [ADR-059](ADR-059-snapshots-of-what-changed.md) a client is told of up to 255.*
 
 ## Figures
 

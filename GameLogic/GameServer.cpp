@@ -298,11 +298,17 @@ void GameServer::TakeHello(Session& _session, const HelloMessage& _hello)
   _session.link->Send(Neuron::Delivery::Reliable, m_bytes);
 }
 
-void GameServer::TakeInput(Session& _session, const InputMessage& _input)
+void GameServer::TakeInput(Session& _session, const InputMessage& _input) const
 {
   if (_session.player == 0)
   {
     return;
+  }
+  // Which snapshot the client holds: the next one is written as what changed since. A client cannot
+  // hold one that has not been sent, and a datagram that was overtaken does not take the answer back.
+  if (_input.lastServerTickSeen <= m_simulation.Tick())
+  {
+    _session.newestServerTickSeen = std::max(_session.newestServerTickSeen, _input.lastServerTickSeen);
   }
   // `frames[0]` is the newest tick, so walk from the back to take them in the order they were played.
   for (std::size_t index = _input.frames.size(); index-- > 0;)
@@ -353,7 +359,7 @@ SoldierCommand GameServer::NextCommand(Session& _session) const
           .aimPitchOffsetRadians = frame.aimPitchOffsetRadians};
 }
 
-void GameServer::SendSnapshot(const Session& _session)
+void GameServer::SendSnapshot(Session& _session)
 {
   SnapshotMessage snapshot;
   snapshot.serverTick = m_simulation.Tick();
@@ -378,11 +384,11 @@ void GameServer::SendSnapshot(const Session& _session)
     snapshot.ownMotion = own->motion;
     snapshot.ownVitals = own->vitals;
   }
-  // The nearest come first, so when there are more than a snapshot carries it is the far ones that wait.
+  // The nearest come first: when there are more than a client is told of at once, it is the far ones that are left out.
   const std::vector<Soldier>& bodies = m_simulation.Soldiers();
   for (const Interest::Held& held : _session.interest.Bodies())
   {
-    if (snapshot.others.size() == MAX_SNAPSHOT_SOLDIERS)
+    if (snapshot.others.size() == MAX_SNAPSHOT_BODIES)
     {
       break;
     }
@@ -398,7 +404,7 @@ void GameServer::SendSnapshot(const Session& _session)
                                .kind = soldier.kind,
                                .windUp = IsAlive(soldier.vitals) ? soldier.command.windUp : 0.0f});
   }
-  Encode(snapshot, m_bytes);
+  _session.snapshots.Encode(snapshot, _session.newestServerTickSeen, m_bytes);
   _session.link->Send(Neuron::Delivery::Datagram, m_bytes);
 }
 

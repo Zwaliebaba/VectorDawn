@@ -5,6 +5,7 @@
 #include "Protocol.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
+#include "SnapshotDecoder.h"
 
 #include <chrono>
 #include <cstddef>
@@ -68,6 +69,7 @@ public:
     std::uint32_t lastTick = 0;
     std::chrono::steady_clock::time_point firstAt;
     std::chrono::steady_clock::time_point lastAt;
+    Game::SnapshotDecoder decoder;
     Assert::IsTrue(Eventually(
                      [&]
                      {
@@ -86,7 +88,7 @@ public:
                          else if (kind == Game::MessageKind::Snapshot)
                          {
                            Game::SnapshotMessage snapshot;
-                           if (Game::Decode(message.bytes, snapshot) && snapshot.serverTick > lastTick)
+                           if (decoder.Decode(message.bytes, snapshot) && snapshot.serverTick > lastTick)
                            {
                              lastTick = snapshot.serverTick;
                              lastAt = std::chrono::steady_clock::now();
@@ -135,6 +137,7 @@ public:
     // Each is welcomed as someone else, and is shown the other among the rest.
     Game::SoldierId soldiers[2] = {0, 0};
     bool seesTheOther[2] = {false, false};
+    Game::SnapshotDecoder decoders[2];
     Assert::IsTrue(Eventually(
                      [&]
                      {
@@ -159,7 +162,7 @@ public:
                            else if (kind == Game::MessageKind::Snapshot)
                            {
                              Game::SnapshotMessage snapshot;
-                             if (Game::Decode(message.bytes, snapshot) && soldiers[1 - seat] != 0)
+                             if (decoders[seat].Decode(message.bytes, snapshot) && soldiers[1 - seat] != 0)
                              {
                                for (const Game::SoldierView& other : snapshot.others)
                                {

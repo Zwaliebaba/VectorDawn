@@ -4,6 +4,7 @@
 
 #include "DelayedTransport.h"
 #include "LoopbackTransport.h"
+#include "SnapshotEncoder.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,6 +67,7 @@ struct StandInServer
       {
         Game::InputMessage input;
         Assert::IsTrue(Game::Decode(message.bytes, input));
+        seen = std::max(seen, input.lastServerTickSeen);
         for (std::size_t index = input.frames.size(); index-- > 0;)
         {
           const std::uint32_t clientTick = input.clientTick - static_cast<std::uint32_t>(index);
@@ -106,7 +108,10 @@ struct StandInServer
     walker.id = WALKER;
     walker.feet = {WALKER_METERS_PER_TICK * static_cast<float>(tick), 0.0f, 50.0f};
     snapshot.others.push_back(walker);
-    Send(Neuron::Delivery::Datagram, snapshot);
+    // As the real server writes it: what changed since the snapshot the client says it holds.
+    std::vector<std::byte> bytes;
+    encoder.Encode(snapshot, seen, bytes);
+    client.Send(Neuron::Delivery::Datagram, bytes);
   }
 
   template <typename MessageType> void Send(Neuron::Delivery _delivery, const MessageType& _message)
@@ -125,6 +130,8 @@ struct StandInServer
   std::uint32_t tick = 0;
   std::uint32_t newestTaken = 0;
   std::uint32_t applied = 0;
+  std::uint32_t seen = 0; // the newest snapshot the client has said it holds
+  Game::SnapshotEncoder encoder;
   Game::TakeOrderMessage asked;
   int asks = 0;
   int hellos = 0;
@@ -291,7 +298,8 @@ public:
         Assert::IsTrue(others[0].id == WALKER);
         // The walker is where it was at the moment the client says it is drawing.
         const float viewTicks = static_cast<float>(table.client.ViewTicks()) + part;
-        Assert::AreEqual(WALKER_METERS_PER_TICK * viewTicks, others[0].feet.x, 1.0e-3f);
+        // To half a step of the wire: a place travels as a whole number of 64ths of a meter (ADR-059).
+        Assert::AreEqual(WALKER_METERS_PER_TICK * viewTicks, others[0].feet.x, 0.5f / Game::PLACE_STEPS_PER_METER + 1.0e-3f);
         Assert::IsTrue(others[0].feet.x >= lastX);
         lastX = others[0].feet.x;
       }

@@ -17,41 +17,6 @@ namespace GameCommonTests
 namespace
 {
 
-Game::SnapshotMessage FullSnapshot()
-{
-  Game::SnapshotMessage snapshot;
-  snapshot.serverTick = 123456;
-  snapshot.lastClientTickApplied = 123450;
-  snapshot.ownId = 7;
-  snapshot.ownMotion.feet = {1.5f, -2.25f, 300.125f};
-  snapshot.ownMotion.velocity = {0.1f, 0.2f, 0.3f};
-  snapshot.ownMotion.dashDirection = {0.0f, 0.0f, 1.0f};
-  snapshot.ownMotion.energyPoints = 77.7f;
-  snapshot.ownMotion.dashTicksLeft = 3;
-  snapshot.ownMotion.buttonsLastTick = Game::Button::DASH;
-  snapshot.ownMotion.grounded = true;
-  snapshot.ownMotion.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
-  snapshot.ownVitals = {.shieldPoints = 12.5f, .platingPoints = 99.0f, .ticksSinceHit = 17};
-  snapshot.ownVitals.overchargeTicksLeft = 1199;
-  snapshot.wave = 300;
-  snapshot.standing = 8;
-  snapshot.playerDeaths = 513;
-  for (std::size_t index = 0; index < Game::MAX_SNAPSHOT_SOLDIERS; ++index)
-  {
-    snapshot.others.push_back({.id = static_cast<Game::SoldierId>(100 + index),
-                               .feet = {static_cast<float>(index), 2.0f, -3.0f},
-                               .yawRadians = 1.0f,
-                               .pitchRadians = -0.5f,
-                               .shieldPoints = 0.2f,
-                               .platingPoints = 110.0f,
-                               .weapon = index % 3 == 0 ? Game::WeaponKind::Strike : Game::WeaponKind::Autorifle,
-                               .dashing = index % 2 == 0,
-                               .kind = index % 3 == 0 ? Game::BodyKind::Runner : Game::BodyKind::Soldier,
-                               .windUp = static_cast<float>(index % 5) * 0.25f});
-  }
-  return snapshot;
-}
-
 template <typename T> bool EveryCutIsRefused(const std::vector<std::byte>& _bytes)
 {
   for (std::size_t length = 0; length < _bytes.size(); ++length)
@@ -203,71 +168,6 @@ public:
     Assert::IsTrue(Game::Decode(unknownWeapon, received));
   }
 
-  TEST_METHOD(AFullSnapshotFitsADatagramAndRoundTrips)
-  {
-    const Game::SnapshotMessage sent = FullSnapshot();
-    std::vector<std::byte> bytes;
-    Game::Encode(sent, bytes);
-    Assert::IsTrue(bytes.size() <= Neuron::MAX_DATAGRAM_BYTES);
-
-    Game::SnapshotMessage received;
-    Assert::IsTrue(Game::Decode(bytes, received));
-    Assert::IsTrue(received.serverTick == sent.serverTick && received.lastClientTickApplied == sent.lastClientTickApplied);
-    Assert::AreEqual(7, static_cast<int>(received.ownId));
-    // The client's own body is exact.
-    Assert::AreEqual(sent.ownMotion.feet.x, received.ownMotion.feet.x, 0.0f);
-    Assert::AreEqual(sent.ownMotion.feet.y, received.ownMotion.feet.y, 0.0f);
-    Assert::AreEqual(sent.ownMotion.feet.z, received.ownMotion.feet.z, 0.0f);
-    Assert::AreEqual(sent.ownMotion.velocity.y, received.ownMotion.velocity.y, 0.0f);
-    Assert::AreEqual(sent.ownMotion.energyPoints, received.ownMotion.energyPoints, 0.0f);
-    Assert::AreEqual(3, static_cast<int>(received.ownMotion.dashTicksLeft));
-    Assert::IsTrue(received.ownMotion.grounded && received.ownMotion.buttonsLastTick == Game::Button::DASH);
-    Assert::AreEqual(12.5f, received.ownVitals.shieldPoints, 0.0f);
-    Assert::IsTrue(received.ownVitals.ticksSinceHit == 17U);
-    Assert::IsTrue(received.wave == 300 && received.standing == 8 && received.playerDeaths == 513);
-
-    Assert::AreEqual(static_cast<int>(Game::MAX_SNAPSHOT_SOLDIERS), static_cast<int>(received.others.size()));
-    const Game::SoldierView& view = received.others[3];
-    Assert::AreEqual(103, static_cast<int>(view.id));
-    Assert::AreEqual(3.0f, view.feet.x, 0.0f);
-    Assert::AreEqual(1.0f, view.yawRadians, 1.0e-4f);
-    Assert::AreEqual(-0.5f, view.pitchRadians, 1.0e-4f);
-    Assert::AreEqual(1.0f, view.shieldPoints, 0.0f); // 0.2 rounds up: not broken yet
-    Assert::AreEqual(110.0f, view.platingPoints, 0.0f);
-    // The third is a runner halfway into a blow, and the fourth a soldier.
-    Assert::IsTrue(view.weapon == Game::WeaponKind::Strike && !view.dashing);
-    Assert::IsTrue(view.kind == Game::BodyKind::Runner);
-    Assert::AreEqual(0.75f, view.windUp, 0.0f);
-    Assert::IsTrue(received.others[4].dashing);
-    Assert::IsTrue(received.others[4].kind == Game::BodyKind::Soldier && received.others[4].weapon == Game::WeaponKind::Autorifle);
-    Assert::AreEqual(0.0f, received.others[5].windUp, 0.0f);
-
-    // A kind or a weapon that does not exist is refused. The byte that holds both is the last but one of a view.
-    std::vector<std::byte> unknownKind = bytes;
-    unknownKind[unknownKind.size() - 2] = std::byte{0x20};
-    Assert::IsFalse(Game::Decode(unknownKind, received));
-    std::vector<std::byte> unknownWeapon = bytes;
-    unknownWeapon[unknownWeapon.size() - 2] = std::byte{0x03};
-    Assert::IsFalse(Game::Decode(unknownWeapon, received));
-
-    Assert::IsTrue(EveryCutIsRefused<Game::SnapshotMessage>(bytes));
-  }
-
-  TEST_METHOD(ASnapshotThatIsNotANumberIsRefused)
-  {
-    Game::SnapshotMessage snapshot = FullSnapshot();
-    snapshot.ownMotion.feet.y = std::numeric_limits<float>::quiet_NaN();
-    std::vector<std::byte> bytes;
-    Game::Encode(snapshot, bytes);
-    Game::SnapshotMessage received;
-    Assert::IsFalse(Game::Decode(bytes, received));
-
-    snapshot = FullSnapshot();
-    snapshot.others[0].feet.x = std::numeric_limits<float>::infinity();
-    Game::Encode(snapshot, bytes);
-    Assert::IsFalse(Game::Decode(bytes, received));
-  }
-
   TEST_METHOD(EventsRoundTrip)
   {
     Game::EventsMessage sent;
@@ -315,7 +215,7 @@ public:
     std::vector<std::byte> bytes;
     Game::MessageKind kind = Game::MessageKind::Hello;
     Assert::IsFalse(Game::PeekKind(bytes, kind));
-    Game::Encode(FullSnapshot(), bytes);
+    bytes.assign(1, std::byte{static_cast<unsigned char>(Game::MessageKind::Snapshot)});
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Snapshot);
     Game::Encode(Game::EventsMessage{}, bytes);
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Events);
@@ -414,16 +314,6 @@ public:
     // An offer the board has no place for.
     bytes[1] = std::byte{3};
     Assert::IsFalse(Game::Decode(bytes, received));
-  }
-
-  TEST_METHOD(ASnapshotCarriesTheModulesAndTheOverchargeCooldown)
-  {
-    std::vector<std::byte> bytes;
-    Game::Encode(FullSnapshot(), bytes);
-    Game::SnapshotMessage received;
-    Assert::IsTrue(Game::Decode(bytes, received));
-    Assert::IsTrue(received.ownMotion.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
-    Assert::IsTrue(received.ownVitals.overchargeTicksLeft == 1199);
   }
 
   TEST_METHOD(AskingToBuyAModuleSurvivesTheWireAndAnUnknownModuleIsRefused)

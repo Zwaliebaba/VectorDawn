@@ -4,6 +4,7 @@
 
 #include "GroundFile.h"
 #include "LoopbackTransport.h"
+#include "SnapshotDecoder.h"
 #include "StepRecord.h"
 
 #include <algorithm>
@@ -111,7 +112,7 @@ struct Table
       {
         Assert::IsTrue(message.delivery == Neuron::Delivery::Datagram);
         Assert::IsTrue(message.bytes.size() <= Neuron::MAX_DATAGRAM_BYTES);
-        Assert::IsTrue(Game::Decode(message.bytes, snapshot));
+        Assert::IsTrue(decoder.Decode(message.bytes, snapshot));
         ++snapshots;
       }
       else if (kind == Game::MessageKind::Board)
@@ -133,6 +134,7 @@ struct Table
   Neuron::LoopbackTransport::Pair wire;
   Game::GameServer server;
   Game::WelcomeMessage welcome;
+  Game::SnapshotDecoder decoder;
   Game::SnapshotMessage snapshot;
   Game::BoardMessage board;
   std::vector<Game::CombatEvent> events;
@@ -174,7 +176,7 @@ struct Guest
       }
       else if (kind == Game::MessageKind::Snapshot)
       {
-        Assert::IsTrue(Game::Decode(message.bytes, snapshot));
+        Assert::IsTrue(decoder.Decode(message.bytes, snapshot));
         ++snapshots;
       }
       else if (kind == Game::MessageKind::Board)
@@ -195,6 +197,7 @@ struct Guest
   std::vector<Game::CombatEvent> events;
   bool seated = false;
   Game::WelcomeMessage welcome;
+  Game::SnapshotDecoder decoder;
   Game::SnapshotMessage snapshot;
   Game::BoardMessage board;
   int welcomes = 0;
@@ -833,12 +836,12 @@ public:
     Assert::IsTrue(apartMeters <= Game::INTEREST_METERS && apartMeters > Game::INTEREST_METERS - 5.0f);
   }
 
-  TEST_METHOD(WhenMoreStandNearThanASnapshotCarriesTheNearestAreTold)
+  TEST_METHOD(WhenMoreStandNearThanADatagramCarriesTheNearestAreToldFirst)
   {
     Table table;
     table.SayHello();
     std::vector<Guest> guests;
-    constexpr std::size_t GUESTS = Game::MAX_SNAPSHOT_SOLDIERS + 10;
+    constexpr std::size_t GUESTS = 90;
     guests.reserve(GUESTS);
     for (std::size_t seat = 0; seat < GUESTS; ++seat)
     {
@@ -847,7 +850,8 @@ public:
     table.server.Step();
     table.Take();
     Assert::AreEqual(static_cast<int>(GUESTS), static_cast<int>(table.server.ToldOf().size()));
-    Assert::AreEqual(static_cast<int>(Game::MAX_SNAPSHOT_SOLDIERS), static_cast<int>(table.snapshot.others.size()));
+    const std::size_t told = table.snapshot.others.size();
+    Assert::IsTrue(told >= 40 && told < GUESTS, L"a first snapshot holds what a datagram holds");
 
     // Nobody who was left out stands nearer than anybody who was told.
     const auto metersTo = [&table](const XMFLOAT3& _feet)
@@ -857,17 +861,69 @@ public:
     {
       farthestTold = std::max(farthestTold, metersTo(other.feet));
     }
-    int leftOut = 0;
+    std::size_t leftOut = 0;
     for (const Game::Soldier& soldier : table.server.Fight().Soldiers())
     {
       const bool isTold = std::ranges::find(table.snapshot.others, soldier.id, &Game::SoldierView::id) != table.snapshot.others.end();
       if (soldier.id != table.welcome.soldier && !isTold)
       {
         ++leftOut;
-        Assert::IsTrue(metersTo(soldier.motion.feet) >= farthestTold);
+        Assert::IsTrue(metersTo(soldier.motion.feet) >= farthestTold - 0.02f);
       }
     }
-    Assert::AreEqual(10, leftOut);
+    Assert::AreEqual(static_cast<int>(GUESTS - told), static_cast<int>(leftOut));
+
+    // Once the client says which snapshot it holds, the rest follow as additions to it.
+    for (std::uint32_t tick = 1; tick <= 3; ++tick)
+    {
+      Game::InputMessage input;
+      input.clientTick = tick;
+      input.lastServerTickSeen = table.snapshot.serverTick;
+      input.frames.push_back({.move = Game::Quantized({})});
+      table.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+      table.Take();
+    }
+    Assert::AreEqual(static_cast<int>(GUESTS), static_cast<int>(table.snapshot.others.size()));
+  }
+
+  TEST_METHOD(ASnapshotIsWrittenAsWhatChangedSinceTheOneTheClientHolds)
+  {
+    // Ten other players who stand still. Until the client says which snapshot it holds, every snapshot
+    // names them all in full; from then on a snapshot in which nobody moved is the client's own body
+    // and four empty lists.
+    Table table;
+    table.SayHello();
+    std::vector<Guest> guests;
+    guests.reserve(10);
+    for (int seat = 0; seat < 10; ++seat)
+    {
+      guests.emplace_back(table.server).Send(Neuron::Delivery::Reliable, Game::HelloMessage{});
+    }
+    std::size_t whole = 0;
+    std::size_t builtOn = 0;
+    for (std::uint32_t tick = 1; tick <= 40; ++tick)
+    {
+      Game::InputMessage input;
+      input.clientTick = tick;
+      input.lastServerTickSeen = tick > 20 ? table.snapshot.serverTick : 0;
+      input.frames.push_back({.move = Game::Quantized({})});
+      table.Send(Neuron::Delivery::Datagram, input);
+      table.server.Step();
+      Neuron::Message message;
+      while (table.wire.second->Receive(message))
+      {
+        if (message.delivery == Neuron::Delivery::Datagram)
+        {
+          Assert::IsTrue(table.decoder.Decode(message.bytes, table.snapshot));
+          (tick > 20 ? builtOn : whole) = message.bytes.size();
+        }
+      }
+    }
+    constexpr std::size_t EMPTY_BYTES = 1 + 4 + 1 + 4 + Game::OWN_BYTES + 4;
+    Assert::AreEqual(10, static_cast<int>(table.snapshot.others.size()));
+    Assert::AreEqual(static_cast<int>(EMPTY_BYTES + 10 * Game::WHOLE_RECORD_BYTES), static_cast<int>(whole));
+    Assert::AreEqual(static_cast<int>(EMPTY_BYTES), static_cast<int>(builtOn));
   }
 
   TEST_METHOD(AClientIsNotToldOfAShotFiredFarAway)

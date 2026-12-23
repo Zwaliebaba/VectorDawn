@@ -8,6 +8,7 @@
 #include "Protocol.h"
 #include "Save.h"
 #include "Simulation.h"
+#include "SnapshotEncoder.h"
 #include "Transport.h"
 #include "WaveDirector.h"
 
@@ -124,6 +125,8 @@ private:
     InputFrame lastFrame;
     std::uint32_t newestClientTickTaken = 0;
     std::uint32_t lastClientTickApplied = 0;
+    std::uint32_t newestServerTickSeen = 0; // the newest snapshot the client has said it holds
+    SnapshotEncoder snapshots;              // what it was sent, to send the next as what changed since
     std::uint32_t boardRevisionSent = 0;
     bool keepsSave = false; // the one player whose money goes to the file
     Interest interest;      // whom it is told of this tick
@@ -132,11 +135,11 @@ private:
   void LetGoOfTheClosed();
   void TakeMessages(Session& _session);
   void TakeHello(Session& _session, const HelloMessage& _hello);
-  static void TakeInput(Session& _session, const InputMessage& _input);
+  void TakeInput(Session& _session, const InputMessage& _input) const;
   [[nodiscard]] SoldierCommand NextCommand(Session& _session) const;
   void StepFightOf(Session& _session);
   [[nodiscard]] DirectX::XMFLOAT3 FreeSpotAtStart() const noexcept;
-  void SendSnapshot(const Session& _session);
+  void SendSnapshot(Session& _session);
   void SendEvents(const Session& _session);
   void SendBoard(Session& _session);
 

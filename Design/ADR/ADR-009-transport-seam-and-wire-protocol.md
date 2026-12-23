@@ -34,5 +34,5 @@ Accepted on 2026-12-21, with the code that implements it.
 
 ## What it leaves open
 
-- Delta compression, and sending only what a client can see. The line-of-sight filter waits for the arena.
+- Delta compression, and sending only what a client can see. *Since [ADR-059](ADR-059-snapshots-of-what-changed.md), protocol version 10, a snapshot is what changed in rounded values, and carries up to 255 soldiers.* The line-of-sight filter waits for the arena.
 - How many soldiers and how many bytes a second the real path carries. Nothing has been measured.

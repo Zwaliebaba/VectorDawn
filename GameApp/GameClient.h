@@ -7,6 +7,7 @@
 #include "Motion.h"
 #include "Order.h"
 #include "Protocol.h"
+#include "SnapshotDecoder.h"
 #include "Transport.h"
 #include "Vitals.h"
 #include "Weapon.h"
@@ -147,7 +148,7 @@ private:
   struct KeptSnapshot
   {
     std::uint32_t serverTick = 0;
-    std::vector<SoldierView> others;
+    std::vector<SoldierView> others; // in the order of their numbers
   };
 
   void TakeMessages();
@@ -166,6 +167,7 @@ private:
   std::deque<PlayedInput> m_unconfirmed; // oldest first
   std::deque<InputFrame> m_recent;       // newest first, the frames the next datagram repeats
   std::deque<KeptSnapshot> m_snapshots;  // oldest first
+  SnapshotDecoder m_decoder;             // puts each snapshot together from what changed since one it holds
   std::vector<CombatEvent> m_events;
   std::vector<std::byte> m_bytes;
   double m_viewTicks = 0.0;

@@ -98,12 +98,6 @@ constexpr std::uint8_t KNOWN_BUTTONS =
   return std::max(static_cast<float>(_wire) / PITCH_STEPS, -1.0f) * MAX_AIM_OFFSET_RADIANS;
 }
 
-[[nodiscard]] std::uint8_t PointsToWire(float _points) noexcept
-{
-  const float clamped = IsUsable(_points) ? std::clamp(_points, 0.0f, 255.0f) : 0.0f;
-  return static_cast<std::uint8_t>(std::ceil(clamped));
-}
-
 void WriteFloat3(Neuron::ByteWriter& _writer, const XMFLOAT3& _value)
 {
   _writer.WriteFloat(_value.x);
@@ -163,14 +157,9 @@ void WriteOffer(Neuron::ByteWriter& _writer, const OrderOffer& _offer)
 constexpr WeaponKind LAST_PLAYER_WEAPON = WeaponKind::Autorifle;
 constexpr WeaponKind LAST_WEAPON = WeaponKind::Strike;
 
-// What one byte of a soldier's view holds: its weapon, its kind, and whether it is dashing.
 // What one byte of an event says besides its kind.
 constexpr std::uint8_t EVENT_TO_HEAD = 0x01U;
 constexpr std::uint8_t EVENT_ON_SHIELD = 0x02U;
-constexpr std::uint8_t VIEW_WEAPON_BITS = 0x0FU;
-constexpr std::uint8_t VIEW_KIND_BITS = 0x70U;
-constexpr std::uint8_t VIEW_KIND_SHIFT = 4;
-constexpr std::uint8_t VIEW_DASHING_BIT = 0x80U;
 
 [[nodiscard]] bool ReadWeapon(Neuron::ByteReader& _reader, WeaponKind _last, WeaponKind& _outWeapon) noexcept
 {
@@ -300,113 +289,6 @@ bool Decode(std::span<const std::byte> _bytes, InputMessage& _outMessage)
     frame.aimYawOffsetRadians = AimOffsetFromWire(reader.ReadI16());
     frame.aimPitchOffsetRadians = AimOffsetFromWire(reader.ReadI16());
     _outMessage.frames.push_back(frame);
-  }
-  return reader.OkAndDone();
-}
-
-void Encode(const SnapshotMessage& _message, std::vector<std::byte>& _outBytes)
-{
-  Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::Snapshot);
-  const std::size_t count = std::min(_message.others.size(), MAX_SNAPSHOT_SOLDIERS);
-  writer.WriteU32(_message.serverTick);
-  writer.WriteU32(_message.lastClientTickApplied);
-  writer.WriteU16(_message.ownId);
-
-  // The client's own body goes out exact: prediction is corrected against it, and a rounded value would be a correction every tick.
-  const MotionState& motion = _message.ownMotion;
-  WriteFloat3(writer, motion.feet);
-  WriteFloat3(writer, motion.velocity);
-  WriteFloat3(writer, motion.dashDirection);
-  writer.WriteFloat(motion.energyPoints);
-  writer.WriteU8(motion.dashTicksLeft);
-  writer.WriteU8(motion.buttonsLastTick);
-  writer.WriteU8(motion.grounded ? 1 : 0);
-  writer.WriteU8(static_cast<std::uint8_t>(motion.modules & EVERY_MODULE));
-  writer.WriteFloat(_message.ownVitals.shieldPoints);
-  writer.WriteFloat(_message.ownVitals.platingPoints);
-  writer.WriteU32(_message.ownVitals.ticksSinceHit);
-  writer.WriteU16(_message.ownVitals.overchargeTicksLeft);
-  writer.WriteU16(_message.wave);
-  writer.WriteU8(_message.standing);
-  writer.WriteU16(_message.playerDeaths);
-
-  writer.WriteU8(static_cast<std::uint8_t>(count));
-  for (std::size_t index = 0; index < count; ++index)
-  {
-    const SoldierView& view = _message.others[index];
-    writer.WriteU16(view.id);
-    WriteFloat3(writer, view.feet);
-    writer.WriteU16(YawToWire(view.yawRadians));
-    writer.WriteI16(PitchToWire(view.pitchRadians));
-    writer.WriteU8(PointsToWire(view.shieldPoints));
-    writer.WriteU8(PointsToWire(view.platingPoints));
-    writer.WriteU8(static_cast<std::uint8_t>((static_cast<std::uint8_t>(view.weapon) & VIEW_WEAPON_BITS) |
-                                             ((static_cast<std::uint8_t>(view.kind) << VIEW_KIND_SHIFT) & VIEW_KIND_BITS) |
-                                             (view.dashing ? VIEW_DASHING_BIT : 0U)));
-    writer.WriteU8(FractionToWire(view.windUp));
-  }
-}
-
-bool Decode(std::span<const std::byte> _bytes, SnapshotMessage& _outMessage)
-{
-  Neuron::ByteReader reader(_bytes);
-  if (!IsKind(reader, MessageKind::Snapshot))
-  {
-    return false;
-  }
-  _outMessage.serverTick = reader.ReadU32();
-  _outMessage.lastClientTickApplied = reader.ReadU32();
-  _outMessage.ownId = reader.ReadU16();
-
-  MotionState& motion = _outMessage.ownMotion;
-  motion.feet = ReadFloat3(reader);
-  motion.velocity = ReadFloat3(reader);
-  motion.dashDirection = ReadFloat3(reader);
-  motion.energyPoints = reader.ReadFloat();
-  motion.dashTicksLeft = reader.ReadU8();
-  motion.buttonsLastTick = reader.ReadU8();
-  motion.grounded = reader.ReadU8() != 0;
-  motion.modules = static_cast<ModuleSet>(reader.ReadU8() & EVERY_MODULE);
-  _outMessage.ownVitals.shieldPoints = reader.ReadFloat();
-  _outMessage.ownVitals.platingPoints = reader.ReadFloat();
-  _outMessage.ownVitals.ticksSinceHit = reader.ReadU32();
-  _outMessage.ownVitals.overchargeTicksLeft = reader.ReadU16();
-  _outMessage.wave = reader.ReadU16();
-  _outMessage.standing = reader.ReadU8();
-  _outMessage.playerDeaths = reader.ReadU16();
-  if (!IsUsable(motion.feet) || !IsUsable(motion.velocity) || !IsUsable(motion.dashDirection) || !IsUsable(motion.energyPoints) ||
-      !IsUsable(_outMessage.ownVitals.shieldPoints) || !IsUsable(_outMessage.ownVitals.platingPoints))
-  {
-    return false;
-  }
-
-  const std::size_t count = reader.ReadU8();
-  if (!reader.Ok() || count > MAX_SNAPSHOT_SOLDIERS)
-  {
-    return false;
-  }
-  _outMessage.others.clear();
-  for (std::size_t index = 0; index < count; ++index)
-  {
-    SoldierView view;
-    view.id = reader.ReadU16();
-    view.feet = ReadFloat3(reader);
-    view.yawRadians = YawFromWire(reader.ReadU16());
-    view.pitchRadians = PitchFromWire(reader.ReadI16());
-    view.shieldPoints = static_cast<float>(reader.ReadU8());
-    view.platingPoints = static_cast<float>(reader.ReadU8());
-    const std::uint8_t packed = reader.ReadU8();
-    const auto weapon = static_cast<std::uint8_t>(packed & VIEW_WEAPON_BITS);
-    const auto kind = static_cast<std::uint8_t>((packed & VIEW_KIND_BITS) >> VIEW_KIND_SHIFT);
-    view.weapon = static_cast<WeaponKind>(weapon);
-    view.kind = static_cast<BodyKind>(kind);
-    view.dashing = (packed & VIEW_DASHING_BIT) != 0;
-    view.windUp = FractionFromWire(reader.ReadU8());
-    if (!IsUsable(view.feet) || weapon > static_cast<std::uint8_t>(LAST_WEAPON) || kind > static_cast<std::uint8_t>(LAST_BODY_KIND))
-    {
-      return false;
-    }
-    _outMessage.others.push_back(view);
   }
   return reader.OkAndDone();
 }
