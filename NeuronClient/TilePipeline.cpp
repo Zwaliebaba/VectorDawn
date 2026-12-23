@@ -194,7 +194,7 @@ void TilePipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t 
 {
   _commandList->SetPipelineState(m_pipelineState.Get());
   _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
-  _commandList->SetGraphicsRootConstantBufferView(FRAME_PARAMETER, _light.FrameConstants(_frameIndex));
+  _commandList->SetGraphicsRootConstantBufferView(FRAME_PARAMETER, _light.FrameConstantsOnGpu(_frameIndex));
   _shadows.Bind(_commandList, SHADOW_MAPS_PARAMETER);
   _commandList->SetGraphicsRootShaderResourceView(GROUND_LIGHT_PARAMETER, _light.GroundLightSamples());
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

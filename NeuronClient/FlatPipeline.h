@@ -50,7 +50,7 @@ public:
 
   /// Where the GPU reads the constants that Begin wrote for this frame: what the shaders declare as
   /// `cbuffer Frame`. For a pipeline that draws in the same light (ADR-056).
-  [[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS FrameConstants(std::uint32_t _frameIndex) const noexcept;
+  [[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS FrameConstantsOnGpu(std::uint32_t _frameIndex) const noexcept;
 
   /// And where it reads the light that lamps throw on the ground.
   [[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS GroundLightSamples() const noexcept;

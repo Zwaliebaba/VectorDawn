@@ -88,10 +88,10 @@ public:
     {
       for (std::uint32_t triangle = 0; triangle < Game::TILE_CELLS * Game::TILE_CELLS * 2; ++triangle)
       {
-        const XMVECTOR middle = XMVectorScale(
-          XMVectorAdd(XMVectorAdd(CornerOf(tile, places, indices[triangle * 3]), CornerOf(tile, places, indices[triangle * 3 + 1])),
-                      CornerOf(tile, places, indices[triangle * 3 + 2])),
-          1.0f / 3.0f);
+        const XMVECTOR middle = XMVectorScale(XMVectorAdd(XMVectorAdd(CornerOf(tile, places, indices[std::size_t{triangle} * 3]),
+                                                                      CornerOf(tile, places, indices[std::size_t{triangle} * 3 + 1])),
+                                                          CornerOf(tile, places, indices[std::size_t{triangle} * 3 + 2])),
+                                              1.0f / 3.0f);
         Assert::AreEqual(ground.HeightMeters(XMVectorGetX(middle), XMVectorGetZ(middle)), XMVectorGetY(middle), 0.001f);
       }
     }
@@ -234,8 +234,8 @@ public:
     for (std::uint32_t along = 0; along < Game::TILE_SAMPLES; ++along)
     {
       const float skirt = west.heightsMeters[skirtFirst + along];
-      const float edge = west.heightsMeters[along * Game::TILE_SAMPLES + Game::TILE_CELLS];
-      Assert::AreEqual(edge, east.heightsMeters[along * Game::TILE_SAMPLES], 0.0f);
+      const float edge = west.heightsMeters[std::size_t{along} * Game::TILE_SAMPLES + Game::TILE_CELLS];
+      Assert::AreEqual(edge, east.heightsMeters[std::size_t{along} * Game::TILE_SAMPLES], 0.0f);
       Assert::IsTrue(skirt < edge - east.errorMeters[Game::TILE_VERSION_COUNT - 1] - west.errorMeters[Game::TILE_VERSION_COUNT - 1]);
     }
   }

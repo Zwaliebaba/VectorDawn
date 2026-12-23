@@ -154,7 +154,7 @@ struct Apart
         {
           continue;
         }
-        const std::uint32_t color = _faces[((firstCellZ + alongZ) * TILE_CELLS + firstCellX + alongX) * 2 + half].colorSrgb;
+        const std::uint32_t color = _faces[(std::size_t{firstCellZ + alongZ} * TILE_CELLS + firstCellX + alongX) * 2 + half].colorSrgb;
         for (std::uint32_t channel = 0; channel < CHANNEL_COUNT; ++channel)
         {
           sums[channel] += (color >> (channel * 8)) & 0xFFU;
