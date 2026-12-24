@@ -157,12 +157,10 @@ public:
     Assert::IsTrue(sea.triangles.size() / 3 > 1000);
     float west = 0.0f;
     float east = 0.0f;
-    std::size_t open = 0;
     for (const Game::SeaCorner& corner : sea.corners)
     {
       west = std::min(west, corner.xMeters);
       east = std::max(east, corner.xMeters);
-      open += corner.swellShare >= 1.0f ? 1 : 0;
       // Where somebody can stand in the water, the sea does not rise over them: next to none of the swell is
       // there. Land that stands high over the sea has the sea under it, where nobody sees it.
       const float ground = std::max(std::abs(corner.xMeters), std::abs(corner.zMeters)) < 990.0f
@@ -175,7 +173,20 @@ public:
     }
     Assert::AreEqual(-6000.0f, west);
     Assert::AreEqual(6000.0f, east);
-    Assert::IsTrue(open > sea.corners.size() / 2);
+    // All of the swell reaches three quarters of the water. By area, since the facets are small near the coast.
+    float openSquareMeters = 0.0f;
+    float allSquareMeters = 0.0f;
+    for (std::size_t first = 0; first + 2 < sea.triangles.size(); first += 3)
+    {
+      const Game::SeaCorner& a = sea.corners.at(sea.triangles[first]);
+      const Game::SeaCorner& b = sea.corners.at(sea.triangles[first + 1]);
+      const Game::SeaCorner& c = sea.corners.at(sea.triangles[first + 2]);
+      const float squareMeters =
+        0.5f * std::abs((b.xMeters - a.xMeters) * (c.zMeters - a.zMeters) - (c.xMeters - a.xMeters) * (b.zMeters - a.zMeters));
+      allSquareMeters += squareMeters;
+      openSquareMeters += std::min({a.swellShare, b.swellShare, c.swellShare}) >= 1.0f ? squareMeters : 0.0f;
+    }
+    Assert::IsTrue(openSquareMeters > 0.75f * allSquareMeters);
     Assert::AreEqual(SEA_METERS, land->SeaMeters().value_or(0.0f));
     Game::SeaSwell swell(sea, SEA_METERS);
     Assert::AreEqual(sea.triangles.size(), swell.VertexCount());

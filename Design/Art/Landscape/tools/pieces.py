@@ -10,7 +10,7 @@ PIECES = {
     "LowWall": (6.0, 1.2, 1.2), "HighBlock": (4.0, 4.0, 2.6), "GuardHut": (6.0, 4.0, 4.0), "LightTower": (4.0, 4.0, 22.0),
     "RelayHouse": (8.0, 8.0, 6.0), "DepotHall": (14.0, 6.0, 4.5), "Fabricator": (8.0, 6.0, 5.0),
     "PrintHall": (26.0, 16.0, 34.0), "Workshop": (20.0, 8.0, 5.0), "Pylon": (3.0, 3.0, 9.0), "Terminal": (1.2, 0.8, 2.1),
-    "JumpGate": (10.0, 3.0, 8.0),
+    "Generator": (3.2, 3.2, 5.6), "JumpGate": (10.0, 3.0, 8.0),
 }
 
 # What stops people and shots, where that is not one block of the piece's size: width, depth, from, to, middle X, middle Y.
@@ -26,6 +26,8 @@ SOLIDS = {
     "Workshop": [(20.0, 8.0, 0.0, 2.5, 0, 0), (19.5, 7.5, 2.5, 5.0, 0, 0), (11.0, 4.2, 5.0, 7.6, -3.5, 0.6),
                  (1.2, 1.2, 5.0, 9.4, 3.9, 0.9), (1.2, 1.2, 5.0, 11.2, 5.9, 0.9), (1.2, 1.2, 5.0, 11.2, 7.9, 0.9)],
     "Pylon": [(3.0, 3.0, 0.0, 2.5, 0, 0), (2.05, 2.05, 2.5, 9.0, 0, 0)],
+    # A closed foot, and the claws over it that hold the core.
+    "Generator": [(3.2, 3.2, 0.0, 2.5, 0, 0), (2.4, 2.4, 2.5, 5.6, 0, 0)],
     # Two piers with a lintel between them. The way through is 4.4 m wide and 4.4 m high.
     "JumpGate": [(2.8, 3.0, 0.0, 2.5, -3.6, 0), (2.8, 3.0, 0.0, 2.5, 3.6, 0), (4.4, 1.65, 4.4, 6.2, 0, 0),
                  (2.3, 2.25, 2.5, 8.0, -3.35, 0), (2.3, 2.25, 2.5, 8.0, 3.35, 0)],
@@ -37,6 +39,7 @@ SPACES = {
     "Lamp": ((-0.35, -0.175, -0.5), (0.35, 0.175, 0.5)),
     "Emblem": ((-0.4, -0.05, 0.0), (0.4, 0.0, 1.1)), "EmblemBroken": ((-0.4, -0.05, 0.0), (0.4, 0.0, 1.1)),
     "JumpField": ((-2.1, -0.8, -2.1), (2.1, 0.8, 2.1)),  # around the middle of the opening, about which it turns
+    "GeneratorCore": ((-0.75, -0.75, -1.1), (0.75, 0.75, 1.1)),  # around its own middle, about which it turns
     **{name: ((-0.46, -0.12, 0.0), (0.46, 0.12, 0.75)) for name in ("SignOrders", "SignMarket", "SignWorks")},
     "Plaza": ((-34.0, -34.0, -0.1), (34.0, 34.0, 0.03)),
     "MarksmanRifle": ((-0.12, -0.9, -0.25), (0.12, 0.35, 0.3)),
@@ -63,7 +66,7 @@ TRIANGLES = {
     "LowWall": 300, "HighBlock": 400, "GuardHut": 2000, "LightTower": 1500, "RelayHouse": 4000, "DepotHall": 4000, "Fabricator": 4000,
     "PrintHall": 10000, "Workshop": 4000, "Pylon": 500, "Terminal": 400, "Case": 400, "Lamp": 100, "Plaza": 1500, "MarksmanRifle": 3000,
     "Emblem": 200, "EmblemBroken": 200, "FarLand": 22000, "River": 2000, "Capital": 6000,
-    "JumpGate": 2000, "JumpField": 400, "SignOrders": 400, "SignMarket": 400, "SignWorks": 400,
+    "JumpGate": 2000, "JumpField": 400, "Generator": 1500, "GeneratorCore": 100, "SignOrders": 400, "SignMarket": 400, "SignWorks": 400,
 }
 
 TRIANGLES |= {name: 400 for name in TREES} | {name: 50 for name in FAR_TREES} | {name: 40 for name in UNDERGROWTH}
@@ -72,7 +75,7 @@ TRIANGLES |= {name: 400 for name in TREES} | {name: 50 for name in FAR_TREES} | 
 MOST_MATERIALS = {
     "LowWall": 3, "HighBlock": 3, "GuardHut": 5, "LightTower": 3, "RelayHouse": 5, "DepotHall": 5, "Fabricator": 5, "PrintHall": 5,
     "Workshop": 5, "Pylon": 3, "Terminal": 3, "Case": 3, "Lamp": 3, "Plaza": 3, "MarksmanRifle": 4, "Emblem": 1, "EmblemBroken": 1, "FarLand": 9, "River": 4, "Capital": 5,
-    "JumpGate": 5, "JumpField": 1, "SignOrders": 3, "SignMarket": 3, "SignWorks": 3,
+    "JumpGate": 5, "JumpField": 1, "Generator": 4, "GeneratorCore": 1, "SignOrders": 3, "SignMarket": 3, "SignWorks": 3,
 }
 
 MOST_MATERIALS |= {name: 4 for name in TREES} | {name: 3 for name in FAR_TREES} | {name: 2 for name in UNDERGROWTH}
@@ -104,6 +107,8 @@ KITS = {
     "Nest": ([("Fabricator", 0, 6, 2), ("HighBlock", -12, 3, 0), ("HighBlock", 11, 8, 0), ("HighBlock", -3, 14.5, 0),
               ("LowWall", 8, -4, 0), ("LowWall", -7, -6, 1), ("LowWall", 2, -13, 0)], (0, 0)),
 }
+# A generator and the cover around it, on an island whose gate it feeds. It is placed as a kit is.
+GENERATOR = [("Generator", 0, 0, 0), ("LowWall", -6, 1.5, 1), ("LowWall", 6, -1.5, 1), ("HighBlock", 1.5, 6.5, 0)]
 HUB = [("PrintHall", 0, -21, 0), ("Workshop", 26, 2, 3), ("Pylon", -9, 27, 0), ("Pylon", 9, 27, 0), ("Terminal", -10, -5, 1),
        ("DepotHall", -27, -5, 1), ("RelayHouse", -19.5, 18.5, 2), ("LightTower", -18, -22, 0),
        ("JumpGate", 14, 2, 1)]

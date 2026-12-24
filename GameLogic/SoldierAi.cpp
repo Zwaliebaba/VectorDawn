@@ -181,8 +181,8 @@ const SoldierAi::Sighting& SoldierAi::Recall(std::size_t _ticksAgo) const noexce
   return m_sightings[(m_newestSighting + m_sightings.size() - _ticksAgo) % m_sightings.size()];
 }
 
-SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random,
-                                const WayField* _ways) noexcept
+SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random, const WayField* _ways,
+                                const SoldierErrand* _errand) noexcept
 {
   SoldierCommand command{.move = {.yawRadians = _self.command.move.yawRadians}, .weapon = m_weapon};
   if (_target == nullptr || !IsAlive(_target->vitals) || !IsAlive(_self.vitals))
@@ -269,7 +269,7 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
   Aim(_self, m_weapon, _random, command.move);
 
   // The body moves one way while the weapon points another, so the heading is split along and across the aim.
-  const XMVECTOR heading = Heading(_arena, _self, *_target, _random, _ways);
+  const XMVECTOR heading = Heading(_arena, _self, *_target, _random, _ways, _errand);
   const XMVECTOR facing = FacingOf(command.move.yawRadians);
   command.move.forward = XMVectorGetX(XMVector3Dot(heading, facing));
   command.move.right = XMVectorGetX(XMVector3Dot(heading, AcrossOf(facing)));
@@ -297,7 +297,7 @@ SoldierCommand SoldierAi::Think(const Arena& _arena, const Soldier& _self, const
 }
 
 XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random,
-                                        const WayField* _ways) noexcept
+                                        const WayField* _ways, const SoldierErrand* _errand) noexcept
 {
   // Notice being stopped by cover: a soldier that asked to move last tick and did not is against a box.
   const XMVECTOR selfFeet = XMLoadFloat3(&_self.motion.feet);
@@ -323,7 +323,16 @@ XMVECTOR XM_CALLCONV SoldierAi::Heading(const Arena& _arena, const Soldier& _sel
   const XMVECTOR way = m_mode == SoldierAiMode::Advance && _ways != nullptr ? _ways->Toward(selfFeet) : XMVectorZero();
 
   XMVECTOR heading = XMVectorZero();
-  if (m_cover.has_value())
+  if (_errand != nullptr)
+  {
+    const XMVECTOR toPlace = Level(XMVectorSubtract(XMLoadFloat3(&_errand->place), selfFeet));
+    if (LengthOf(toPlace) > _errand->reachMeters)
+    {
+      const XMVECTOR errandWay = _errand->ways != nullptr ? _errand->ways->Toward(selfFeet) : XMVectorZero();
+      heading = LengthOf(errandWay) > 1.0e-3f ? errandWay : XMVector3Normalize(toPlace);
+    }
+  }
+  else if (m_cover.has_value())
   {
     heading = CoverHeading(_arena, _self, _target, *m_cover);
   }

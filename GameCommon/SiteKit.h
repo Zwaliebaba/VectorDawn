@@ -18,10 +18,11 @@ enum class SiteKitKind : std::uint8_t
   Depot,
   Outpost,
   Nest,
-  Printer // the same on an island that only a jump gate leads to, and it never stops printing (ADR-094)
+  Printer, // the same on an island that only a jump gate leads to, and it never stops printing (ADR-094)
+  Station  // soldiers on such an island, whose gate is dead until its generators run (ADR-096)
 };
 
-/// The most lines that feed one printer: each is a bit of a byte on the wire.
+/// The most lines that feed one printer, or generators that feed one gate: each is a bit of a byte on the wire.
 inline constexpr std::size_t MOST_FEEDS = 8;
 
 /// Every block of a kit stays this far from the middle of its pad, and the pad is level that far out.
@@ -48,6 +49,18 @@ struct SiteKitPiece
 /// A jump gate as it stands on level ground: the gate, and the emblem of the Canon over the way through on both sides.
 /// Only gates the player's own side holds are walked through, so every gate is the Canon's.
 [[nodiscard]] std::vector<SitePlacement> PlaceGate(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns = 0);
+
+/// A generator as it stands on level ground, with the cover around it. Nobody holds it.
+[[nodiscard]] std::vector<SitePlacement> PlaceGenerator(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns = 0);
+
+/// The middle of the core in a generator that runs is this far over the ground.
+inline constexpr float GENERATOR_CORE_UP_METERS = 4.15f;
+
+/// Whether only a jump gate leads to a site of this kind.
+[[nodiscard]] constexpr bool IsOnIsland(SiteKitKind _kit) noexcept
+{
+  return _kit == SiteKitKind::Printer || _kit == SiteKitKind::Station;
+}
 
 /// The middle of the field in a gate that is open is this far over the ground.
 inline constexpr float JUMP_FIELD_UP_METERS = 2.25f;

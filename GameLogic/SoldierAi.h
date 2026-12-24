@@ -72,6 +72,14 @@ enum class SoldierAiMode : std::uint8_t
   FallBack // the shield just broke: running for distance, not shooting
 };
 
+/// Somewhere a soldier is sent whatever its target does (ADR-096). It goes there and stays, and shoots at its target from the way.
+struct SoldierErrand
+{
+  DirectX::XMFLOAT3 place{};
+  float reachMeters = 1.0f;       // near enough to have arrived
+  const WayField* ways = nullptr; // to the place, when somebody keeps them
+};
+
 /// What one AI soldier decides. It reads what a player could see, the ground, itself and its target, and
 /// answers with the same command a player sends, so its shots go through the same test as the player's.
 class SoldierAi
@@ -124,8 +132,9 @@ public:
   /// The command for the next step. `_target` is null when there is nobody to fight. `_ways` is the ways
   /// to the target when somebody keeps them: with them a soldier that cannot see its target walks to it
   /// around buildings and steep ground, and without them it goes around cover on a curve (ADR-034).
+  /// With an errand it walks to that place and not to its target, neither falls back nor holds cover.
   [[nodiscard]] SoldierCommand Think(const Arena& _arena, const Soldier& _self, const Soldier* _target, Random& _random,
-                                     const WayField* _ways = nullptr) noexcept;
+                                     const WayField* _ways = nullptr, const SoldierErrand* _errand = nullptr) noexcept;
 
   [[nodiscard]] SoldierAiMode Mode() const noexcept
   {
@@ -147,7 +156,7 @@ private:
   [[nodiscard]] bool HoldsTrigger(Random& _random) noexcept;
   [[nodiscard]] const Sighting& Recall(std::size_t _ticksAgo) const noexcept;
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV Heading(const Arena& _arena, const Soldier& _self, const Soldier& _target, Random& _random,
-                                                      const WayField* _ways) noexcept;
+                                                      const WayField* _ways, const SoldierErrand* _errand) noexcept;
   // Which way to walk to fight from behind a piece of cover.
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV CoverHeading(const Arena& _arena, const Soldier& _self, const Soldier& _target,
                                                            const Box& _cover) const noexcept;

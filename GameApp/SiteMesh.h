@@ -2,6 +2,7 @@
 
 #include "Arena.h"
 #include "CmoModel.h"
+#include "Order.h"
 #include "MeshCopy.h"
 #include "MeshVertex.h"
 #include "Plant.h"
@@ -40,12 +41,19 @@ private:
 /// that glows becomes a light of its own. The material named Glow takes the color of who holds the piece (ADR-046). A piece without a model is drawn as the blocks that stop a shot.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<const SitePlacement> _pieces);
 
-/// The field that stands in a jump gate that is open (ADR-094), with its middle at the origin. Empty without its model.
-[[nodiscard]] std::vector<Neuron::MeshVertex> MakeJumpFieldVertices(const SiteModels& _models);
+/// A piece that comes and goes with the orders, such as the field of a gate, with its own origin at the world's. Empty
+/// without its model.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeLoosePieceVertices(const SiteModels& _models, SitePieceKind _kind);
 
-/// Where that field stands now: in the hub's gate while it is open to the player, and in that of each island always,
-/// because the way back is never shut. None on land whose gate leads nowhere.
-[[nodiscard]] std::vector<Neuron::MeshCopy> MakeJumpFieldCopies(const Arena& _arena, bool _isHubOpen);
+/// Where the field of a jump gate stands now: in the hub's gate while it is open to the player (ADR-094), and in that of
+/// each island while it leads back. None on land whose gate leads nowhere.
+[[nodiscard]] std::vector<Neuron::MeshCopy> MakeJumpFieldCopies(const Arena& _arena, const OrderBoard& _board);
+
+/// Where the cores stand in the generators that run (ADR-096), turned as they are after this time.
+[[nodiscard]] std::vector<Neuron::MeshCopy> MakeGeneratorCoreCopies(const Arena& _arena, const OrderBoard& _board, double _seconds);
+
+/// The most copies of either there can be: one for each gate or generator of the land.
+[[nodiscard]] std::size_t MostLooseCopies(const Arena& _arena) noexcept;
 
 /// The land that is only looked at (ADR-040): `FarLand.cmo` of `_directory`, at the origin of the world
 /// without a turn, as the same kind of triangles. Empty when the file is not there or is refused.

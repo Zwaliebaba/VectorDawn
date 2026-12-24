@@ -507,14 +507,19 @@ enum class RunEnd : std::uint8_t
   const StillMesh site = MakeStillMesh(graphics, siteVertices);
   pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
   // The field in the jump gates (ADR-094): the hub's comes and goes with the trips the player has.
-  std::optional<FallPiece> jumpField;
-  if (const std::vector<Neuron::MeshVertex> fieldVertices = Game::MakeJumpFieldVertices(siteModels);
-      !fieldVertices.empty() && !Game::MakeJumpFieldCopies(arena, true).empty())
+  // And the cores in the generators that run (ADR-096).
+  const auto makeLoosePiece = [&](Game::SitePieceKind _kind) -> std::optional<FallPiece>
   {
-    jumpField.emplace(
-      FallPiece{.model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(fieldVertices)),
-                .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(Game::MakeJumpFieldCopies(arena, true).size()))});
-  }
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeLoosePieceVertices(siteModels, _kind);
+    if (vertices.empty() || !Game::HasGate(arena))
+    {
+      return std::nullopt;
+    }
+    return FallPiece{.model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(vertices)),
+                     .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(Game::MostLooseCopies(arena)))};
+  };
+  std::optional<FallPiece> jumpField = makeLoosePiece(Game::SitePieceKind::JumpField);
+  std::optional<FallPiece> generatorCore = makeLoosePiece(Game::SitePieceKind::GeneratorCore);
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
   const std::vector<Neuron::MeshVertex> farLandVertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
   const StillMesh farLand = MakeStillMesh(graphics, farLandVertices);
@@ -984,9 +989,14 @@ enum class RunEnd : std::uint8_t
     }
     if (jumpField.has_value())
     {
-      const bool isHubOpen = client.Board().gateTrips > 0 && client.Board().stage == Game::OrderStage::None;
-      jumpField->copies.Set(graphics.FrameIndex(), Game::MakeJumpFieldCopies(arena, isHubOpen));
+      jumpField->copies.Set(graphics.FrameIndex(), Game::MakeJumpFieldCopies(arena, client.Board()));
       facePipeline.Draw(commandList, jumpField->model, jumpField->copies);
+    }
+    if (generatorCore.has_value())
+    {
+      const double seconds = std::chrono::duration<double>(now - start).count();
+      generatorCore->copies.Set(graphics.FrameIndex(), Game::MakeGeneratorCoreCopies(arena, client.Board(), seconds));
+      facePipeline.Draw(commandList, generatorCore->model, generatorCore->copies);
     }
     // The falls come down and the river flows: where their slabs, shards and streaks are is a matter of the time alone.
     fallWater.At(std::chrono::duration<double>(now - start).count(), fallCopies);

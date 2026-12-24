@@ -109,9 +109,15 @@ public:
   TEST_METHOD(TheTripsThroughTheGateAreKeptAndASaveWithoutThemHasTheFirst)
   {
     Assert::IsTrue(Game::ParseSave("VectorDawn save 1\nmoney 50\n").gateTrips == Game::FIRST_GATE_TRIPS);
-    const Game::Save spent{.money = 50, .gateTrips = 0};
-    Assert::IsTrue(Game::WriteSaveText(spent) == "VectorDawn save 1\nmoney 50\ngatetrips 0\n");
+    const Game::Save spent{.money = 50, .gateTrips = 0, .nextIsland = 1};
+    Assert::IsTrue(Game::WriteSaveText(spent) == "VectorDawn save 1\nmoney 50\ngatetrips 0\nnextisland 1\n");
     Assert::IsTrue(Game::ParseSave(Game::WriteSaveText(spent)) == spent);
+    // From when there was one island: whoever has spent or earned a trip goes to the second one next.
+    Assert::IsTrue(Game::ParseSave("VectorDawn save 1\nmoney 50\ngatetrips 0\n") == spent);
+    const Game::Save around{.gateTrips = Game::FIRST_GATE_TRIPS, .nextIsland = 1};
+    Assert::IsTrue(Game::ParseSave(Game::WriteSaveText(around)) == around);
+    const Game::Save first{.gateTrips = 3, .nextIsland = 0};
+    Assert::IsTrue(Game::ParseSave(Game::WriteSaveText(first)) == first);
     // More than can be saved up, or no number, is not believed.
     Assert::IsTrue(Game::ParseSave("VectorDawn save 1\ngatetrips 200\n") == Game::Save{});
     Assert::IsTrue(Game::ParseSave("VectorDawn save 1\ngatetrips two\n") == Game::Save{});

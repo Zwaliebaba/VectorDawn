@@ -155,7 +155,7 @@ public:
     float zMeters = 0.0f;
     std::uint8_t quarterTurns = 0;
   };
-  /// The end of a line that feeds a printer.
+  /// The end of a line that feeds a printer, or a generator that feeds a gate.
   struct FeedDesc
   {
     float xMeters = 0.0f;
@@ -169,7 +169,8 @@ public:
     float xMeters = 0.0f;
     float padMeters = 0.0f; // the height of the pad
     float zMeters = 0.0f;
-    // Of a printer only (ADR-094): the gate that is the one way there and back, and the lines that feed it.
+    // Of a site on an island only (ADR-094): the gate that is the one way there and back, and the lines that feed
+    // its printer or the generators that feed the gate (ADR-096).
     std::optional<GateDesc> gate;
     std::vector<FeedDesc> feeds;
   };

@@ -66,6 +66,7 @@ ISLAND_LEVEL = 11.0  # how high its flat top lies above the sea
 ISLAND_FLAT = 0.62  # how much of the way to the shore is flat top, and the rest slopes down to the water
 ISLAND_REACH = 168.0  # how far around its middle the island, with the sea bed at its foot, takes the place of the sea bed
 ISLAND_SPOT = 7.0  # how far around a feed or a gate on it the ground is level
+GENERATOR_SPOT = 11.0  # and around a generator, which has cover beside it (ADR-096)
 WATER_DEPTH = 0.35  # ankle-deep everywhere, so that nobody has to swim
 WATER_BELOW_BANKS = 0.35  # how far the water stays under the lowest ground beside it
 BANK_METERS = 7.0  # from the edge of the riverbed to the land as it was
@@ -97,7 +98,8 @@ class Fall:
 
 @dataclass
 class Island:
-    """Land in the sea that nobody walks to (ADR-094). What stands on it, by name, as x, z and quarter turns."""
+    """Land in the sea that nobody walks to (ADR-094): around a printer with its feeds, or around a station with its
+    generators (ADR-096). What stands on it, by name, as x, z and quarter turns."""
     name: str
     x: float
     z: float
@@ -160,15 +162,15 @@ def read_layout(path):
     pads = {name: place for name, place in sites.items() if name not in outer}
     if any(name.startswith("Nest") for name in pads):
         raise SystemExit("a nest stands on the heights, where only pads are levelled")
-    # A gate and the feeds belong to the printer that is nearest to them.
-    printers, islands = kind("Printer"), []
+    # A gate, the feeds and the generators belong to the printer or station that is nearest to them.
+    middles, islands = kind("Printer") | kind("Station"), []
     beside = lambda word, name: {other: (place[0], place[1], place[3]) for other, place in kind(word).items()
-                                 if min(printers, key=lambda p: math.dist(printers[p][:2], place[:2])) == name}
-    for name, (x, z, _, turn) in printers.items():
+                                 if min(middles, key=lambda p: math.dist(middles[p][:2], place[:2])) == name}
+    for name, (x, z, _, turn) in middles.items():
         gates = list(beside("Gate", name).values())
         if len(gates) != 1:
             raise SystemExit(f"the island of {name} has {len(gates)} gates, and needs one")
-        islands.append(Island(name, x, z, turn, beside("Feed", name), gates[0]))
+        islands.append(Island(name, x, z, turn, beside("Feed", name) | beside("Generator", name), gates[0]))
         shore = line_distance(np.array([x]), np.array([z]), lines("Coast")["Coast"][:, :2])[0][0]
         if on_land(np.array([x]), np.array([z]), lines("Coast")["Coast"][:, :2])[0] or shore < ISLAND_REACH + 60:
             raise SystemExit(f"the island of {name} is too near to the land, or on it")
@@ -416,7 +418,11 @@ def island_markers(island):
     number = island.name.split(".")[1]
     return [(island.name, (island.x, island.z, 0.0, island.turns), land.PAD_RADIUS),
             (f"Gate.{number}", (*island.gate[:2], 0.0, island.gate[2]), ISLAND_SPOT),
-            *((name, (*place[:2], 0.0, place[2]), ISLAND_SPOT) for name, place in island.feeds.items())]
+            *((name, (*place[:2], 0.0, place[2]), spot_reach(name)) for name, place in island.feeds.items())]
+
+
+def spot_reach(name):
+    return GENERATOR_SPOT if name.startswith("Generator") else ISLAND_SPOT
 
 
 def place_markers(layout):
@@ -787,7 +793,7 @@ def place_hill_woods(corners, faces, layout):
     dice = np.random.default_rng(seed_of("Hill woods"))
     sites = np.array([place[:2] for place in layout.outer.values()]).reshape(-1, 2)
     nests = [(name, place) for name, place in layout.outer.items() if place[-1] == "Nest"]
-    # A printer on an island is a nest to what grows around it, but for the ground at its feeds and its gate.
+    # An island is a nest to what grows around its middle, but for the ground at its feeds and its gate. Only at a printer are the trees misprints.
     nests += [(island.name, (island.x, island.z)) for island in layout.islands]
     kept_clear = [spot for island in layout.islands for spot in island_spots(island)[1:]]
     walked_to = faces[reached_faces(corners, faces)]
@@ -837,7 +843,7 @@ def place_hill_woods(corners, faces, layout):
                 kept[second] = False
         x, z, height = x[kept], z[kept], height[kept]
         rows += [(PLANTS.index(kind), *row, 1.0) for kind, row in
-                 zip(dice.choice(MISPRINTED, len(x)), zip(x, z, height, dice.uniform(0, 2 * math.pi, len(x))))]
+                 zip(dice.choice(GROWN if name.startswith("Station") else MISPRINTED, len(x)), zip(x, z, height, dice.uniform(0, 2 * math.pi, len(x))))]
         rows += tufts_around(x, z, dice.integers(TUFTS_AT_A_TREE[0], TUFTS_AT_A_TREE[1] + 1, len(x)), open_land, corners, faces, dice)
     return np.array(rows, np.float64).reshape(-1, 6)
 
@@ -932,7 +938,7 @@ def island_height(island, x, z):
 
 def island_spots(island):
     """What is level on an island: x, z and how far around it."""
-    return [(island.x, island.z, land.PAD_RADIUS), (*island.gate[:2], ISLAND_SPOT), *((x, z, ISLAND_SPOT) for x, z, _ in island.feeds.values())]
+    return [(island.x, island.z, land.PAD_RADIUS), (*island.gate[:2], ISLAND_SPOT), *((x, z, spot_reach(name)) for name, (x, z, _) in island.feeds.items())]
 
 
 def raise_islands(points, height, layout):

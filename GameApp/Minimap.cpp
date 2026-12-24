@@ -115,6 +115,21 @@ void AddMinimap(HudPainter& _painter, const HudLayout& _layout, const Arena& _ar
     const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];
     const DirectX::XMFLOAT3 place = DestinationOf(_arena, _board).value_or(DirectX::XMFLOAT3{site.xMeters, 0.0f, site.zMeters});
     AddMark(_painter, map, reach, HudIcon::OrderClear, awayTo(place.x, place.z));
+    // The generators that run, in red where a soldier is shutting one off (ADR-096).
+    for (std::size_t feed = 0; _board.active.kind == OrderKind::Restart && feed < site.feeds.size(); ++feed)
+    {
+      const HudPoint away = awayTo(site.feeds[feed].xMeters, site.feeds[feed].zMeters);
+      if ((_board.feedsDone >> feed & 1U) == 0 || std::hypot(away.x, away.y) > reach * 0.9f)
+      {
+        continue;
+      }
+      const float half = SITE_HALF_PIXELS * scale;
+      const HudPoint middle{map.x + away.x, map.y + away.y};
+      _painter.Rect({middle.x - half - scale, middle.y - half - scale, middle.x + half + scale, middle.y + half + scale},
+                    WithAlpha(HUD_INK_COLOR, 0.7f));
+      _painter.Rect({middle.x - half, middle.y - half, middle.x + half, middle.y + half},
+                    (_board.feedsAtRisk >> feed & 1U) != 0 ? HUD_RED_COLOR : HUD_LIME_COLOR);
+    }
   }
 
   AddArrow(_painter, map, _yawRadians, 1.35f, HUD_INK_COLOR);

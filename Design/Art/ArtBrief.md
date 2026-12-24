@@ -37,7 +37,8 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 25 | Trees, twelve models | Scenery | Hundreds of copies | *Made.* The game draws them all, the two simple ones in the far woods |
 | 26 | GrassA, GrassB | Scenery | Many copies | *Made.* |
 | 20 | Citizens | People, rigged | A crowd, from 8 models | Not tied to a step |
-| 21 | JumpGate, JumpField | Held places | 1 at each | In the hub and on the printer's island since 2026-12-24 ([ADR-094](../ADR/ADR-094-the-printer-island.md)) |
+| 21 | JumpGate, JumpField | Held places | 1 at each | In the hub and on both islands since 2026-12-24 ([ADR-094](../ADR/ADR-094-the-printer-island.md)) |
+| 27 | Generator, GeneratorCore | An island | 3 | *Made.* The core is there while the generator runs ([ADR-096](../ADR/ADR-096-the-gate-island.md)) |
 | 22 | SignOrders, SignMarket, SignWorks | On a Terminal | 1 on each | SignOrders 3, the others not in this outing |
 
 The build steps are those of the design, section 8. Step 1 needs no art. **Pieces 2 to 16, 18 and 21 to 23 are modeled,** by [make_pieces.py](Blender/make_pieces.py), and piece 19 is built by [build_landscape.py](Blender/build_landscape.py). They lie as `.blend` and `.cmo` in [Site](Site), [Hub](Hub) and [Model](Model). They are a first version to work on by hand. The runner (17) did not wait for its test, *Decided*, and is made in code too, by [runner.py](Model/tools/runner.py): [runner.cmo](Model/runner.cmo), [preview](Model/runner_preview.png). If that test changes how it moves, its clips change with it. The citizens (20) are described in section 13 and made by [citizens.py](Model/tools/citizens.py).
@@ -124,7 +125,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | `Fall.*` | A waterfall on the nearest bluff. Its size is half its width |
 | `Peak.*` | A far mountain: a circle at the height of its top, as wide as its foot. `flat_top_meters` cuts it off level |
 | `Hub`, `Pad.*`, `Nest.*`, `Fabricator.*` | The markers below. The height of a pad is its lift. A nest is a site around an abandoned fabricator, with misprints and no holder ([ADR-092](../ADR/ADR-092-sites-nests-and-woods-on-the-wide-land.md)) |
-| `Printer.*`, `Gate.*`, `Feed.*` | An island in the sea around a printer: the script raises it. The gate and the feeds belong to the printer nearest to them, and a printer needs one gate ([ADR-094](../ADR/ADR-094-the-printer-island.md)) |
+| `Printer.*` or `Station.*`, `Gate.*`, `Feed.*`, `Generator.*` | An island in the sea around a printer or a station of soldiers: the script raises it. The gate, the feeds and the generators belong to the printer or station nearest to them, and each needs one gate ([ADR-094](../ADR/ADR-094-the-printer-island.md), [ADR-096](../ADR/ADR-096-the-gate-island.md)) |
 | `Capital` | Where the Canon's capital stands |
 
 **The ground is a grid of exactly 257 by 257 vertices, 2 m apart,** centered on the origin, from -256 to +256 in X and Y. +Y is north, which is +Z in the game, and +X is east. One triangle pair for each square of 2 m, so a ridge or a path narrower than about 6 m cannot be formed.
@@ -162,6 +163,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | `Pad.008` | 180, 105 | 18 m, the high one |
 | `Pad.009` to `Pad.020`, among them `Nest.010`, `.013`, `.016` and `.019` | Beyond the heights, out to 880 m from the middle, in four arms: a pad, a nest, a pad | The build levels the ground there; it cannot be sculpted |
 | `Printer.021`, `Gate.021`, `Feed.001` to `.003` | In the sea to the west, 790 m from the middle | An island 210 m across whose top is 11 m over the sea |
+| `Station.022`, `Gate.022`, `Generator.001` to `.003` | In the sea to the west, further south | An island as large as the other |
 | `Fabricator.001` to `.003` | Suggested on the map, yours to move | Flat to a radius of 8 m, at least 60 m from any pad, at the foot of a ridge. Its -Y looks at open ground, in steps of 90 degrees |
 
 Markers stand at ground level. Move them in Layout.blend: keep pads 110 m apart. [The map](Landscape/map.png) shows the ground as the game has it, with red where it is too steep to walk.
@@ -179,6 +181,7 @@ A site is assembled by the game from pieces 2 to 7, in one of four layouts. **Th
 - **Outpost:** the tower in the middle, two GuardHuts, one HighBlock and a broken ring of five LowWalls.
 - **Nest:** an abandoned Fabricator with three HighBlocks and three LowWalls around it. Nobody holds it, so it has no tower.
 - **Printer:** the same around the printer of an island. The lines that feed it end in a Pylon each, 57 to 65 m from it. There is no Case, because none goes through a gate.
+- **Station:** the Relay on an island, without a Case. Each of its generators has two LowWalls to its sides and a HighBlock behind it.
 
 Sizes are width (X) by depth (Y) by height (Z) in Blender's axes.
 
@@ -293,6 +296,12 @@ The frame a player walks into to come out of another one. Two horns with a linte
 What stands in an open gate, and only there. **A gate that is off has no field,** so on and off differ in shape and not only in light. Five hexagons, one behind the other and narrower toward whoever walks up from either side, all in the material Archive. The origin is the middle of the hexagons. The game places it 2.25 m above the gate's origin. It shows and hides it, and does no more yet: it can turn it slowly around the axis that runs through the gate, because it stays inside the opening at every angle, and can let it grow from nothing when the gate opens. It stops nothing.
 
 With the field on, about 9% of the front is lit, against about 5% without it. The guide's limit for a landmark is 5%, and the field is counted as an effect, as a shield is.
+
+### Generator — 3.2 x 3.2 x 5.6 m, up to 1,500 triangles
+What feeds the gate of an island. A closed foot up to 2.5 m, and on it four claws that lean in over an empty middle. It is open to all sides and the same from each, so that from anywhere on the island it is seen whether it runs.
+
+### GeneratorCore — 1.4 x 1.4 x 2.2 m, up to 100 triangles
+What hangs between the claws while the generator runs, and only then: a long crystal of six sides in the material Archive, as the field in the gate it feeds. The origin is its middle. The game places it 4.15 m above the generator's origin and turns it once around in four seconds. It stops nothing.
 
 ### Plaza — a disc of 34 m radius, 3 cm above the ground, up to 1,500 triangles
 Large square slabs of 4 m with joints 4 cm wide, in Pavement, cut off at the edge as an octagon, with a Glow line 15 cm wide along it. It has no solid size: people walk on the ground below, so it stays this thin. This is the exception to the 0.5 m below ground; 10 cm is enough.

@@ -34,7 +34,7 @@ SIGNS = {
 }
 FRONT, RIGHT, BACK, LEFT = range(4)
 
-FOLDERS = {name: "Hub" for name in ("PrintHall", "Workshop", "Pylon", "Terminal", "Plaza", "Lamp", "JumpGate", "JumpField",
+FOLDERS = {name: "Hub" for name in ("PrintHall", "Workshop", "Pylon", "Terminal", "Plaza", "Lamp", "JumpGate", "JumpField", "Generator", "GeneratorCore",
                                 "SignOrders", "SignMarket", "SignWorks")}
 FOLDERS["MarksmanRifle"] = "Model"
 
@@ -711,6 +711,31 @@ def jump_field():
         make("Ring", corners, faces, ["Archive"] * len(faces))
 
 
+def generator():
+    """A closed foot with four claws on it, open to all sides, so that from anywhere it is seen whether there is a core between them."""
+    foot = loft("Foot", [(1.6, 1.6, -0.5), (1.6, 1.6, 2.3), (1.4, 1.4, 2.5)], ["SlabDeep", "SlabLight"], "Slab", "Slab")
+    for side in range(4):
+        place = wall(side, 1.6)
+        cut(foot, place, rect(-1.1, 1.1, 0.5, 1.9), 0.12, "SlabDeep", "Slab")
+        cut(foot, place, rect(-0.7, 0.7, 1.15, 1.25), 0.2, "Glow", flare=0.4)
+    for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        rings = [(0.26, 0.26, 2.4, x * 1.05, y * 1.05), (0.24, 0.24, 4.3, x * 1.05, y * 1.05), (0.16, 0.16, 5.2, x * 0.72, y * 0.72),
+                 (0.08, 0.08, 5.6, x * 0.45, y * 0.45)]
+        loft("Claw", rings, ["Slab", "SlabLight", "SlabLight"], "SlabLight", "SlabLight", 0.05)
+    loft("Socket", [(0.55, 0.55, 2.4), (0.55, 0.55, 2.7), (0.35, 0.35, 2.85)], ["SlabDeep", "SlabDeep"], "SlabDeep", "Slab")
+
+
+def generator_core():
+    """What hangs between the claws of a generator that runs: a long crystal of six sides around its own middle."""
+    corners = [(0.0, 0.0, -1.1)] + [(0.7 * math.cos(n * math.pi / 3), 0.7 * math.sin(n * math.pi / 3), z) for z in (-0.35, 0.35) for n in range(6)]
+    corners.append((0.0, 0.0, 1.1))
+    faces = []
+    for n in range(6):
+        m = (n + 1) % 6
+        faces += [(0, m + 1, n + 1), (n + 1, m + 1, m + 7, n + 7), (n + 7, m + 7, 13)]
+    make("Core", corners, faces, ["Archive"] * len(faces))
+
+
 def plaza():
     corners, faces, materials = [], [], []
 
@@ -833,7 +858,7 @@ MAKERS = {
     "LowWall": low_wall, "HighBlock": high_block, "GuardHut": guard_hut, "LightTower": light_tower, "RelayHouse": relay_house,
     "DepotHall": depot_hall, "Emblem": emblem, "EmblemBroken": broken_emblem, "Fabricator": fabricator, "Case": case, "PrintHall": print_hall, "Workshop": workshop,
     "Pylon": pylon, "Terminal": terminal, "Plaza": plaza, "Lamp": lamp, "MarksmanRifle": marksman_rifle, "Capital": capital,
-    "JumpGate": jump_gate, "JumpField": jump_field, **{name: functools.partial(sign, name) for name in SIGNS},
+    "JumpGate": jump_gate, "JumpField": jump_field, "Generator": generator, "GeneratorCore": generator_core, **{name: functools.partial(sign, name) for name in SIGNS},
 }
 
 
@@ -845,7 +870,7 @@ def make_piece(name, folder):
     bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True)
     addon.set_up_piece(name)
     MAKERS[name]()
-    if name != "JumpField":  # it hangs around its origin and is seen from below
+    if name not in ("JumpField", "GeneratorCore"):  # they hang around their origin and are seen from below
         open_below(-0.5)
     if name in ("Case", "Terminal"):
         open_below(0.0)

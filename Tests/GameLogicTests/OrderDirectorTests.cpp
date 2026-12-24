@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace DirectX;
@@ -42,6 +43,19 @@ Game::Arena PrinterLand()
   return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
                                   Game::ParsePlaces("Hub 60 60 0\nPad.001 900 60 0\nPrinter.002 300 300 1\nGate.002 300 238 0\n"
                                                     "Feed.001 240 320 0\nFeed.002 360 320 0\nFeed.003 262 262 0\n"));
+}
+
+// The same land with a station, and with both when the printer is asked for as well.
+Game::Arena StationLand(bool _withPrinter = false)
+{
+  std::string places = "Hub 60 60 0\nPad.001 900 60 0\nStation.003 700 300 2\nGate.003 700 238 0\n"
+                       "Generator.001 640 320 1\nGenerator.002 760 320 3\nGenerator.003 700 362 0\n";
+  if (_withPrinter)
+  {
+    places += "Printer.002 300 300 1\nGate.002 300 238 0\nFeed.001 240 320 0\n";
+  }
+  return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                  Game::ParsePlaces(places));
 }
 
 // Orders played by a test: it stands the player where it likes and fells whom it likes.
@@ -126,6 +140,20 @@ struct Outing
   {
     const std::vector<Game::Arena::SiteDesc>& sites = simulation.World().Sites();
     return *std::ranges::find(sites, Game::SiteKitKind::Printer, &Game::Arena::SiteDesc::kit);
+  }
+
+  [[nodiscard]] const Game::Arena::SiteDesc& Station() const
+  {
+    const std::vector<Game::Arena::SiteDesc>& sites = simulation.World().Sites();
+    return *std::ranges::find(sites, Game::SiteKitKind::Station, &Game::Arena::SiteDesc::kit);
+  }
+
+  // Through the gate of the hub to the station.
+  void GoToStation()
+  {
+    StandAtGate(*simulation.World().Hub().gate);
+    Run(1);
+    Assert::IsTrue(director.Board().stage == Game::OrderStage::Out && director.Board().active.kind == Game::OrderKind::Restart);
   }
 
   // Through the gate of the hub to the printer.
@@ -1137,22 +1165,22 @@ public:
 
     // A cut that is stepped away from is begun anew.
     outing.Cut(printer.feeds[0], 30);
-    Assert::IsTrue(board.cutQuarters > 0 && board.feedsCut == 0);
+    Assert::IsTrue(board.workQuarters > 0 && board.feedsDone == 0);
     outing.simulation.Place(outing.player, 300.0f, 260.0f);
     outing.Run(1);
-    Assert::IsTrue(board.cutQuarters == 0);
+    Assert::IsTrue(board.workQuarters == 0);
     outing.Cut(printer.feeds[0], 39);
-    Assert::IsTrue(board.feedsCut == 0);
+    Assert::IsTrue(board.feedsDone == 0);
     outing.Cut(printer.feeds[0], 1);
-    Assert::IsTrue(board.feedsCut == 1);
+    Assert::IsTrue(board.feedsDone == 1);
     // The same line is not cut twice.
     outing.Cut(printer.feeds[0], 50);
-    Assert::IsTrue(board.feedsCut == 1 && board.cutQuarters == 0);
+    Assert::IsTrue(board.feedsDone == 1 && board.workQuarters == 0);
 
     outing.Cut(printer.feeds[2], 40);
-    Assert::IsTrue(board.feedsCut == 5 && board.stage == Game::OrderStage::Out);
+    Assert::IsTrue(board.feedsDone == 5 && board.stage == Game::OrderStage::Out);
     outing.Cut(printer.feeds[1], 40);
-    Assert::IsTrue(board.feedsCut == 7 && board.stage == Game::OrderStage::Homeward);
+    Assert::IsTrue(board.feedsDone == 7 && board.stage == Game::OrderStage::Homeward);
     Assert::IsFalse(board.hasFurther);
 
     // It prints nobody any more.
@@ -1228,7 +1256,7 @@ public:
     outing.Run(1);
     Assert::IsTrue(board.lastEnding == Game::OrderEnding::Completed && board.gateTrips == 2);
 
-    outing.director.SetGateTrips(200);
+    outing.director.SetGate(200, 7);
     Assert::IsTrue(board.gateTrips == Game::MOST_GATE_TRIPS);
   }
 
@@ -1242,6 +1270,122 @@ public:
     outing.simulation.Place(outing.player, outing.simulation.World().Hub().xMeters, outing.simulation.World().Hub().zMeters);
     outing.Run(1);
     Assert::IsTrue(outing.director.Board().completed == 1 && outing.director.GateTrips() == 0);
+  }
+
+  TEST_METHOD(TheGateOfAStationIsDeadUntilItsGeneratorsAllRun)
+  {
+    Game::OrderTuning tuning;
+    // Nobody comes, so that this is about the gate alone.
+    tuning.reliefTicks = 1000000;
+    tuning.startTicks = 30;
+    Outing outing(tuning, StationLand());
+    outing.GoToStation();
+    const Game::OrderBoard& board = outing.director.Board();
+    const Game::Arena::SiteDesc station = outing.Station();
+    Assert::IsTrue(board.gateTrips == 0);
+    outing.StandAtGate(*station.gate);
+    outing.Run(5);
+    Assert::IsTrue(board.stage == Game::OrderStage::Out && outing.MetersFromHub() > 300.0f, L"The way back is shut.");
+
+    outing.Cut(station.feeds[1], 30);
+    Assert::IsTrue(board.feedsDone == 2);
+    outing.Cut(station.feeds[0], 30);
+    outing.Cut(station.feeds[2], 29);
+    Assert::IsTrue(board.stage == Game::OrderStage::Out && board.feedsDone == 3);
+    outing.Cut(station.feeds[2], 1);
+    Assert::IsTrue(board.stage == Game::OrderStage::Homeward && board.feedsDone == 7 && !board.hasFurther);
+
+    const std::uint16_t reward = board.active.reward;
+    outing.StandAtGate(*station.gate);
+    outing.Run(1);
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Completed && board.money == reward);
+    Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS && outing.Standing() == 0);
+  }
+
+  TEST_METHOD(SoldiersShutOffAGeneratorThatNobodyKeepsThemFrom)
+  {
+    Outing outing({}, StationLand());
+    outing.GoToStation();
+    const Game::OrderBoard& board = outing.director.Board();
+    const Game::Arena::SiteDesc station = outing.Station();
+    outing.Cut(station.feeds[0], 90);
+    Assert::IsTrue(board.feedsDone == 1);
+    // The player waits far off and is not hurt. The first soldier needs some ten seconds to walk there, and three to shut it off.
+    bool wasAtRisk = false;
+    int ticks = 0;
+    while (board.feedsDone != 0 && ticks < 60 * 30)
+    {
+      outing.simulation.Place(outing.player, station.feeds[1].xMeters + 40.0f, station.feeds[1].zMeters);
+      outing.simulation.Restore(outing.player);
+      outing.Run(1);
+      wasAtRisk = wasAtRisk || board.feedsAtRisk == 1;
+      ++ticks;
+    }
+    Assert::IsTrue(board.feedsDone == 0 && wasAtRisk && board.feedsAtRisk == 0);
+    Assert::IsTrue(ticks > 90, L"It takes them time.");
+    Assert::IsTrue(ticks < 40 * 30, L"And not for ever.");
+    // The generator can be started again.
+    outing.FellGarrison();
+    outing.Cut(station.feeds[0], 90);
+    Assert::IsTrue(board.feedsDone == 1);
+  }
+
+  TEST_METHOD(AStationNeverRunsOutOfSoldiersAndNeverHasMoreThanTheOrderIsStrong)
+  {
+    Game::OrderTuning tuning;
+    tuning.reliefTicks = 10;
+    Outing outing(tuning, StationLand());
+    outing.GoToStation();
+    const Game::OrderBoard& board = outing.director.Board();
+    for (int wave = 0; wave < 6; ++wave)
+    {
+      for (int second = 0; second < 5; ++second)
+      {
+        outing.simulation.Restore(outing.player);
+        outing.Run(30);
+      }
+      Assert::IsTrue(outing.Standing() == board.active.strength);
+      outing.FellGarrison();
+      outing.Run(100);
+    }
+    // Bodies are stood up again.
+    Assert::IsTrue(outing.director.Garrison().size() < 24);
+  }
+
+  TEST_METHOD(DyingOrTakingTooLongAtAStationStrandsNobody)
+  {
+    Game::OrderTuning tuning;
+    tuning.limitTicks = 20;
+    Outing outing(tuning, StationLand());
+    outing.GoToStation();
+    outing.Run(25);
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Failed);
+    Assert::IsTrue(outing.MetersFromHub() > 300.0f);
+    // The order has failed and the player is still there, so the gate has to work.
+    outing.StandAtGate(*outing.Station().gate);
+    outing.Run(1);
+    Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS);
+  }
+
+  TEST_METHOD(TheGateLeadsToTheIslandsInTurn)
+  {
+    Outing outing({}, StationLand(true));
+    const Game::OrderBoard& board = outing.director.Board();
+    outing.director.SetGate(3, 0);
+    const std::vector<Game::Arena::SiteDesc>& sites = outing.simulation.World().Sites();
+    for (const Game::SiteKitKind kit : {Game::SiteKitKind::Printer, Game::SiteKitKind::Station, Game::SiteKitKind::Printer})
+    {
+      Assert::IsTrue(sites[board.gateSite].kit == kit);
+      const std::uint8_t next = board.gateSite;
+      outing.StandAtGate(*outing.simulation.World().Hub().gate);
+      outing.Run(1);
+      Assert::IsTrue(board.active.site == next);
+      outing.simulation.Restore(outing.player, 0.0f);
+      outing.Run(static_cast<int>(Game::OrderTuning{}.playerRespawnTicks) + 5);
+      Assert::IsTrue(board.stage == Game::OrderStage::None);
+    }
+    Assert::IsTrue(outing.director.NextIsland() == 1 && board.gateTrips == 0);
   }
 };
 

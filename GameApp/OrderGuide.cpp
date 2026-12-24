@@ -50,7 +50,7 @@ constexpr float MARK_ABOVE_METERS = 3.0f;
 // Where an order sends somebody is a point this far over the ground there, about the height of a head.
 constexpr float DESTINATION_ABOVE_GROUND_METERS = 2.0f;
 
-constexpr std::string_view KIT_NAMES[] = {"RELAY", "DEPOT", "OUTPOST", "NEST", "PRINTER"};
+constexpr std::string_view KIT_NAMES[] = {"RELAY", "DEPOT", "OUTPOST", "NEST", "PRINTER", "STATION"};
 
 constexpr float GATE_TOP_PIXELS = 192.0f; // the plate with the trips, under the money
 constexpr float GATE_HEIGHT_PIXELS = 30.0f;
@@ -76,6 +76,10 @@ std::string TitleOf(const Arena& _arena, const OrderOffer& _offer)
   {
     return "STOP THE PRINTER";
   }
+  if (_offer.kind == OrderKind::Restart)
+  {
+    return "START THE GENERATORS";
+  }
   return "CLEAR " + SiteNameOf(_arena, _offer.site);
 }
 
@@ -85,21 +89,26 @@ bool XM_CALLCONV IsAtTerminal(const Arena& _arena, FXMVECTOR _feet) noexcept
          TERMINAL_REACH_METERS;
 }
 
-std::size_t FeedsCutOf(const OrderBoard& _board) noexcept
+std::size_t FeedsDoneOf(const OrderBoard& _board) noexcept
 {
-  return static_cast<std::size_t>(std::popcount(_board.feedsCut));
+  return static_cast<std::size_t>(std::popcount(_board.feedsDone));
+}
+
+bool IsWayBackOpen(const OrderBoard& _board, SiteKitKind _kit) noexcept
+{
+  return _kit != SiteKitKind::Station || _board.active.kind != OrderKind::Restart || _board.stage != OrderStage::Out;
 }
 
 bool HasGate(const Arena& _arena) noexcept
 {
   return _arena.Hub().gate.has_value() &&
          std::ranges::any_of(_arena.Sites(), [](const Arena::SiteDesc& _site)
-                             { return _site.kit == SiteKitKind::Printer && _site.gate.has_value() && !_site.feeds.empty(); });
+                             { return IsOnIsland(_site.kit) && _site.gate.has_value() && !_site.feeds.empty(); });
 }
 
 std::optional<XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _board) noexcept
 {
-  if (_board.stage != OrderStage::None && _board.active.kind == OrderKind::Shutdown)
+  if (_board.stage != OrderStage::None && _board.active.kind != OrderKind::Clear)
   {
     if (_board.active.site >= _arena.Sites().size())
     {
@@ -110,7 +119,7 @@ std::optional<XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _bo
     { return XMFLOAT3{_xMeters, _arena.GroundMeters(_xMeters, _zMeters) + DESTINATION_ABOVE_GROUND_METERS, _zMeters}; };
     for (std::size_t index = 0; _board.stage == OrderStage::Out && index < site.feeds.size(); ++index)
     {
-      if ((_board.feedsCut >> index & 1U) == 0)
+      if ((_board.feedsDone >> index & 1U) == 0)
       {
         return over(site.feeds[index].xMeters, site.feeds[index].zMeters);
       }
@@ -225,15 +234,16 @@ void OrderGuide::AddOrder(HudPainter& _painter, const HudLayout& _layout, const 
   const bool isOut = _board.stage == OrderStage::Out;
   // What is carried from the order that was pressed on from is said with the order: it is what is at stake.
   const std::string carried = _board.carried > 0 ? "  +" + std::to_string(_board.carried) + " CARRIED" : std::string();
-  const bool isPrinter = _board.active.kind == OrderKind::Shutdown;
-  std::string title = isOut ? TitleOf(_arena, _board.active) : std::string(isPrinter ? "BACK TO THE GATE" : "RETURN TO THE HUB");
-  if (isPrinter && isOut && _board.active.site < _arena.Sites().size())
+  const bool isIsland = _board.active.kind != OrderKind::Clear;
+  std::string title = isOut ? TitleOf(_arena, _board.active) : std::string(isIsland ? "BACK TO THE GATE" : "RETURN TO THE HUB");
+  if (isIsland && isOut && _board.active.site < _arena.Sites().size())
   {
-    title += "  " + std::to_string(FeedsCutOf(_board)) + " OF " + std::to_string(_arena.Sites()[_board.active.site].feeds.size()) + " CUT";
+    title += "  " + std::to_string(FeedsDoneOf(_board)) + " OF " + std::to_string(_arena.Sites()[_board.active.site].feeds.size()) +
+             (_board.active.kind == OrderKind::Shutdown ? " CUT" : " RUN");
   }
   title += carried;
   // A mark for each of the garrison that still stands, and no word for it: they are the red ones.
-  const std::uint32_t standing = isOut || isPrinter ? _standing : 0;
+  const std::uint32_t standing = isOut || isIsland ? _standing : 0;
   const std::string number = standing > MAX_STANDING_MARKS ? std::to_string(standing) : std::string();
   const std::uint32_t marks = number.empty() ? standing : 1;
   const float titleWidth = _painter.TextWidth(title, LINE_CELL_PIXELS);
@@ -281,7 +291,7 @@ void OrderGuide::AddMark(HudPainter& _painter, const HudLayout& _layout, const O
   constexpr float ONE_PIECE_METERS = 5.0f;
   const float aroundMeters = isHub ? HUB_RADIUS_METERS : SITE_PAD_RADIUS_METERS;
   const XMFLOAT3 place =
-    MarkPlaceOver(_arena, destination->x, destination->z, _board.active.kind == OrderKind::Shutdown ? ONE_PIECE_METERS : aroundMeters);
+    MarkPlaceOver(_arena, destination->x, destination->z, _board.active.kind != OrderKind::Clear ? ONE_PIECE_METERS : aroundMeters);
   const ScreenMark mark =
     PlaceScreenMark(XMLoadFloat4x4(&_view.viewProjection), XMLoadFloat3(&place), _widthPixels, _heightPixels, MARK_MARGIN_PIXELS * scale);
   // Which way to turn for a place out of view is what the minimap says.
@@ -322,16 +332,20 @@ void OrderGuide::AddGate(HudPainter& _painter, const HudLayout& _layout, const O
   std::string line;
   std::string under;
   const Arena::GateDesc& gate = *_arena.Hub().gate;
-  const bool isCutting = _board.stage == OrderStage::Out && _board.active.kind == OrderKind::Shutdown && _board.cutQuarters > 0;
+  const bool isCutting = _board.stage == OrderStage::Out && _board.active.kind != OrderKind::Clear && _board.workQuarters > 0;
   if (isCutting)
   {
-    line = "CUTTING THE FEED LINE";
+    line = _board.active.kind == OrderKind::Shutdown ? "CUTTING THE FEED LINE" : "STARTING THE GENERATOR";
   }
   else if (!_view.showsPrompt && _board.stage == OrderStage::None &&
            std::hypot(_view.ownFeet.x - gate.xMeters, _view.ownFeet.z - gate.zMeters) <= GATE_PROMPT_METERS)
   {
-    line = isOpen ? "WALK THROUGH: STOP THE PRINTER" : "THE GATE IS SHUT";
-    under = isOpen ? "THIS SPENDS ONE TRIP" : "BRING HOME A FAR ORDER TO OPEN IT";
+    // The gate leads to the islands in turn, and a station's is dead behind whoever comes through it.
+    const bool isStation = _board.gateSite < _arena.Sites().size() && _arena.Sites()[_board.gateSite].kit == SiteKitKind::Station;
+    line = isOpen ? (isStation ? "WALK THROUGH: START THE GENERATORS" : "WALK THROUGH: STOP THE PRINTER") : "THE GATE IS SHUT";
+    under = !isOpen     ? "BRING HOME A FAR ORDER TO OPEN IT"
+            : isStation ? "THE GATE GOES DEAD BEHIND YOU. THIS SPENDS ONE TRIP"
+                        : "THIS SPENDS ONE TRIP";
   }
   if (line.empty())
   {
@@ -347,7 +361,7 @@ void OrderGuide::AddGate(HudPainter& _painter, const HudLayout& _layout, const O
   _painter.CenteredText(line, _layout.centerX, promptTop + 13.0f * scale, LINE_CELL_PIXELS, HUD_PALE_COLOR);
   if (isCutting)
   {
-    const float share = static_cast<float>(_board.cutQuarters) / static_cast<float>(CUT_QUARTERS);
+    const float share = static_cast<float>(_board.workQuarters) / static_cast<float>(WORK_QUARTERS);
     const float barTop = promptTop + 48.0f * scale;
     _painter.Rect({promptLeft, barTop, promptLeft + width, barTop + 8.0f * scale}, WithAlpha(HUD_PALE_COLOR, 0.25f));
     _painter.Rect({promptLeft, barTop, promptLeft + width * share, barTop + 8.0f * scale}, HUD_LIME_COLOR);
@@ -356,6 +370,41 @@ void OrderGuide::AddGate(HudPainter& _painter, const HudLayout& _layout, const O
   {
     _painter.CenteredText(under, _layout.centerX, promptTop + 46.0f * scale, SMALL_CELL_PIXELS, HUD_LIME_COLOR);
   }
+}
+
+void OrderGuide::AddRisk(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena,
+                         const ViewDesc& _view, std::uint32_t _widthPixels, std::uint32_t _heightPixels) const
+{
+  if (_board.stage != OrderStage::Out || _board.feedsAtRisk == 0 || _board.active.site >= _arena.Sites().size())
+  {
+    return;
+  }
+  const float scale = _layout.scale;
+  const std::vector<Arena::FeedDesc>& feeds = _arena.Sites()[_board.active.site].feeds;
+  for (std::size_t index = 0; index < feeds.size(); ++index)
+  {
+    if ((_board.feedsAtRisk >> index & 1U) == 0)
+    {
+      continue;
+    }
+    constexpr float ONE_PIECE_METERS = 5.0f;
+    const XMFLOAT3 place = MarkPlaceOver(_arena, feeds[index].xMeters, feeds[index].zMeters, ONE_PIECE_METERS);
+    const ScreenMark mark =
+      PlaceScreenMark(XMLoadFloat4x4(&_view.viewProjection), XMLoadFloat3(&place), _widthPixels, _heightPixels, MARK_MARGIN_PIXELS * scale);
+    if (mark.isInView)
+    {
+      const HudPoint middle{std::floor(mark.xPixels), std::floor(std::max(mark.yPixels, MARK_MARGIN_PIXELS * scale))};
+      _painter.Diamond(middle, MARK_REACH_PIXELS * scale, WithAlpha(HUD_INK_COLOR, 0.6f));
+      _painter.Diamond(middle, 0.6f * MARK_REACH_PIXELS * scale, HUD_RED_COLOR);
+    }
+  }
+  // Under the line of the order, where it is read without looking away from the fight.
+  const std::string_view warning = "A GENERATOR IS BEING SHUT OFF";
+  const float half = _painter.TextWidth(warning, SMALL_CELL_PIXELS) * 0.5f + 12.0f * scale;
+  const float top = std::round((ORDER_TOP_PIXELS + ORDER_HEIGHT_PIXELS + 6.0f) * scale);
+  _painter.Plate(HudRect{_layout.centerX - half, top, _layout.centerX + half, top + 30.0f * scale}, 6.0f * scale, HudCut::BottomCorners,
+                 {});
+  _painter.CenteredText(warning, _layout.centerX, top + 8.0f * scale, SMALL_CELL_PIXELS, HUD_RED_COLOR);
 }
 
 void OrderGuide::AddBanner(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board) const
@@ -412,6 +461,7 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     painter.Text(money, left + 44.0f * scale, top + 10.0f * scale, LINE_CELL_PIXELS, color);
   }
 
+  AddRisk(painter, layout, _board, _arena, _view, _widthPixels, _heightPixels);
   AddGate(painter, layout, _board, _arena, _view);
   AddBanner(painter, layout, _board);
 

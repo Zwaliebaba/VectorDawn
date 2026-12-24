@@ -298,8 +298,10 @@ public:
     sent.board.pressOffers = 9;
     sent.board.pressesTaken = 4;
     sent.board.gateTrips = Game::MOST_GATE_TRIPS;
-    sent.board.feedsCut = 5;
-    sent.board.cutQuarters = 3;
+    sent.board.feedsDone = 5;
+    sent.board.feedsAtRisk = 4;
+    sent.board.gateSite = 21;
+    sent.board.workQuarters = 3;
 
     std::vector<std::byte> bytes;
     Game::Encode(sent, bytes);
@@ -396,11 +398,11 @@ public:
     Assert::IsFalse(Game::Decode(bytes, received));
   }
 
-  TEST_METHOD(AnOrderToStopThePrinterIsReadAndMoreTripsThanThereAreAreNot)
+  TEST_METHOD(AnOrderOnAnIslandIsReadAndMoreTripsThanThereAreAreNot)
   {
     Game::BoardMessage sent;
     sent.board.stage = Game::OrderStage::Out;
-    sent.board.active = {.kind = Game::OrderKind::Shutdown, .site = 20, .strength = 4, .reward = 400};
+    sent.board.active = {.kind = Game::OrderKind::Restart, .site = 20, .strength = 4, .reward = 400};
     std::vector<std::byte> bytes;
     Game::Encode(sent, bytes);
     Game::BoardMessage received;
