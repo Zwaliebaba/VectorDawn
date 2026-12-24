@@ -138,7 +138,7 @@ void WriteOffer(Neuron::ByteWriter& _writer, const OrderOffer& _offer)
   _outOffer.site = _reader.ReadU8();
   _outOffer.strength = _reader.ReadU8();
   _outOffer.reward = _reader.ReadU16();
-  return kind <= static_cast<std::uint8_t>(OrderKind::Shutdown) && _outOffer.strength >= WEAKEST_ORDER_STRENGTH &&
+  return kind <= static_cast<std::uint8_t>(OrderKind::Restart) && _outOffer.strength >= WEAKEST_ORDER_STRENGTH &&
          _outOffer.strength <= STRONGEST_ORDER_STRENGTH;
 }
 
@@ -428,8 +428,10 @@ void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteU16(board.pressOffers);
   writer.WriteU16(board.pressesTaken);
   writer.WriteU8(board.gateTrips);
-  writer.WriteU8(board.feedsCut);
-  writer.WriteU8(board.cutQuarters);
+  writer.WriteU8(board.gateSite);
+  writer.WriteU8(board.feedsDone);
+  writer.WriteU8(board.feedsAtRisk);
+  writer.WriteU8(board.workQuarters);
 }
 
 bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
@@ -480,9 +482,11 @@ bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
   board.pressOffers = reader.ReadU16();
   board.pressesTaken = reader.ReadU16();
   board.gateTrips = reader.ReadU8();
-  board.feedsCut = reader.ReadU8();
-  board.cutQuarters = reader.ReadU8();
-  if (board.gateTrips > MOST_GATE_TRIPS || board.cutQuarters > CUT_QUARTERS)
+  board.gateSite = reader.ReadU8();
+  board.feedsDone = reader.ReadU8();
+  board.feedsAtRisk = reader.ReadU8();
+  board.workQuarters = reader.ReadU8();
+  if (board.gateTrips > MOST_GATE_TRIPS || board.workQuarters > WORK_QUARTERS)
   {
     return false;
   }

@@ -157,12 +157,12 @@ public:
       return std::abs(place.x - _xMeters) < 0.01f && std::abs(place.z - _zMeters) < 0.01f;
     };
     Assert::IsTrue(isAt(240.0f, 320.0f));
-    board.feedsCut = 2;
+    board.feedsDone = 2;
     Assert::IsTrue(isAt(240.0f, 320.0f));
-    board.feedsCut = 1;
+    board.feedsDone = 1;
     Assert::IsTrue(isAt(360.0f, 320.0f));
-    Assert::IsTrue(Game::FeedsCutOf(board) == 1);
-    board.feedsCut = 3;
+    Assert::IsTrue(Game::FeedsDoneOf(board) == 1);
+    board.feedsDone = 3;
     board.stage = Game::OrderStage::Homeward;
     Assert::IsTrue(isAt(300.0f, 238.0f));
     board.active.site = 40;
@@ -181,7 +181,7 @@ public:
       board.gateTrips = _trips;
       board.stage = _stage;
       board.active = {.kind = Game::OrderKind::Shutdown, .site = 0, .strength = 4};
-      board.cutQuarters = _quarters;
+      board.workQuarters = _quarters;
       std::vector<Neuron::OverlayVertex> vertices;
       // Seen from behind, so that no mark in the picture gets into the count.
       guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, ViewOf(ViewFrom(_xMeters, _zMeters, XM_PI), _xMeters, _zMeters), vertices);
@@ -195,6 +195,36 @@ public:
     Assert::IsTrue(textOf(0, gate.xMeters - 6.0f, gate.zMeters, none, 0) > textOf(0, gate.xMeters - 40.0f, gate.zMeters, none, 0));
     Assert::IsTrue(textOf(0, 240.0f, 318.0f, Game::OrderStage::Out, 2) ==
                    textOf(0, 240.0f, 318.0f, Game::OrderStage::Out, 0) + VerticesOf("CUTTING THE FEED LINE"));
+  }
+
+  TEST_METHOD(AtAStationItSaysWhichGeneratorIsBeingShutOff)
+  {
+    const Game::Arena arena =
+      Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                               Game::ParsePlaces("Hub 60 60 0\nStation.001 300 300 0\nGate.001 300 238 0\nGenerator.001 240 320 0\n"
+                                                 "Generator.002 360 320 0\n"));
+    Assert::IsTrue(Game::HasGate(arena));
+    Game::OrderBoard board;
+    board.stage = Game::OrderStage::Out;
+    board.active = {.kind = Game::OrderKind::Restart, .site = 0, .strength = 4};
+    board.feedsDone = 1;
+    Assert::IsTrue(Game::TitleOf(arena, board.active) == "START THE GENERATORS");
+    Assert::AreEqual(360.0f, Game::DestinationOf(arena, board).value_or(XMFLOAT3{}).x, 1.0e-3f);
+    Assert::IsFalse(Game::IsWayBackOpen(board, Game::SiteKitKind::Station));
+    const auto redOf = [&]
+    {
+      std::vector<Neuron::OverlayVertex> vertices;
+      Game::OrderGuide().Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, ViewOf(ViewFrom(270.0f, 300.0f, XM_PI), 270.0f, 300.0f),
+                               vertices);
+      return CountOf(vertices, Game::HUD_RED_COLOR);
+    };
+    Assert::IsTrue(redOf() == 0);
+    // Looking away from it: the words, and the square on the map.
+    board.feedsAtRisk = 1;
+    Assert::IsTrue(redOf() == VerticesOf("A GENERATOR IS BEING SHUT OFF") + 6);
+    board.stage = Game::OrderStage::Homeward;
+    Assert::AreEqual(238.0f, Game::DestinationOf(arena, board).value_or(XMFLOAT3{}).z, 1.0e-3f);
+    Assert::IsTrue(Game::IsWayBackOpen(board, Game::SiteKitKind::Station));
   }
 
   TEST_METHOD(APlaceAheadIsMarkedWhereItIsSeen)

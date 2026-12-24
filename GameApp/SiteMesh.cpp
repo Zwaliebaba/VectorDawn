@@ -4,6 +4,8 @@
 
 #include "ArenaMesh.h"
 #include "Box.h"
+#include "OrderGuide.h"
+#include "SiteKit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -175,17 +177,17 @@ std::vector<MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<co
   return vertices;
 }
 
-std::vector<MeshVertex> MakeJumpFieldVertices(const SiteModels& _models)
+std::vector<MeshVertex> MakeLoosePieceVertices(const SiteModels& _models, SitePieceKind _kind)
 {
-  if (_models.Find(SitePieceKind::JumpField) == nullptr)
+  if (_models.Find(_kind) == nullptr)
   {
     return {};
   }
-  const SitePlacement field{.kind = SitePieceKind::JumpField};
-  return MakeSiteVertices(_models, {&field, 1});
+  const SitePlacement piece{.kind = _kind};
+  return MakeSiteVertices(_models, {&piece, 1});
 }
 
-std::vector<Neuron::MeshCopy> MakeJumpFieldCopies(const Arena& _arena, bool _isHubOpen)
+std::vector<Neuron::MeshCopy> MakeJumpFieldCopies(const Arena& _arena, const OrderBoard& _board)
 {
   std::vector<Neuron::MeshCopy> copies;
   const auto add = [&](const Arena::GateDesc& _gate)
@@ -196,16 +198,52 @@ std::vector<Neuron::MeshCopy> MakeJumpFieldCopies(const Arena& _arena, bool _isH
   };
   for (const Arena::SiteDesc& site : _arena.Sites())
   {
-    if (site.gate.has_value())
+    if (site.gate.has_value() && IsWayBackOpen(_board, site.kit))
     {
       add(*site.gate);
     }
   }
-  if (!copies.empty() && _isHubOpen && _arena.Hub().gate.has_value())
+  if (HasGate(_arena) && _arena.Hub().gate.has_value() && _board.gateTrips > 0 && _board.stage == OrderStage::None)
   {
     add(*_arena.Hub().gate);
   }
   return copies;
+}
+
+std::vector<Neuron::MeshCopy> MakeGeneratorCoreCopies(const Arena& _arena, const OrderBoard& _board, double _seconds)
+{
+  // Once around in four seconds.
+  constexpr double SECONDS_AROUND = 4.0;
+  std::vector<Neuron::MeshCopy> copies;
+  if (_board.stage == OrderStage::None || _board.active.kind != OrderKind::Restart || _board.active.site >= _arena.Sites().size())
+  {
+    return copies;
+  }
+  const float turnRadians = static_cast<float>(std::fmod(_seconds / SECONDS_AROUND, 1.0)) * DirectX::XM_2PI;
+  const std::vector<Arena::FeedDesc>& feeds = _arena.Sites()[_board.active.site].feeds;
+  for (std::size_t index = 0; index < feeds.size(); ++index)
+  {
+    if ((_board.feedsDone >> index & 1U) != 0)
+    {
+      const Arena::FeedDesc& feed = feeds[index];
+      copies.push_back(
+        {.placeMeters = {feed.xMeters, _arena.GroundMeters(feed.xMeters, feed.zMeters) + GENERATOR_CORE_UP_METERS, feed.zMeters},
+         .turnRadians = turnRadians});
+    }
+  }
+  return copies;
+}
+
+std::size_t MostLooseCopies(const Arena& _arena) noexcept
+{
+  std::size_t gates = _arena.Hub().gate.has_value() ? 1 : 0;
+  std::size_t feeds = 0;
+  for (const Arena::SiteDesc& site : _arena.Sites())
+  {
+    gates += site.gate.has_value() ? 1 : 0;
+    feeds = std::max(feeds, site.feeds.size());
+  }
+  return std::max(gates, feeds);
 }
 
 std::vector<MeshVertex> MakeFarLandVertices(const std::filesystem::path& _directory)

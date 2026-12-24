@@ -26,7 +26,7 @@ bl_info = {
 }
 
 PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "DepotHall", "Fabricator", "Case", "Terminal", "PrintHall",
-               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "FarLand", "River", "Capital", "JumpGate", "JumpField", "SignOrders", "SignMarket", "SignWorks",
+               "Workshop", "Pylon", "Plaza", "Lamp", "MarksmanRifle", "Emblem", "EmblemBroken", "FarLand", "River", "Capital", "JumpGate", "JumpField", "Generator", "GeneratorCore", "SignOrders", "SignMarket", "SignWorks",
                "TreeOrchard", "TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeWideC",
                "TreeMisprintA", "TreeMisprintB", "TreeMisprintC", "TreeFarTall", "TreeFarWide", "GrassA", "GrassB")
 HELD = ("MarksmanRifle",)  # pieces the game loads from Assets/Models, and not from Assets/Sites
@@ -218,7 +218,7 @@ def set_up_piece(name):
         front, side = low[1], high[0]
     size = min(max(-front * 0.25, 0.1), 2.0)
     guide_mesh("Guide front", [(-size / 2, front - size * 0.5, 0), (size / 2, front - size * 0.5, 0), (0, front - size * 1.5, 0)], [(0, 1, 2)], guide)
-    if name not in ("FarLand", "River", "MarksmanRifle", "Emblem", "EmblemBroken", "JumpField", "SignOrders", "SignMarket", "SignWorks"):
+    if name not in ("FarLand", "River", "MarksmanRifle", "Emblem", "EmblemBroken", "JumpField", "GeneratorCore", "SignOrders", "SignMarket", "SignWorks"):
         soldier_guide(guide, side + 1.0)
     scene["vectordawn_piece"] = name
 
@@ -477,7 +477,7 @@ def markers():
     """Every marker by its name: X, Y, and the quarter turns of its front, from north to the right."""
     found = {}
     for thing in bpy.context.scene.objects:
-        if thing.type != "EMPTY" or thing.name.split(".")[0] not in ("Hub", "Pad", "Nest", "Fabricator", "Printer", "Feed", "Gate"):
+        if thing.type != "EMPTY" or thing.name.split(".")[0] not in ("Hub", "Pad", "Nest", "Fabricator", "Printer", "Feed", "Station", "Generator", "Gate"):
             continue
         place = thing.matrix_world
         front = place.to_3x3() @ Matrix.Identity(3).col[1] * -1

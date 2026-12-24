@@ -38,4 +38,4 @@ Accepted on 2026-12-24. Stefan asked that day for "two islands which can only ge
 - **No sound and no effect at the jump.** The picture cuts from one place to the other.
 - **The view does not turn** at the jump: whoever comes out still looks the way they went in.
 - **Whether two players may be there at once** is not answered. Each has their own order, as everywhere else, and so each has their own printer's runners.
-- **The gate's island**, the second one, with generators that must all run.
+- **The gate's island**, the second one, with generators that must all run. *Built the same day,* in [ADR-096](ADR-096-the-gate-island.md).

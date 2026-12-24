@@ -383,6 +383,18 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
       numbered.push_back(
         {.number = place.number, .site = {.kit = kit, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters}});
     }
+    else if (place.kind == "Station")
+    {
+      placed = PlaceKit(SiteKitKind::Station, SiteHolder::Apocrypha, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      numbered.push_back(
+        {.number = place.number,
+         .site = {.kit = SiteKitKind::Station, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters}});
+    }
+    else if (place.kind == "Generator")
+    {
+      placed = PlaceGenerator(place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      feeds.push_back({.xMeters = place.xMeters, .zMeters = place.zMeters});
+    }
     else if (place.kind == "Gate")
     {
       placed = PlaceGate(place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
@@ -416,15 +428,15 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   sites.reserve(numbered.size());
   std::ranges::transform(numbered, std::back_inserter(sites), &NumberedSite::site);
 
-  // A gate and a feed belong to the printer nearest to them, as the build has it.
-  const auto printerNear = [&sites](float _xMeters, float _zMeters) -> Arena::SiteDesc*
+  // A gate, a feed and a generator belong to the printer or station nearest to them, as the build has it.
+  const auto islandNear = [&sites](float _xMeters, float _zMeters) -> Arena::SiteDesc*
   {
     Arena::SiteDesc* nearest = nullptr;
     float nearestMeters = 0.0f;
     for (Arena::SiteDesc& site : sites)
     {
       const float meters = std::hypot(site.xMeters - _xMeters, site.zMeters - _zMeters);
-      if (site.kit == SiteKitKind::Printer && (nearest == nullptr || meters < nearestMeters))
+      if (IsOnIsland(site.kit) && (nearest == nullptr || meters < nearestMeters))
       {
         nearest = &site;
         nearestMeters = meters;
@@ -434,16 +446,16 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   };
   for (const Arena::GateDesc& gate : gates)
   {
-    if (Arena::SiteDesc* const printer = printerNear(gate.xMeters, gate.zMeters))
+    if (Arena::SiteDesc* const island = islandNear(gate.xMeters, gate.zMeters))
     {
-      printer->gate = gate;
+      island->gate = gate;
     }
   }
   for (const Arena::FeedDesc& feed : feeds)
   {
-    if (Arena::SiteDesc* const printer = printerNear(feed.xMeters, feed.zMeters); printer != nullptr && printer->feeds.size() < MOST_FEEDS)
+    if (Arena::SiteDesc* const island = islandNear(feed.xMeters, feed.zMeters); island != nullptr && island->feeds.size() < MOST_FEEDS)
     {
-      printer->feeds.push_back(feed);
+      island->feeds.push_back(feed);
     }
   }
 

@@ -36,14 +36,19 @@ inline constexpr std::uint16_t PAY_COUNT_TICKS = 45;
 /// same of the same distance before it gives an order.
 [[nodiscard]] bool XM_CALLCONV IsAtTerminal(const Arena& _arena, DirectX::FXMVECTOR _feet) noexcept;
 
-/// How many feeds of a printer are cut.
-[[nodiscard]] std::size_t FeedsCutOf(const OrderBoard& _board) noexcept;
+/// The field of a gate stands in the gate of this island (ADR-096): always at a printer, and at a station only when its
+/// generators have done their work.
+[[nodiscard]] bool IsWayBackOpen(const OrderBoard& _board, SiteKitKind _kit) noexcept;
+
+/// How many feeds of a printer are cut, or how many generators of a station run.
+[[nodiscard]] std::size_t FeedsDoneOf(const OrderBoard& _board) noexcept;
 
 /// Whether this land has a jump gate that leads anywhere (ADR-094).
 [[nodiscard]] bool HasGate(const Arena& _arena) noexcept;
 
 /// Where the order sends the player now: the site while somebody stands there, the hub once it is
-/// cleared, and nowhere without an order. At a printer it is the first feed that is not cut, and then the gate.
+/// cleared, and nowhere without an order. On an island it is the first feed that is
+/// not cut or the first generator that does not run, and then the gate.
 [[nodiscard]] std::optional<DirectX::XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _board) noexcept;
 
 /// Where a point of the world is in the picture.
@@ -111,6 +116,9 @@ private:
                std::uint32_t _widthPixels, std::uint32_t _heightPixels) const;
   // The trips left, and what the player at the hub's gate is to know of it (ADR-094).
   void AddGate(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena, const ViewDesc& _view) const;
+  // Which generators a soldier is shutting off, in the picture and in words (ADR-096).
+  void AddRisk(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena, const ViewDesc& _view,
+               std::uint32_t _widthPixels, std::uint32_t _heightPixels) const;
   void AddBanner(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board) const;
 
   bool m_hasIcons = true;

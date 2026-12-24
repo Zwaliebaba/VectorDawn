@@ -18,6 +18,7 @@ struct Save
   std::uint32_t money = 0;
   ModuleSet modules = 0;
   std::uint8_t gateTrips = FIRST_GATE_TRIPS; // through the jump gate (ADR-094): a save from before there were any has the first
+  std::uint8_t nextIsland = 0;               // which of the islands that gate leads to next, counted from the first (ADR-096)
 
   [[nodiscard]] friend bool operator==(const Save&, const Save&) = default;
 };

@@ -5,6 +5,7 @@
 #include <charconv>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <system_error>
 
 namespace Game
@@ -17,6 +18,7 @@ constexpr std::string_view FIRST_LINE = "VectorDawn save 1";
 constexpr std::string_view MONEY_WORD = "money ";
 constexpr std::string_view MODULE_WORD = "module ";
 constexpr std::string_view TRIPS_WORD = "gatetrips ";
+constexpr std::string_view ISLAND_WORD = "nextisland ";
 
 // A module by the name it has in a save. The names are part of the format: they do not change.
 [[nodiscard]] constexpr std::string_view NameOf(ModuleKind _kind) noexcept
@@ -39,6 +41,14 @@ constexpr std::uintmax_t LARGEST_SAVE_BYTES = 4096;
   return line;
 }
 
+// A whole number up to 255 and nothing after it.
+[[nodiscard]] std::optional<std::uint8_t> SmallNumberOf(std::string_view _text) noexcept
+{
+  std::uint8_t number = 0;
+  const std::from_chars_result result = std::from_chars(_text.data(), _text.data() + _text.size(), number);
+  return result.ec == std::errc() && result.ptr == _text.data() + _text.size() ? std::optional(number) : std::nullopt;
+}
+
 } // namespace
 
 std::string WriteSaveText(const Save& _save)
@@ -57,10 +67,14 @@ std::string WriteSaveText(const Save& _save)
       text += '\n';
     }
   }
-  if (_save.gateTrips != FIRST_GATE_TRIPS)
+  // Both or neither: trips without an island are from when there was one island (see `ParseSave`).
+  if (_save.gateTrips != FIRST_GATE_TRIPS || _save.nextIsland != 0)
   {
     text += TRIPS_WORD;
     text += std::to_string(_save.gateTrips);
+    text += '\n';
+    text += ISLAND_WORD;
+    text += std::to_string(_save.nextIsland);
     text += '\n';
   }
   return text;
@@ -69,6 +83,8 @@ std::string WriteSaveText(const Save& _save)
 Save ParseSave(std::string_view _text) noexcept
 {
   Save save;
+  bool hasTrips = false;
+  bool hasIsland = false;
   if (TakeLine(_text) != FIRST_LINE)
   {
     return save;
@@ -88,12 +104,19 @@ Save ParseSave(std::string_view _text) noexcept
     }
     else if (line.starts_with(TRIPS_WORD))
     {
-      const std::string_view number = line.substr(TRIPS_WORD.size());
-      std::uint8_t trips = 0;
-      const std::from_chars_result result = std::from_chars(number.data(), number.data() + number.size(), trips);
-      if (result.ec == std::errc() && result.ptr == number.data() + number.size() && trips <= MOST_GATE_TRIPS)
+      if (const std::optional<std::uint8_t> trips = SmallNumberOf(line.substr(TRIPS_WORD.size()));
+          trips.has_value() && *trips <= MOST_GATE_TRIPS)
       {
-        save.gateTrips = trips;
+        save.gateTrips = *trips;
+        hasTrips = true;
+      }
+    }
+    else if (line.starts_with(ISLAND_WORD))
+    {
+      if (const std::optional<std::uint8_t> island = SmallNumberOf(line.substr(ISLAND_WORD.size())); island.has_value())
+      {
+        save.nextIsland = *island;
+        hasIsland = true;
       }
     }
     else if (line.starts_with(MODULE_WORD))
@@ -107,6 +130,11 @@ Save ParseSave(std::string_view _text) noexcept
         }
       }
     }
+  }
+  // Trips are only written once some were spent or earned. Before there were two islands they went to the first.
+  if (hasTrips && !hasIsland)
+  {
+    save.nextIsland = 1;
   }
   return save;
 }

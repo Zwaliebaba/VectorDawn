@@ -6,10 +6,12 @@
 #include "Random.h"
 #include "RunnerAi.h"
 #include "Simulation.h"
+#include "SiteKit.h"
 #include "SoldierAi.h"
 #include "Tuning.h"
 #include "WayField.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -48,6 +50,12 @@ struct OrderTuning
   float slowerPerCut = 0.4f;
   std::uint32_t mostPrinted = 6;
   std::uint32_t cutTicks = 4 * TICKS_PER_SECOND;
+  // The station of an island (ADR-096). A generator is started in this time and shut off in this time, each begun anew
+  // when whoever does it steps away. A soldier is stood up this often, at the strength in the middle of the range, while
+  // fewer stand than the strength of the order says. Every other one of them goes for the generators.
+  std::uint32_t startTicks = 3 * TICKS_PER_SECOND;
+  std::uint32_t shutTicks = 3 * TICKS_PER_SECOND;
+  std::uint32_t reliefTicks = 10 * TICKS_PER_SECOND;
   std::uint64_t seed = 0x4F5244455253ULL;
 };
 
@@ -109,11 +117,17 @@ public:
   /// of the terminal, does not own it and has its price, whether an order is out or not.
   [[nodiscard]] bool Buy(ModuleKind _module, Simulation& _simulation);
 
-  /// How often the player may still go through the hub's gate, as it was kept from an earlier run.
-  void SetGateTrips(std::uint8_t _trips) noexcept;
+  /// How often the player may still go through the hub's gate and which island it leads to next, as they were kept from
+  /// an earlier run.
+  void SetGate(std::uint8_t _trips, std::uint8_t _nextIsland) noexcept;
   [[nodiscard]] std::uint8_t GateTrips() const noexcept
   {
     return m_board.gateTrips;
+  }
+  /// Which island is next, counted from the first. The gate leads to them in turn.
+  [[nodiscard]] std::uint8_t NextIsland() const noexcept
+  {
+    return m_nextIsland;
   }
 
   /// Hand over the ways of this arena, worked out beforehand. Making them takes tens of milliseconds
@@ -157,7 +171,8 @@ private:
     std::size_t group = 0;
     float postXMeters = 0.0f; // where it stands until it is woken
     float postZMeters = 0.0f;
-    std::uint32_t downTicks = 0; // how long it has lain, for a runner of a printer
+    std::uint32_t downTicks = 0; // how long it has lain, on an island where bodies are stood up again
+    bool goesForFeeds = false;   // at a station: for the generators, and not for the player
     float pointsLastTick = 0.0f; // its shield and plating together, to tell that it was hit
   };
   // Where one of the garrison is posted.
@@ -183,12 +198,27 @@ private:
   [[nodiscard]] std::optional<OrderOffer> FurtherOrder() const noexcept;
   void ShowOffers() noexcept;
 
-  // The gate and the island behind it (ADR-094). Whoever walks into the hub's gate with a trip left and no order
-  // out is at the printer, with the order to stop it; whoever walks into the island's gate is back at the hub.
+  // The gate and the islands behind it (ADR-094). Whoever walks into the hub's gate with a trip left and no order out
+  // is on the next island, with the order that is done there; whoever walks into the gate of an island is back at the hub.
   void StepGates(Simulation& _simulation);
+  void Jump(Simulation& _simulation);
+  void ShowGate() noexcept;
   void StepPrinter(Simulation& _simulation);
-  void StepCut(const Soldier* _player);
+  // Cut the feed or start the generator the player stands at, for this long.
+  void StepWork(const Soldier* _player, std::uint32_t _ticks);
+  // Count who of the bodies that were stood up on an island stands, and how long the others have lain.
+  void CountStanding(const Simulation& _simulation, std::vector<Guard>& _guards, std::size_t _out);
+  // Which body is stood up next on an island: one that has lain long enough, or the one after the last.
+  [[nodiscard]] static std::size_t NextBody(const std::vector<Guard>& _guards, std::size_t _out) noexcept;
+  // Where it comes out: about the middle of the site.
+  [[nodiscard]] Post DoorstepOf(const Simulation& _simulation, const Arena::SiteDesc& _site);
+  void StepStation(Simulation& _simulation);
+  void StepShutting(const Simulation& _simulation);
+  void PostSoldier(Simulation& _simulation);
+  // The generator the soldiers go for, and the way there. None while no generator runs.
+  [[nodiscard]] std::optional<SoldierErrand> LeadErrand(const Simulation& _simulation);
   void Print(Simulation& _simulation);
+  void AddRifleman(Simulation& _simulation, const Arena::SiteDesc& _site);
   [[nodiscard]] std::size_t AddRunner(Simulation& _simulation, float _xMeters, float _zMeters);
 
   OrderTuning m_tuning;
@@ -217,11 +247,22 @@ private:
   std::uint32_t m_playerDownTicks = 0;
   std::uint32_t m_playerDeaths = 0;
 
-  std::optional<std::size_t> m_printer; // which site the gate leads to, when the land has both its gates
-  bool m_clearedFar = false;            // of the orders that are out, one far from the hub is done: brought home, it earns a trip
-  std::uint32_t m_ticksUntilPrint = 0;
-  std::size_t m_feedAtHand = 0; // the feed that is being cut, and for how long
-  std::uint32_t m_cutTicks = 0;
+  struct Island
+  {
+    std::size_t site = 0;
+    Arena::GateDesc gate;
+  };
+  std::vector<Island> m_islands; // the sites the hub's gate leads to in turn, when the land has both gates
+  std::uint8_t m_nextIsland = 0;
+  bool m_clearedFar = false;           // of the orders that are out, one far from the hub is done: brought home, it earns a trip
+  std::uint32_t m_ticksUntilPrint = 0; // or until a station stands the next soldier up
+  std::size_t m_feedAtHand = 0;        // the feed that is being cut, and for how long
+  std::uint32_t m_workTicks = 0;
+  std::array<std::uint32_t, MOST_FEEDS> m_shutTicks{}; // how long a soldier has stood at each generator that runs
+  std::optional<std::size_t> m_errandFeed;             // the generator the soldiers go for
+  std::optional<WayField> m_errandWays;                // and the ways there
+  DirectX::XMFLOAT3 m_errandPlace{};
+  bool m_nextGoesForFeeds = true;
 };
 
 } // namespace Game

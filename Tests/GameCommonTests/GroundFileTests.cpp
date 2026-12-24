@@ -279,7 +279,7 @@ public:
     }
   }
 
-  TEST_METHOD(TheDeployedLandscapeHasTwentySitesFourOfThemNestsAndAPrinter)
+  TEST_METHOD(TheDeployedLandscapeHasTwentySitesFourOfThemNestsAndTwoIslands)
   {
     const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
     if (!arena.has_value())
@@ -288,11 +288,16 @@ public:
       return;
     }
     const std::vector<Game::Arena::SiteDesc>& sites = arena->Sites();
-    Assert::IsTrue(sites.size() == 21);
-    // The last is the printer on its island, with the gate that leads there and three lines that feed it (ADR-094).
-    Assert::IsTrue(sites.back().kit == Game::SiteKitKind::Printer && sites.back().gate.has_value() && sites.back().feeds.size() == 3);
+    Assert::IsTrue(sites.size() == 22);
+    // The last two stand on islands with a gate each: the printer with three lines that feed it (ADR-094), and the
+    // station with three generators (ADR-096).
+    Assert::IsTrue(sites[20].kit == Game::SiteKitKind::Printer && sites[21].kit == Game::SiteKitKind::Station);
+    for (std::size_t island = 20; island < sites.size(); ++island)
+    {
+      Assert::IsTrue(sites[island].gate.has_value() && sites[island].feeds.size() == 3);
+    }
     Assert::IsTrue(arena->Hub().gate.has_value());
-    // No Case goes through a gate (Design/00-foundation.md, section 6), so none stands on the island.
+    // No Case goes through a gate (Design/00-foundation.md, section 6), so none stands on an island.
     Assert::IsTrue(std::ranges::none_of(arena->Pieces(),
                                         [&](const Game::SitePlacement& _piece)
                                         {
@@ -610,7 +615,7 @@ public:
 
     for (const Game::Arena::SiteDesc& site : arena->Sites())
     {
-      if (site.kit == Game::SiteKitKind::Printer)
+      if (Game::IsOnIsland(site.kit))
       {
         // Nobody wades to the island or off it: the gate is the one way (ADR-094).
         const Game::Arena::GateDesc gate = site.gate.value_or(Game::Arena::GateDesc{});
@@ -619,7 +624,7 @@ public:
         const std::vector<bool> fromTheHub = reached;
         reached.assign(reached.size(), false);
         walkFrom(gate.xMeters, gate.zMeters);
-        Assert::IsTrue(reached[cellOf(site.xMeters, site.zMeters)], L"The printer cannot be walked to from its gate.");
+        Assert::IsTrue(reached[cellOf(site.xMeters, site.zMeters)], L"The middle of an island cannot be walked to from its gate.");
         for (const Game::Arena::FeedDesc& feed : site.feeds)
         {
           Assert::IsTrue(reached[cellOf(feed.xMeters, feed.zMeters)], L"A feed cannot be walked to from the gate.");

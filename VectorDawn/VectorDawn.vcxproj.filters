@@ -259,6 +259,12 @@
     <None Include="Assets\Sites\HighBlock.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
+    <None Include="Assets\Sites\Generator.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
+    <None Include="Assets\Sites\GeneratorCore.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
     <None Include="Assets\Sites\JumpField.cmo">
       <Filter>Assets\Sites</Filter>
     </None>

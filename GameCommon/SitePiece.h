@@ -31,12 +31,14 @@ enum class SitePieceKind : std::uint8_t
   Workshop,
   Pylon,
   Terminal,
-  Plaza,    // the paving, which is walked on as the ground under it
-  Lamp,     // a ground lamp, and it stops nothing
-  JumpGate, // walked through to come out of another one (ADR-094)
-  JumpField // what stands in a gate that is open: it stops nothing, and no layout has one
+  Plaza,        // the paving, which is walked on as the ground under it
+  Lamp,         // a ground lamp, and it stops nothing
+  JumpGate,     // walked through to come out of another one (ADR-094)
+  JumpField,    // what stands in a gate that is open: it stops nothing, and no layout has one
+  Generator,    // feeds the gate of an island while it runs (ADR-096)
+  GeneratorCore // what turns in a generator that runs: it stops nothing, and no layout has one
 };
-inline constexpr std::size_t SITE_PIECE_KIND_COUNT = 18;
+inline constexpr std::size_t SITE_PIECE_KIND_COUNT = 20;
 
 /// The name of a kind, which its model file carries: `GuardHut` is read from `GuardHut.cmo`.
 [[nodiscard]] std::wstring_view NameOf(SitePieceKind _kind) noexcept;

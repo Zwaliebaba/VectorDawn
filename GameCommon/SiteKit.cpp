@@ -25,6 +25,10 @@ constexpr SiteKitPiece NEST[] = {{Fabricator, 0.0f, 6.0f, 2},  {HighBlock, -12.0
                                  {HighBlock, -3.0f, 14.5f, 0}, {LowWall, 8.0f, -4.0f, 0},    {LowWall, -7.0f, -6.0f, 1},
                                  {LowWall, 2.0f, -13.0f, 0}};
 
+// A generator and the cover around it: walls to its sides and a block behind it.
+constexpr SiteKitPiece GENERATOR[] = {
+  {Generator, 0.0f, 0.0f, 0}, {LowWall, -6.0f, 1.5f, 1}, {LowWall, 6.0f, -1.5f, 1}, {HighBlock, 1.5f, 6.5f, 0}};
+
 struct Spot
 {
   float xMeters;
@@ -109,6 +113,7 @@ std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept
   switch (_kit)
   {
   case SiteKitKind::Relay:
+  case SiteKitKind::Station:
     return RELAY;
   case SiteKitKind::Depot:
     return DEPOT;
@@ -137,7 +142,7 @@ std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, SiteHolder _holder, float 
     }
   }
   // No Case goes through a gate, so none stands where only a gate leads to (ADR-094).
-  if (_kit != SiteKitKind::Printer)
+  if (!IsOnIsland(_kit))
   {
     const Spot& caseAt = CASES[static_cast<std::size_t>(_kit)];
     placements.push_back(
@@ -156,6 +161,17 @@ std::vector<SitePlacement> PlaceGate(float _xMeters, float _padMeters, float _zM
   // A copy, because the list grows while the emblems are added.
   const SitePlacement gate = placements.front();
   AppendGateEmblems(gate, placements);
+  return placements;
+}
+
+std::vector<SitePlacement> PlaceGenerator(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns)
+{
+  std::vector<SitePlacement> placements;
+  for (const SiteKitPiece& piece : GENERATOR)
+  {
+    placements.push_back(Placed(piece, _xMeters, _padMeters, _zMeters, _quarterTurns));
+    placements.back().holder = SiteHolder::Nobody;
+  }
   return placements;
 }
 

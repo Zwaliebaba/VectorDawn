@@ -343,7 +343,7 @@ public:
     Assert::IsTrue(Game::MakeRiverVertices(FindGameAssetRoot() / L"Assets" / L"Models").empty());
   }
 
-  TEST_METHOD(TheFieldStandsInTheIslandsGateAlwaysAndInTheHubsWhileItIsOpen)
+  TEST_METHOD(TheFieldStandsInAGateWhileItLeadsSomewhere)
   {
     const auto land = [](const char* _places)
     {
@@ -351,14 +351,48 @@ public:
                                       Game::ParsePlaces(_places));
     };
     const Game::Arena arena = land("Hub 60 60 0\nPrinter.001 300 300 1\nGate.001 300 238 1\nFeed.001 240 320 0\n");
-    const std::vector<Neuron::MeshCopy> shut = Game::MakeJumpFieldCopies(arena, false);
+    Game::OrderBoard board;
+    const std::vector<Neuron::MeshCopy> shut = Game::MakeJumpFieldCopies(arena, board);
     Assert::IsTrue(shut.size() == 1);
     Assert::AreEqual(300.0f, shut[0].placeMeters.x, 1.0e-4f);
     Assert::AreEqual(Game::JUMP_FIELD_UP_METERS, shut[0].placeMeters.y, 1.0e-4f);
     Assert::AreEqual(DirectX::XM_PIDIV2, shut[0].turnRadians, 1.0e-4f);
-    Assert::IsTrue(Game::MakeJumpFieldCopies(arena, true).size() == 2);
+    board.gateTrips = 1;
+    Assert::IsTrue(Game::MakeJumpFieldCopies(arena, board).size() == 2);
+    board.stage = Game::OrderStage::Out;
+    Assert::IsTrue(Game::MakeJumpFieldCopies(arena, board).size() == 1);
     // A gate that leads nowhere is never open.
-    Assert::IsTrue(Game::MakeJumpFieldCopies(land("Hub 60 60 0\nPad.001 300 300 1\n"), true).empty());
+    board.stage = Game::OrderStage::None;
+    Assert::IsTrue(Game::MakeJumpFieldCopies(land("Hub 60 60 0\nPad.001 300 300 1\n"), board).empty());
+
+    // The gate of a station is dead for as long as its order is out.
+    const Game::Arena station = land("Hub 60 60 0\nStation.001 300 300 1\nGate.001 300 238 1\nGenerator.001 240 320 0\n");
+    board.active = {.kind = Game::OrderKind::Restart, .site = 0, .strength = 3};
+    board.stage = Game::OrderStage::Out;
+    Assert::IsTrue(Game::MakeJumpFieldCopies(station, board).empty());
+    board.stage = Game::OrderStage::Homeward;
+    Assert::IsTrue(Game::MakeJumpFieldCopies(station, board).size() == 1);
+  }
+
+  TEST_METHOD(ACoreTurnsInEachGeneratorThatRuns)
+  {
+    const Game::Arena arena = Game::MakeLandscapeArena(
+      Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+      Game::ParsePlaces("Hub 60 60 0\nStation.001 300 300 0\nGate.001 300 238 0\nGenerator.001 240 320 0\nGenerator.002 360 320 0\n"));
+    Game::OrderBoard board;
+    board.stage = Game::OrderStage::Out;
+    board.active = {.kind = Game::OrderKind::Restart, .site = 0, .strength = 3};
+    Assert::IsTrue(Game::MakeGeneratorCoreCopies(arena, board, 1.0).empty());
+    board.feedsDone = 2;
+    const std::vector<Neuron::MeshCopy> cores = Game::MakeGeneratorCoreCopies(arena, board, 1.0);
+    Assert::IsTrue(cores.size() == 1);
+    Assert::AreEqual(360.0f, cores[0].placeMeters.x, 1.0e-4f);
+    Assert::AreEqual(Game::GENERATOR_CORE_UP_METERS, cores[0].placeMeters.y, 1.0e-4f);
+    Assert::IsTrue(std::abs(cores[0].turnRadians - Game::MakeGeneratorCoreCopies(arena, board, 1.5)[0].turnRadians) > 0.1f);
+    Assert::IsTrue(Game::MostLooseCopies(arena) == 2);
+    // A feed that is cut has no core.
+    board.active.kind = Game::OrderKind::Shutdown;
+    Assert::IsTrue(Game::MakeGeneratorCoreCopies(arena, board, 1.0).empty());
   }
 };
 
