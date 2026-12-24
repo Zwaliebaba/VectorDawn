@@ -106,9 +106,9 @@ struct SampleRange
 
 [[nodiscard]] SampleRange SamplesBetween(float _from, float _to, float _first) noexcept
 {
-  constexpr float side = static_cast<float>(Neuron::GROUND_LIGHT_BLOCK_SIDE);
-  const float begin = std::clamp(std::ceil((_from - _first) / SAMPLE_SPACING_METERS), 0.0f, side);
-  const float end = std::clamp(std::floor((_to - _first) / SAMPLE_SPACING_METERS) + 1.0f, begin, side);
+  constexpr float SIDE = static_cast<float>(Neuron::GROUND_LIGHT_BLOCK_SIDE);
+  const float begin = std::clamp(std::ceil((_from - _first) / SAMPLE_SPACING_METERS), 0.0f, SIDE);
+  const float end = std::clamp(std::floor((_to - _first) / SAMPLE_SPACING_METERS) + 1.0f, begin, SIDE);
   return {.begin = static_cast<std::uint32_t>(begin), .end = static_cast<std::uint32_t>(end)};
 }
 
