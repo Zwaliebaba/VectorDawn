@@ -47,7 +47,7 @@ constexpr std::uint32_t WALL_COLOR = Neuron::PackColor(140, 255, 31);
 {
   const long across = std::lround((_x - _light.firstMeters.x) / _light.spacingMeters);
   const long along = std::lround((_z - _light.firstMeters.y) / _light.spacingMeters);
-  const long side = static_cast<long>(_light.sideBlocks * Neuron::GROUND_LIGHT_BLOCK_STEPS);
+  const long side = static_cast<long>(_light.sideBlocks) * static_cast<long>(Neuron::GROUND_LIGHT_BLOCK_STEPS);
   if (across < 0 || along < 0 || across >= side || along >= side)
   {
     return {};
