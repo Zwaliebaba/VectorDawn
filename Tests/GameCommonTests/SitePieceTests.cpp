@@ -205,7 +205,8 @@ public:
     };
     for (int halfMeters = -12; halfMeters <= 12; ++halfMeters)
     {
-      Assert::IsFalse(isBlocked(100.0f + static_cast<float>(halfMeters) * 0.5f, 100.0f), L"The way through a gate that is turned a quarter runs along X.");
+      Assert::IsFalse(isBlocked(100.0f + static_cast<float>(halfMeters) * 0.5f, 100.0f),
+                      L"The way through a gate that is turned a quarter runs along X.");
     }
     Assert::IsTrue(isBlocked(100.0f, 103.5f) && isBlocked(100.0f, 96.5f));
   }
