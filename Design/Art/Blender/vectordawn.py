@@ -477,7 +477,7 @@ def markers():
     """Every marker by its name: X, Y, and the quarter turns of its front, from north to the right."""
     found = {}
     for thing in bpy.context.scene.objects:
-        if thing.type != "EMPTY" or thing.name.split(".")[0] not in ("Hub", "Pad", "Fabricator"):
+        if thing.type != "EMPTY" or thing.name.split(".")[0] not in ("Hub", "Pad", "Nest", "Fabricator"):
             continue
         place = thing.matrix_world
         front = place.to_3x3() @ Matrix.Identity(3).col[1] * -1
@@ -495,6 +495,8 @@ def ground_remarks(heights, places, land):
 
     wanted = ["Hub"] + [f"Pad.{n:03}" for n in range(1, land.PAD_COUNT + 1)] + [f"Fabricator.{n:03}" for n in range(1, land.FABRICATOR_COUNT + 1)]
     found += [f"the marker {name} is missing" for name in wanted if name not in places]
+    # What stands on the land around the heights is levelled by build_landscape.py, and is not to be judged by these.
+    places = {name: place for name, place in places.items() if land.on_heights(*place[:2])}
     axis = np.linspace(-land.HALF, land.HALF, land.CELLS + 1)
     x, y = np.meshgrid(axis, axis)
     for name, (px, py, _, crooked) in sorted(places.items()):
@@ -614,6 +616,8 @@ def show_buildings(choice="Mixed"):
     pads = 0
     for marker in sorted((thing for thing in bpy.context.scene.objects if thing.type == "EMPTY"), key=lambda thing: thing.name):
         kind = marker.name.split(".")[0]
+        if not land.on_heights(*marker.location.xy):
+            continue
         if kind not in ("Hub", "Pad", "Fabricator"):
             continue
         marker.location.z = float(land.surface(np.array([marker.location.x]), np.array([marker.location.y]), heights)[0][0])

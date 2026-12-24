@@ -59,6 +59,8 @@ FAR_REACH = 2700.0
 RINGS = ((268, 480, 20.0), (480, 1100, 44.0), (1100, FAR_REACH, 82.0))  # from, to, and the size of a facet
 CITY_LEVEL, CITY_RADIUS = 34.0, 330.0
 FAR_BRINK = 7.0  # half the way from the foot of a far bluff to its brink
+SLOPE_OF_PAD = 16.0  # how far the slope reaches from the rim of a place on the land around the heights to that land
+FOUGHT_ON = 76.0  # how far around such a place the facets are as small as at the hub (ADR-074)
 WATER_DEPTH = 0.35  # ankle-deep everywhere, so that nobody has to swim
 WATER_BELOW_BANKS = 0.35  # how far the water stays under the lowest ground beside it
 BANK_METERS = 7.0  # from the edge of the riverbed to the land as it was
@@ -97,6 +99,7 @@ class Layout:
     pads: dict  # name to x, z, how far it is lifted, and its quarter turns
     fabricators: dict
     hub: tuple
+    outer: dict  # the pads and nests beyond the heights, which stand on the land around them: as pads, and the last is the kind
     capital: tuple
     river: np.ndarray  # points of x, z and half the width, from the fall down
     bluffs: list
@@ -131,8 +134,17 @@ def read_layout(path):
         nearest = min(bluffs.values(), key=lambda bluff: line_distance(np.array([x]), np.array([z]), bluff.line[:, :2])[0][0])
         falls.append(Fall(nearest, x, z, thing.empty_display_size * thing.matrix_world.to_scale().x))
     kind = lambda word: {name: (*places[name], turns[name]) for name in sorted(places) if name.startswith(word)}
-    return Layout(lines("Ridges"), [points[:, :2] for points in lines("Paths").values()], lines("Coast")["Coast"][:, :2], peaks, kind("Pad"),
-                  kind("Fabricator"), kind("Hub")["Hub"], tuple(places["Capital"])[:2], river, list(bluffs.values()), falls)
+    sites = kind("Pad") | kind("Nest")
+    outer = {name: (*place, name.split(".")[0]) for name, place in sites.items() if not land.on_heights(*place[:2])}
+    for name, (x, z, *_) in outer.items():
+        out = max(abs(x), abs(z))
+        if not HALF + land.PAD_RADIUS + SLOPE_OF_PAD < out < FOOT_OF_BANK - land.PAD_RADIUS - SLOPE_OF_PAD:
+            raise SystemExit(f"{name} stands across the edge of the heights, or at the bank")
+    pads = {name: place for name, place in sites.items() if name not in outer}
+    if any(name.startswith("Nest") for name in pads):
+        raise SystemExit("a nest stands on the heights, where only pads are levelled")
+    return Layout(lines("Ridges"), [points[:, :2] for points in lines("Paths").values()], lines("Coast")["Coast"][:, :2], peaks, pads,
+                  kind("Fabricator"), kind("Hub")["Hub"], outer, tuple(places["Capital"])[:2], river, list(bluffs.values()), falls)
 
 
 # ---- the shape of the land
@@ -373,7 +385,8 @@ def place_markers(layout):
     addon.clear(markers)
     addon.clear(guide)
     for name, (x, z, _, turns), radius in (("Hub", layout.hub, land.HUB_RADIUS), *((n, p, land.PAD_RADIUS) for n, p in layout.pads.items()),
-                                           *((n, p, land.FABRICATOR_RADIUS) for n, p in layout.fabricators.items())):
+                                           *((n, p, land.FABRICATOR_RADIUS) for n, p in layout.fabricators.items()),
+                                           *((n, p[:4], land.PAD_RADIUS) for n, p in layout.outer.items())):
         thing = bpy.data.objects.new(name, None)
         thing.empty_display_type, thing.empty_display_size = "ARROWS", 8.0
         # The front of a marker is its -Y. North is +Y, so a marker without quarter turns stands half a turn round.
@@ -582,6 +595,17 @@ ORCHARD = ((186.0, -196.0), 6, 6, 8.0)
 MISPRINTED = ("TreeMisprintA", "TreeMisprintB", "TreeMisprintC")
 pieces = addon.pieces_module()
 PLANTS = (*pieces.TREES, *pieces.UNDERGROWTH, *pieces.FAR_TREES)  # a plant is written as its place in this row
+# The woods on the hills that are walked on beyond the heights (ADR-092), and the misprinted trees around the nests there.
+ARM = 3  # how many places one arm of them has, from the nearest to the hub to the farthest (ways_to_outer)
+HILL_WOOD_STEP = 10.5  # about how far apart their trees stand
+HILL_WOOD_PATCH = 330.0  # about how far it is from one wood to the next
+HILL_WOOD_SEED = 8  # where the woods are: with this one they stand where the map had them that Stefan chose
+HILL_WOOD_FROM = 8.0  # no grown tree lower than this: the low ground is open, and is what is fought and walked over
+CLEAR_OF_SITE = 75.0  # from the middle of a site: the reach of a fight there
+CLEAR_OF_WAY = 40.0  # to both sides of the straight line from a site to the one after it
+TUFTS_ON_A_HILL = (3, 6)  # fewer than in the woods at the hub, because there are twenty times as many trees
+NEST_WOOD = (31.0, 64.0)  # from where to where around the middle of a nest its misprinted trees stand
+NEST_TREES_APART = 7.5
 # The woods on the land that is only looked at (ADR-088), of the simple trees that are made for it.
 FAR_WOOD_STEP = 13.0  # about how far apart their trees stand
 FAR_WOODS = (WALKED + 30.0, 2300.0)  # from where to where from the middle they grow: beyond, a tree is a few pixels
@@ -671,13 +695,115 @@ def place_plants(corners, faces, layout):
     return np.array(trees + tufts + place_orchard(corners, faces, layout), np.float64).reshape(-1, 6)
 
 
+def ways_to_outer(layout):
+    """The straight lines a player goes from site to site beyond the heights: from the hub to the first of an arm and
+    on to the next. An arm is as many places as follow each other in their numbers, ARM of them."""
+    number = lambda name: int(name.split(".")[1])
+    places = [layout.outer[name][:2] for name in sorted(layout.outer, key=number)]
+    return [np.array([layout.hub[:2], *places[n:n + ARM]]) for n in range(0, len(places), ARM)]
+
+
+def reached_faces(corners, faces):
+    """Which facets of the land around the heights somebody walks to from the heights: over sides they share with others,
+    and over none that is steeper than a character climbs. The land on top of a far bluff is not among them."""
+    a, b, c = (corners[faces[:, n]] for n in range(3))
+    normal = np.cross(b - a, c - a)
+    climbed = np.hypot(normal[:, 0], normal[:, 1]) <= land.STEEPEST_RISE * np.abs(normal[:, 2])
+    sides = np.sort(np.concatenate([faces[:, (0, 1)], faces[:, (1, 2)], faces[:, (2, 0)]]), axis=1)
+    beside_it, meeting = {}, [[] for _ in faces]
+    for n, side in enumerate(map(tuple, sides)):
+        beside_it.setdefault(side, []).append(n % len(faces))
+    for pair in beside_it.values():
+        if len(pair) == 2:
+            meeting[pair[0]].append(pair[1])
+            meeting[pair[1]].append(pair[0])
+    out = np.maximum(np.abs(corners[:, 0]), np.abs(corners[:, 1]))[faces].min(axis=1)
+    reached = climbed & (out <= HALF)
+    open_faces = list(np.flatnonzero(reached))
+    while open_faces:
+        for other in meeting[open_faces.pop()]:
+            if climbed[other] and not reached[other]:
+                reached[other] = True
+                open_faces.append(other)
+    return reached
+
+
+def tufts_around(x, z, count, may_grow, corners, faces, dice):
+    """Tufts of grass around trees, as many around each as counted, where they may grow. Rows as place_plants gives them."""
+    around_tree = np.repeat(np.arange(len(x)), count)
+    turn, reach = dice.uniform(0, 2 * math.pi, len(around_tree)), dice.uniform(*TUFT_REACH, len(around_tree))
+    gx, gz = x[around_tree] + reach * np.cos(turn), z[around_tree] + reach * np.sin(turn)
+    height, rise = facet_under(gx, gz, corners, faces)
+    grows = may_grow(gx, gz) & (rise >= 0) & (rise <= TUFT_SLOPE)
+    gx, gz, height = gx[grows], gz[grows], height[grows]
+    return [(PLANTS.index(name), *row) for name, row in
+            zip(dice.choice(pieces.UNDERGROWTH, len(gx)), zip(gx, gz, height, dice.uniform(0, 2 * math.pi, len(gx)), dice.uniform(*TUFT_SIZE, len(gx))))]
+
+
+def place_hill_woods(corners, faces, layout):
+    """What grows on the walked land beyond the heights (ADR-092): grown trees in woods on the hills, and misprinted ones
+    around each nest. The low ground, a wide clearing around every site and the ways between the sites have none.
+    Rows as place_plants gives them."""
+    dice = np.random.default_rng(seed_of("Hill woods"))
+    sites = np.array([place[:2] for place in layout.outer.values()]).reshape(-1, 2)
+    nests = [(name, place) for name, place in layout.outer.items() if place[-1] == "Nest"]
+    walked_to = faces[reached_faces(corners, faces)]
+    from_sites = lambda x, z: np.min([np.hypot(x - sx, z - sz) for sx, sz in sites], axis=0) if len(sites) else np.full(len(x), np.inf)
+
+    def open_land(x, z):
+        """Where anything may grow: on the walked land beyond the heights, not on the bank, at a fall or under the brink of a bluff."""
+        out = np.maximum(np.abs(x), np.abs(z))
+        grows = (out > HALF + 2 * CLEAR_OF_PAD) & (out < FOOT_OF_BANK - CLEAR_OF_PAD) & (from_sites(x, z) > land.PAD_RADIUS + CLEAR_OF_PAD / 2)
+        for fall in layout.falls:
+            grows &= np.hypot(x - fall.x, z - fall.z) > fall.half_width + 3 * CLEAR_OF_FALL
+        return grows
+
+    x, z = scattered(HILL_WOOD_STEP, HALF, WALKED, seed_of("Hill trees")).T
+    grows = open_land(x, z) & (from_sites(x, z) > CLEAR_OF_SITE)
+    for way in ways_to_outer(layout):
+        grows &= line_distance(x, z, way)[0] > CLEAR_OF_WAY
+    grows &= dice.random(len(x)) < waves(x, z, HILL_WOOD_PATCH, HILL_WOOD_SEED, 2) / 0.25
+    x, z = x[grows], z[grows]
+    height, rise = facet_under(x, z, corners, walked_to)
+    grows = (rise >= 0) & (rise <= TREE_SLOPE) & (height > HILL_WOOD_FROM)
+    x, z, height = x[grows], z[grows], height[grows]
+    kept = np.ones(len(x), bool)
+    for first, second in sorted(cKDTree(np.column_stack([x, z])).query_pairs(TRUNKS_APART)):
+        if kept[first]:
+            kept[second] = False
+    x, z, height = x[kept], z[kept], height[kept]
+    rows = [(PLANTS.index(name), *row) for name, row in
+            zip(dice.choice(GROWN, len(x)), zip(x, z, height, dice.uniform(0, 2 * math.pi, len(x)), dice.uniform(1.0, 1.2, len(x))))]
+    rows += tufts_around(x, z, dice.integers(TUFTS_ON_A_HILL[0], TUFTS_ON_A_HILL[1] + 1, len(x)), open_land, corners, faces, dice)
+
+    for name, (nx, nz, *_) in nests:
+        # A dice of its own for every nest, so that moving one leaves the wood around the others as it was.
+        dice = np.random.default_rng(seed_of(name))
+        spread = scattered(NEST_TREES_APART, 0, NEST_WOOD[1], seed_of(name + " trees"))
+        reach = np.hypot(*spread.T)
+        # Thick at the nest and thinner toward its edge.
+        x, z = (spread[(reach > NEST_WOOD[0]) & (reach < NEST_WOOD[1]) & (dice.random(len(spread)) < 1.35 - reach / NEST_WOOD[1])] + (nx, nz)).T
+        height, rise = facet_under(x, z, corners, faces)
+        grows = open_land(x, z) & (rise >= 0) & (rise <= TREE_SLOPE) & (height > SEA_LEVEL + 3.0)
+        x, z, height = x[grows], z[grows], height[grows]
+        kept = np.ones(len(x), bool)
+        for first, second in sorted(cKDTree(np.column_stack([x, z])).query_pairs(TRUNKS_APART)):
+            if kept[first]:
+                kept[second] = False
+        x, z, height = x[kept], z[kept], height[kept]
+        rows += [(PLANTS.index(kind), *row, 1.0) for kind, row in
+                 zip(dice.choice(MISPRINTED, len(x)), zip(x, z, height, dice.uniform(0, 2 * math.pi, len(x))))]
+        rows += tufts_around(x, z, dice.integers(TUFTS_AT_A_TREE[0], TUFTS_AT_A_TREE[1] + 1, len(x)), open_land, corners, faces, dice)
+    return np.array(rows, np.float64).reshape(-1, 6)
+
+
 def place_far_woods(corners, faces, layout):
     """Where the trees of the far woods stand, on the facets that are only looked at: in patches, on land that is
     neither steep nor high nor the shore, and not in the capital. Rows as place_plants gives them."""
     dice = np.random.default_rng(seed_of("Far woods"))
     x, z = scattered(FAR_WOOD_STEP, *FAR_WOODS, seed_of("Far trees")).T
     # A cheap look first, at the land as it is meant, so that only what may grow is looked up among the facets.
-    meant = height_at(x, z, layout) + lifted(x, z, layout, 2 * FAR_BRINK)
+    meant = natural_height(x, z, layout)
     grows = on_land(x, z, layout.coast) & (meant > FAR_TREE_LINE[0]) & (meant < FAR_TREE_LINE[1])
     # A wood is thick in its middle and thins out toward its edge.
     patch = waves(x, z, FAR_WOOD_PATCH, seed_of("Far wood patches"), 2)
@@ -710,6 +836,33 @@ def place_orchard(corners, faces, layout):
 # ---- the far land
 
 
+def natural_height(x, z, layout):
+    """The land around the heights as its lines make it, before anything is levelled on it."""
+    return height_at(x, z, layout) + lifted(x, z, layout, 2 * FAR_BRINK)
+
+
+def outer_level(place, layout):
+    """How high a pad or a nest beyond the heights lies: as the land under it does on average, and lifted as its marker says."""
+    x, z = np.meshgrid(np.arange(-land.PAD_RADIUS, land.PAD_RADIUS + 1, 4.0), np.arange(-land.PAD_RADIUS, land.PAD_RADIUS + 1, 4.0))
+    under = np.hypot(x, z) <= land.PAD_RADIUS
+    return float(natural_height(place[0] + x[under], place[1] + z[under], layout).mean()) + place[2]
+
+
+def level_outer(points, height, layout):
+    """Put the places beyond the heights in the land around them: a level pad, a slope down from its rim, and around it
+    facets as small as where people fight at the hub. Gives the points of x and z and their heights with those in it."""
+    for name, place in layout.outer.items():
+        away = np.hypot(points[:, 0] - place[0], points[:, 1] - place[1]) > FOUGHT_ON
+        rim = np.concatenate([around(place, land.PAD_RADIUS, EDGE_STEP), [place[:2]]])
+        spread = scattered(FACET_METERS, 0, FOUGHT_ON, seed_of(name))
+        reach = np.hypot(*spread.T)
+        spread = spread[(reach > land.PAD_RADIUS + SLOPE_OF_PAD + 0.6 * FACET_METERS) & (reach < FOUGHT_ON - 0.6 * FACET_METERS)] + place[:2]
+        land_there = np.concatenate([around(place, land.PAD_RADIUS + SLOPE_OF_PAD, 2 * EDGE_STEP), spread])
+        height = np.concatenate([height[away], np.full(len(rim), outer_level(place, layout)), natural_height(*land_there.T, layout)])
+        points = np.concatenate([points[away], rim, land_there])
+    return points, height
+
+
 def make_land_around(edge, layout):
     """The land around the heights, which it touches at every corner their facets have on their edge: points of x, z
     and height. Gives corners and faces as triangulate does, and which of the faces are walked on. The others are only
@@ -739,13 +892,14 @@ def make_land_around(edge, layout):
     turns += [(TOP_OF_BANK, WALKED), (WALKED, TOP_OF_BANK)]
     corners = np.array([(east * x, north * z) for x, z in turns for east in (-1, 1) for north in (-1, 1)])
     points = np.concatenate([square_line(reach, WALKED_STEP) for reach in (WALKED, TOP_OF_BANK, FOOT_OF_BANK)] + [corners, points])
-    height = height_at(*points.T, layout) + lifted(*points.T, layout, 2 * FAR_BRINK)
+    height = natural_height(*points.T, layout)
     # The bank lifts its top and the edge behind it. Where the land ends in the sea there is none, and it goes on into
     # the water until the bed is so deep that between two of its corners nobody wades around its end.
     out = np.maximum(np.abs(points[:, 0]), np.abs(points[:, 1]))
     banked = (out > TOP_OF_BANK - 0.01) & (out < WALKED + 0.01) & (height > SEA_LEVEL - 12.0)
     height = height + banked * BANK * (1 + 0.08 * np.sin(points[:, 0] * 0.09 + points[:, 1] * 0.07))
     height[np.hypot(points[:, 0] - layout.capital[0], points[:, 1] - layout.capital[1]) < CITY_RADIUS] = CITY_LEVEL
+    points, height = level_outer(points, height, layout)
     corners, faces = triangulate(np.concatenate([edge, np.column_stack([points, height])]))
     middle = corners[faces].mean(axis=1)
     faces = faces[np.maximum(np.abs(middle[:, 0]), np.abs(middle[:, 1])) > HALF]
@@ -923,19 +1077,20 @@ def main():
     corners, faces = make_facets(heights, layout)
     edge = corners[np.maximum(np.abs(corners[:, 0]), np.abs(corners[:, 1])) == HALF]
     plants = place_plants(corners, faces, layout)
-    around, around_faces, walked = make_land_around(edge, layout)
+    around_corners, around_faces, walked = make_land_around(edge, layout)
     sea = make_sea(layout)
-    far_trees = place_far_woods(around, around_faces[~walked], layout)
-    plants = np.concatenate([plants, far_trees])
+    far_trees = place_far_woods(around_corners, around_faces[~walked], layout)
+    hills = place_hill_woods(around_corners, around_faces[walked], layout)
+    plants = np.concatenate([plants, hills, far_trees])
     # The facets of the heights first, as they always were, then those of the land around them out to where it is walked.
     faces = np.concatenate([faces, around_faces[walked] + len(corners)])
-    corners = np.concatenate([corners, around])
-    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around, around_faces), water, sea)
+    corners = np.concatenate([corners, around_corners])
+    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around_corners, around_faces), water, sea)
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
     print(f"Landscape.pack: {len(faces)} facets, {trees} trees, {len(plants) - trees - len(far_trees)} tufts of grass and "
           f"{len(far_trees)} far trees, {len(sea[1])} facets of sea; "
           + ("; ".join(found) or "the game's project lists it"))
-    triangles, found = export_far_land(around, around_faces, walked, layout)
+    triangles, found = export_far_land(around_corners, around_faces, walked, layout)
     print(f"FarLand.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))
     triangles, found = make_river(heights, water, layout)
     print(f"River.cmo: {triangles} triangles; " + ("; ".join(found) or "everything is as the brief asks"))

@@ -52,7 +52,7 @@ The width of the river is the radius of its points: select one in Edit Mode and 
 
 Moving a line changes the land near it and leaves the rest as it was.
 
-The land is walked on out to a kilometer from the middle (`WALKED` in the script, [ADR-082](../../ADR/ADR-082-the-walked-land-reaches-a-kilometer.md)). The heights that can be sculpted are the 512 m around the hub; beyond them the land is made from the lines alone, and what lies past the kilometer is only looked at. The land ends in a bank 12 m before that edge, and in the sea without one.
+The land is walked on out to a kilometer from the middle (`WALKED` in the script, [ADR-082](../../ADR/ADR-082-the-walked-land-reaches-a-kilometer.md)). The heights that can be sculpted are the 512 m around the hub; beyond them the land is made from the lines alone, and what lies past the kilometer is only looked at. The land ends in a bank 12 m before that edge, and in the sea without one. A `Pad` or `Nest` marker beyond the heights gets level ground from the script; how level and how wide is in the numbers at the top (`FOUGHT_ON`, `SLOPE_OF_PAD`). Such ground cannot be sculpted. The number after the dot is the number of the site in the game, so no two may share one.
 
 **To correct by hand,** sculpt in [Landscape.blend](../Landscape/Landscape.blend). It holds the built ground, the markers, rings for the flat areas, and the buildings. Sculpting is locked to up and down. The script remembers the heights it made, so your corrections stay when the land is built again. A correction stays where it is, also when the ridge under it was moved away. Move markers in Layout.blend, because the script puts them back.
 
@@ -68,7 +68,7 @@ After sculpting, run the script, or use the buttons:
 
 `Landscape.pack` is the same ground as the facets the game is to draw and stand on ([ADR-074](../../ADR/ADR-074-facets-are-the-ground.md)): a pack of [ADR-072](../../ADR/ADR-072-the-world-pack.md) with one part, the facets, each three corners of x, y and z as floats, clockwise seen from above. `build_landscape.py` writes it from the heights as they are after corrections by hand, so sculpting still works as before. The game does not read it yet.
 
-The pack also holds what grows ([ADR-080](../../ADR/ADR-080-what-grows-is-placed-by-the-build.md)): the build places grown trees at the river, misprinted ones around the abandoned fabricators and tufts of grass around both, and the Canon's orchard as a part of its own. The numbers at the top of that part of the script say how thick a wood is and what it keeps clear of; `ORCHARD = None` takes the orchard out.
+The pack also holds what grows ([ADR-080](../../ADR/ADR-080-what-grows-is-placed-by-the-build.md)): the build places grown trees at the river, misprinted ones around the abandoned fabricators and tufts of grass around both, and the Canon's orchard as a part of its own. The numbers at the top of that part of the script say how thick a wood is and what it keeps clear of; `ORCHARD = None` takes the orchard out. On the hills around the heights it places grown trees, and misprinted ones around the nests ([ADR-092](../../ADR/ADR-092-sites-nests-and-woods-on-the-wide-land.md)).
 
 ## Without a window
 

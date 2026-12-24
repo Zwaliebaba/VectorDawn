@@ -17,7 +17,7 @@ A lamp, a door or an emblem was a face in one bright color ([ADR-030](ADR-030-bu
 
 **The light on the ground**
 
-- **`Game::MakeGroundLight` computes it once at load**: a grid seen from above, a sample every half meter, with the light that every glowing face of the sites throws there. Neither lamps nor ground move.
+- **`Game::MakeGroundLight` computes it once at load**: a grid seen from above, a sample every half meter, with the light that every glowing face of the sites throws there. Neither lamps nor ground move. *Amended on 2026-12-24:* the grid is cut in blocks and only those a lamp reaches have samples ([ADR-092](ADR-092-sites-nests-and-woods-on-the-wide-land.md)).
 - **Faces that are turned up add it to the light of the sun and the sky.** Inside the blocks of a building it is dark, so that nothing shows on a roof.
 - **The grid is a plain buffer** that the flat pixel stage reads and blends itself. A texture would need a place in the descriptor heap that the shadow maps already fill, and one more way of loading textures.
 

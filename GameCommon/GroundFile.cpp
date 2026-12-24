@@ -134,7 +134,12 @@ std::vector<GroundPlace> ParsePlaces(std::string_view _text)
     {
       continue;
     }
-    place.kind = name.substr(0, name.find('.'));
+    const std::size_t dot = std::min(name.find('.'), name.size());
+    place.kind = name.substr(0, dot);
+    if (dot == name.size() || !ReadNumber(name.substr(dot + 1), place.number))
+    {
+      place.number = 0;
+    }
     place.quarterTurns = static_cast<std::uint8_t>(quarterTurns % 4U);
     places.push_back(std::move(place));
   }

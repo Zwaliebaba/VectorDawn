@@ -64,7 +64,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12Resource> m_groundLight; // one dark sample until there is one to show
   DirectX::XMFLOAT2 m_groundLightFirstMeters{};
   float m_groundLightPerMeter = 0.0f;
-  std::uint32_t m_groundLightSide = 0;
+  std::uint32_t m_groundLightBlocks = 0;
   std::byte* m_frameConstantsMapped = nullptr; // stays mapped for as long as the buffer lives
 };
 

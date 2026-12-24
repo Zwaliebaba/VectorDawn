@@ -35,6 +35,11 @@ def read_places():
     return {name: (float(x), float(z), int(turns)) for name, x, z, turns in rows}
 
 
+def on_heights(x, z):
+    """Whether a place is on the 512 m that are a grid of heights. The land around them is walked on too, and has places of its own."""
+    return max(abs(x), abs(z)) <= HALF
+
+
 def smooth(edge0, edge1, value):
     t = np.clip((value - edge0) / (edge1 - edge0), 0.0, 1.0)
     return t * t * (3 - 2 * t)

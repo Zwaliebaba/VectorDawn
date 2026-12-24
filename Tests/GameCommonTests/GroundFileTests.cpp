@@ -159,6 +159,11 @@ public:
     Assert::AreEqual(-60.0f, places[1].xMeters, 1.0e-6f);
     Assert::IsTrue(places[2].kind == "Fabricator" && places[2].quarterTurns == 2);
     Assert::IsTrue(places[3].kind == "Pad" && places[3].quarterTurns == 3);
+    Assert::IsTrue(places[0].number == 0 && places[1].number == 3 && places[2].number == 1 && places[3].number == 9);
+    // What follows the dot counts only when it is a number, and all of it is.
+    const std::vector<Game::GroundPlace> odd = Game::ParsePlaces("Pad. 1 2 0\nPad.x 1 2 0\nPad.12b 1 2 0\n");
+    Assert::IsTrue(odd.size() == 3);
+    Assert::IsTrue(std::ranges::all_of(odd, [](const Game::GroundPlace& _place) { return _place.kind == "Pad" && _place.number == 0; }));
   }
 
   TEST_METHOD(ALandscapeHasItsHubASiteOnEveryPadAndItsFabricators)
@@ -219,6 +224,59 @@ public:
     // The terminal can be walked up to from the middle of the hub: it is inside the hub and off its middle.
     const float fromMiddle = std::hypot(hub.terminalXMeters - 40.0f, hub.terminalZMeters - 40.0f);
     Assert::IsTrue(fromMiddle > Game::TERMINAL_REACH_METERS && fromMiddle < Game::HUB_RADIUS_METERS);
+  }
+
+  TEST_METHOD(ANestIsASiteOfNobodysAndSitesAreCountedByTheirNumbers)
+  {
+    // The export sorts by name, so the nests stand before every pad in the file.
+    const Game::Heightfield level = Game::Heightfield::Flat({.cellsX = 100, .cellsZ = 100, .spacingMeters = 2.0f}, 3.0f);
+    const std::vector<Game::GroundPlace> places =
+      Game::ParsePlaces("Hub 40 40 0\nNest.002 150 150 0\nPad.001 150 40 0\nPad.003 40 150 0\n");
+    const Game::Arena arena = Game::MakeLandscapeArena(level, places);
+    Assert::IsTrue(arena.Sites().size() == 3);
+    Assert::IsTrue(arena.Sites()[0].kit == Game::SiteKitKind::Relay);
+    Assert::IsTrue(arena.Sites()[1].kit == Game::SiteKitKind::Nest);
+    // The kits take turns over the pads alone.
+    Assert::IsTrue(arena.Sites()[2].kit == Game::SiteKitKind::Depot);
+    Assert::AreEqual(150.0f, arena.Sites()[1].xMeters, 1.0e-6f);
+    Assert::AreEqual(150.0f, arena.Sites()[1].zMeters, 1.0e-6f);
+
+    std::size_t atNest = 0;
+    for (const Game::SitePlacement& piece : arena.Pieces())
+    {
+      if (std::hypot(piece.xMeters - 150.0f, piece.zMeters - 150.0f) > Game::SITE_PAD_RADIUS_METERS)
+      {
+        continue;
+      }
+      ++atNest;
+      Assert::IsTrue(piece.holder == Game::SiteHolder::Nobody);
+      Assert::IsTrue(piece.kind != Game::SitePieceKind::Emblem && piece.kind != Game::SitePieceKind::EmblemBroken);
+    }
+    // Its pieces and the case.
+    Assert::IsTrue(atNest == Game::PiecesOf(Game::SiteKitKind::Nest).size() + 1);
+  }
+
+  TEST_METHOD(TheDeployedLandscapeHasTwentySitesAndFourOfThemAreNests)
+  {
+    const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
+    if (!arena.has_value())
+    {
+      Assert::Fail(L"The deployed landscape was refused.");
+      return;
+    }
+    const std::vector<Game::Arena::SiteDesc>& sites = arena->Sites();
+    Assert::IsTrue(sites.size() == 20);
+    // Three to an arm beyond the heights: a site, a nest and a site (ADR-092). They are named by their numbers.
+    for (std::size_t index = 0; index < sites.size(); ++index)
+    {
+      const bool isNest = index == 9 || index == 12 || index == 15 || index == 18;
+      Assert::IsTrue((sites[index].kit == Game::SiteKitKind::Nest) == isNest);
+      // Nobody fights at two sites at once: a soldier shoots at up to 60 meters.
+      for (std::size_t other = 0; other < index; ++other)
+      {
+        Assert::IsTrue(std::hypot(sites[index].xMeters - sites[other].xMeters, sites[index].zMeters - sites[other].zMeters) > 80.0f);
+      }
+    }
   }
 
   TEST_METHOD(ALandscapeWithoutAGroundAHubOrAPadIsRefused)
@@ -552,7 +610,9 @@ public:
   TEST_METHOD(TheHubHidesOneTowerAtMost)
   {
     // The front line is visible from home (Design/04-first-outing.md, section 5): seen from the middle of the hub, its
-    // buildings hide no tower but the one behind the workshop.
+    // buildings hide no tower but the one behind the workshop. The front line is the eight sites on the heights,
+    // which reach this far from the origin. To the sites on the land around them the marker leads (ADR-092).
+    constexpr float HEIGHTS_METERS = 256.0f;
     const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
     if (!arena.has_value())
     {
@@ -580,6 +640,10 @@ public:
     {
       // The hub has a tower of its own.
       if (piece.kind != Game::SitePieceKind::LightTower || piece.holder != Game::SiteHolder::Apocrypha)
+      {
+        continue;
+      }
+      if (std::max(std::abs(piece.xMeters), std::abs(piece.zMeters)) > HEIGHTS_METERS)
       {
         continue;
       }

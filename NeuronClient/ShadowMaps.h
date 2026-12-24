@@ -16,12 +16,12 @@ namespace Neuron
 class FaceCopies;
 class FaceMesh;
 
-/// What the sun does not reach (ADR-048). Two depth maps, both drawn from the sun: one of everything that
-/// never moves, drawn once, and one of the bodies near the camera, drawn every frame. The flat and the
+/// What the sun does not reach (ADR-048). Two depth maps, both drawn from the sun: one of what never
+/// moves around the camera, drawn when the camera has left the land it was drawn for (ADR-092), and one of the bodies near the camera, drawn every frame. The flat and the
 /// skinned pipeline read both.
 ///
 /// A map is Begin, the draws, End, on a frame's command list before the device's BeginPicture. The still
-/// map is drawn in the first frame, the moving one in every frame, also when nothing moves.
+/// map is drawn in the first frame and again whenever it is to be another, the moving one in every frame, also when nothing moves.
 class ShadowMaps
 {
 public:
@@ -73,7 +73,8 @@ public:
     return m_constants;
   }
 
-  /// Start the map of what never moves, seen through `_view` from MakeStillShadowView. Once.
+  /// Start the map of what never moves, seen through `_view` from MakeStillShadowView. At most
+  /// once per frame. The frames before this one keep what they read: they are ahead of it in the queue.
   void BeginStill(ID3D12GraphicsCommandList* _commandList, const DirectX::XMFLOAT4X4& _view);
   /// Start this frame's map of what moves, seen through `_view` from MakeMovingShadowView. Once per frame:
   /// a second call would overwrite bones the first one's draws still read.

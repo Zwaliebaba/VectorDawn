@@ -2,15 +2,33 @@
 
 #include "OrderDesk.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <set>
 #include <span>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
 namespace GameLogicTests
 {
+
+namespace
+{
+
+// Eight sites, the board's three rings among them more than once.
+constexpr std::array<Game::OrderRing, 8> RINGS = {Game::OrderRing::Near,   Game::OrderRing::Far,  Game::OrderRing::Middle,
+                                                  Game::OrderRing::Near,   Game::OrderRing::Near, Game::OrderRing::Middle,
+                                                  Game::OrderRing::Middle, Game::OrderRing::Far};
+
+[[nodiscard]] bool IsStrengthOf(const Game::OrderOffer& _offer, Game::OrderRing _ring)
+{
+  const Game::StrengthRange range = Game::StrengthsOf(_ring);
+  return _offer.strength >= range.weakest && _offer.strength <= range.strongest;
+}
+
+} // namespace
 
 TEST_CLASS(OrderDeskTests)
 {
@@ -19,7 +37,7 @@ public:
   {
     for (std::uint64_t seed = 1; seed <= 50; ++seed)
     {
-      const Game::OrderDesk desk(8, seed);
+      const Game::OrderDesk desk(RINGS, seed);
       const std::span<const Game::OrderOffer> offers = desk.Offers();
       Assert::IsTrue(offers.size() == Game::BOARD_OFFERS);
       std::set<std::uint8_t> sites;
@@ -42,7 +60,7 @@ public:
   {
     for (std::uint64_t seed = 1; seed <= 20; ++seed)
     {
-      Game::OrderDesk desk(8, seed);
+      Game::OrderDesk desk(RINGS, seed);
       std::uint8_t last = 0xFF;
       std::uint8_t before = 0xFF;
       for (std::size_t order = 0; order < 60; ++order)
@@ -74,7 +92,7 @@ public:
 
   TEST_METHOD(EverySiteAndEveryStrengthComesUp)
   {
-    Game::OrderDesk desk(8, 7);
+    Game::OrderDesk desk(RINGS, 7);
     std::set<std::uint8_t> sites;
     std::set<std::uint8_t> strengths;
     for (std::size_t order = 0; order < 200; ++order)
@@ -88,10 +106,60 @@ public:
     Assert::IsTrue(strengths.size() == 5);
   }
 
+  TEST_METHOD(TheRingsFollowTheDistanceAndTheHardestOrdersAreFarOut)
+  {
+    Assert::IsTrue(Game::RingOf(0.0f) == Game::OrderRing::Near && Game::RingOf(357.0f) == Game::OrderRing::Near);
+    Assert::IsTrue(Game::RingOf(399.0f) == Game::OrderRing::Middle && Game::RingOf(616.0f) == Game::OrderRing::Middle);
+    Assert::IsTrue(Game::RingOf(687.0f) == Game::OrderRing::Far && Game::RingOf(2000.0f) == Game::OrderRing::Far);
+    Assert::IsTrue(Game::StrengthsOf(Game::OrderRing::Near).weakest == Game::WEAKEST_ORDER_STRENGTH);
+    Assert::IsTrue(Game::StrengthsOf(Game::OrderRing::Middle).strongest < Game::STRONGEST_ORDER_STRENGTH);
+    Assert::IsTrue(Game::StrengthsOf(Game::OrderRing::Far).strongest == Game::STRONGEST_ORDER_STRENGTH);
+  }
+
+  TEST_METHOD(TheBoardAlwaysHasOneOrderNearOneFurtherAndOneFar)
+  {
+    // As many sites of each ring as the deployed land has.
+    std::vector<Game::OrderRing> rings(9, Game::OrderRing::Near);
+    rings.insert(rings.end(), 6, Game::OrderRing::Middle);
+    rings.insert(rings.end(), 5, Game::OrderRing::Far);
+    for (std::uint64_t seed = 1; seed <= 20; ++seed)
+    {
+      Game::OrderDesk desk(rings, seed);
+      for (std::size_t order = 0; order < 60; ++order)
+      {
+        for (std::size_t index = 0; index < Game::BOARD_OFFERS; ++index)
+        {
+          const Game::OrderOffer& offer = desk.Offers()[index];
+          Assert::IsTrue(rings[offer.site] == static_cast<Game::OrderRing>(index));
+          Assert::IsTrue(IsStrengthOf(offer, rings[offer.site]));
+        }
+        // Somebody who only ever takes the far order finds a new one there each time.
+        Game::OrderOffer taken;
+        Assert::IsTrue(desk.Take(Game::BOARD_OFFERS - 1, taken));
+      }
+    }
+  }
+
+  TEST_METHOD(ARingWithoutASiteTakesOneOfAnotherRingAtThatRingsStrength)
+  {
+    const std::vector<Game::OrderRing> rings(8, Game::OrderRing::Near);
+    Game::OrderDesk desk(rings, 3);
+    for (std::size_t order = 0; order < 40; ++order)
+    {
+      Assert::IsTrue(desk.Offers().size() == Game::BOARD_OFFERS);
+      for (const Game::OrderOffer& offer : desk.Offers())
+      {
+        Assert::IsTrue(IsStrengthOf(offer, Game::OrderRing::Near));
+      }
+      Game::OrderOffer taken;
+      Assert::IsTrue(desk.Take(order % Game::BOARD_OFFERS, taken));
+    }
+  }
+
   TEST_METHOD(TheSameSeedMakesTheSameBoard)
   {
-    Game::OrderDesk one(8, 99);
-    Game::OrderDesk other(8, 99);
+    Game::OrderDesk one(RINGS, 99);
+    Game::OrderDesk other(RINGS, 99);
     for (std::size_t order = 0; order < 20; ++order)
     {
       Game::OrderOffer fromOne;
@@ -104,10 +172,11 @@ public:
 
   TEST_METHOD(FewSitesGiveFewOffersAndNeverTwoForOneSite)
   {
-    const Game::OrderDesk none(0, 1);
+    const Game::OrderDesk none({}, 1);
     Assert::IsTrue(none.Offers().empty());
 
-    Game::OrderDesk two(2, 1);
+    constexpr std::array<Game::OrderRing, 2> TWO = {Game::OrderRing::Near, Game::OrderRing::Near};
+    Game::OrderDesk two(TWO, 1);
     Assert::IsTrue(two.Offers().size() == 2);
     for (std::size_t order = 0; order < 20; ++order)
     {

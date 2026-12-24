@@ -34,10 +34,11 @@ enum class GroundFault : std::uint8_t
 /// step as floats, and a 16-bit step for every sample, row by row along +X, rows along +Z. Little-endian.
 [[nodiscard]] GroundFault ParseGround(std::span<const std::byte> _bytes, std::optional<Heightfield>& _outGround);
 
-/// A marker on the ground: the hub, a pad for a site, a fabricator in the wild.
+/// A marker on the ground: the hub, a pad for a site, a nest of misprints, a fabricator in the wild.
 struct GroundPlace
 {
-  std::string kind; // the marker's name up to its first dot: `Pad` of `Pad.003`
+  std::string kind;         // the marker's name up to its first dot: `Pad` of `Pad.003`
+  std::uint32_t number = 0; // what follows that dot: 3 of `Pad.003`, and 0 when no number does
   float xMeters = 0.0f;
   float zMeters = 0.0f;
   std::uint8_t quarterTurns = 0; // of its front, to the right: 0 faces +Z and 1 faces +X

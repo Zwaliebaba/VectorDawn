@@ -40,7 +40,7 @@ struct FrameConstants
   ShadowMaps::Constants shadows;
   XMFLOAT2 groundLightFirst;
   float groundLightPerMeter;
-  std::uint32_t groundLightSide;
+  std::uint32_t groundLightBlocks;
 };
 
 // A constant buffer view covers a multiple of 256 bytes.
@@ -198,13 +198,13 @@ FlatPipeline::FlatPipeline(GraphicsDevice& _graphics)
 void FlatPipeline::SetGroundLight(GraphicsDevice& _graphics, const GroundLight& _light)
 {
   const bool isWhole =
-    _light.sideSamples > 0 && _light.spacingMeters > 0.0f && _light.samples.size() == std::size_t{_light.sideSamples} * _light.sideSamples;
+    _light.sideBlocks > 0 && _light.spacingMeters > 0.0f && _light.values.size() >= std::size_t{_light.sideBlocks} * _light.sideBlocks;
   // The shader's view has to be of some buffer, also when it reads none of it.
   constexpr std::array<std::uint32_t, 1> DARK{};
-  m_groundLight = _graphics.CreateStaticBuffer(isWhole ? std::as_bytes(std::span(_light.samples)) : std::as_bytes(std::span(DARK)));
+  m_groundLight = _graphics.CreateStaticBuffer(isWhole ? std::as_bytes(std::span(_light.values)) : std::as_bytes(std::span(DARK)));
   m_groundLightFirstMeters = _light.firstMeters;
   m_groundLightPerMeter = isWhole ? 1.0f / _light.spacingMeters : 0.0f;
-  m_groundLightSide = isWhole ? _light.sideSamples : 0;
+  m_groundLightBlocks = isWhole ? _light.sideBlocks : 0;
 }
 
 void FlatPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FrameDesc& _frame,
@@ -226,7 +226,7 @@ void FlatPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t 
                                  .shadows = _shadows.Current(),
                                  .groundLightFirst = m_groundLightFirstMeters,
                                  .groundLightPerMeter = m_groundLightPerMeter,
-                                 .groundLightSide = m_groundLightSide};
+                                 .groundLightBlocks = m_groundLightBlocks};
   const std::uint64_t slotBytes = FRAME_CONSTANTS_BYTES * (_frameIndex % GraphicsDevice::FRAME_COUNT);
   std::memcpy(m_frameConstantsMapped + slotBytes, &constants, sizeof(constants));
 

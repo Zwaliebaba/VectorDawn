@@ -21,6 +21,9 @@ constexpr SiteKitPiece DEPOT[] = {{DepotHall, -2.0f, 11.0f, 2}, {LightTower, 11.
 constexpr SiteKitPiece OUTPOST[] = {{LightTower, 0.0f, 0.0f, 0}, {GuardHut, -10.0f, 10.0f, 2}, {GuardHut, 10.0f, -10.0f, 0},
                                     {LowWall, 8.0f, 9.0f, 0},    {LowWall, -8.0f, -9.0f, 0},   {LowWall, 0.0f, 14.0f, 0},
                                     {LowWall, -15.0f, 0.0f, 1},  {LowWall, 15.0f, 1.0f, 1},    {HighBlock, 0.0f, -14.0f, 0}};
+constexpr SiteKitPiece NEST[] = {{Fabricator, 0.0f, 6.0f, 2},  {HighBlock, -12.0f, 3.0f, 0}, {HighBlock, 11.0f, 8.0f, 0},
+                                 {HighBlock, -3.0f, 14.5f, 0}, {LowWall, 8.0f, -4.0f, 0},    {LowWall, -7.0f, -6.0f, 1},
+                                 {LowWall, 2.0f, -13.0f, 0}};
 
 struct Spot
 {
@@ -28,7 +31,7 @@ struct Spot
   float zMeters;
 };
 // Where the case lies, in the order of `SiteKitKind`.
-constexpr Spot CASES[] = {{0.0f, 1.5f}, {0.0f, 5.5f}, {-5.0f, 3.0f}};
+constexpr Spot CASES[] = {{0.0f, 1.5f}, {0.0f, 5.5f}, {-5.0f, 3.0f}, {0.0f, 0.0f}};
 
 // An emblem hangs on the foot of a tower: this far out from its middle, which is the face of the foot,
 // and this far above the ground.
@@ -94,6 +97,8 @@ std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept
     return DEPOT;
   case SiteKitKind::Outpost:
     return OUTPOST;
+  case SiteKitKind::Nest:
+    return NEST;
   }
   return {};
 }

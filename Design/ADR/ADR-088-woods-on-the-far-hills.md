@@ -28,6 +28,6 @@ Accepted on 2026-12-23. Stefan decided that day that trees stand in three woods 
 ## Left open
 
 - **How many and where** is a first setting: `FAR_WOOD_SHARE`, `FAR_WOOD_PATCH` and `FAR_WOOD_STEP` in build_landscape.py. Too thin or too thick is a matter of a look.
-- **Woods on the walked hills** outside the hub, of grown trees with trunks. Not decided, and not begun.
+- **Woods on the walked hills** outside the hub, of grown trees with trunks: decided on 2026-12-24 and placed by [ADR-092](ADR-092-sites-nests-and-woods-on-the-wide-land.md).
 - **Leaving trees out** by distance or outside the view, if the measurement asks for it.
 - **A far tree is lit by the sun everywhere,** also where a mountain would shade it.

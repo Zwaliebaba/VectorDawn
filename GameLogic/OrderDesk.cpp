@@ -3,6 +3,7 @@
 #include "OrderDesk.h"
 
 #include <algorithm>
+#include <cstddef>
 
 namespace Game
 {
@@ -12,15 +13,38 @@ namespace
 
 // The wire names a site in one byte.
 constexpr std::size_t MOST_SITES = 255;
-constexpr std::uint32_t STRENGTHS = STRONGEST_ORDER_STRENGTH - WEAKEST_ORDER_STRENGTH + 1U;
+
+// The rings end here, from the hub (ADR-092): at a run the first is up to about a minute out, the second up to two.
+constexpr float NEAR_METERS = 360.0f;
+constexpr float MIDDLE_METERS = 650.0f;
+
+// In the order of `OrderRing`. The hardest orders are only far out.
+constexpr std::array<StrengthRange, 3> STRENGTHS = {StrengthRange{.weakest = WEAKEST_ORDER_STRENGTH, .strongest = 3},
+                                                    StrengthRange{.weakest = 2, .strongest = 4},
+                                                    StrengthRange{.weakest = 3, .strongest = STRONGEST_ORDER_STRENGTH}};
+static_assert(STRENGTHS.size() == BOARD_OFFERS, "The board has a place for each ring.");
 
 } // namespace
 
-OrderDesk::OrderDesk(std::size_t _siteCount, std::uint64_t _seed)
-  : m_random(_seed),
-    m_siteCount(std::min(_siteCount, MOST_SITES))
+OrderRing RingOf(float _metersFromHub) noexcept
 {
-  const std::size_t count = std::min(m_siteCount, BOARD_OFFERS);
+  if (_metersFromHub <= NEAR_METERS)
+  {
+    return OrderRing::Near;
+  }
+  return _metersFromHub <= MIDDLE_METERS ? OrderRing::Middle : OrderRing::Far;
+}
+
+StrengthRange StrengthsOf(OrderRing _ring) noexcept
+{
+  return STRENGTHS[static_cast<std::size_t>(_ring)];
+}
+
+OrderDesk::OrderDesk(std::span<const OrderRing> _rings, std::uint64_t _seed)
+  : m_random(_seed),
+    m_rings(_rings.begin(), _rings.begin() + static_cast<std::ptrdiff_t>(std::min(_rings.size(), MOST_SITES)))
+{
+  const std::size_t count = std::min(m_rings.size(), BOARD_OFFERS);
   for (std::size_t index = 0; index < count; ++index)
   {
     m_offers[index] = Make(index);
@@ -58,17 +82,26 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
     return !isOfferedElsewhere && (_mayRepeat || !WasTaken(_site));
   };
 
-  // Start anywhere and take the first site that is free. With too few sites to keep away from the last
-  // two orders, the site of an order taken before may come again, but never one that is on the board.
-  const auto first = static_cast<std::size_t>(m_random.Next() % static_cast<std::uint32_t>(m_siteCount));
+  // Each place on the board has its own ring. Start anywhere and take the first site of that ring that is
+  // free, or of any ring where it has none. With too few sites to keep away from the last two orders, the
+  // site of an order taken before may come again, but never one that is on the board.
+  struct Search
+  {
+    bool isAnyRing;
+    bool mayRepeat;
+  };
+  constexpr std::array<Search, 3> SEARCHES = {Search{.isAnyRing = false, .mayRepeat = false}, Search{.isAnyRing = true, .mayRepeat = false},
+                                              Search{.isAnyRing = true, .mayRepeat = true}};
+  const auto ring = static_cast<OrderRing>(_index);
+  const auto first = static_cast<std::size_t>(m_random.Next() % static_cast<std::uint32_t>(m_rings.size()));
   std::uint8_t site = static_cast<std::uint8_t>(first);
   bool found = false;
-  for (const bool mayRepeat : {false, true})
+  for (const Search& search : SEARCHES)
   {
-    for (std::size_t step = 0; step < m_siteCount && !found; ++step)
+    for (std::size_t step = 0; step < m_rings.size() && !found; ++step)
     {
-      const auto candidate = static_cast<std::uint8_t>((first + step) % m_siteCount);
-      if (isFree(candidate, mayRepeat))
+      const auto candidate = static_cast<std::uint8_t>((first + step) % m_rings.size());
+      if ((search.isAnyRing || m_rings[candidate] == ring) && isFree(candidate, search.mayRepeat))
       {
         site = candidate;
         found = true;
@@ -77,8 +110,10 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
   }
 
   // No two offers of one strength where that can be helped: a board of three alike is no choice.
-  auto strength = static_cast<std::uint8_t>(WEAKEST_ORDER_STRENGTH + m_random.Next() % STRENGTHS);
-  for (std::uint32_t step = 0; step < STRENGTHS; ++step)
+  const StrengthRange strengths = StrengthsOf(m_rings[site]);
+  const std::uint32_t choices = strengths.strongest - strengths.weakest + 1U;
+  auto strength = static_cast<std::uint8_t>(strengths.weakest + m_random.Next() % choices);
+  for (std::uint32_t step = 0; step < choices; ++step)
   {
     const bool isOnBoard = std::ranges::any_of(Offers(), [this, strength, _index](const OrderOffer& _offer)
                                                { return &_offer != &m_offers[_index] && _offer.strength == strength; });
@@ -86,7 +121,7 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
     {
       break;
     }
-    strength = strength == STRONGEST_ORDER_STRENGTH ? WEAKEST_ORDER_STRENGTH : static_cast<std::uint8_t>(strength + 1);
+    strength = strength == strengths.strongest ? strengths.weakest : static_cast<std::uint8_t>(strength + 1);
   }
 
   return {

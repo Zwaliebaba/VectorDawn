@@ -49,7 +49,7 @@ constexpr float MARK_ABOVE_METERS = 3.0f;
 // Where an order sends somebody is a point this far over the ground there, about the height of a head.
 constexpr float DESTINATION_ABOVE_GROUND_METERS = 2.0f;
 
-constexpr std::string_view KIT_NAMES[] = {"RELAY", "DEPOT", "OUTPOST"};
+constexpr std::string_view KIT_NAMES[] = {"RELAY", "DEPOT", "OUTPOST", "NEST"};
 
 } // namespace
 

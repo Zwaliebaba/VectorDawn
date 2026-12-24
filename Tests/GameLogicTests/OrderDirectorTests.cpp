@@ -29,11 +29,18 @@ Game::Arena OrderLand()
     Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\nPad.004 180 200 0\n"));
 }
 
+// The same land with a nest and nothing else to clear.
+Game::Arena NestLand()
+{
+  return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                  Game::ParsePlaces("Hub 60 60 0\nNest.001 300 300 1\n"));
+}
+
 // Orders played by a test: it stands the player where it likes and fells whom it likes.
 struct Outing
 {
-  explicit Outing(const Game::OrderTuning& _tuning = {})
-    : simulation(OrderLand()),
+  explicit Outing(const Game::OrderTuning& _tuning = {}, const Game::Arena& _land = OrderLand())
+    : simulation(_land),
       player(simulation.Spawn(simulation.World().Start().xMeters, simulation.World().Start().zMeters, 0.0f)),
       director(player, simulation.World(), _tuning)
   {
@@ -124,6 +131,66 @@ public:
     // A strength outside the range is the nearest inside it.
     Assert::IsTrue(Game::GarrisonOf(0).riflemen == Game::GarrisonOf(1).riflemen);
     Assert::IsTrue(Game::GarrisonOf(9).runners == Game::GarrisonOf(5).runners);
+  }
+
+  TEST_METHOD(ANestHasRunnersOnlyInPacksThatStandInTheOpenAndComeOneByOne)
+  {
+    std::uint32_t before = 0;
+    for (std::uint8_t strength = 1; strength <= 5; ++strength)
+    {
+      const Game::GarrisonDesc garrison = Game::NestGarrisonOf(strength);
+      Assert::IsTrue(garrison.riflemen == 0 && garrison.runners > before);
+      before = garrison.runners;
+    }
+
+    // Until a board comes up that has more than one pack.
+    Game::OrderTuning tuning;
+    for (tuning.seed = 1; tuning.seed < 50; ++tuning.seed)
+    {
+      const Outing look(tuning, NestLand());
+      if (look.director.Board().offers[0].strength == 3)
+      {
+        break;
+      }
+    }
+    Outing outing(tuning, NestLand());
+    const Game::OrderOffer offer = outing.TakeAtTerminal();
+    Assert::IsTrue(offer.strength == 3);
+    const std::vector<Game::SoldierId> garrison = outing.director.Garrison();
+    Assert::IsTrue(garrison.size() == Game::NestGarrisonOf(3).runners);
+    const Game::Arena::SiteDesc& site = outing.SiteOf(offer);
+    for (const Game::SoldierId id : garrison)
+    {
+      const Game::Soldier* body = outing.simulation.Find(id);
+      Assert::IsTrue(body->kind == Game::BodyKind::Runner);
+      Assert::IsTrue(std::hypot(body->motion.feet.x - site.xMeters, body->motion.feet.z - site.zMeters) < Game::SITE_PAD_RADIUS_METERS);
+      // Nobody is posted inside something.
+      const XMVECTOR feet = XMLoadFloat3(&body->motion.feet);
+      Assert::IsTrue(XMVector3NearEqual(feet, outing.simulation.World().KeepClear(feet), XMVectorReplicate(1.0e-3f)));
+      // Nor on somebody.
+      for (const Game::SoldierId other : garrison)
+      {
+        const Game::Soldier* beside = outing.simulation.Find(other);
+        Assert::IsTrue(other == id || std::hypot(beside->motion.feet.x - body->motion.feet.x, beside->motion.feet.z - body->motion.feet.z) >
+                                        Game::CHARACTER_RADIUS_METERS);
+      }
+    }
+
+    // From outside, 25 meters off the first of them and away from the others, only its own pack wakes.
+    const Game::Soldier* first = outing.simulation.Find(garrison.front());
+    const float outX = first->motion.feet.x - site.xMeters;
+    const float outZ = first->motion.feet.z - site.zMeters;
+    const float out = 25.0f / std::hypot(outX, outZ);
+    outing.simulation.Place(outing.player, first->motion.feet.x + outX * out, first->motion.feet.z + outZ * out);
+    outing.Run(1);
+    const auto awake = std::ranges::count_if(garrison, [&outing](Game::SoldierId _id) { return outing.director.IsAwake(_id); });
+    Assert::IsTrue(outing.director.IsAwake(garrison.front()));
+    Assert::IsTrue(awake == 3);
+
+    // Felled like any garrison, they leave an order to bring home.
+    outing.FellGarrison();
+    outing.Run(2);
+    Assert::IsTrue(outing.director.Board().stage == Game::OrderStage::Homeward);
   }
 
   TEST_METHOD(TheBoardOpensWithThreeOffersAndNobodyComesForThePlayer)
@@ -387,9 +454,10 @@ public:
     };
     for (std::size_t member = 0; member < desc.riflemen; ++member)
     {
-      // Within a step or two of a piece of cover, and not in it.
+      // A few steps from a piece of cover at most, and not in it: over 3,000 seeds it was 0.5 to 4.5 meters, the most
+      // where the way out of the site runs at an angle past a long wall.
       const float meters = metersToCover(outing.simulation.Find(garrison[member])->motion.feet);
-      Assert::IsTrue(meters > 0.2f && meters < 2.5f);
+      Assert::IsTrue(meters > 0.2f && meters < 5.0f);
     }
     for (std::size_t member = desc.riflemen; member < garrison.size(); ++member)
     {

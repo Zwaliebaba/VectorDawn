@@ -332,7 +332,13 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   constexpr SiteKitKind KITS[] = {SiteKitKind::Relay, SiteKitKind::Depot, SiteKitKind::Outpost};
 
   std::vector<SitePlacement> pieces;
-  std::vector<Arena::SiteDesc> sites;
+  // Pads and nests are numbered through, and the file lists every nest before the first pad.
+  struct NumberedSite
+  {
+    std::uint32_t number = 0;
+    Arena::SiteDesc site;
+  };
+  std::vector<NumberedSite> numbered;
   Arena::HubDesc hub;
   std::size_t pads = 0;
   for (const GroundPlace& place : _places)
@@ -357,9 +363,18 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
     else if (place.kind == "Pad")
     {
       const SiteKitKind kit = KITS[pads++ % std::size(KITS)];
-      // Orders are to clear sites, so every site is the enemy's.
+      // Orders are to clear sites, so every pad is the enemy's.
       placed = PlaceKit(kit, SiteHolder::Apocrypha, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
-      sites.push_back({.kit = kit, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters});
+      numbered.push_back(
+        {.number = place.number, .site = {.kit = kit, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters}});
+    }
+    else if (place.kind == "Nest")
+    {
+      // Misprints hold nothing: the site is nobody's.
+      placed = PlaceKit(SiteKitKind::Nest, SiteHolder::Nobody, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      numbered.push_back(
+        {.number = place.number,
+         .site = {.kit = SiteKitKind::Nest, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters}});
     }
     else if (place.kind == "Fabricator")
     {
@@ -372,6 +387,11 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
     }
     pieces.insert(pieces.end(), placed.begin(), placed.end());
   }
+
+  std::ranges::stable_sort(numbered, {}, &NumberedSite::number);
+  std::vector<Arena::SiteDesc> sites;
+  sites.reserve(numbered.size());
+  std::ranges::transform(numbered, std::back_inserter(sites), &NumberedSite::site);
 
   std::vector<Box> trunks;
   trunks.reserve(_plants.size());

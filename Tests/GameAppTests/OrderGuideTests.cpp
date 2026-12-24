@@ -94,6 +94,10 @@ public:
     Assert::IsTrue(Game::SiteNameOf(arena, 3) == "RELAY 4");
     // A site the land does not have still has a name, so that a board from other land reads as wrong and not as nothing.
     Assert::IsTrue(Game::SiteNameOf(arena, 9) == "SITE 10");
+    const Game::Arena withNest =
+      Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                               Game::ParsePlaces("Hub 60 60 0\nNest.002 300 300 0\nPad.001 300 60 0\n"));
+    Assert::IsTrue(Game::SiteNameOf(withNest, 1) == "NEST 2");
     Assert::IsTrue(Game::TitleOf(arena, {.site = 1, .strength = 3}) == "CLEAR DEPOT 2");
   }
 

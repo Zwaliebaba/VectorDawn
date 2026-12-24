@@ -40,16 +40,17 @@ def check(name, placements, radius):
 
 LAMP = (240, 176, 64)
 FILL = {"LowWall": (92, 108, 126), "HighBlock": (66, 80, 98), "LightTower": (190, 52, 40), "Terminal": (150, 255, 60)}
-NAMED = ("GuardHut", "RelayHouse", "DepotHall", "PrintHall", "Workshop", "HighBlock")
+NAMED = ("GuardHut", "RelayHouse", "DepotHall", "Fabricator", "PrintHall", "Workshop", "HighBlock")
 FRONTED = ("GuardHut", "RelayHouse", "DepotHall", "PrintHall", "Workshop", "Terminal")
 
 
 def draw_plans(path):
     size, top, foot = 700, 56, 150
-    picture = Image.new("RGB", (size * 2, (size + top) * 2 + foot), (18, 22, 29))
-    pen = ImageDraw.Draw(picture)
     sheets = [(f"{name} site", *kit, PAD_RADIUS, 16) for name, kit in KITS.items()]
     sheets.append(("Hub", HUB, None, HUB_RADIUS, 9.4))
+    rows = (len(sheets) + 1) // 2
+    picture = Image.new("RGB", (size * 2, (size + top) * rows + foot), (18, 22, 29))
+    pen = ImageDraw.Draw(picture)
     for n, (title, placements, case, radius, zoom) in enumerate(sheets):
         cx, cz = size * (n % 2) + size / 2, (size + top) * (n // 2) + top + size / 2
         pen.text((cx, cz - size / 2 - 38), title, fill=(255, 255, 255), anchor="ma", font_size=30)
@@ -83,7 +84,7 @@ def draw_plans(path):
             x, z = cx + case[0] * zoom, cz - case[1] * zoom
             pen.polygon([(x, z - 9), (x + 9, z), (x, z + 9), (x - 9, z)], outline=(255, 205, 90), width=3)
             pen.text((x + 14, z), "case", fill=(255, 205, 90), anchor="lm", font_size=17)
-    y = (size + top) * 2 + 14
+    y = (size + top) * rows + 14
     for n, line in enumerate((
             "Grey bars: LowWall, 6 x 1.2. Red or green square: LightTower, 4 x 4. Amber dot: the front of a piece. Grid: 10 m.",
             "Circles: 20 m radius for a site, 34 m for the hub. Small amber squares: its lamps. The plaza is not drawn.",
