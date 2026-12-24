@@ -100,6 +100,9 @@ KITS = {
     "Outpost": ([("LightTower", 0, 0, 0), ("GuardHut", -10, 10, 2), ("GuardHut", 10, -10, 0), ("LowWall", 8, 9, 0),
                  ("LowWall", -8, -9, 0), ("LowWall", 0, 14, 0), ("LowWall", -15, 0, 1), ("LowWall", 15, 1, 1),
                  ("HighBlock", 0, -14, 0)], (-5, 3)),
+    # Where misprints come from: an abandoned fabricator and what is left of a site around it. No tower, because nobody holds it.
+    "Nest": ([("Fabricator", 0, 6, 2), ("HighBlock", -12, 3, 0), ("HighBlock", 11, 8, 0), ("HighBlock", -3, 14.5, 0),
+              ("LowWall", 8, -4, 0), ("LowWall", -7, -6, 1), ("LowWall", 2, -13, 0)], (0, 0)),
 }
 HUB = [("PrintHall", 0, -21, 0), ("Workshop", 26, 2, 3), ("Pylon", -9, 27, 0), ("Pylon", 9, 27, 0), ("Terminal", -10, -5, 1),
        ("DepotHall", -27, -5, 1), ("RelayHouse", -19.5, 18.5, 2), ("LightTower", -18, -22, 0)]

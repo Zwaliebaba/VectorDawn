@@ -2,6 +2,7 @@
 
 #include "ShadowView.h"
 
+#include <algorithm>
 #include <cmath>
 
 using namespace DirectX;
@@ -14,8 +15,10 @@ namespace
 
 // How far from the middle of the map of what moves something may be, along the sun, and still be in it.
 constexpr float MOVING_SHADOW_REACH_METERS = 150.0f;
-// Room around what never moves, so that nothing lies on the very edge of the map or of its depth.
+// Room before and behind what never moves, so that nothing lies on the very edge of the map's depth.
 constexpr float STILL_SHADOW_MARGIN_METERS = 1.0f;
+// The largest facet of the land is this long. One that reaches into the map may have every corner beside it.
+constexpr float LONGEST_FACET_METERS = 64.0f;
 // With the sun closer to straight up than this, the level direction across it is lost in rounding.
 constexpr float OVERHEAD = 0.999f;
 
@@ -84,54 +87,41 @@ Bounds BoundsOf(std::span<const XMFLOAT3> _places) noexcept
   return bounds;
 }
 
-XMFLOAT4X4 MakeStillShadowView(const XMFLOAT3& _towardSun, std::span<const Bounds> _boxes) noexcept
+bool HasLeftStillShadow(const XMFLOAT3& _middle, const XMFLOAT3& _place) noexcept
 {
-  return MakeStillShadowView(_towardSun, _boxes, {});
+  return std::hypot(_place.x - _middle.x, _place.z - _middle.z) > STILL_SHADOW_LEAVE_METERS;
 }
 
-XMFLOAT4X4 MakeStillShadowView(const XMFLOAT3& _towardSun, std::span<const Bounds> _boxes, std::span<const MeshVertex> _land) noexcept
+XMFLOAT4X4 MakeStillShadowView(const XMFLOAT3& _towardSun, const XMFLOAT3& _middle, const XMUINT2& _sizeTexels,
+                               std::span<const MeshVertex> _land, float _tallestMeters) noexcept
 {
   const XMMATRIX axes = SunAxes(_towardSun);
   const XMMATRIX toAxes = XMMatrixTranspose(axes);
-  XMVECTOR least = g_XMFltMax;
-  XMVECTOR most = XMVectorNegate(g_XMFltMax);
-  for (const Bounds& box : _boxes)
-  {
-    for (std::uint32_t corner = 0; corner < 8; ++corner)
-    {
-      const XMVECTOR place = XMVectorSet((corner & 1U) != 0 ? box.most.x : box.least.x, (corner & 2U) != 0 ? box.most.y : box.least.y,
-                                         (corner & 4U) != 0 ? box.most.z : box.least.z, 1.0f);
-      const XMVECTOR seen = XMVector3Transform(place, toAxes);
-      least = XMVectorMin(least, seen);
-      most = XMVectorMax(most, seen);
-    }
-  }
-  if (_boxes.empty())
-  {
-    least = XMVectorZero();
-    most = XMVectorZero();
-  }
-  // How deep the map is, is asked of the land that is seen in it as well.
-  const XMVECTOR margin = XMVectorReplicate(STILL_SHADOW_MARGIN_METERS);
-  XMFLOAT3 leastSeen{};
-  XMFLOAT3 mostSeen{};
-  XMStoreFloat3(&leastSeen, XMVectorSubtract(least, margin));
-  XMStoreFloat3(&mostSeen, XMVectorAdd(most, margin));
-  float nearest = XMVectorGetZ(least);
-  float farthest = XMVectorGetZ(most);
+  const XMVECTOR texel = XMVectorSet(STILL_SHADOW_ACROSS_METERS / static_cast<float>(_sizeTexels.x),
+                                     STILL_SHADOW_UP_METERS / static_cast<float>(_sizeTexels.y), 1.0f, 1.0f);
+  const XMVECTOR seenMiddle = XMVector3TransformNormal(XMLoadFloat3(&_middle), toAxes);
+  XMFLOAT3 middle{};
+  XMStoreFloat3(&middle, XMVectorMultiply(XMVectorFloor(XMVectorDivide(seenMiddle, texel)), texel));
+
+  // How deep the map is, is asked of the land that is seen in it.
+  float nearest = middle.z;
+  float farthest = middle.z;
   for (const MeshVertex& vertex : _land)
   {
     XMFLOAT3 seen{};
-    XMStoreFloat3(&seen, XMVector3Transform(XMLoadFloat3(&vertex.position), toAxes));
-    if (seen.x >= leastSeen.x && seen.x <= mostSeen.x && seen.y >= leastSeen.y && seen.y <= mostSeen.y)
+    XMStoreFloat3(&seen, XMVector3TransformNormal(XMLoadFloat3(&vertex.position), toAxes));
+    if (std::fabs(seen.x - middle.x) <= STILL_SHADOW_ACROSS_METERS / 2.0f + LONGEST_FACET_METERS &&
+        std::fabs(seen.y - middle.y) <= STILL_SHADOW_UP_METERS / 2.0f + LONGEST_FACET_METERS)
     {
       nearest = std::min(nearest, seen.z);
       farthest = std::max(farthest, seen.z);
     }
   }
-  least = XMVectorSetZ(least, nearest);
-  most = XMVectorSetZ(most, farthest);
-  return ViewOf(XMVectorSubtract(least, margin), XMVectorAdd(most, margin), axes);
+  const XMVECTOR least = XMVectorSet(middle.x - STILL_SHADOW_ACROSS_METERS / 2.0f, middle.y - STILL_SHADOW_UP_METERS / 2.0f,
+                                     nearest - STILL_SHADOW_MARGIN_METERS, 0.0f);
+  const XMVECTOR most = XMVectorSet(middle.x + STILL_SHADOW_ACROSS_METERS / 2.0f, middle.y + STILL_SHADOW_UP_METERS / 2.0f,
+                                    farthest + _tallestMeters + STILL_SHADOW_MARGIN_METERS, 0.0f);
+  return ViewOf(least, most, axes);
 }
 
 XMFLOAT4X4 MakeMovingShadowView(const XMFLOAT3& _towardSun, const Camera& _camera, std::uint32_t _sizeTexels) noexcept

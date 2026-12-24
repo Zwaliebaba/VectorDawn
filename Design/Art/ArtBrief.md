@@ -123,7 +123,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | `Bluff.*` | The brink of a cliff. The height of each point is the height of the brink above the land before it. The land behind it, seen from the hub, is lifted, stays level for `depth_meters` and is gone at twice that |
 | `Fall.*` | A waterfall on the nearest bluff. Its size is half its width |
 | `Peak.*` | A far mountain: a circle at the height of its top, as wide as its foot. `flat_top_meters` cuts it off level |
-| `Hub`, `Pad.*`, `Fabricator.*` | The markers below. The height of a pad is its lift |
+| `Hub`, `Pad.*`, `Nest.*`, `Fabricator.*` | The markers below. The height of a pad is its lift. A nest is a site around an abandoned fabricator, with misprints and no holder ([ADR-092](../ADR/ADR-092-sites-nests-and-woods-on-the-wide-land.md)) |
 | `Capital` | Where the Canon's capital stands |
 
 **The ground is a grid of exactly 257 by 257 vertices, 2 m apart,** centered on the origin, from -256 to +256 in X and Y. +Y is north, which is +Z in the game, and +X is east. One triangle pair for each square of 2 m, so a ridge or a path narrower than about 6 m cannot be formed.
@@ -159,6 +159,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | `Pad.006` | -45, 120 | 3 m |
 | `Pad.007` | 70, 165 | 8 m |
 | `Pad.008` | 180, 105 | 18 m, the high one |
+| `Pad.009` to `Pad.020`, among them `Nest.010`, `.013`, `.016` and `.019` | Beyond the heights, out to 880 m from the middle, in four arms: a pad, a nest, a pad | The build levels the ground there; it cannot be sculpted |
 | `Fabricator.001` to `.003` | Suggested on the map, yours to move | Flat to a radius of 8 m, at least 60 m from any pad, at the foot of a ridge. Its -Y looks at open ground, in steps of 90 degrees |
 
 Markers stand at ground level. Move them in Layout.blend: keep pads 110 m apart. [The map](Landscape/map.png) shows the ground as the game has it, with red where it is too steep to walk.
@@ -167,13 +168,14 @@ Markers stand at ground level. Move them in Layout.blend: keep pads 110 m apart.
 
 ## 5. The sites
 
-![Plans of the three sites and the hub](Landscape/plans.png)
+![Plans of the three sites, the nest and the hub](Landscape/plans.png)
 
-A site is assembled by the game from pieces 2 to 7, in one of three layouts. **The plans are for judging sizes, and are not modeled as a whole.** Every site has one LightTower, and every gap is at least 2.5 m wide. The layouts are in [kits.py](Landscape/tools/kits.py), which checks that.
+A site is assembled by the game from pieces 2 to 7, in one of four layouts. **The plans are for judging sizes, and are not modeled as a whole.** Every site but the nest has one LightTower, and every gap is at least 2.5 m wide. The layouts are in [kits.py](Landscape/tools/kits.py), which checks that.
 
 - **Relay:** a listening post around a dish. One GuardHut, one HighBlock, four LowWalls.
 - **Depot:** a long hall with loading doors. Two HighBlocks, four LowWalls.
 - **Outpost:** the tower in the middle, two GuardHuts, one HighBlock and a broken ring of five LowWalls.
+- **Nest:** an abandoned Fabricator with three HighBlocks and three LowWalls around it. Nobody holds it, so it has no tower.
 
 Sizes are width (X) by depth (Y) by height (Z) in Blender's axes.
 
@@ -360,7 +362,7 @@ The style guide, section 9, has the rules. They are made by [make_trees.py](Blen
 | GrassA, GrassB | Tufts under 0.3 m |
 
 - **A tree is up to 400 triangles and four materials,** a tuft up to 40 and two. The ones made have 156 to 344 and 21 to 33, and a far tree is up to 50.
-- **Where they stand is *Decided*:** at the river, in the orchard and around the abandoned fabricators, and simpler ones on hills that nobody walks on. Those stand in close woods with bare rock between them, because single trees spread evenly look like specks.
+- **Where they stand is *Decided*:** at the river, in the orchard and around the abandoned fabricators, on hills that are walked on, and simpler ones on hills that nobody walks on. On hills they stand in close woods with bare rock between them, because single trees spread evenly look like specks.
 - **Only the trunk is solid:** an upright block of 0.9 by 0.9 m from the ground to the crown. Everything lower than 3 m stays inside it, and make_trees.py checks that. The game stops shots and people there.
 - **Turn the grown ones freely and make them up to 1.2 times larger, never smaller,** because a smaller one hangs lower than 3 m.
 - **Keep trees off slopes over 24 degrees.** Uphill the ground rises toward the crown, and past that angle the widest one can hide a soldier.

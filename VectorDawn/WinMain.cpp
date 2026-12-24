@@ -103,6 +103,9 @@ constexpr float LONGEST_FRAME_SECONDS = 0.1f;
 constexpr Neuron::LinkConditions PRETEND_LINK{.delayMilliseconds = 50};
 constexpr std::uint32_t PRETEND_LINK_SEED = 20261221;
 
+// Nothing that stands on the land and throws a shadow rises higher over it: the print hall is 34 meters high.
+constexpr float TALLEST_ON_THE_LAND_METERS = 40.0f;
+
 constexpr XMFLOAT4X4 IDENTITY{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 
 // The matrix that moves a mesh to a place without turning it.
@@ -306,6 +309,8 @@ struct GpuRecord
   Falls falls;
   // The sea (ADR-090): the triangles that are made anew for every frame.
   std::uint32_t seaTriangles = 0;
+  // How often the shadows of what stands still were drawn (ADR-092): once, and again each time the player has left them.
+  std::uint32_t stillShadowDraws = 0;
 };
 
 // A mesh that stands still, with its corners shared (ADR-068), and what the run report says of it.
@@ -329,8 +334,7 @@ struct PlantMesh
 {
   Neuron::FaceMesh model;
   Neuron::FaceCopies copies;
-  Neuron::Bounds around; // every copy
-  bool shadowed = true;  // the far woods throw no shadow: the still map does not reach them (ADR-088)
+  bool shadowed = true; // the far woods throw no shadow: where the still map reaches them they are too far off to show one (ADR-088)
 };
 
 // One kind of piece of the falls' water (ADR-084): its model, and where its copies are in this frame.
@@ -393,8 +397,9 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   // What a frame costs the GPU, of the 16.7 milliseconds that 60 frames a second leave it (ADR-048).
   out << "graphics, milliseconds of the GPU for each of " << _gpu.picture.Steps() << " frames at " << _gpu.widthPixels << " by "
       << _gpu.heightPixels << ":\n";
-  out << "  the shadows of what moves: mean " << _gpu.shadows.MeanMilliseconds() << ", 99% within "
-      << _gpu.shadows.QuantileMilliseconds(0.99) << '\n';
+  out << "  the shadows, those of what stands still in " << _gpu.stillShadowDraws << " of the frames: mean "
+      << _gpu.shadows.MeanMilliseconds() << ", 99% within " << _gpu.shadows.QuantileMilliseconds(0.99) << ", longest "
+      << _gpu.shadows.LongestMilliseconds() << '\n';
   out << "  the picture: mean " << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << '\n';
   out << "  the halo and the HUD: mean " << _gpu.screen.MeanMilliseconds() << ", 99% within " << _gpu.screen.QuantileMilliseconds(0.99)
       << '\n';
@@ -521,10 +526,10 @@ enum class RunEnd : std::uint8_t
       continue;
     }
     Neuron::FaceMesh model(graphics, Neuron::MakeIndexedMesh(vertices));
-    const Neuron::Bounds around = Neuron::BoundsOfCopies(model.Around(), copies);
-    plants.push_back(
-      {.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .around = around, .shadowed = !Game::IsFarTree(kind)});
+    plants.push_back({.model = std::move(model), .copies = Neuron::FaceCopies(graphics, copies), .shadowed = !Game::IsFarTree(kind)});
   }
+  // Where the camera was when the shadows of all of these were drawn last (ADR-092).
+  XMFLOAT3 stillShadowMiddle{};
   // The sea (ADR-090): its facets are the pack's, and how high their corners stand is a matter of the time.
   Game::SeaSwell seaSwell(arena.SeaSurface(), arena.SeaMeters().value_or(0.0f));
   std::vector<Neuron::MeshVertex> seaVertices;
@@ -907,21 +912,16 @@ enum class RunEnd : std::uint8_t
     }
 
     ID3D12GraphicsCommandList* const commandList = graphics.BeginFrame();
-    // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map is drawn once.
-    if (!shadows.HasStill())
+    // What the sun does not reach (ADR-048). The land, the buildings and the sun never move, so their map stands until
+    // the camera has left the middle of it (ADR-092): sites a kilometer apart in one map would be shaded in texels of 30 cm.
+    if (!shadows.HasStill() || Neuron::HasLeftStillShadow(stillShadowMiddle, camera.positionMeters))
     {
-      // The map is as wide as the buildings and what grows near them, and not as the land, which reaches a kilometer
-      // from the hub: its texels stay as small as they were. The land in it is drawn and is in its depth.
-      std::vector<Neuron::Bounds> still{site.mesh.Around()};
-      still.reserve(still.size() + plants.size());
-      for (const PlantMesh& plant : plants)
-      {
-        if (plant.shadowed)
-        {
-          still.push_back(plant.around);
-        }
-      }
-      shadows.BeginStill(commandList, Neuron::MakeStillShadowView(frame.towardSun, still, groundVertices));
+      stillShadowMiddle = camera.positionMeters;
+      ++gpu.stillShadowDraws;
+      shadows.BeginStill(commandList,
+                         Neuron::MakeStillShadowView(frame.towardSun, stillShadowMiddle,
+                                                     {Neuron::ShadowMaps::STILL_WIDTH_TEXELS, Neuron::ShadowMaps::STILL_HEIGHT_TEXELS},
+                                                     groundVertices, TALLEST_ON_THE_LAND_METERS));
       shadows.Draw(commandList, ground.mesh, IDENTITY);
       shadows.Draw(commandList, site.mesh, IDENTITY);
       for (const PlantMesh& plant : plants)

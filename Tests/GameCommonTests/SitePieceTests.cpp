@@ -19,7 +19,8 @@ namespace GameCommonTests
 namespace
 {
 
-constexpr Game::SiteKitKind KITS[] = {Game::SiteKitKind::Relay, Game::SiteKitKind::Depot, Game::SiteKitKind::Outpost};
+constexpr Game::SiteKitKind KITS[] = {Game::SiteKitKind::Relay, Game::SiteKitKind::Depot, Game::SiteKitKind::Outpost,
+                                      Game::SiteKitKind::Nest};
 
 // The level gap between two boxes, zero when one is over the other.
 [[nodiscard]] float GapMeters(const Game::Box& _a, const Game::Box& _b)

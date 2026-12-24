@@ -122,7 +122,11 @@ What this gives up is hearing of an order anywhere else. That is right for one p
 
 **Every offer differs from the last.** The board never offers the kind, the site and the mix of enemies of the last two orders again. Without that rule random offers repeat often enough to be noticed.
 
-**Length.** An order takes five to eight minutes: 30 to 80 seconds of walking each way and three to five minutes at the site. The time limit is fifteen minutes and is there to end an abandoned order, not to press the player.
+**One near, one further, one far.** *Proposed.* Since 2026-12-24 there are twenty sites, and the board always has one order up to 360 meters from the hub, one up to 650 and one beyond. Near orders have strength 1 to 3, the middle ones 2 to 4 and the far ones 3 to 5, so the hardest fights are a walk away ([ADR-092](ADR/ADR-092-sites-nests-and-woods-on-the-wide-land.md)).
+
+**A nest has misprints only.** *Proposed.* Four of the sites are abandoned fabricators that still print. Their orders bring 3, 4, 6, 8 or 10 runners in packs of at most four, each around its own side of the fabricator, and a pack comes when the player is 30 meters off. There is nobody to take cover from, so it is the fight that asks for the opposite of the soldiers'.
+
+**Length.** An order takes five to eight minutes: 30 to 80 seconds of walking each way and three to five minutes at the site. The time limit is fifteen minutes and is there to end an abandoned order, not to press the player. The sites that came on 2026-12-24 lie further out: a run there takes 57 to 197 seconds, and nine of the twelve take longer than 80.
 
 ## 5. The landscape
 
@@ -143,7 +147,7 @@ This does not conflict with the decision that sites are placed by the system and
 
 **What it costs.** The foundation asks for content that is systemic and not authored, because one person has to make it. The first release's 4 km² is about fifteen pieces of this size. The lines are quick to move and the script does the rest, but someone still has to judge every piece at eye level and correct it by hand. So the hours that takes are written down for the first piece, and multiplied by fifteen before a second one is started.
 
-**It looks larger than it is.** *Decided.* 512 meters can be walked on for now. Around it lies far land that is only looked at: sea to the west, mountains to the north and the Canon's capital on the skyline, in the [art brief](Art/ArtBrief.md), section 9. The 2 km of the first release follow when the outing is fun.
+**It looks larger than it is.** *Decided.* 512 meters can be walked on for now. Around it lies far land that is only looked at: sea to the west, mountains to the north and the Canon's capital on the skyline, in the [art brief](Art/ArtBrief.md), section 9. The 2 km of the first release follow when the outing is fun. *Since 2026-12-23* a kilometer each way is walked on ([ADR-082](ADR/ADR-082-the-walked-land-reaches-a-kilometer.md)), and since 2026-12-24 eight more pads and four nests stand on it (ADR-092).
 
 ### The first piece of land
 
@@ -161,7 +165,7 @@ The [map](Art/Landscape/tools/preview.py) is drawn from the ground the game has.
 
 ### What stands on a pad
 
-A site is a **kit**: a table of boxes with places for a garrison, a case and cover. The system turns a kit by quarter turns and mirrors it, which gives eight versions of each and keeps every box on the axes, so the collision the MVP has is enough. Three kits make 24 sites: a relay, a depot and an outpost. Their boxes get real models later, one shape at a time. **Every piece to be modeled, with its size, is in [the art brief](Art/ArtBrief.md).**
+A site is a **kit**: a table of boxes with places for a garrison, a case and cover. The system turns a kit by quarter turns and mirrors it, which gives eight versions of each and keeps every box on the axes, so the collision the MVP has is enough. Three kits make 24 sites: a relay, a depot and an outpost. A fourth, the nest, stands only on markers of its own. Their boxes get real models later, one shape at a time. **Every piece to be modeled, with its size, is in [the art brief](Art/ArtBrief.md).**
 
 A kit marks its own cover: each low wall names the places behind it. The soldiers use those marks and nothing works cover out from the terrain. There are no interiors, because the camera, the collision and the soldiers would each need work for them.
 

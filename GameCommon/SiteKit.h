@@ -9,12 +9,14 @@
 namespace Game
 {
 
-/// The layouts a site can have (Design/04-first-outing.md, section 5).
+/// The layouts a site can have (Design/04-first-outing.md, section 5). The nest is an abandoned fabricator that
+/// still prints: nobody holds it, and only misprints stand there (ADR-092).
 enum class SiteKitKind : std::uint8_t
 {
   Relay,
   Depot,
-  Outpost
+  Outpost,
+  Nest
 };
 
 /// Every block of a kit stays this far from the middle of its pad, and the pad is level that far out.

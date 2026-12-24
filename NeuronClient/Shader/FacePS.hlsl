@@ -23,7 +23,7 @@ cbuffer Frame : register(b0)
   float2 g_movingShadowTexel;
   float2 g_groundLightFirst;
   float g_groundLightPerMeter;
-  uint g_groundLightSide;
+  uint g_groundLightBlocks;
 };
 
 cbuffer Object : register(b1)
@@ -91,15 +91,19 @@ float LitBySun(float3 _place, float3 _normal, float _sunlight)
              LitIn(g_movingShadow, g_worldToMovingShadow, g_movingShadowTexel, MOVING_SHADOW_STEP, _place, _normal, _sunlight));
 }
 
-// The light that lamps throw on the ground (ADR-049), from above: rows of samples along +X, as
+// The light that lamps throw on the ground (ADR-049), from above, in blocks (Neuron::GroundLight): a number for each
+// block, which is where its samples start and zero where it is dark, and then rows of samples along +X, as
 // Neuron::PackGroundLight packs them.
 StructuredBuffer<uint> g_groundLight : register(t2);
 
 static const float BRIGHTEST_GROUND_LIGHT = 4.0f;
 
-float3 GroundLightSample(uint2 _sample)
+// Neuron::GROUND_LIGHT_BLOCK_STEPS. A block has a sample more along each side.
+static const uint GROUND_LIGHT_BLOCK_STEPS = 32;
+
+float3 GroundLightSample(uint _first, uint2 _sample)
 {
-  uint packed = g_groundLight[_sample.y * g_groundLightSide + _sample.x];
+  uint packed = g_groundLight[_first + _sample.y * (GROUND_LIGHT_BLOCK_STEPS + 1) + _sample.x];
   float3 root = float3(packed & 1023, (packed >> 10) & 1023, (packed >> 20) & 1023) / 1023.0f;
   return root * root * BRIGHTEST_GROUND_LIGHT;
 }
@@ -108,14 +112,21 @@ float3 GroundLightSample(uint2 _sample)
 float3 LampLight(float3 _place, float3 _normal)
 {
   float2 at = (_place.xz - g_groundLightFirst) * g_groundLightPerMeter;
-  [branch] if (g_groundLightSide < 2 || _normal.y <= 0.0f || any(at < 0.0f) || any(at >= float(g_groundLightSide - 1)))
+  [branch] if (_normal.y <= 0.0f || any(at < 0.0f) || any(at >= float(g_groundLightBlocks * GROUND_LIGHT_BLOCK_STEPS)))
   {
     return float3(0.0f, 0.0f, 0.0f);
   }
   uint2 corner = uint2(at);
   float2 between = at - float2(corner);
-  float3 near = lerp(GroundLightSample(corner), GroundLightSample(corner + uint2(1, 0)), between.x);
-  float3 far = lerp(GroundLightSample(corner + uint2(0, 1)), GroundLightSample(corner + uint2(1, 1)), between.x);
+  uint2 block = corner / GROUND_LIGHT_BLOCK_STEPS;
+  uint first = g_groundLight[block.y * g_groundLightBlocks + block.x];
+  [branch] if (first == 0)
+  {
+    return float3(0.0f, 0.0f, 0.0f);
+  }
+  corner -= block * GROUND_LIGHT_BLOCK_STEPS;
+  float3 near = lerp(GroundLightSample(first, corner), GroundLightSample(first, corner + uint2(1, 0)), between.x);
+  float3 far = lerp(GroundLightSample(first, corner + uint2(0, 1)), GroundLightSample(first, corner + uint2(1, 1)), between.x);
   return lerp(near, far, between.y) * _normal.y;
 }
 

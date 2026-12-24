@@ -27,6 +27,9 @@ struct OrderTuning
   // The runners wait behind a building until the player is this close to one of them, or one of
   // them is hit. A runner covers it in under two seconds: from further off a pack is shot before it arrives.
   float runnerWakeMeters = 14.0f;
+  // At a nest there is nothing but runners, in packs around the fabricator. They stand in the open and
+  // come one pack after the other, so each wakes from further off: under four seconds before it arrives.
+  float packWakeMeters = 30.0f;
   // Where the site has no cover to post anyone at: the groups stand this far from the middle of the
   // pad, spread around it. Their members stand this far apart, and so do the runners behind their building.
   float ringMeters = 14.0f;
@@ -53,6 +56,9 @@ struct GarrisonDesc
 /// would have one spend its share on a rifleman and a runner.
 [[nodiscard]] GarrisonDesc GarrisonOf(std::uint8_t _strength) noexcept;
 
+/// The garrison of a nest (ADR-092): misprints only. Fewer than the budget would buy, since nobody of them keeps their distance.
+[[nodiscard]] GarrisonDesc NestGarrisonOf(std::uint8_t _strength) noexcept;
+
 /// Runs the orders around the simulation (ADR-037): keeps the
 /// board, stands a garrison at the site of the order that is taken, wakes it when the player comes,
 /// thinks for those of it that are awake, and decides when the order is done, brought home or failed.
@@ -60,7 +66,7 @@ struct GarrisonDesc
 ///
 /// The garrison defends its site (ADR-043): the riflemen are posted at the cover that stands there
 /// and fight from behind it, and the runners wait out of sight behind a building until the player is
-/// close. Nobody walks out to meet the player.
+/// close. At a nest there are only runners, in packs around the fabricator (ADR-092). Nobody walks out to meet the player.
 class OrderDirector
 {
 public:

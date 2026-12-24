@@ -10,7 +10,7 @@ The land, the buildings and the sun never move. Only bodies do.
 
 ## Decision
 
-- **`Neuron::ShadowMaps` holds two depth maps seen from the sun.** The still map has the ground, the loose cover and the buildings, and is drawn in the first frame of a session and never again. The moving map has the soldiers and runners and is drawn every frame.
+- **`Neuron::ShadowMaps` holds two depth maps seen from the sun.** The still map has the ground, the loose cover and the buildings, and is drawn in the first frame of a session and never again (*amended on 2026-12-24:* it follows the player and is drawn again after 64 m, [ADR-092](ADR-092-sites-nests-and-woods-on-the-wide-land.md)). The moving map has the soldiers and runners and is drawn every frame.
 - **The still map is 8,192 by 4,096** over all the land that can be walked. On the sculpted land a texel is 8 by 10 centimeters. The moving map is 2,048 by 2,048 over 70 meters around what the camera looks at, 3.4 centimeters a texel, and goes along with the camera in whole texels, so that the edges of shadows do not crawl.
 - **Depth in the maps is reversed too**, as [ADR-040](ADR-040-the-far-land.md) asks: one is nearest the sun, and a place with nothing between it and the sun reads zero.
 - **The flat and the skinned pixel stage take the darker of the two maps.** Each map is looked at four times, half a texel apart, for a soft edge. A face turned away from the sun looks at neither.

@@ -37,11 +37,29 @@ constexpr float POST_STEP_OUT_METERS = 1.2f;
 constexpr float POST_INSIDE_PAD_METERS = 4.0f;
 constexpr float RUNNER_STAND_OFF_METERS = 1.5f;
 constexpr std::size_t RUNNERS_IN_A_ROW = 3;
+// At a nest the runners stand in packs of at most this many.
+constexpr std::size_t PACK_RUNNERS = 4;
 constexpr std::uint32_t MOST_MONEY = 0xFFFFFFFFU;
 
 constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> GARRISONS = {
   GarrisonDesc{.riflemen = 2, .runners = 0}, GarrisonDesc{.riflemen = 2, .runners = 2}, GarrisonDesc{.riflemen = 3, .runners = 3},
   GarrisonDesc{.riflemen = 4, .runners = 4}, GarrisonDesc{.riflemen = 5, .runners = 6}};
+constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> NEST_GARRISONS = {GarrisonDesc{.runners = 3}, GarrisonDesc{.runners = 4},
+                                                                               GarrisonDesc{.runners = 6}, GarrisonDesc{.runners = 8},
+                                                                               GarrisonDesc{.runners = 10}};
+
+// The ring of each site of the land around its hub.
+[[nodiscard]] std::vector<OrderRing> RingsOf(const Arena& _arena)
+{
+  const Arena::HubDesc hub = _arena.Hub();
+  std::vector<OrderRing> rings;
+  rings.reserve(_arena.Sites().size());
+  for (const Arena::SiteDesc& site : _arena.Sites())
+  {
+    rings.push_back(RingOf(std::hypot(site.xMeters - hub.xMeters, site.zMeters - hub.zMeters)));
+  }
+  return rings;
+}
 
 [[nodiscard]] float PointsOf(const Soldier& _soldier) noexcept
 {
@@ -60,10 +78,15 @@ GarrisonDesc GarrisonOf(std::uint8_t _strength) noexcept
   return GARRISONS[std::clamp(_strength, WEAKEST_ORDER_STRENGTH, STRONGEST_ORDER_STRENGTH) - WEAKEST_ORDER_STRENGTH];
 }
 
+GarrisonDesc NestGarrisonOf(std::uint8_t _strength) noexcept
+{
+  return NEST_GARRISONS[std::clamp(_strength, WEAKEST_ORDER_STRENGTH, STRONGEST_ORDER_STRENGTH) - WEAKEST_ORDER_STRENGTH];
+}
+
 OrderDirector::OrderDirector(SoldierId _player, const Arena& _arena, const OrderTuning& _tuning)
   : m_tuning(_tuning),
     m_random(_tuning.seed),
-    m_desk(_arena.Sites().size(), _tuning.seed),
+    m_desk(RingsOf(_arena), _tuning.seed),
     m_player(_player),
     m_sites(_arena.Sites()),
     m_hub(_arena.Hub()),
@@ -252,9 +275,12 @@ void OrderDirector::Stand(Simulation& _simulation, Guard& _guard, std::size_t _g
 void OrderDirector::StandGarrison(Simulation& _simulation)
 {
   const Arena::SiteDesc& site = m_sites[m_board.active.site];
-  const GarrisonDesc garrison = GarrisonOf(m_board.active.strength);
+  const bool isNest = site.kit == SiteKitKind::Nest;
+  const GarrisonDesc garrison = isNest ? NestGarrisonOf(m_board.active.strength) : GarrisonOf(m_board.active.strength);
   const std::size_t rifleGroups = (garrison.riflemen + GROUP_RIFLEMEN - 1) / GROUP_RIFLEMEN;
-  const std::size_t groups = rifleGroups + (garrison.runners > 0 ? 1U : 0U);
+  // The runners of a site are one group, and those of a nest a group for each pack.
+  const std::size_t packs = isNest ? (garrison.runners + PACK_RUNNERS - 1) / PACK_RUNNERS : std::min<std::size_t>(garrison.runners, 1);
+  const std::size_t groups = rifleGroups + packs;
   m_groupAwake.assign(groups, false);
   m_riflemenOut = garrison.riflemen;
   m_runnersOut = garrison.runners;
@@ -335,13 +361,13 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
     Stand(_simulation, m_riflemen[index], group, post, m_tuning.soldier.strength);
   }
 
-  // The runners wait behind the largest building of the site, on the side the hub does not see.
+  // The runners wait behind the largest building of the site, on the side the hub does not see. A nest hides nobody.
   const Box* building = nullptr;
   float largestSquareMeters = 0.0f;
   for (const Box& box : cover)
   {
     const float squareMeters = (box.max.x - box.min.x) * (box.max.z - box.min.z);
-    if (box.max.y >= site.padMeters + LOWEST_BUILDING_METERS && squareMeters > largestSquareMeters)
+    if (!isNest && box.max.y >= site.padMeters + LOWEST_BUILDING_METERS && squareMeters > largestSquareMeters)
     {
       building = &box;
       largestSquareMeters = squareMeters;
@@ -356,7 +382,9 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
       m_runnerMinds.emplace_back(m_tuning.runner);
     }
     m_runnerMinds[index].Reset();
-    Post post = ringPost(rifleGroups, index, m_runnersOut);
+    // One to each pack in turn, so that no pack is more than one larger than another.
+    const std::size_t pack = index % packs;
+    Post post = ringPost(rifleGroups + pack, index / packs, (m_runnersOut - pack + packs - 1) / packs);
     if (building != nullptr)
     {
       // Seen from the hub: rows of three behind the building, the first a step and a half off its wall.
@@ -366,7 +394,14 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
       const float place = static_cast<float>(index % RUNNERS_IN_A_ROW) - static_cast<float>(RUNNERS_IN_A_ROW - 1) * 0.5f;
       post = postAt(side, side.reachOut + RUNNER_STAND_OFF_METERS + row * m_tuning.spacingMeters, place * m_tuning.spacingMeters);
     }
-    Stand(_simulation, m_runners[index], rifleGroups, post, m_tuning.runner.strength);
+    else
+    {
+      // Around the middle of a site there may be a wall just there.
+      const XMVECTOR clear = _simulation.World().KeepClear(XMVectorSet(post.xMeters, site.padMeters, post.zMeters, 0.0f));
+      post.xMeters = XMVectorGetX(clear);
+      post.zMeters = XMVectorGetZ(clear);
+    }
+    Stand(_simulation, m_runners[index], rifleGroups + pack, post, m_tuning.runner.strength);
   }
 }
 
@@ -519,7 +554,8 @@ void OrderDirector::WakeGroups(const Simulation& _simulation, const Soldier* _pl
     }
   };
   look(m_riflemen, m_riflemenOut, m_tuning.wakeMeters, true);
-  look(m_runners, m_runnersOut, m_tuning.runnerWakeMeters, false);
+  const bool isNest = m_sites[m_board.active.site].kit == SiteKitKind::Nest;
+  look(m_runners, m_runnersOut, isNest ? m_tuning.packWakeMeters : m_tuning.runnerWakeMeters, false);
   // A shot that lands on one rifleman is heard by all of them, however far off it was fired: they
   // take to their cover and nobody else is caught standing. The runners stay where they wait.
   if (riflemanWasHit)

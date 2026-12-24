@@ -258,6 +258,10 @@ ShadowMaps::ShadowMaps(GraphicsDevice& _graphics)
 void ShadowMaps::BeginStill(ID3D12GraphicsCommandList* _commandList, const XMFLOAT4X4& _view)
 {
   m_constants.worldToStill = _view;
+  if (m_hasStill)
+  {
+    Transition(_commandList, m_still.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+  }
   Begin(_commandList, Map::Still, _view);
 }
 
