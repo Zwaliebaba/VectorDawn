@@ -203,9 +203,9 @@ public:
                                           _zMeters > _block.min.z - 0.5f && _zMeters < _block.max.z + 0.5f;
                                  });
     };
-    for (float meters = -6.0f; meters <= 6.0f; meters += 0.5f)
+    for (int halfMeters = -12; halfMeters <= 12; ++halfMeters)
     {
-      Assert::IsFalse(isBlocked(100.0f + meters, 100.0f), L"The way through a gate that is turned a quarter runs along X.");
+      Assert::IsFalse(isBlocked(100.0f + static_cast<float>(halfMeters) * 0.5f, 100.0f), L"The way through a gate that is turned a quarter runs along X.");
     }
     Assert::IsTrue(isBlocked(100.0f, 103.5f) && isBlocked(100.0f, 96.5f));
   }
