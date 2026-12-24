@@ -477,7 +477,7 @@ def markers():
     """Every marker by its name: X, Y, and the quarter turns of its front, from north to the right."""
     found = {}
     for thing in bpy.context.scene.objects:
-        if thing.type != "EMPTY" or thing.name.split(".")[0] not in ("Hub", "Pad", "Nest", "Fabricator"):
+        if thing.type != "EMPTY" or thing.name.split(".")[0] not in ("Hub", "Pad", "Nest", "Fabricator", "Printer", "Feed", "Gate"):
             continue
         place = thing.matrix_world
         front = place.to_3x3() @ Matrix.Identity(3).col[1] * -1

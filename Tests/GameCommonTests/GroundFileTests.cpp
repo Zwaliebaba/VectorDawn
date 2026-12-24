@@ -256,7 +256,30 @@ public:
     Assert::IsTrue(atNest == Game::PiecesOf(Game::SiteKitKind::Nest).size() + 1);
   }
 
-  TEST_METHOD(TheDeployedLandscapeHasTwentySitesAndFourOfThemAreNests)
+  TEST_METHOD(AGateAndItsFeedsBelongToTheNearestPrinter)
+  {
+    const Game::Heightfield ground = Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f);
+    const Game::Arena arena = Game::MakeLandscapeArena(
+      ground, Game::ParsePlaces("Hub 60 60 0\nGate.002 300 270 1\nFeed.001 340 300 0\nFeed.002 270 320 0\nPrinter.002 300 300 0\n"
+                                "Pad.001 300 60 0\n"));
+    const std::vector<Game::Arena::SiteDesc>& sites = arena.Sites();
+    Assert::IsTrue(sites.size() == 2);
+    Assert::IsTrue(sites[0].kit != Game::SiteKitKind::Printer && !sites[0].gate.has_value() && sites[0].feeds.empty());
+    Assert::IsTrue(sites[1].kit == Game::SiteKitKind::Printer && sites[1].feeds.size() == 2);
+    const Game::Arena::GateDesc gate = sites[1].gate.value_or(Game::Arena::GateDesc{});
+    Assert::AreEqual(270.0f, gate.zMeters, 1.0e-4f);
+    Assert::IsTrue(gate.quarterTurns == 1);
+    // The feeds are the island's, the gates the player's own side's.
+    Assert::IsTrue(std::ranges::count(arena.Pieces(), Game::SitePieceKind::JumpGate, &Game::SitePlacement::kind) == 2);
+    for (const Game::SitePlacement& piece : arena.Pieces())
+    {
+      Assert::IsTrue(piece.kind != Game::SitePieceKind::Fabricator || piece.holder == Game::SiteHolder::Nobody);
+      Assert::IsTrue(piece.kind != Game::SitePieceKind::JumpGate || piece.holder == Game::SiteHolder::Canon);
+      Assert::IsTrue(piece.xMeters < 330.0f || piece.kind != Game::SitePieceKind::Pylon || piece.holder == Game::SiteHolder::Nobody);
+    }
+  }
+
+  TEST_METHOD(TheDeployedLandscapeHasTwentySitesFourOfThemNestsAndAPrinter)
   {
     const std::optional<Game::Arena> arena = Game::LoadLandscapeArena(LandscapeDirectory());
     if (!arena.has_value())
@@ -265,7 +288,18 @@ public:
       return;
     }
     const std::vector<Game::Arena::SiteDesc>& sites = arena->Sites();
-    Assert::IsTrue(sites.size() == 20);
+    Assert::IsTrue(sites.size() == 21);
+    // The last is the printer on its island, with the gate that leads there and three lines that feed it (ADR-094).
+    Assert::IsTrue(sites.back().kit == Game::SiteKitKind::Printer && sites.back().gate.has_value() && sites.back().feeds.size() == 3);
+    Assert::IsTrue(arena->Hub().gate.has_value());
+    // No Case goes through a gate (Design/00-foundation.md, section 6), so none stands on the island.
+    Assert::IsTrue(std::ranges::none_of(arena->Pieces(),
+                                        [&](const Game::SitePlacement& _piece)
+                                        {
+                                          return _piece.kind == Game::SitePieceKind::Case &&
+                                                 std::hypot(_piece.xMeters - sites.back().xMeters, _piece.zMeters - sites.back().zMeters) <
+                                                   100.0f;
+                                        }));
     // Three to an arm beyond the heights: a site, a nest and a site (ADR-092). They are named by their numbers.
     for (std::size_t index = 0; index < sites.size(); ++index)
     {
@@ -530,47 +564,71 @@ public:
     constexpr float STEEPEST_SQUARED = Game::STEEPEST_CLIMB_RISE_PER_METER * Game::STEEPEST_CLIMB_RISE_PER_METER;
     constexpr std::array<std::array<std::int32_t, 2>, 4> STEPS{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
 
+    // Everywhere that is walked to from the hub, or once more from the gate of the island.
     std::vector<bool> reached(static_cast<std::size_t>(across) * static_cast<std::size_t>(along), false);
     std::vector<std::size_t> open;
     open.reserve(reached.size());
-    open.push_back(cellOf(arena->Hub().xMeters, arena->Hub().zMeters));
-    reached[open.front()] = true;
-    for (std::size_t next = 0; next < open.size(); ++next)
+    const auto walkFrom = [&](float _xMeters, float _zMeters)
     {
-      const auto x = static_cast<std::int32_t>(open[next] % static_cast<std::size_t>(across));
-      const auto z = static_cast<std::int32_t>(open[next] / static_cast<std::size_t>(across));
-      for (const std::array<std::int32_t, 2>& step : STEPS)
+      open.assign(1, cellOf(_xMeters, _zMeters));
+      reached[open.front()] = true;
+      for (std::size_t next = 0; next < open.size(); ++next)
       {
-        const std::int32_t toX = x + step[0];
-        const std::int32_t toZ = z + step[1];
-        if (toX < 0 || toZ < 0 || toX >= across || toZ >= along)
+        const auto x = static_cast<std::int32_t>(open[next] % static_cast<std::size_t>(across));
+        const auto z = static_cast<std::int32_t>(open[next] / static_cast<std::size_t>(across));
+        for (const std::array<std::int32_t, 2>& step : STEPS)
         {
-          continue;
+          const std::int32_t toX = x + step[0];
+          const std::int32_t toZ = z + step[1];
+          if (toX < 0 || toZ < 0 || toX >= across || toZ >= along)
+          {
+            continue;
+          }
+          const std::size_t to = static_cast<std::size_t>(toZ) * static_cast<std::size_t>(across) + static_cast<std::size_t>(toX);
+          if (reached[to])
+          {
+            continue;
+          }
+          const DirectX::XMFLOAT2 slope = arena->GroundSlopeAt(ground.MinXMeters() + static_cast<float>(toX) + 0.5f,
+                                                               ground.MinZMeters() + static_cast<float>(toZ) + 0.5f);
+          const float climb = static_cast<float>(step[0]) * slope.x + static_cast<float>(step[1]) * slope.y;
+          if (slope.x * slope.x + slope.y * slope.y > STEEPEST_SQUARED && climb > 0.0f)
+          {
+            continue;
+          }
+          // Nor into water too deep to wade (ADR-082).
+          if (arena->IsTooDeep(ground.MinXMeters() + static_cast<float>(toX) + 0.5f, ground.MinZMeters() + static_cast<float>(toZ) + 0.5f))
+          {
+            continue;
+          }
+          reached[to] = true;
+          open.push_back(to);
         }
-        const std::size_t to = static_cast<std::size_t>(toZ) * static_cast<std::size_t>(across) + static_cast<std::size_t>(toX);
-        if (reached[to])
-        {
-          continue;
-        }
-        const DirectX::XMFLOAT2 slope =
-          arena->GroundSlopeAt(ground.MinXMeters() + static_cast<float>(toX) + 0.5f, ground.MinZMeters() + static_cast<float>(toZ) + 0.5f);
-        const float climb = static_cast<float>(step[0]) * slope.x + static_cast<float>(step[1]) * slope.y;
-        if (slope.x * slope.x + slope.y * slope.y > STEEPEST_SQUARED && climb > 0.0f)
-        {
-          continue;
-        }
-        // Nor into water too deep to wade (ADR-082).
-        if (arena->IsTooDeep(ground.MinXMeters() + static_cast<float>(toX) + 0.5f, ground.MinZMeters() + static_cast<float>(toZ) + 0.5f))
-        {
-          continue;
-        }
-        reached[to] = true;
-        open.push_back(to);
       }
-    }
+    };
+    walkFrom(arena->Hub().xMeters, arena->Hub().zMeters);
 
     for (const Game::Arena::SiteDesc& site : arena->Sites())
     {
+      if (site.kit == Game::SiteKitKind::Printer)
+      {
+        // Nobody wades to the island or off it: the gate is the one way (ADR-094).
+        const Game::Arena::GateDesc gate = site.gate.value_or(Game::Arena::GateDesc{});
+        Assert::IsFalse(reached[cellOf(gate.xMeters, gate.zMeters)] || reached[cellOf(site.xMeters, site.zMeters)],
+                        L"The island is walked to.");
+        const std::vector<bool> fromTheHub = reached;
+        reached.assign(reached.size(), false);
+        walkFrom(gate.xMeters, gate.zMeters);
+        Assert::IsTrue(reached[cellOf(site.xMeters, site.zMeters)], L"The printer cannot be walked to from its gate.");
+        for (const Game::Arena::FeedDesc& feed : site.feeds)
+        {
+          Assert::IsTrue(reached[cellOf(feed.xMeters, feed.zMeters)], L"A feed cannot be walked to from the gate.");
+        }
+        Assert::IsFalse(reached[cellOf(arena->Hub().xMeters, arena->Hub().zMeters)]);
+        Assert::IsTrue(std::ranges::count(reached, true) < 45000, L"The island is as large as it was drawn, and not the shore as well.");
+        reached = fromTheHub;
+        continue;
+      }
       Assert::IsTrue(reached[cellOf(site.xMeters, site.zMeters)], L"A site cannot be walked to from the hub.");
     }
     // The land around the heights is walked on as well, a kilometer out from the middle (06-open-world.md,

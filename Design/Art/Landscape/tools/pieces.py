@@ -105,7 +105,8 @@ KITS = {
               ("LowWall", 8, -4, 0), ("LowWall", -7, -6, 1), ("LowWall", 2, -13, 0)], (0, 0)),
 }
 HUB = [("PrintHall", 0, -21, 0), ("Workshop", 26, 2, 3), ("Pylon", -9, 27, 0), ("Pylon", 9, 27, 0), ("Terminal", -10, -5, 1),
-       ("DepotHall", -27, -5, 1), ("RelayHouse", -19.5, 18.5, 2), ("LightTower", -18, -22, 0)]
+       ("DepotHall", -27, -5, 1), ("RelayHouse", -19.5, 18.5, 2), ("LightTower", -18, -22, 0),
+       ("JumpGate", 14, 2, 1)]
 # The lamps of the hub: where each stands and its quarter turns.
 HUB_LAMPS = [(-6.5, 6, 0), (6.5, 6, 0), (-6.5, 12, 0), (6.5, 12, 0), (-6.5, 18, 0), (6.5, 18, 0), (-6.5, 24, 0),
              (6.5, 24, 0), (-6, -11, 0), (6, -11, 0), (-22.25, 13.25, 0), (-16.75, 13.25, 0), (-22.5, 3, 1), (-22.5, -13, 1),

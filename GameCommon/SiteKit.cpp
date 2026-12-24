@@ -37,13 +37,16 @@ constexpr Spot CASES[] = {{0.0f, 1.5f}, {0.0f, 5.5f}, {-5.0f, 3.0f}, {0.0f, 0.0f
 // and this far above the ground.
 constexpr float EMBLEM_OUT_METERS = 2.0f;
 constexpr float EMBLEM_UP_METERS = 0.8f;
+// And on the dark block in the lintel of a gate.
+constexpr float GATE_EMBLEM_OUT_METERS = 1.0f;
+constexpr float GATE_EMBLEM_UP_METERS = 5.0f;
 // The way the front of a piece faces after each quarter turn.
 constexpr Spot FRONTS[] = {{0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, -1.0f}, {-1.0f, 0.0f}};
 
 // Seen from the middle, the relay house stands between the towers of two pads and hides neither (TheHubHidesOneTowerAtMost).
-constexpr SiteKitPiece HUB[] = {{PrintHall, 0.0f, -21.0f, 0},   {Workshop, 26.0f, 2.0f, 3},     {Pylon, -9.0f, 27.0f, 0},
-                                {Pylon, 9.0f, 27.0f, 0},        {Terminal, -10.0f, -5.0f, 1},   {DepotHall, -27.0f, -5.0f, 1},
-                                {RelayHouse, -19.5f, 18.5f, 2}, {LightTower, -18.0f, -22.0f, 0}};
+constexpr SiteKitPiece HUB[] = {{PrintHall, 0.0f, -21.0f, 0},   {Workshop, 26.0f, 2.0f, 3},      {Pylon, -9.0f, 27.0f, 0},
+                                {Pylon, 9.0f, 27.0f, 0},        {Terminal, -10.0f, -5.0f, 1},    {DepotHall, -27.0f, -5.0f, 1},
+                                {RelayHouse, -19.5f, 18.5f, 2}, {LightTower, -18.0f, -22.0f, 0}, {JumpGate, 14.0f, 2.0f, 1}};
 // Along the way from the print hall's gate out between the pylons, facing who walks it, beside the doors, and where the paving ends.
 constexpr SiteKitPiece HUB_LAMPS[] = {
   {Lamp, -6.5f, 6.0f, 0},     {Lamp, 6.5f, 6.0f, 0},      {Lamp, -6.5f, 12.0f, 0},  {Lamp, 6.5f, 12.0f, 0},    {Lamp, -6.5f, 18.0f, 0},
@@ -85,6 +88,20 @@ void AppendEmblems(const SitePlacement& _tower, SitePieceKind _emblem, std::vect
   }
 }
 
+// The emblem on both sides of a gate, over the way through.
+void AppendGateEmblems(const SitePlacement& _gate, std::vector<SitePlacement>& _placements)
+{
+  for (const std::uint8_t halfTurn : {std::uint8_t{0}, std::uint8_t{2}})
+  {
+    const auto turns = static_cast<std::uint8_t>((_gate.quarterTurns + halfTurn) % 4U);
+    _placements.push_back({.kind = Emblem,
+                           .xMeters = _gate.xMeters + FRONTS[turns].xMeters * GATE_EMBLEM_OUT_METERS,
+                           .baseMeters = _gate.baseMeters + GATE_EMBLEM_UP_METERS,
+                           .zMeters = _gate.zMeters + FRONTS[turns].zMeters * GATE_EMBLEM_OUT_METERS,
+                           .quarterTurns = turns});
+  }
+}
+
 } // namespace
 
 std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept
@@ -98,6 +115,7 @@ std::span<const SiteKitPiece> PiecesOf(SiteKitKind _kit) noexcept
   case SiteKitKind::Outpost:
     return OUTPOST;
   case SiteKitKind::Nest:
+  case SiteKitKind::Printer:
     return NEST;
   }
   return {};
@@ -118,13 +136,26 @@ std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, SiteHolder _holder, float 
       AppendEmblems(placed, emblem, placements);
     }
   }
-  const Spot& caseAt = CASES[static_cast<std::size_t>(_kit)];
-  placements.push_back(
-    Placed({.kind = Case, .xMeters = caseAt.xMeters, .zMeters = caseAt.zMeters}, _xMeters, _padMeters, _zMeters, _quarterTurns));
+  // No Case goes through a gate, so none stands where only a gate leads to (ADR-094).
+  if (_kit != SiteKitKind::Printer)
+  {
+    const Spot& caseAt = CASES[static_cast<std::size_t>(_kit)];
+    placements.push_back(
+      Placed({.kind = Case, .xMeters = caseAt.xMeters, .zMeters = caseAt.zMeters}, _xMeters, _padMeters, _zMeters, _quarterTurns));
+  }
   for (SitePlacement& placement : placements)
   {
     placement.holder = _holder;
   }
+  return placements;
+}
+
+std::vector<SitePlacement> PlaceGate(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns)
+{
+  std::vector<SitePlacement> placements = {Placed({.kind = JumpGate}, _xMeters, _padMeters, _zMeters, _quarterTurns)};
+  // A copy, because the list grows while the emblems are added.
+  const SitePlacement gate = placements.front();
+  AppendGateEmblems(gate, placements);
   return placements;
 }
 
@@ -144,6 +175,10 @@ std::vector<SitePlacement> PlaceHub(float _xMeters, float _padMeters, float _zMe
     if (piece.kind == LightTower)
     {
       AppendEmblems(placed, Emblem, placements);
+    }
+    else if (piece.kind == JumpGate)
+    {
+      AppendGateEmblems(placed, placements);
     }
   }
   for (const SiteKitPiece& lamp : HUB_LAMPS)

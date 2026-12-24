@@ -175,6 +175,39 @@ std::vector<MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<co
   return vertices;
 }
 
+std::vector<MeshVertex> MakeJumpFieldVertices(const SiteModels& _models)
+{
+  if (_models.Find(SitePieceKind::JumpField) == nullptr)
+  {
+    return {};
+  }
+  const SitePlacement field{.kind = SitePieceKind::JumpField};
+  return MakeSiteVertices(_models, {&field, 1});
+}
+
+std::vector<Neuron::MeshCopy> MakeJumpFieldCopies(const Arena& _arena, bool _isHubOpen)
+{
+  std::vector<Neuron::MeshCopy> copies;
+  const auto add = [&](const Arena::GateDesc& _gate)
+  {
+    copies.push_back(
+      {.placeMeters = {_gate.xMeters, _arena.GroundMeters(_gate.xMeters, _gate.zMeters) + JUMP_FIELD_UP_METERS, _gate.zMeters},
+       .turnRadians = static_cast<float>(_gate.quarterTurns) * DirectX::XM_PIDIV2});
+  };
+  for (const Arena::SiteDesc& site : _arena.Sites())
+  {
+    if (site.gate.has_value())
+    {
+      add(*site.gate);
+    }
+  }
+  if (!copies.empty() && _isHubOpen && _arena.Hub().gate.has_value())
+  {
+    add(*_arena.Hub().gate);
+  }
+  return copies;
+}
+
 std::vector<MeshVertex> MakeFarLandVertices(const std::filesystem::path& _directory)
 {
   return MakeStandingVertices(_directory, FAR_LAND_FILE);

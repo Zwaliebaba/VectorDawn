@@ -36,6 +36,14 @@ Game::Arena NestLand()
                                   Game::ParsePlaces("Hub 60 60 0\nNest.001 300 300 1\n"));
 }
 
+// The same land with one site far off and a printer that only the gate leads to.
+Game::Arena PrinterLand()
+{
+  return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                  Game::ParsePlaces("Hub 60 60 0\nPad.001 900 60 0\nPrinter.002 300 300 1\nGate.002 300 238 0\n"
+                                                    "Feed.001 240 320 0\nFeed.002 360 320 0\nFeed.003 262 262 0\n"));
+}
+
 // Orders played by a test: it stands the player where it likes and fells whom it likes.
 struct Outing
 {
@@ -107,6 +115,42 @@ struct Outing
     const Game::Soldier* body = simulation.Find(player);
     const Game::Arena::HubDesc hub = simulation.World().Hub();
     return std::hypot(body->motion.feet.x - hub.xMeters, body->motion.feet.z - hub.zMeters);
+  }
+
+  void StandAtGate(const Game::Arena::GateDesc& _gate)
+  {
+    simulation.Place(player, _gate.xMeters, _gate.zMeters);
+  }
+
+  [[nodiscard]] const Game::Arena::SiteDesc& Printer() const
+  {
+    const std::vector<Game::Arena::SiteDesc>& sites = simulation.World().Sites();
+    return *std::ranges::find(sites, Game::SiteKitKind::Printer, &Game::Arena::SiteDesc::kit);
+  }
+
+  // Through the gate of the hub to the printer.
+  void GoToPrinter()
+  {
+    StandAtGate(*simulation.World().Hub().gate);
+    Run(1);
+    Assert::IsTrue(director.Board().stage == Game::OrderStage::Out && director.Board().active.kind == Game::OrderKind::Shutdown);
+  }
+
+  // Cut one feed, with a player nothing hurts for as long as it takes.
+  void Cut(const Game::Arena::FeedDesc& _feed, int _ticks)
+  {
+    for (int tick = 0; tick < _ticks; ++tick)
+    {
+      simulation.Place(player, _feed.xMeters, _feed.zMeters - 2.0f);
+      simulation.Restore(player);
+      Run(1);
+    }
+  }
+
+  [[nodiscard]] std::size_t Standing() const
+  {
+    return static_cast<std::size_t>(std::ranges::count_if(simulation.Soldiers(), [this](const Game::Soldier& _soldier)
+                                                          { return _soldier.id != player && Game::IsAlive(_soldier.vitals); }));
   }
 
   Game::Simulation simulation;
@@ -1030,6 +1074,174 @@ public:
     Assert::IsTrue(outing.director.Money() == first.reward && board.completed == 1);
     Assert::IsTrue(!board.hasFurther && board.pressOffers == 1 && board.pressesTaken == 0);
     Assert::IsFalse(outing.director.PressOn(further, outing.simulation));
+  }
+
+  TEST_METHOD(TheGateSpendsATripAndTheIslandsGateLeadsBackForNothing)
+  {
+    Outing outing({}, PrinterLand());
+    Assert::IsTrue(outing.director.GateTrips() == Game::FIRST_GATE_TRIPS);
+    outing.GoToPrinter();
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(board.gateTrips == 0);
+    Assert::IsTrue(board.active.strength >= 3 && board.active.reward == board.active.strength * Game::REWARD_PER_STRENGTH);
+    // The player stands before the gate, on the side of the printer, and does not go straight back.
+    const Game::Arena::GateDesc gate = *outing.Printer().gate;
+    const XMFLOAT3 feet = outing.simulation.Find(outing.player)->motion.feet;
+    Assert::AreEqual(gate.xMeters, feet.x, 0.5f);
+    Assert::IsTrue(feet.z > gate.zMeters + 2.0f * Game::GATE_REACH_METERS);
+    outing.Run(10);
+    Assert::IsTrue(board.stage == Game::OrderStage::Out);
+
+    // Back before the printer is stopped: the order has failed, and the player is at the hub and not in its gate.
+    outing.StandAtGate(gate);
+    outing.Run(1);
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Failed && board.failed == 1);
+    Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS);
+    Assert::IsTrue(outing.Standing() == 0);
+
+    // With no trip left the gate is a gate and nothing more.
+    outing.StandAtGate(*outing.simulation.World().Hub().gate);
+    outing.Run(5);
+    Assert::IsTrue(board.stage == Game::OrderStage::None);
+    Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS);
+  }
+
+  TEST_METHOD(ThePrinterNeverStopsUntilEveryLineIsCut)
+  {
+    Game::OrderTuning tuning;
+    tuning.printTicks = 10;
+    tuning.mostPrinted = 3;
+    tuning.cutTicks = 40;
+    Outing outing(tuning, PrinterLand());
+    outing.GoToPrinter();
+    const Game::OrderBoard& board = outing.director.Board();
+    const Game::Arena::SiteDesc printer = outing.Printer();
+
+    // It prints up to as many as it may, and again for each that falls.
+    outing.Run(120);
+    Assert::IsTrue(outing.Standing() == 3);
+    for (int wave = 0; wave < 5; ++wave)
+    {
+      outing.simulation.Restore(outing.player);
+      outing.FellGarrison();
+      outing.Run(1);
+      Assert::IsTrue(outing.Standing() <= 1);
+      outing.simulation.Restore(outing.player);
+      outing.Run(60);
+      Assert::IsTrue(outing.Standing() == 3);
+      Assert::IsTrue(board.stage == Game::OrderStage::Out, L"No number of runners that are felled stops it.");
+    }
+    // Those that fell are printed anew, so that it does not fill the land with bodies: three that stand, and those that still lie.
+    outing.Run(200);
+    Assert::IsTrue(outing.director.Garrison().size() < 24);
+
+    // A cut that is stepped away from is begun anew.
+    outing.Cut(printer.feeds[0], 30);
+    Assert::IsTrue(board.cutQuarters > 0 && board.feedsCut == 0);
+    outing.simulation.Place(outing.player, 300.0f, 260.0f);
+    outing.Run(1);
+    Assert::IsTrue(board.cutQuarters == 0);
+    outing.Cut(printer.feeds[0], 39);
+    Assert::IsTrue(board.feedsCut == 0);
+    outing.Cut(printer.feeds[0], 1);
+    Assert::IsTrue(board.feedsCut == 1);
+    // The same line is not cut twice.
+    outing.Cut(printer.feeds[0], 50);
+    Assert::IsTrue(board.feedsCut == 1 && board.cutQuarters == 0);
+
+    outing.Cut(printer.feeds[2], 40);
+    Assert::IsTrue(board.feedsCut == 5 && board.stage == Game::OrderStage::Out);
+    outing.Cut(printer.feeds[1], 40);
+    Assert::IsTrue(board.feedsCut == 7 && board.stage == Game::OrderStage::Homeward);
+    Assert::IsFalse(board.hasFurther);
+
+    // It prints nobody any more.
+    outing.simulation.Restore(outing.player);
+    outing.FellGarrison();
+    outing.Run(60);
+    Assert::IsTrue(outing.Standing() == 0);
+
+    const std::uint16_t reward = board.active.reward;
+    outing.StandAtGate(*printer.gate);
+    outing.Run(1);
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Completed);
+    Assert::IsTrue(board.money == reward && board.completed == 1);
+    Assert::IsTrue(board.gateTrips == 0, L"The island does not pay for the next trip to it.");
+  }
+
+  TEST_METHOD(EachLineThatIsCutSlowsThePrinter)
+  {
+    // How long it takes to have six more runners, with none and with two lines cut.
+    const auto ticksForSix = [](std::size_t _cuts)
+    {
+      Game::OrderTuning tuning;
+      tuning.printTicks = 30;
+      tuning.mostPrinted = 200;
+      tuning.cutTicks = 1;
+      Outing outing(tuning, PrinterLand());
+      outing.GoToPrinter();
+      const std::vector<Game::Arena::FeedDesc> feeds = outing.Printer().feeds;
+      for (std::size_t feed = 0; feed < _cuts; ++feed)
+      {
+        outing.Cut(feeds[feed], 2);
+      }
+      const std::size_t before = outing.Standing();
+      int ticks = 0;
+      while (outing.Standing() < before + 6 && ticks < 2000)
+      {
+        outing.simulation.Restore(outing.player);
+        outing.Run(1);
+        ++ticks;
+      }
+      return ticks;
+    };
+    Assert::IsTrue(ticksForSix(2) > ticksForSix(0) * 3 / 2);
+  }
+
+  TEST_METHOD(DyingAtThePrinterFailsTheOrderAndTheTripIsGone)
+  {
+    Outing outing({}, PrinterLand());
+    outing.GoToPrinter();
+    outing.simulation.Restore(outing.player, 0.0f);
+    outing.Run(static_cast<int>(Game::OrderTuning{}.playerRespawnTicks) + 5);
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Failed && board.gateTrips == 0);
+    Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS);
+  }
+
+  TEST_METHOD(AFarOrderBroughtHomeEarnsATripAndTheGateIsShutWhileOneIsOut)
+  {
+    Outing outing({}, PrinterLand());
+    const Game::OrderBoard& board = outing.director.Board();
+    // The only site that is walked to is far out, so every offer is for it.
+    Assert::IsTrue(board.offerCount == 1);
+    static_cast<void>(outing.TakeAtTerminal());
+    outing.StandAtGate(*outing.simulation.World().Hub().gate);
+    outing.Run(3);
+    Assert::IsTrue(board.stage == Game::OrderStage::Out && board.active.kind == Game::OrderKind::Clear && board.gateTrips == 1);
+
+    outing.FellGarrison();
+    outing.Run(1);
+    Assert::IsTrue(board.stage == Game::OrderStage::Homeward && board.gateTrips == 1);
+    Assert::IsFalse(board.hasFurther, L"Nobody is sent on to an island.");
+    outing.simulation.Place(outing.player, outing.simulation.World().Hub().xMeters, outing.simulation.World().Hub().zMeters);
+    outing.Run(1);
+    Assert::IsTrue(board.lastEnding == Game::OrderEnding::Completed && board.gateTrips == 2);
+
+    outing.director.SetGateTrips(200);
+    Assert::IsTrue(board.gateTrips == Game::MOST_GATE_TRIPS);
+  }
+
+  TEST_METHOD(ANearOrderEarnsNoTrip)
+  {
+    Outing outing;
+    Assert::IsTrue(outing.director.GateTrips() == 0, L"Land without an island has no trips to give.");
+    static_cast<void>(outing.TakeAtTerminal());
+    outing.FellGarrison();
+    outing.Run(1);
+    outing.simulation.Place(outing.player, outing.simulation.World().Hub().xMeters, outing.simulation.World().Hub().zMeters);
+    outing.Run(1);
+    Assert::IsTrue(outing.director.Board().completed == 1 && outing.director.GateTrips() == 0);
   }
 };
 

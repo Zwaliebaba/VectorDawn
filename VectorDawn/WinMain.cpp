@@ -337,7 +337,8 @@ struct PlantMesh
   bool shadowed = true; // the far woods throw no shadow: where the still map reaches them they are too far off to show one (ADR-088)
 };
 
-// One kind of piece of the falls' water (ADR-084): its model, and where its copies are in this frame.
+// A model whose copies are elsewhere or fewer from one frame to the next: a piece of the falls' water (ADR-084), or the field
+// of the jump gates (ADR-094).
 struct FallPiece
 {
   Neuron::FaceMesh model;
@@ -431,6 +432,7 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "pressing on: offered " << board.pressOffers << ", taken " << board.pressesTaken << '\n';
   out << "modules: overcharge " << (Game::Owns(board.modules, Game::ModuleKind::Overcharge) ? "owned" : "not owned") << ", jump jet "
       << (Game::Owns(board.modules, Game::ModuleKind::JumpJet) ? "owned" : "not owned") << '\n';
+  out << "trips through the gate left: " << static_cast<int>(board.gateTrips) << '\n';
   out << "times the player fell: " << _client.FightStanding().playerDeaths << '\n';
   out << "the player's shots: " << _tally.playerShots << " fired, " << _tally.playerHits << " landed, " << _tally.playerKills
       << " soldiers and runners felled\n";
@@ -500,10 +502,19 @@ enum class RunEnd : std::uint8_t
   const StillMesh ground = MakeStillMesh(graphics, groundVertices);
   // The buildings, read from deployed Assets (ADR-030). A piece whose model is missing is drawn as the
   // blocks that stop a shot, so the fight is never against something unseen.
-  const std::vector<Neuron::MeshVertex> siteVertices =
-    Game::MakeSiteVertices(Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory())), arena.Pieces());
+  const Game::SiteModels siteModels = Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory()));
+  const std::vector<Neuron::MeshVertex> siteVertices = Game::MakeSiteVertices(siteModels, arena.Pieces());
   const StillMesh site = MakeStillMesh(graphics, siteVertices);
   pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
+  // The field in the jump gates (ADR-094): the hub's comes and goes with the trips the player has.
+  std::optional<FallPiece> jumpField;
+  if (const std::vector<Neuron::MeshVertex> fieldVertices = Game::MakeJumpFieldVertices(siteModels);
+      !fieldVertices.empty() && !Game::MakeJumpFieldCopies(arena, true).empty())
+  {
+    jumpField.emplace(
+      FallPiece{.model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(fieldVertices)),
+                .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(Game::MakeJumpFieldCopies(arena, true).size()))});
+  }
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
   const std::vector<Neuron::MeshVertex> farLandVertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
   const StillMesh farLand = MakeStillMesh(graphics, farLandVertices);
@@ -970,6 +981,12 @@ enum class RunEnd : std::uint8_t
     for (const PlantMesh& plant : plants)
     {
       facePipeline.Draw(commandList, plant.model, plant.copies);
+    }
+    if (jumpField.has_value())
+    {
+      const bool isHubOpen = client.Board().gateTrips > 0 && client.Board().stage == Game::OrderStage::None;
+      jumpField->copies.Set(graphics.FrameIndex(), Game::MakeJumpFieldCopies(arena, isHubOpen));
+      facePipeline.Draw(commandList, jumpField->model, jumpField->copies);
     }
     // The falls come down and the river flows: where their slabs, shards and streaks are is a matter of the time alone.
     fallWater.At(std::chrono::duration<double>(now - start).count(), fallCopies);

@@ -17,8 +17,8 @@ constexpr float SUNK_METERS = 0.5f;
 
 // In the order of `SitePieceKind`.
 constexpr std::array<std::wstring_view, SITE_PIECE_KIND_COUNT> NAMES = {
-  L"LowWall", L"HighBlock",    L"GuardHut",  L"LightTower", L"RelayHouse", L"DepotHall", L"Fabricator", L"Case",
-  L"Emblem",  L"EmblemBroken", L"PrintHall", L"Workshop",   L"Pylon",      L"Terminal",  L"Plaza",      L"Lamp"};
+  L"LowWall",      L"HighBlock", L"GuardHut", L"LightTower", L"RelayHouse", L"DepotHall", L"Fabricator", L"Case",     L"Emblem",
+  L"EmblemBroken", L"PrintHall", L"Workshop", L"Pylon",      L"Terminal",   L"Plaza",     L"Lamp",       L"JumpGate", L"JumpField"};
 
 // The sizes are those of Design/Art/Landscape/tools/pieces.py, which the models are checked against when
 // they are exported. That table is in Blender's axes and this one in the world's: a middle that is off
@@ -46,6 +46,12 @@ constexpr SiteSolid WORKSHOP[] = {{20.0f, 8.0f, 0.0f, 2.5f},
                                   {1.2f, 1.2f, 5.0f, 11.2f, -7.9f, -0.9f}};
 constexpr SiteSolid PYLON[] = {{3.0f, 3.0f, 0.0f, 2.5f}, {2.05f, 2.05f, 2.5f, 9.0f}};
 constexpr SiteSolid TERMINAL[] = {{1.2f, 0.8f, 0.0f, 2.1f}};
+// Two piers with a lintel between them. The way through is 4.4 meters wide and 4.4 high.
+constexpr SiteSolid JUMP_GATE[] = {{2.8f, 3.0f, 0.0f, 2.5f, -3.6f, 0.0f},
+                                   {2.8f, 3.0f, 0.0f, 2.5f, 3.6f, 0.0f},
+                                   {4.4f, 1.65f, 4.4f, 6.2f},
+                                   {2.3f, 2.25f, 2.5f, 8.0f, -3.35f, 0.0f},
+                                   {2.3f, 2.25f, 2.5f, 8.0f, 3.35f, 0.0f}};
 
 // A quarter turn has a cosine and a sine of exactly zero or one, so a turned piece lands on the axes to the last bit.
 constexpr std::array<float, 4> TURN_COSINE = {1.0f, 0.0f, -1.0f, 0.0f};
@@ -85,11 +91,14 @@ std::span<const SiteSolid> SolidsOf(SitePieceKind _kind) noexcept
     return PYLON;
   case SitePieceKind::Terminal:
     return TERMINAL;
+  case SitePieceKind::JumpGate:
+    return JUMP_GATE;
   case SitePieceKind::Case:
   case SitePieceKind::Emblem:
   case SitePieceKind::EmblemBroken:
   case SitePieceKind::Plaza:
   case SitePieceKind::Lamp:
+  case SitePieceKind::JumpField:
     break;
   }
   return {};

@@ -7,6 +7,7 @@
 #include "GroundFile.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -31,6 +32,14 @@ Game::Arena OrderLand()
   return Game::MakeLandscapeArena(
     Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
     Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 0\nPad.003 300 300 0\nPad.004 180 180 0\n"));
+}
+
+// The same with a printer that the hub's gate leads to.
+Game::Arena PrinterLand()
+{
+  return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                  Game::ParsePlaces("Hub 60 60 0\nPrinter.001 300 300 1\nGate.001 300 238 0\nFeed.001 240 320 0\n"
+                                                    "Feed.002 360 320 0\n"));
 }
 
 // The frame's matrix for a camera at a point that looks along a yaw, level.
@@ -133,6 +142,59 @@ public:
     board.stage = Game::OrderStage::Out;
     board.active.site = 40;
     Assert::IsFalse(Game::DestinationOf(arena, board).has_value());
+  }
+
+  TEST_METHOD(AtThePrinterItSendsThePlayerFromFeedToFeedAndThenToTheGate)
+  {
+    const Game::Arena arena = PrinterLand();
+    Game::OrderBoard board;
+    board.stage = Game::OrderStage::Out;
+    board.active = {.kind = Game::OrderKind::Shutdown, .site = 0, .strength = 4};
+    Assert::IsTrue(Game::TitleOf(arena, board.active) == "STOP THE PRINTER");
+    const auto isAt = [&](float _xMeters, float _zMeters)
+    {
+      const XMFLOAT3 place = Game::DestinationOf(arena, board).value_or(XMFLOAT3{});
+      return std::abs(place.x - _xMeters) < 0.01f && std::abs(place.z - _zMeters) < 0.01f;
+    };
+    Assert::IsTrue(isAt(240.0f, 320.0f));
+    board.feedsCut = 2;
+    Assert::IsTrue(isAt(240.0f, 320.0f));
+    board.feedsCut = 1;
+    Assert::IsTrue(isAt(360.0f, 320.0f));
+    Assert::IsTrue(Game::FeedsCutOf(board) == 1);
+    board.feedsCut = 3;
+    board.stage = Game::OrderStage::Homeward;
+    Assert::IsTrue(isAt(300.0f, 238.0f));
+    board.active.site = 40;
+    Assert::IsFalse(Game::DestinationOf(arena, board).has_value());
+  }
+
+  TEST_METHOD(TheTripsAreShownWhereThereIsAGateAndAtItWhatItDoes)
+  {
+    Assert::IsFalse(Game::HasGate(OrderLand()));
+    const Game::Arena arena = PrinterLand();
+    Assert::IsTrue(Game::HasGate(arena));
+    const auto textOf = [&](std::uint8_t _trips, float _xMeters, float _zMeters, Game::OrderStage _stage, std::uint8_t _quarters)
+    {
+      Game::OrderGuide guide;
+      Game::OrderBoard board;
+      board.gateTrips = _trips;
+      board.stage = _stage;
+      board.active = {.kind = Game::OrderKind::Shutdown, .site = 0, .strength = 4};
+      board.cutQuarters = _quarters;
+      std::vector<Neuron::OverlayVertex> vertices;
+      // Seen from behind, so that no mark in the picture gets into the count.
+      guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, ViewOf(ViewFrom(_xMeters, _zMeters, XM_PI), _xMeters, _zMeters), vertices);
+      return CountOf(vertices, Game::HUD_PALE_COLOR);
+    };
+    const Game::Arena::GateDesc gate = arena.Hub().gate.value_or(Game::Arena::GateDesc{});
+    const auto none = Game::OrderStage::None;
+    const std::size_t away = textOf(0, 200.0f, 200.0f, none, 0);
+    // An open gate's plate is in lime, and a shut one's is not.
+    Assert::IsTrue(away == textOf(1, 200.0f, 200.0f, none, 0) + VerticesOf("GATE 0"));
+    Assert::IsTrue(textOf(0, gate.xMeters - 6.0f, gate.zMeters, none, 0) > textOf(0, gate.xMeters - 40.0f, gate.zMeters, none, 0));
+    Assert::IsTrue(textOf(0, 240.0f, 318.0f, Game::OrderStage::Out, 2) ==
+                   textOf(0, 240.0f, 318.0f, Game::OrderStage::Out, 0) + VerticesOf("CUTTING THE FEED LINE"));
   }
 
   TEST_METHOD(APlaceAheadIsMarkedWhereItIsSeen)

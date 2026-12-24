@@ -19,10 +19,10 @@ constexpr float NEAR_METERS = 360.0f;
 constexpr float MIDDLE_METERS = 650.0f;
 
 // In the order of `OrderRing`. The hardest orders are only far out.
-constexpr std::array<StrengthRange, 3> STRENGTHS = {StrengthRange{.weakest = WEAKEST_ORDER_STRENGTH, .strongest = 3},
-                                                    StrengthRange{.weakest = 2, .strongest = 4},
-                                                    StrengthRange{.weakest = 3, .strongest = STRONGEST_ORDER_STRENGTH}};
-static_assert(STRENGTHS.size() == BOARD_OFFERS, "The board has a place for each ring.");
+constexpr std::array<StrengthRange, BOARD_OFFERS + 1> STRENGTHS = {
+  StrengthRange{.weakest = WEAKEST_ORDER_STRENGTH, .strongest = 3}, StrengthRange{.weakest = 2, .strongest = 4},
+  StrengthRange{.weakest = 3, .strongest = STRONGEST_ORDER_STRENGTH}, StrengthRange{.weakest = 3, .strongest = STRONGEST_ORDER_STRENGTH}};
+static_assert(static_cast<std::size_t>(OrderRing::Island) == BOARD_OFFERS, "The board has a place for each ring that is walked to.");
 
 } // namespace
 
@@ -44,7 +44,9 @@ OrderDesk::OrderDesk(std::span<const OrderRing> _rings, std::uint64_t _seed)
   : m_random(_seed),
     m_rings(_rings.begin(), _rings.begin() + static_cast<std::ptrdiff_t>(std::min(_rings.size(), MOST_SITES)))
 {
-  const std::size_t count = std::min(m_rings.size(), BOARD_OFFERS);
+  const auto walkedTo =
+    static_cast<std::size_t>(std::ranges::count_if(m_rings, [](OrderRing _ring) { return _ring != OrderRing::Island; }));
+  const std::size_t count = std::min(walkedTo, BOARD_OFFERS);
   for (std::size_t index = 0; index < count; ++index)
   {
     m_offers[index] = Make(index);
@@ -101,7 +103,8 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
     for (std::size_t step = 0; step < m_rings.size() && !found; ++step)
     {
       const auto candidate = static_cast<std::uint8_t>((first + step) % m_rings.size());
-      if ((search.isAnyRing || m_rings[candidate] == ring) && isFree(candidate, search.mayRepeat))
+      if (m_rings[candidate] != OrderRing::Island && (search.isAnyRing || m_rings[candidate] == ring) &&
+          isFree(candidate, search.mayRepeat))
       {
         site = candidate;
         found = true;

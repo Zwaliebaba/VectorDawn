@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <string_view>
 
@@ -49,7 +50,13 @@ constexpr float MARK_ABOVE_METERS = 3.0f;
 // Where an order sends somebody is a point this far over the ground there, about the height of a head.
 constexpr float DESTINATION_ABOVE_GROUND_METERS = 2.0f;
 
-constexpr std::string_view KIT_NAMES[] = {"RELAY", "DEPOT", "OUTPOST", "NEST"};
+constexpr std::string_view KIT_NAMES[] = {"RELAY", "DEPOT", "OUTPOST", "NEST", "PRINTER"};
+
+constexpr float GATE_TOP_PIXELS = 192.0f; // the plate with the trips, under the money
+constexpr float GATE_HEIGHT_PIXELS = 30.0f;
+// So near to the hub's gate the player is told what it does.
+constexpr float GATE_PROMPT_METERS = 9.0f;
+constexpr float CUT_BAR_PIXELS = 200.0f;
 
 } // namespace
 
@@ -65,7 +72,10 @@ std::string SiteNameOf(const Arena& _arena, std::uint8_t _site)
 
 std::string TitleOf(const Arena& _arena, const OrderOffer& _offer)
 {
-  // There is one kind of order, and this is its word.
+  if (_offer.kind == OrderKind::Shutdown)
+  {
+    return "STOP THE PRINTER";
+  }
   return "CLEAR " + SiteNameOf(_arena, _offer.site);
 }
 
@@ -75,8 +85,38 @@ bool XM_CALLCONV IsAtTerminal(const Arena& _arena, FXMVECTOR _feet) noexcept
          TERMINAL_REACH_METERS;
 }
 
+std::size_t FeedsCutOf(const OrderBoard& _board) noexcept
+{
+  return static_cast<std::size_t>(std::popcount(_board.feedsCut));
+}
+
+bool HasGate(const Arena& _arena) noexcept
+{
+  return _arena.Hub().gate.has_value() &&
+         std::ranges::any_of(_arena.Sites(), [](const Arena::SiteDesc& _site)
+                             { return _site.kit == SiteKitKind::Printer && _site.gate.has_value() && !_site.feeds.empty(); });
+}
+
 std::optional<XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _board) noexcept
 {
+  if (_board.stage != OrderStage::None && _board.active.kind == OrderKind::Shutdown)
+  {
+    if (_board.active.site >= _arena.Sites().size())
+    {
+      return std::nullopt;
+    }
+    const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];
+    const auto over = [&_arena](float _xMeters, float _zMeters)
+    { return XMFLOAT3{_xMeters, _arena.GroundMeters(_xMeters, _zMeters) + DESTINATION_ABOVE_GROUND_METERS, _zMeters}; };
+    for (std::size_t index = 0; _board.stage == OrderStage::Out && index < site.feeds.size(); ++index)
+    {
+      if ((_board.feedsCut >> index & 1U) == 0)
+      {
+        return over(site.feeds[index].xMeters, site.feeds[index].zMeters);
+      }
+    }
+    return site.gate.has_value() ? std::optional(over(site.gate->xMeters, site.gate->zMeters)) : std::nullopt;
+  }
   if (_board.stage == OrderStage::Out && _board.active.site < _arena.Sites().size())
   {
     const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];
@@ -185,9 +225,15 @@ void OrderGuide::AddOrder(HudPainter& _painter, const HudLayout& _layout, const 
   const bool isOut = _board.stage == OrderStage::Out;
   // What is carried from the order that was pressed on from is said with the order: it is what is at stake.
   const std::string carried = _board.carried > 0 ? "  +" + std::to_string(_board.carried) + " CARRIED" : std::string();
-  const std::string title = (isOut ? TitleOf(_arena, _board.active) : std::string("RETURN TO THE HUB")) + carried;
+  const bool isPrinter = _board.active.kind == OrderKind::Shutdown;
+  std::string title = isOut ? TitleOf(_arena, _board.active) : std::string(isPrinter ? "BACK TO THE GATE" : "RETURN TO THE HUB");
+  if (isPrinter && isOut && _board.active.site < _arena.Sites().size())
+  {
+    title += "  " + std::to_string(FeedsCutOf(_board)) + " OF " + std::to_string(_arena.Sites()[_board.active.site].feeds.size()) + " CUT";
+  }
+  title += carried;
   // A mark for each of the garrison that still stands, and no word for it: they are the red ones.
-  const std::uint32_t standing = isOut ? _standing : 0;
+  const std::uint32_t standing = isOut || isPrinter ? _standing : 0;
   const std::string number = standing > MAX_STANDING_MARKS ? std::to_string(standing) : std::string();
   const std::uint32_t marks = number.empty() ? standing : 1;
   const float titleWidth = _painter.TextWidth(title, LINE_CELL_PIXELS);
@@ -231,7 +277,11 @@ void OrderGuide::AddMark(HudPainter& _painter, const HudLayout& _layout, const O
   }
   const bool isHub = _board.stage == OrderStage::Homeward;
   const float scale = _layout.scale;
-  const XMFLOAT3 place = MarkPlaceOver(_arena, destination->x, destination->z, isHub ? HUB_RADIUS_METERS : SITE_PAD_RADIUS_METERS);
+  // A feed and a gate are one thing each, and not everything that stands around them.
+  constexpr float ONE_PIECE_METERS = 5.0f;
+  const float aroundMeters = isHub ? HUB_RADIUS_METERS : SITE_PAD_RADIUS_METERS;
+  const XMFLOAT3 place =
+    MarkPlaceOver(_arena, destination->x, destination->z, _board.active.kind == OrderKind::Shutdown ? ONE_PIECE_METERS : aroundMeters);
   const ScreenMark mark =
     PlaceScreenMark(XMLoadFloat4x4(&_view.viewProjection), XMLoadFloat3(&place), _widthPixels, _heightPixels, MARK_MARGIN_PIXELS * scale);
   // Which way to turn for a place out of view is what the minimap says.
@@ -250,6 +300,62 @@ void OrderGuide::AddMark(HudPainter& _painter, const HudLayout& _layout, const O
   _painter.Plate(HudRect{middle.x - half, middle.y + 24.0f * scale, middle.x + half, middle.y + 46.0f * scale}, 6.0f * scale,
                  HudCut::BottomCorners, {.edgePixels = 0.0f});
   _painter.CenteredText(distance, middle.x, middle.y + 29.0f * scale, SMALL_CELL_PIXELS, HUD_PALE_COLOR);
+}
+
+void OrderGuide::AddGate(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board, const Arena& _arena,
+                         const ViewDesc& _view) const
+{
+  if (!HasGate(_arena))
+  {
+    return;
+  }
+  const float scale = _layout.scale;
+  const bool isOpen = _board.gateTrips > 0;
+  const std::string trips = "GATE " + std::to_string(_board.gateTrips);
+  const float left = std::round(_layout.left + MONEY_LEFT_PIXELS * scale);
+  const float top = std::round(GATE_TOP_PIXELS * scale);
+  _painter.Plate(HudRect{left, top, left + 24.0f * scale + _painter.TextWidth(trips, SMALL_CELL_PIXELS), top + GATE_HEIGHT_PIXELS * scale},
+                 6.0f * scale, HudCut::BottomLeftAndTopRight, {});
+  _painter.Text(trips, left + 12.0f * scale, top + 8.0f * scale, SMALL_CELL_PIXELS, isOpen ? HUD_LIME_COLOR : HUD_PALE_COLOR);
+
+  // In the place of the prompts, because no other can be there: at the hub's gate, or at a feed that is being cut.
+  std::string line;
+  std::string under;
+  const Arena::GateDesc& gate = *_arena.Hub().gate;
+  const bool isCutting = _board.stage == OrderStage::Out && _board.active.kind == OrderKind::Shutdown && _board.cutQuarters > 0;
+  if (isCutting)
+  {
+    line = "CUTTING THE FEED LINE";
+  }
+  else if (!_view.showsPrompt && _board.stage == OrderStage::None &&
+           std::hypot(_view.ownFeet.x - gate.xMeters, _view.ownFeet.z - gate.zMeters) <= GATE_PROMPT_METERS)
+  {
+    line = isOpen ? "WALK THROUGH: STOP THE PRINTER" : "THE GATE IS SHUT";
+    under = isOpen ? "THIS SPENDS ONE TRIP" : "BRING HOME A FAR ORDER TO OPEN IT";
+  }
+  if (line.empty())
+  {
+    return;
+  }
+  const float width =
+    std::max({_painter.TextWidth(line, LINE_CELL_PIXELS), _painter.TextWidth(under, SMALL_CELL_PIXELS), CUT_BAR_PIXELS * scale});
+  const float promptLeft = std::floor(_layout.centerX - width * 0.5f);
+  const float promptTop = std::round(_layout.centerY + PROMPT_BELOW_CENTER_PIXELS * scale);
+  _painter.Plate(
+    HudRect{promptLeft - 14.0f * scale, promptTop, promptLeft + width + 14.0f * scale, promptTop + (PROMPT_HEIGHT_PIXELS + 26.0f) * scale},
+    CUT_PIXELS * scale, HudCut::TopLeftAndBottomRight, {});
+  _painter.CenteredText(line, _layout.centerX, promptTop + 13.0f * scale, LINE_CELL_PIXELS, HUD_PALE_COLOR);
+  if (isCutting)
+  {
+    const float share = static_cast<float>(_board.cutQuarters) / static_cast<float>(CUT_QUARTERS);
+    const float barTop = promptTop + 48.0f * scale;
+    _painter.Rect({promptLeft, barTop, promptLeft + width, barTop + 8.0f * scale}, WithAlpha(HUD_PALE_COLOR, 0.25f));
+    _painter.Rect({promptLeft, barTop, promptLeft + width * share, barTop + 8.0f * scale}, HUD_LIME_COLOR);
+  }
+  else
+  {
+    _painter.CenteredText(under, _layout.centerX, promptTop + 46.0f * scale, SMALL_CELL_PIXELS, HUD_LIME_COLOR);
+  }
 }
 
 void OrderGuide::AddBanner(HudPainter& _painter, const HudLayout& _layout, const OrderBoard& _board) const
@@ -306,6 +412,7 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     painter.Text(money, left + 44.0f * scale, top + 10.0f * scale, LINE_CELL_PIXELS, color);
   }
 
+  AddGate(painter, layout, _board, _arena, _view);
   AddBanner(painter, layout, _board);
 
   // The prompts share a place: at the terminal the one that opens it, in the field the one that presses on.

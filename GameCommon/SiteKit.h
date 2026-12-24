@@ -2,6 +2,7 @@
 
 #include "SitePiece.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -16,8 +17,12 @@ enum class SiteKitKind : std::uint8_t
   Relay,
   Depot,
   Outpost,
-  Nest
+  Nest,
+  Printer // the same on an island that only a jump gate leads to, and it never stops printing (ADR-094)
 };
+
+/// The most lines that feed one printer: each is a bit of a byte on the wire.
+inline constexpr std::size_t MOST_FEEDS = 8;
 
 /// Every block of a kit stays this far from the middle of its pad, and the pad is level that far out.
 inline constexpr float SITE_PAD_RADIUS_METERS = 20.0f;
@@ -39,6 +44,13 @@ struct SiteKitPiece
 /// kit is turned to the right about the middle of the pad by `_quarterTurns`.
 [[nodiscard]] std::vector<SitePlacement> PlaceKit(SiteKitKind _kit, SiteHolder _holder, float _xMeters, float _padMeters, float _zMeters,
                                                   std::uint8_t _quarterTurns = 0);
+
+/// A jump gate as it stands on level ground: the gate, and the emblem of the Canon over the way through on both sides.
+/// Only gates the player's own side holds are walked through, so every gate is the Canon's.
+[[nodiscard]] std::vector<SitePlacement> PlaceGate(float _xMeters, float _padMeters, float _zMeters, std::uint8_t _quarterTurns = 0);
+
+/// The middle of the field in a gate that is open is this far over the ground.
+inline constexpr float JUMP_FIELD_UP_METERS = 2.25f;
 
 /// The hub stays inside this distance of its middle, and its paving is that wide.
 inline constexpr float HUB_RADIUS_METERS = 34.0f;

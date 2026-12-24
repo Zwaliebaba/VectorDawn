@@ -297,6 +297,9 @@ public:
     sent.board.carried = 450;
     sent.board.pressOffers = 9;
     sent.board.pressesTaken = 4;
+    sent.board.gateTrips = Game::MOST_GATE_TRIPS;
+    sent.board.feedsCut = 5;
+    sent.board.cutQuarters = 3;
 
     std::vector<std::byte> bytes;
     Game::Encode(sent, bytes);
@@ -390,6 +393,23 @@ public:
     Assert::IsTrue(Game::Decode(bytes, received));
     Assert::IsTrue(received.seen == seen);
     bytes.pop_back();
+    Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(AnOrderToStopThePrinterIsReadAndMoreTripsThanThereAreAreNot)
+  {
+    Game::BoardMessage sent;
+    sent.board.stage = Game::OrderStage::Out;
+    sent.board.active = {.kind = Game::OrderKind::Shutdown, .site = 20, .strength = 4, .reward = 400};
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::BoardMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.board == sent.board);
+
+    sent.board.gateTrips = Game::MOST_GATE_TRIPS + 1;
+    bytes.clear();
+    Game::Encode(sent, bytes);
     Assert::IsFalse(Game::Decode(bytes, received));
   }
 

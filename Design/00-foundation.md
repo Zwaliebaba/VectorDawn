@@ -195,7 +195,7 @@ The rules that follow from it for shapes, color, light and assets are in the [ar
 
 Players have no vehicles at launch. *Decided.* The aircraft in the concept are world dressing and NPC transport.
 
-**Jump gates connect what a side holds.** *Decided.* A player can step through a gate only to another gate that the player's own side holds, and not while carrying a Case or trade goods. So contested land is still crossed on foot, and hauling between markets (section 5.3) keeps its risk. Which places have a gate, and what a jump costs, are Open.
+**Jump gates connect what a side holds.** *Decided.* A player can step through a gate only to another gate that the player's own side holds, and not while carrying a Case or trade goods. So contested land is still crossed on foot, and hauling between markets (section 5.3) keeps its risk. Which places have a gate, and what a jump costs, are Open. *Since 2026-12-24* the hub has one, and it leads to an island off the coast that is reached no other way, for a trip that is earned; that price is *Proposed* ([ADR-094](ADR/ADR-094-the-printer-island.md)).
 
 ## 7. First-release scope and build order
 

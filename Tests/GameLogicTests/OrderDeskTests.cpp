@@ -156,6 +156,26 @@ public:
     }
   }
 
+  TEST_METHOD(NoOrderIsEverForAnIsland)
+  {
+    // The island stands between the others, and there are fewer of them than the board has places.
+    const std::array<Game::OrderRing, 3> rings = {Game::OrderRing::Near, Game::OrderRing::Island, Game::OrderRing::Far};
+    for (std::uint64_t seed = 1; seed <= 20; ++seed)
+    {
+      Game::OrderDesk desk(rings, seed);
+      for (std::size_t order = 0; order < 20; ++order)
+      {
+        Assert::IsTrue(desk.Offers().size() == 2);
+        for (const Game::OrderOffer& offer : desk.Offers())
+        {
+          Assert::IsTrue(rings[offer.site] != Game::OrderRing::Island);
+        }
+        Game::OrderOffer taken;
+        Assert::IsTrue(desk.Take(0, taken));
+      }
+    }
+  }
+
   TEST_METHOD(TheSameSeedMakesTheSameBoard)
   {
     Game::OrderDesk one(RINGS, 99);

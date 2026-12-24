@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Arena.h"
 #include "CmoModel.h"
 #include "MeshCopy.h"
 #include "MeshVertex.h"
@@ -38,6 +39,13 @@ private:
 /// a triangle, clockwise seen from the front. A face takes the color of its material, and a material
 /// that glows becomes a light of its own. The material named Glow takes the color of who holds the piece (ADR-046). A piece without a model is drawn as the blocks that stop a shot.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeSiteVertices(const SiteModels& _models, std::span<const SitePlacement> _pieces);
+
+/// The field that stands in a jump gate that is open (ADR-094), with its middle at the origin. Empty without its model.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeJumpFieldVertices(const SiteModels& _models);
+
+/// Where that field stands now: in the hub's gate while it is open to the player, and in that of each island always,
+/// because the way back is never shut. None on land whose gate leads nowhere.
+[[nodiscard]] std::vector<Neuron::MeshCopy> MakeJumpFieldCopies(const Arena& _arena, bool _isHubOpen);
 
 /// The land that is only looked at (ADR-040): `FarLand.cmo` of `_directory`, at the origin of the world
 /// without a turn, as the same kind of triangles. Empty when the file is not there or is refused.

@@ -14,7 +14,8 @@ namespace Game
 /// What an order asks for. Recover, Hold and Hunt come after this one.
 enum class OrderKind : std::uint8_t
 {
-  Clear // defeat everyone who stands at a site
+  Clear,   // defeat everyone who stands at a site
+  Shutdown // cut every line that feeds a printer, which makes runners for as long as one is left (ADR-094)
 };
 
 /// One line of the board: what to do, where, against how many, and for what.
@@ -80,8 +81,23 @@ struct OrderBoard
   std::uint16_t pressOffers = 0;  // how often pressing on was offered
   std::uint16_t pressesTaken = 0; // and how often it was taken
 
+  // The jump gate (ADR-094). A trip is spent on the way to the island, and the way back is free.
+  std::uint8_t gateTrips = 0;
+  std::uint8_t feedsCut = 0;    // of a Shutdown that is out: a bit for each feed of its printer, in the order of `SiteDesc::feeds`
+  std::uint8_t cutQuarters = 0; // how far the cut that is being made has come, in quarters of the time it takes
+
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
 };
+
+/// How many trips through the gate a player starts with, and the most it can save up. One is earned with each
+/// order that is brought home from far out (ADR-094).
+inline constexpr std::uint8_t FIRST_GATE_TRIPS = 1;
+inline constexpr std::uint8_t MOST_GATE_TRIPS = 9;
+/// Whoever is this close to the middle of an open gate goes through it.
+inline constexpr float GATE_REACH_METERS = 1.6f;
+/// A player this close to the end of a feed cuts it. It is a pylon three meters wide.
+inline constexpr float FEED_REACH_METERS = 3.2f;
+inline constexpr std::uint8_t CUT_QUARTERS = 4;
 
 /// A player this close to the middle of the terminal can use it. The terminal is 1.2 meters wide, so
 /// this is about two meters from its face.
