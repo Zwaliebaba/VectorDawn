@@ -3,6 +3,7 @@
 #include "Minimap.h"
 
 #include "GroundRelief.h"
+#include "OrderGuide.h"
 
 #include <array>
 #include <cmath>
@@ -110,8 +111,10 @@ void AddMinimap(HudPainter& _painter, const HudLayout& _layout, const Arena& _ar
   AddMark(_painter, map, reach, HudIcon::Hub, awayTo(_arena.Hub().xMeters, _arena.Hub().zMeters));
   if (_board.stage == OrderStage::Out && _board.active.site < _arena.Sites().size())
   {
+    // At a printer the mark is on the feed to go for (ADR-094), as it is in the picture.
     const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];
-    AddMark(_painter, map, reach, HudIcon::OrderClear, awayTo(site.xMeters, site.zMeters));
+    const DirectX::XMFLOAT3 place = DestinationOf(_arena, _board).value_or(DirectX::XMFLOAT3{site.xMeters, 0.0f, site.zMeters});
+    AddMark(_painter, map, reach, HudIcon::OrderClear, awayTo(place.x, place.z));
   }
 
   AddArrow(_painter, map, _yawRadians, 1.35f, HUD_INK_COLOR);

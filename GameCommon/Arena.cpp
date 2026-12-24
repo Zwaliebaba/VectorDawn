@@ -340,6 +340,8 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   };
   std::vector<NumberedSite> numbered;
   Arena::HubDesc hub;
+  std::vector<Arena::GateDesc> gates;
+  std::vector<Arena::FeedDesc> feeds;
   std::size_t pads = 0;
   for (const GroundPlace& place : _places)
   {
@@ -359,6 +361,11 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
         hub.terminalXMeters = terminal->xMeters;
         hub.terminalZMeters = terminal->zMeters;
       }
+      const auto gate = std::ranges::find(placed, SitePieceKind::JumpGate, &SitePlacement::kind);
+      if (gate != placed.end())
+      {
+        hub.gate = {.xMeters = gate->xMeters, .zMeters = gate->zMeters, .quarterTurns = gate->quarterTurns};
+      }
     }
     else if (place.kind == "Pad")
     {
@@ -368,13 +375,29 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
       numbered.push_back(
         {.number = place.number, .site = {.kit = kit, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters}});
     }
-    else if (place.kind == "Nest")
+    else if (place.kind == "Nest" || place.kind == "Printer")
     {
+      const SiteKitKind kit = place.kind == "Nest" ? SiteKitKind::Nest : SiteKitKind::Printer;
       // Misprints hold nothing: the site is nobody's.
-      placed = PlaceKit(SiteKitKind::Nest, SiteHolder::Nobody, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      placed = PlaceKit(kit, SiteHolder::Nobody, place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
       numbered.push_back(
-        {.number = place.number,
-         .site = {.kit = SiteKitKind::Nest, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters}});
+        {.number = place.number, .site = {.kit = kit, .xMeters = place.xMeters, .padMeters = groundMeters, .zMeters = place.zMeters}});
+    }
+    else if (place.kind == "Gate")
+    {
+      placed = PlaceGate(place.xMeters, groundMeters, place.zMeters, place.quarterTurns);
+      gates.push_back({.xMeters = place.xMeters, .zMeters = place.zMeters, .quarterTurns = place.quarterTurns});
+    }
+    else if (place.kind == "Feed")
+    {
+      // A feed is seen from all over its island, which a pylon is tall enough for.
+      placed.push_back({.kind = SitePieceKind::Pylon,
+                        .xMeters = place.xMeters,
+                        .baseMeters = groundMeters,
+                        .zMeters = place.zMeters,
+                        .quarterTurns = place.quarterTurns,
+                        .holder = SiteHolder::Nobody});
+      feeds.push_back({.xMeters = place.xMeters, .zMeters = place.zMeters});
     }
     else if (place.kind == "Fabricator")
     {
@@ -392,6 +415,37 @@ Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _plac
   std::vector<Arena::SiteDesc> sites;
   sites.reserve(numbered.size());
   std::ranges::transform(numbered, std::back_inserter(sites), &NumberedSite::site);
+
+  // A gate and a feed belong to the printer nearest to them, as the build has it.
+  const auto printerNear = [&sites](float _xMeters, float _zMeters) -> Arena::SiteDesc*
+  {
+    Arena::SiteDesc* nearest = nullptr;
+    float nearestMeters = 0.0f;
+    for (Arena::SiteDesc& site : sites)
+    {
+      const float meters = std::hypot(site.xMeters - _xMeters, site.zMeters - _zMeters);
+      if (site.kit == SiteKitKind::Printer && (nearest == nullptr || meters < nearestMeters))
+      {
+        nearest = &site;
+        nearestMeters = meters;
+      }
+    }
+    return nearest;
+  };
+  for (const Arena::GateDesc& gate : gates)
+  {
+    if (Arena::SiteDesc* const printer = printerNear(gate.xMeters, gate.zMeters))
+    {
+      printer->gate = gate;
+    }
+  }
+  for (const Arena::FeedDesc& feed : feeds)
+  {
+    if (Arena::SiteDesc* const printer = printerNear(feed.xMeters, feed.zMeters); printer != nullptr && printer->feeds.size() < MOST_FEEDS)
+    {
+      printer->feeds.push_back(feed);
+    }
+  }
 
   std::vector<Box> trunks;
   trunks.reserve(_plants.size());

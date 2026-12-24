@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <utility>
 
@@ -39,6 +40,12 @@ constexpr float RUNNER_STAND_OFF_METERS = 1.5f;
 constexpr std::size_t RUNNERS_IN_A_ROW = 3;
 // At a nest the runners stand in packs of at most this many.
 constexpr std::size_t PACK_RUNNERS = 4;
+// Whoever comes out of a gate stands this far before it, and so does not go straight back.
+constexpr float OUT_OF_GATE_METERS = 5.0f;
+// The first runner of a printer is made this long after the player has come.
+constexpr std::uint32_t FIRST_PRINT_TICKS = 2 * TICKS_PER_SECOND;
+// A runner lies this long before its body is printed anew, so that nobody sees it go.
+constexpr std::uint32_t LIES_TICKS = 3 * TICKS_PER_SECOND;
 constexpr std::uint32_t MOST_MONEY = 0xFFFFFFFFU;
 
 constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> GARRISONS = {
@@ -56,7 +63,8 @@ constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> NEST_GARRISONS = {G
   rings.reserve(_arena.Sites().size());
   for (const Arena::SiteDesc& site : _arena.Sites())
   {
-    rings.push_back(RingOf(std::hypot(site.xMeters - hub.xMeters, site.zMeters - hub.zMeters)));
+    rings.push_back(site.kit == SiteKitKind::Printer ? OrderRing::Island
+                                                     : RingOf(std::hypot(site.xMeters - hub.xMeters, site.zMeters - hub.zMeters)));
   }
   return rings;
 }
@@ -69,6 +77,16 @@ constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> NEST_GARRISONS = {G
 [[nodiscard]] float XM_CALLCONV FlatMeters(FXMVECTOR _feet, float _xMeters, float _zMeters) noexcept
 {
   return std::hypot(XMVectorGetX(_feet) - _xMeters, XMVectorGetZ(_feet) - _zMeters);
+}
+
+// Where somebody comes out of a gate, on the side of it that a place is on.
+[[nodiscard]] XMFLOAT2 OutOf(const Arena::GateDesc& _gate, float _towardXMeters, float _towardZMeters) noexcept
+{
+  // At no quarter turn the way through runs along Z, and at one along X.
+  const bool runsAlongX = _gate.quarterTurns % 2U == 1U;
+  const float x = runsAlongX ? std::copysign(OUT_OF_GATE_METERS, _towardXMeters - _gate.xMeters) : 0.0f;
+  const float z = runsAlongX ? 0.0f : std::copysign(OUT_OF_GATE_METERS, _towardZMeters - _gate.zMeters);
+  return {_gate.xMeters + x, _gate.zMeters + z};
 }
 
 } // namespace
@@ -92,6 +110,14 @@ OrderDirector::OrderDirector(SoldierId _player, const Arena& _arena, const Order
     m_hub(_arena.Hub()),
     m_start(_arena.Start())
 {
+  const auto printer =
+    std::ranges::find_if(m_sites, [](const Arena::SiteDesc& _site)
+                         { return _site.kit == SiteKitKind::Printer && _site.gate.has_value() && !_site.feeds.empty(); });
+  if (m_hub.gate.has_value() && printer != m_sites.end())
+  {
+    m_printer = static_cast<std::size_t>(printer - m_sites.begin());
+    m_board.gateTrips = FIRST_GATE_TRIPS;
+  }
   ShowOffers();
 }
 
@@ -169,6 +195,12 @@ void OrderDirector::SetRunnerTuning(const RunnerAiTuning& _tuning) noexcept
 void OrderDirector::SetMoney(std::uint32_t _money) noexcept
 {
   m_board.money = _money;
+  ++m_revision;
+}
+
+void OrderDirector::SetGateTrips(std::uint8_t _trips) noexcept
+{
+  m_board.gateTrips = std::min(_trips, MOST_GATE_TRIPS);
   ++m_revision;
 }
 
@@ -377,9 +409,7 @@ void OrderDirector::StandGarrison(Simulation& _simulation)
   {
     if (index == m_runners.size())
     {
-      m_runners.push_back({.id = _simulation.Spawn(site.xMeters, site.zMeters, 0.0f, BodyKind::Runner)});
-      _simulation.SetGivesWay(m_runners.back().id, true);
-      m_runnerMinds.emplace_back(m_tuning.runner);
+      (void)AddRunner(_simulation, site.xMeters, site.zMeters);
     }
     m_runnerMinds[index].Reset();
     // One to each pack in turn, so that no pack is more than one larger than another.
@@ -439,7 +469,8 @@ std::optional<OrderOffer> OrderDirector::FurtherOrder() const noexcept
   for (std::size_t index = 0; index < m_sites.size(); ++index)
   {
     const float meters = std::hypot(m_sites[index].xMeters - here.xMeters, m_sites[index].zMeters - here.zMeters);
-    if (index != m_board.active.site && (!nearest.has_value() || meters < nearestMeters))
+    // Nobody walks to an island.
+    if (index != m_board.active.site && m_sites[index].kit != SiteKitKind::Printer && (!nearest.has_value() || meters < nearestMeters))
     {
       nearest = index;
       nearestMeters = meters;
@@ -489,6 +520,13 @@ void OrderDirector::End(OrderEnding _ending, Simulation& _simulation)
   m_board.lastPay =
     _ending == OrderEnding::Completed ? static_cast<std::uint16_t>(m_board.active.reward + m_board.carried) : std::uint16_t{0};
   m_board.money += std::min<std::uint32_t>(m_board.lastPay, MOST_MONEY - m_board.money);
+  if (_ending == OrderEnding::Completed && m_clearedFar && m_printer.has_value())
+  {
+    m_board.gateTrips = static_cast<std::uint8_t>(std::min<std::uint32_t>(m_board.gateTrips + 1U, MOST_GATE_TRIPS));
+  }
+  m_clearedFar = false;
+  m_board.feedsCut = 0;
+  m_board.cutQuarters = 0;
   m_board.stage = OrderStage::None;
   m_board.active = {};
   m_board.hasFurther = false;
@@ -582,9 +620,187 @@ void OrderDirector::LeadWays(const Simulation& _simulation, const Soldier& _play
   --m_ticksUntilWays;
 }
 
+void OrderDirector::StepGates(Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  if (!m_printer.has_value() || !m_hub.gate.has_value() || player == nullptr || !IsAlive(player->vitals))
+  {
+    return;
+  }
+  const Arena::SiteDesc& island = m_sites[*m_printer];
+  if (!island.gate.has_value())
+  {
+    return;
+  }
+  const XMVECTOR feet = XMLoadFloat3(&player->motion.feet);
+  if (FlatMeters(feet, island.gate->xMeters, island.gate->zMeters) <= GATE_REACH_METERS)
+  {
+    // Back at the hub, on the side of the gate the hub's middle is on. The printer is stopped, or was left printing.
+    const XMFLOAT2 out = OutOf(*m_hub.gate, m_hub.xMeters, m_hub.zMeters);
+    _simulation.Place(m_player, out.x, out.y);
+    if (m_board.stage != OrderStage::None)
+    {
+      const bool isDone = m_board.stage == OrderStage::Homeward;
+      End(isDone ? OrderEnding::Completed : OrderEnding::Failed, _simulation);
+      if (isDone)
+      {
+        _simulation.Mend(m_player);
+      }
+    }
+    return;
+  }
+  if (m_board.stage != OrderStage::None || m_board.gateTrips == 0 ||
+      FlatMeters(feet, m_hub.gate->xMeters, m_hub.gate->zMeters) > GATE_REACH_METERS)
+  {
+    return;
+  }
+  --m_board.gateTrips;
+  const StrengthRange strengths = StrengthsOf(OrderRing::Island);
+  const std::uint32_t choices = strengths.strongest - strengths.weakest + 1U;
+  const auto strength = static_cast<std::uint8_t>(strengths.weakest + m_random.Next() % choices);
+  m_board.active = {.kind = OrderKind::Shutdown,
+                    .site = static_cast<std::uint8_t>(*m_printer),
+                    .strength = strength,
+                    .reward = static_cast<std::uint16_t>(strength * REWARD_PER_STRENGTH)};
+  m_board.stage = OrderStage::Out;
+  m_board.feedsCut = 0;
+  m_board.cutQuarters = 0;
+  m_orderTicks = 0;
+  m_cutTicks = 0;
+  m_ticksUntilPrint = FIRST_PRINT_TICKS;
+  m_riflemenOut = 0;
+  m_runnersOut = 0;
+  m_standing = 0;
+  // Nobody is posted here: whoever is printed comes at once.
+  m_groupAwake.assign(1, true);
+  const XMFLOAT2 out = OutOf(*island.gate, island.xMeters, island.zMeters);
+  _simulation.Place(m_player, out.x, out.y);
+  ++m_revision;
+}
+
+void OrderDirector::StepCut(const Soldier* _player)
+{
+  const std::vector<Arena::FeedDesc>& feeds = m_sites[m_board.active.site].feeds;
+  std::optional<std::size_t> atHand;
+  if (_player != nullptr && IsAlive(_player->vitals))
+  {
+    for (std::size_t index = 0; index < feeds.size(); ++index)
+    {
+      const bool isCut = (m_board.feedsCut >> index & 1U) != 0;
+      if (!isCut && FlatMeters(XMLoadFloat3(&_player->motion.feet), feeds[index].xMeters, feeds[index].zMeters) <= FEED_REACH_METERS)
+      {
+        atHand = index;
+      }
+    }
+  }
+  // Another feed than a tick ago, or none, begins from nothing.
+  if (!atHand.has_value() || *atHand != m_feedAtHand)
+  {
+    m_cutTicks = 0;
+  }
+  if (atHand.has_value())
+  {
+    m_feedAtHand = *atHand;
+    ++m_cutTicks;
+  }
+  if (atHand.has_value() && m_cutTicks >= m_tuning.cutTicks)
+  {
+    m_board.feedsCut = static_cast<std::uint8_t>(m_board.feedsCut | 1U << *atHand);
+    m_cutTicks = 0;
+    ++m_revision;
+    if (static_cast<std::size_t>(std::popcount(m_board.feedsCut)) == feeds.size())
+    {
+      m_board.stage = OrderStage::Homeward;
+    }
+  }
+  const auto quarters = static_cast<std::uint8_t>(m_cutTicks * CUT_QUARTERS / std::max(m_tuning.cutTicks, 1U));
+  if (quarters != m_board.cutQuarters)
+  {
+    m_board.cutQuarters = quarters;
+    ++m_revision;
+  }
+}
+
+std::size_t OrderDirector::AddRunner(Simulation& _simulation, float _xMeters, float _zMeters)
+{
+  m_runners.push_back({.id = _simulation.Spawn(_xMeters, _zMeters, 0.0f, BodyKind::Runner)});
+  _simulation.SetGivesWay(m_runners.back().id, true);
+  m_runnerMinds.emplace_back(m_tuning.runner);
+  return m_runners.size() - 1;
+}
+
+void OrderDirector::Print(Simulation& _simulation)
+{
+  // A body that has lain long enough is printed anew. Only when there is none is another one made.
+  std::size_t body = m_runnersOut;
+  for (std::size_t index = 0; index < m_runnersOut; ++index)
+  {
+    if (m_runners[index].downTicks >= LIES_TICKS)
+    {
+      body = index;
+      break;
+    }
+  }
+  const Arena::SiteDesc& site = m_sites[m_board.active.site];
+  if (body == m_runners.size())
+  {
+    body = AddRunner(_simulation, site.xMeters, site.zMeters);
+  }
+  m_runnersOut = std::max(m_runnersOut, body + 1);
+  // It comes out before the fabricator, on the middle of the pad, and never quite where the last one did.
+  const XMVECTOR clear =
+    _simulation.World().KeepClear(XMVectorSet(site.xMeters + (m_random.Unit() - 0.5f) * m_tuning.spacingMeters, site.padMeters,
+                                              site.zMeters + (m_random.Unit() - 0.5f) * m_tuning.spacingMeters, 0.0f));
+  m_runnerMinds[body].Reset();
+  m_runners[body].downTicks = 0;
+  Stand(_simulation, m_runners[body], 0, {.xMeters = XMVectorGetX(clear), .zMeters = XMVectorGetZ(clear)}, m_tuning.runner.strength);
+}
+
+void OrderDirector::StepPrinter(Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  m_standing = 0;
+  for (std::size_t index = 0; index < m_runnersOut; ++index)
+  {
+    const Soldier* body = _simulation.Find(m_runners[index].id);
+    const bool stands = body != nullptr && IsAlive(body->vitals);
+    m_standing += stands ? 1U : 0U;
+    m_runners[index].downTicks = stands ? 0 : m_runners[index].downTicks + 1;
+  }
+  if (m_board.stage == OrderStage::Out)
+  {
+    StepCut(player);
+  }
+  // A printer that is stopped makes nobody, and those it made come on.
+  if (m_board.stage == OrderStage::Out)
+  {
+    m_ticksUntilPrint -= m_ticksUntilPrint > 0 ? 1U : 0U;
+    if (m_ticksUntilPrint == 0 && m_standing < m_tuning.mostPrinted)
+    {
+      Print(_simulation);
+      ++m_standing;
+      // At the strength in the middle of the range it takes the time it is tuned to, and a point stronger or weaker a fifth less or more.
+      const float slower = 1.0f + m_tuning.slowerPerCut * static_cast<float>(std::popcount(m_board.feedsCut));
+      const float weaker = 1.0f + 0.2f * (4.0f - static_cast<float>(m_board.active.strength));
+      m_ticksUntilPrint = std::max(static_cast<std::uint32_t>(static_cast<float>(m_tuning.printTicks) * slower * weaker), 1U);
+      // Making a body may have moved the others.
+      player = _simulation.Find(m_player);
+    }
+  }
+  for (std::size_t index = 0; index < m_runnersOut; ++index)
+  {
+    const Soldier* body = _simulation.Find(m_runners[index].id);
+    if (body != nullptr && IsAlive(body->vitals))
+    {
+      _simulation.Command(body->id, m_runnerMinds[index].Think(*body, player, m_random));
+    }
+  }
+}
+
 void OrderDirector::Step(Simulation& _simulation)
 {
   StepPlayer(_simulation);
+  StepGates(_simulation);
   if (m_board.stage == OrderStage::None)
   {
     return;
@@ -592,6 +808,12 @@ void OrderDirector::Step(Simulation& _simulation)
   if (++m_orderTicks > m_tuning.limitTicks)
   {
     End(OrderEnding::Failed, _simulation);
+    return;
+  }
+
+  if (m_board.active.kind == OrderKind::Shutdown)
+  {
+    StepPrinter(_simulation);
     return;
   }
 
@@ -628,6 +850,8 @@ void OrderDirector::Step(Simulation& _simulation)
   if (m_standing == 0)
   {
     m_board.stage = OrderStage::Homeward;
+    const Arena::SiteDesc& site = m_sites[m_board.active.site];
+    m_clearedFar = m_clearedFar || RingOf(std::hypot(site.xMeters - m_hub.xMeters, site.zMeters - m_hub.zMeters)) == OrderRing::Far;
     // One more order is offered from here, once: an order that was pressed on to is not pressed on from.
     if (const std::optional<OrderOffer> further = m_board.carried == 0 ? FurtherOrder() : std::nullopt)
     {

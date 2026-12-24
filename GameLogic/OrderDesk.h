@@ -17,7 +17,8 @@ enum class OrderRing : std::uint8_t
 {
   Near,
   Middle,
-  Far
+  Far,
+  Island // behind the jump gate: never on the board, whatever the distance (ADR-094)
 };
 
 /// The ring a site at this distance from the hub is in.

@@ -342,6 +342,24 @@ public:
     Assert::IsTrue(Game::MakeRiverVertices({}).empty());
     Assert::IsTrue(Game::MakeRiverVertices(FindGameAssetRoot() / L"Assets" / L"Models").empty());
   }
+
+  TEST_METHOD(TheFieldStandsInTheIslandsGateAlwaysAndInTheHubsWhileItIsOpen)
+  {
+    const auto land = [](const char* _places)
+    {
+      return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                      Game::ParsePlaces(_places));
+    };
+    const Game::Arena arena = land("Hub 60 60 0\nPrinter.001 300 300 1\nGate.001 300 238 1\nFeed.001 240 320 0\n");
+    const std::vector<Neuron::MeshCopy> shut = Game::MakeJumpFieldCopies(arena, false);
+    Assert::IsTrue(shut.size() == 1);
+    Assert::AreEqual(300.0f, shut[0].placeMeters.x, 1.0e-4f);
+    Assert::AreEqual(Game::JUMP_FIELD_UP_METERS, shut[0].placeMeters.y, 1.0e-4f);
+    Assert::AreEqual(DirectX::XM_PIDIV2, shut[0].turnRadians, 1.0e-4f);
+    Assert::IsTrue(Game::MakeJumpFieldCopies(arena, true).size() == 2);
+    // A gate that leads nowhere is never open.
+    Assert::IsTrue(Game::MakeJumpFieldCopies(land("Hub 60 60 0\nPad.001 300 300 1\n"), true).empty());
+  }
 };
 
 } // namespace GameAppTests

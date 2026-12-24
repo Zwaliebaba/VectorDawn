@@ -20,7 +20,7 @@ namespace
 {
 
 constexpr Game::SiteKitKind KITS[] = {Game::SiteKitKind::Relay, Game::SiteKitKind::Depot, Game::SiteKitKind::Outpost,
-                                      Game::SiteKitKind::Nest};
+                                      Game::SiteKitKind::Nest, Game::SiteKitKind::Printer};
 
 // The level gap between two boxes, zero when one is over the other.
 [[nodiscard]] float GapMeters(const Game::Box& _a, const Game::Box& _b)
@@ -180,8 +180,34 @@ public:
       }
     }
     Assert::IsTrue(lamps == 25);
-    // The tower of the hub carries the Canon's emblem, as a site's tower carries its holder's.
-    Assert::IsTrue(std::ranges::count(hub, Game::SitePieceKind::Emblem, &Game::SitePlacement::kind) == 4);
+    // The tower of the hub carries the Canon's emblem, as a site's tower carries its holder's, and so do both sides of its gate.
+    Assert::IsTrue(std::ranges::count(hub, Game::SitePieceKind::Emblem, &Game::SitePlacement::kind) == 6);
+  }
+
+  TEST_METHOD(AGateIsWalkedThroughOneWayAndNotTheOther)
+  {
+    const std::vector<Game::SitePlacement> gate = Game::PlaceGate(100.0f, 0.0f, 100.0f, 1);
+    std::vector<Game::Box> blocks;
+    for (const Game::SitePlacement& piece : gate)
+    {
+      Assert::IsTrue(piece.holder == Game::SiteHolder::Canon);
+      Game::AppendSolids(piece, blocks);
+    }
+    const auto isBlocked = [&blocks](float _xMeters, float _zMeters)
+    {
+      // As high as somebody who walks, and as wide.
+      return std::ranges::any_of(blocks,
+                                 [&](const Game::Box& _block)
+                                 {
+                                   return _block.min.y < 2.0f && _xMeters > _block.min.x - 0.5f && _xMeters < _block.max.x + 0.5f &&
+                                          _zMeters > _block.min.z - 0.5f && _zMeters < _block.max.z + 0.5f;
+                                 });
+    };
+    for (float meters = -6.0f; meters <= 6.0f; meters += 0.5f)
+    {
+      Assert::IsFalse(isBlocked(100.0f + meters, 100.0f), L"The way through a gate that is turned a quarter runs along X.");
+    }
+    Assert::IsTrue(isBlocked(100.0f, 103.5f) && isBlocked(100.0f, 96.5f));
   }
 
   TEST_METHOD(APlacedKitHasItsCaseAndAnEmblemOnEachSideOfItsTower)

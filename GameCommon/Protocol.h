@@ -21,7 +21,7 @@ namespace Game
 // The wire protocol of the MVP (ADR-009). Every message starts with one byte that says what it is.
 // Decoding trusts nothing: a message that is cut short, too long, or out of range is refused whole.
 
-inline constexpr std::uint8_t PROTOCOL_VERSION = 13;
+inline constexpr std::uint8_t PROTOCOL_VERSION = 14;
 
 enum class MessageKind : std::uint8_t
 {

@@ -142,11 +142,14 @@ void GameServer::StepFightOf(Session& _session)
   if (_session.orders.has_value())
   {
     _session.orders->Step(m_simulation);
-    // Money and modules are kept the moment they are had, so that a run that ends badly loses none.
-    if (_session.keepsSave && (_session.orders->Money() != m_save.money || _session.orders->Modules() != m_save.modules))
+    // Money, modules and trips are kept the moment they are had, so that a run that ends badly loses none.
+    const OrderDirector& orders = *_session.orders;
+    if (_session.keepsSave &&
+        (orders.Money() != m_save.money || orders.Modules() != m_save.modules || orders.GateTrips() != m_save.gateTrips))
     {
-      m_save.money = _session.orders->Money();
-      m_save.modules = _session.orders->Modules();
+      m_save.money = orders.Money();
+      m_save.modules = orders.Modules();
+      m_save.gateTrips = orders.GateTrips();
       if (!m_savePath.empty())
       {
         (void)WriteSave(m_savePath, m_save);
@@ -272,6 +275,7 @@ void GameServer::TakeHello(Session& _session, const HelloMessage& _hello)
     _session.keepsSave = true;
     _session.orders->SetMoney(m_save.money);
     _session.orders->SetModules(m_save.modules, m_simulation);
+    _session.orders->SetGateTrips(m_save.gateTrips);
   }
   _session.orders->GiveWays(WayField(m_waysReady));
 

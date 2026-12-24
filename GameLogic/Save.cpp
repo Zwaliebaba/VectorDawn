@@ -16,6 +16,7 @@ namespace
 constexpr std::string_view FIRST_LINE = "VectorDawn save 1";
 constexpr std::string_view MONEY_WORD = "money ";
 constexpr std::string_view MODULE_WORD = "module ";
+constexpr std::string_view TRIPS_WORD = "gatetrips ";
 
 // A module by the name it has in a save. The names are part of the format: they do not change.
 [[nodiscard]] constexpr std::string_view NameOf(ModuleKind _kind) noexcept
@@ -56,6 +57,12 @@ std::string WriteSaveText(const Save& _save)
       text += '\n';
     }
   }
+  if (_save.gateTrips != FIRST_GATE_TRIPS)
+  {
+    text += TRIPS_WORD;
+    text += std::to_string(_save.gateTrips);
+    text += '\n';
+  }
   return text;
 }
 
@@ -77,6 +84,16 @@ Save ParseSave(std::string_view _text) noexcept
       if (result.ec == std::errc() && result.ptr == number.data() + number.size())
       {
         save.money = money;
+      }
+    }
+    else if (line.starts_with(TRIPS_WORD))
+    {
+      const std::string_view number = line.substr(TRIPS_WORD.size());
+      std::uint8_t trips = 0;
+      const std::from_chars_result result = std::from_chars(number.data(), number.data() + number.size(), trips);
+      if (result.ec == std::errc() && result.ptr == number.data() + number.size() && trips <= MOST_GATE_TRIPS)
+      {
+        save.gateTrips = trips;
       }
     }
     else if (line.starts_with(MODULE_WORD))

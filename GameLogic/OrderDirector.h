@@ -41,6 +41,13 @@ struct OrderTuning
   std::uint32_t limitTicks = 15 * 60 * TICKS_PER_SECOND;
   SoldierAiTuning soldier;
   RunnerAiTuning runner;
+  // The printer of an island (ADR-094). It makes a runner this often with every feed whole, and slower by this
+  // share for each that is cut, while fewer than `mostPrinted` of them stand. A cut takes this long, and is
+  // begun anew by whoever steps away from it.
+  std::uint32_t printTicks = 5 * TICKS_PER_SECOND;
+  float slowerPerCut = 0.4f;
+  std::uint32_t mostPrinted = 6;
+  std::uint32_t cutTicks = 4 * TICKS_PER_SECOND;
   std::uint64_t seed = 0x4F5244455253ULL;
 };
 
@@ -102,6 +109,13 @@ public:
   /// of the terminal, does not own it and has its price, whether an order is out or not.
   [[nodiscard]] bool Buy(ModuleKind _module, Simulation& _simulation);
 
+  /// How often the player may still go through the hub's gate, as it was kept from an earlier run.
+  void SetGateTrips(std::uint8_t _trips) noexcept;
+  [[nodiscard]] std::uint8_t GateTrips() const noexcept
+  {
+    return m_board.gateTrips;
+  }
+
   /// Hand over the ways of this arena, worked out beforehand. Making them takes tens of milliseconds
   /// in a build without optimization, which is a step that is felt when it falls in a fight.
   void GiveWays(WayField&& _ways);
@@ -143,6 +157,7 @@ private:
     std::size_t group = 0;
     float postXMeters = 0.0f; // where it stands until it is woken
     float postZMeters = 0.0f;
+    std::uint32_t downTicks = 0; // how long it has lain, for a runner of a printer
     float pointsLastTick = 0.0f; // its shield and plating together, to tell that it was hit
   };
   // Where one of the garrison is posted.
@@ -167,6 +182,14 @@ private:
   // The order to press on with from the site of the one that is out, if there is another site.
   [[nodiscard]] std::optional<OrderOffer> FurtherOrder() const noexcept;
   void ShowOffers() noexcept;
+
+  // The gate and the island behind it (ADR-094). Whoever walks into the hub's gate with a trip left and no order
+  // out is at the printer, with the order to stop it; whoever walks into the island's gate is back at the hub.
+  void StepGates(Simulation& _simulation);
+  void StepPrinter(Simulation& _simulation);
+  void StepCut(const Soldier* _player);
+  void Print(Simulation& _simulation);
+  [[nodiscard]] std::size_t AddRunner(Simulation& _simulation, float _xMeters, float _zMeters);
 
   OrderTuning m_tuning;
   Random m_random;
@@ -193,6 +216,12 @@ private:
   std::uint32_t m_orderTicks = 0;
   std::uint32_t m_playerDownTicks = 0;
   std::uint32_t m_playerDeaths = 0;
+
+  std::optional<std::size_t> m_printer; // which site the gate leads to, when the land has both its gates
+  bool m_clearedFar = false;            // of the orders that are out, one far from the hub is done: brought home, it earns a trip
+  std::uint32_t m_ticksUntilPrint = 0;
+  std::size_t m_feedAtHand = 0; // the feed that is being cut, and for how long
+  std::uint32_t m_cutTicks = 0;
 };
 
 } // namespace Game

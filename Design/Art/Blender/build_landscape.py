@@ -61,6 +61,11 @@ CITY_LEVEL, CITY_RADIUS = 34.0, 330.0
 FAR_BRINK = 7.0  # half the way from the foot of a far bluff to its brink
 SLOPE_OF_PAD = 16.0  # how far the slope reaches from the rim of a place on the land around the heights to that land
 FOUGHT_ON = 76.0  # how far around such a place the facets are as small as at the hub (ADR-074)
+ISLAND_RADIUS = 105.0  # about how far an island's shore is from its middle (ADR-094)
+ISLAND_LEVEL = 11.0  # how high its flat top lies above the sea
+ISLAND_FLAT = 0.62  # how much of the way to the shore is flat top, and the rest slopes down to the water
+ISLAND_REACH = 168.0  # how far around its middle the island, with the sea bed at its foot, takes the place of the sea bed
+ISLAND_SPOT = 7.0  # how far around a feed or a gate on it the ground is level
 WATER_DEPTH = 0.35  # ankle-deep everywhere, so that nobody has to swim
 WATER_BELOW_BANKS = 0.35  # how far the water stays under the lowest ground beside it
 BANK_METERS = 7.0  # from the edge of the riverbed to the land as it was
@@ -91,6 +96,17 @@ class Fall:
 
 
 @dataclass
+class Island:
+    """Land in the sea that nobody walks to (ADR-094). What stands on it, by name, as x, z and quarter turns."""
+    name: str
+    x: float
+    z: float
+    turns: int
+    feeds: dict
+    gate: tuple
+
+
+@dataclass
 class Layout:
     ridges: dict  # name to points of x, z and the height of the crest
     paths: list
@@ -100,6 +116,7 @@ class Layout:
     fabricators: dict
     hub: tuple
     outer: dict  # the pads and nests beyond the heights, which stand on the land around them: as pads, and the last is the kind
+    islands: list
     capital: tuple
     river: np.ndarray  # points of x, z and half the width, from the fall down
     bluffs: list
@@ -143,8 +160,22 @@ def read_layout(path):
     pads = {name: place for name, place in sites.items() if name not in outer}
     if any(name.startswith("Nest") for name in pads):
         raise SystemExit("a nest stands on the heights, where only pads are levelled")
+    # A gate and the feeds belong to the printer that is nearest to them.
+    printers, islands = kind("Printer"), []
+    beside = lambda word, name: {other: (place[0], place[1], place[3]) for other, place in kind(word).items()
+                                 if min(printers, key=lambda p: math.dist(printers[p][:2], place[:2])) == name}
+    for name, (x, z, _, turn) in printers.items():
+        gates = list(beside("Gate", name).values())
+        if len(gates) != 1:
+            raise SystemExit(f"the island of {name} has {len(gates)} gates, and needs one")
+        islands.append(Island(name, x, z, turn, beside("Feed", name), gates[0]))
+        shore = line_distance(np.array([x]), np.array([z]), lines("Coast")["Coast"][:, :2])[0][0]
+        if on_land(np.array([x]), np.array([z]), lines("Coast")["Coast"][:, :2])[0] or shore < ISLAND_REACH + 60:
+            raise SystemExit(f"the island of {name} is too near to the land, or on it")
+        if max(abs(x), abs(z)) > FOOT_OF_BANK - ISLAND_REACH - 0.5 * WALKED_STEP:
+            raise SystemExit(f"the island of {name} is too near to the edge of the land that is walked on")
     return Layout(lines("Ridges"), [points[:, :2] for points in lines("Paths").values()], lines("Coast")["Coast"][:, :2], peaks, pads,
-                  kind("Fabricator"), kind("Hub")["Hub"], outer, tuple(places["Capital"])[:2], river, list(bluffs.values()), falls)
+                  kind("Fabricator"), kind("Hub")["Hub"], outer, islands, tuple(places["Capital"])[:2], river, list(bluffs.values()), falls)
 
 
 # ---- the shape of the land
@@ -380,13 +411,22 @@ def new_landscape():
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def island_markers(island):
+    """The markers of an island, as place_markers wants them: a name, x, z, a lift and quarter turns, and how far it is level."""
+    number = island.name.split(".")[1]
+    return [(island.name, (island.x, island.z, 0.0, island.turns), land.PAD_RADIUS),
+            (f"Gate.{number}", (*island.gate[:2], 0.0, island.gate[2]), ISLAND_SPOT),
+            *((name, (*place[:2], 0.0, place[2]), ISLAND_SPOT) for name, place in island.feeds.items())]
+
+
 def place_markers(layout):
     markers, guide = addon.collection("Markers"), addon.collection("Guide")
     addon.clear(markers)
     addon.clear(guide)
     for name, (x, z, _, turns), radius in (("Hub", layout.hub, land.HUB_RADIUS), *((n, p, land.PAD_RADIUS) for n, p in layout.pads.items()),
                                            *((n, p, land.FABRICATOR_RADIUS) for n, p in layout.fabricators.items()),
-                                           *((n, p[:4], land.PAD_RADIUS) for n, p in layout.outer.items())):
+                                           *((n, p[:4], land.PAD_RADIUS) for n, p in layout.outer.items()),
+                                           *((n, p, reach) for island in layout.islands for n, p, reach in island_markers(island))):
         thing = bpy.data.objects.new(name, None)
         thing.empty_display_type, thing.empty_display_size = "ARROWS", 8.0
         # The front of a marker is its -Y. North is +Y, so a marker without quarter turns stands half a turn round.
@@ -747,6 +787,9 @@ def place_hill_woods(corners, faces, layout):
     dice = np.random.default_rng(seed_of("Hill woods"))
     sites = np.array([place[:2] for place in layout.outer.values()]).reshape(-1, 2)
     nests = [(name, place) for name, place in layout.outer.items() if place[-1] == "Nest"]
+    # A printer on an island is a nest to what grows around it, but for the ground at its feeds and its gate.
+    nests += [(island.name, (island.x, island.z)) for island in layout.islands]
+    kept_clear = [spot for island in layout.islands for spot in island_spots(island)[1:]]
     walked_to = faces[reached_faces(corners, faces)]
     from_sites = lambda x, z: np.min([np.hypot(x - sx, z - sz) for sx, sz in sites], axis=0) if len(sites) else np.full(len(x), np.inf)
 
@@ -785,6 +828,8 @@ def place_hill_woods(corners, faces, layout):
         x, z = (spread[(reach > NEST_WOOD[0]) & (reach < NEST_WOOD[1]) & (dice.random(len(spread)) < 1.35 - reach / NEST_WOOD[1])] + (nx, nz)).T
         height, rise = facet_under(x, z, corners, faces)
         grows = open_land(x, z) & (rise >= 0) & (rise <= TREE_SLOPE) & (height > SEA_LEVEL + 3.0)
+        for px, pz, reach in kept_clear:
+            grows &= np.hypot(x - px, z - pz) > reach + CLEAR_OF_PAD / 2
         x, z, height = x[grows], z[grows], height[grows]
         kept = np.ones(len(x), bool)
         for first, second in sorted(cKDTree(np.column_stack([x, z])).query_pairs(TRUNKS_APART)):
@@ -863,6 +908,48 @@ def level_outer(points, height, layout):
     return points, height
 
 
+def island_shore(island, x, z):
+    """How far points are from the middle of an island, and how far its shore is from there on that side."""
+    dice = np.random.default_rng(seed_of(island.name))
+    turn, away = np.arctan2(z - island.z, x - island.x), np.hypot(x - island.x, z - island.z)
+    first, second, third = dice.uniform(0, math.tau, 3)
+    return away, ISLAND_RADIUS * (1 + 0.10 * np.sin(2 * turn + first) + 0.07 * np.sin(3 * turn + second) + 0.03 * np.sin(7 * turn + third))
+
+
+def island_height(island, x, z):
+    """An island as it stands in the sea: a flat top that rolls a little, a slope down to the shore, and the bed around it.
+    Around the printer, the feeds and the gate the top is level."""
+    away, shore = island_shore(island, x, z)
+    top = ISLAND_LEVEL + 1.1 * np.sin(x * 0.047 + 0.7) * np.cos(z * 0.053)
+    falls = smooth(ISLAND_FLAT, 1.0, away / shore)
+    for px, pz, reach in island_spots(island):
+        beside = smooth(reach, reach + 14.0, np.hypot(x - px, z - pz))
+        top = ISLAND_LEVEL + (top - ISLAND_LEVEL) * beside
+        falls = falls * beside  # and the shore begins behind it
+    dry = SEA_LEVEL - 0.6 + (top + 0.6) * (1 - falls)
+    return np.where(away < shore, dry, SEA_LEVEL - 0.6 - 14.4 * np.clip((away - shore) / 45.0, 0, 1))
+
+
+def island_spots(island):
+    """What is level on an island: x, z and how far around it."""
+    return [(island.x, island.z, land.PAD_RADIUS), (*island.gate[:2], ISLAND_SPOT), *((x, z, ISLAND_SPOT) for x, z, _ in island.feeds.values())]
+
+
+def raise_islands(points, height, layout):
+    """Put the islands in the sea bed, in facets as small as where people fight. Gives points and heights as level_outer does."""
+    for island in layout.islands:
+        away = np.hypot(points[:, 0] - island.x, points[:, 1] - island.z) > ISLAND_REACH
+        rims = np.concatenate([np.concatenate([around((x, z), reach, EDGE_STEP), [(x, z)]]) for x, z, reach in island_spots(island)])
+        spread = scattered(FACET_METERS, 0, ISLAND_REACH, seed_of(island.name)) + (island.x, island.z)
+        spread = spread[np.hypot(*(spread - (island.x, island.z)).T) < ISLAND_REACH - 0.6 * FACET_METERS]
+        for x, z, reach in island_spots(island):
+            spread = spread[np.hypot(spread[:, 0] - x, spread[:, 1] - z) > reach + 0.5 * FACET_METERS]
+        new = np.concatenate([rims, spread])
+        points = np.concatenate([points[away], new])
+        height = np.concatenate([height[away], island_height(island, *new.T)])
+    return points, height
+
+
 def make_land_around(edge, layout):
     """The land around the heights, which it touches at every corner their facets have on their edge: points of x, z
     and height. Gives corners and faces as triangulate does, and which of the faces are walked on. The others are only
@@ -900,6 +987,7 @@ def make_land_around(edge, layout):
     height = height + banked * BANK * (1 + 0.08 * np.sin(points[:, 0] * 0.09 + points[:, 1] * 0.07))
     height[np.hypot(points[:, 0] - layout.capital[0], points[:, 1] - layout.capital[1]) < CITY_RADIUS] = CITY_LEVEL
     points, height = level_outer(points, height, layout)
+    points, height = raise_islands(points, height, layout)
     corners, faces = triangulate(np.concatenate([edge, np.column_stack([points, height])]))
     middle = corners[faces].mean(axis=1)
     faces = faces[np.maximum(np.abs(middle[:, 0]), np.abs(middle[:, 1])) > HALF]
@@ -966,6 +1054,10 @@ def make_sea(layout):
     beyond = lambda px, pz: np.maximum(np.abs(px), np.abs(pz)) > FAR_REACH - SEA_UNDER_LAND
     kept = wet | (shore < SEA_UNDER_LAND) | beyond(x, z)
     points, shore, wet = points[kept], shore[kept], wet[kept]
+    # The sea is as calm at an island as at the coast.
+    for island in layout.islands:
+        away, reach = island_shore(island, *points.T)
+        shore = np.minimum(shore, np.maximum(away - reach, 0.0))
     share = np.where(wet, smooth(*CALM_AT_SHORE, shore), 0.0)
     corners, faces = triangulate(np.column_stack([points, share]))
     # Triangles that lie over land from corner to corner are the hull's, which closed the bays of what was kept.

@@ -105,6 +105,17 @@ public:
     // Said twice, with a Windows line end, or with something after the name that is not the name.
     Assert::IsTrue(Game::ParseSave("VectorDawn save 1\r\nmodule jumpjet\r\nmodule jumpjet\r\nmodule overcharged\r\n") == jet);
   }
+
+  TEST_METHOD(TheTripsThroughTheGateAreKeptAndASaveWithoutThemHasTheFirst)
+  {
+    Assert::IsTrue(Game::ParseSave("VectorDawn save 1\nmoney 50\n").gateTrips == Game::FIRST_GATE_TRIPS);
+    const Game::Save spent{.money = 50, .gateTrips = 0};
+    Assert::IsTrue(Game::WriteSaveText(spent) == "VectorDawn save 1\nmoney 50\ngatetrips 0\n");
+    Assert::IsTrue(Game::ParseSave(Game::WriteSaveText(spent)) == spent);
+    // More than can be saved up, or no number, is not believed.
+    Assert::IsTrue(Game::ParseSave("VectorDawn save 1\ngatetrips 200\n") == Game::Save{});
+    Assert::IsTrue(Game::ParseSave("VectorDawn save 1\ngatetrips two\n") == Game::Save{});
+  }
 };
 
 } // namespace GameLogicTests

@@ -148,6 +148,20 @@ public:
     m_start = _start;
   }
 
+  /// A jump gate: the middle of the way through, and which way its front faces.
+  struct GateDesc
+  {
+    float xMeters = 0.0f;
+    float zMeters = 0.0f;
+    std::uint8_t quarterTurns = 0;
+  };
+  /// The end of a line that feeds a printer.
+  struct FeedDesc
+  {
+    float xMeters = 0.0f;
+    float zMeters = 0.0f;
+  };
+
   /// A place a site stands on: which kit, and the middle of its level pad.
   struct SiteDesc
   {
@@ -155,6 +169,9 @@ public:
     float xMeters = 0.0f;
     float padMeters = 0.0f; // the height of the pad
     float zMeters = 0.0f;
+    // Of a printer only (ADR-094): the gate that is the one way there and back, and the lines that feed it.
+    std::optional<GateDesc> gate;
+    std::vector<FeedDesc> feeds;
   };
   /// The sites orders can be for, in the order the land names them.
   [[nodiscard]] const std::vector<SiteDesc>& Sites() const noexcept
@@ -173,6 +190,7 @@ public:
     float zMeters = 0.0f;
     float terminalXMeters = 0.0f;
     float terminalZMeters = 0.0f;
+    std::optional<GateDesc> gate; // the hub's jump gate
   };
   [[nodiscard]] const HubDesc& Hub() const noexcept
   {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Module.h"
+#include "Order.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -16,6 +17,7 @@ struct Save
 {
   std::uint32_t money = 0;
   ModuleSet modules = 0;
+  std::uint8_t gateTrips = FIRST_GATE_TRIPS; // through the jump gate (ADR-094): a save from before there were any has the first
 
   [[nodiscard]] friend bool operator==(const Save&, const Save&) = default;
 };
