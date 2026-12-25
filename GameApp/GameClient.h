@@ -125,6 +125,9 @@ public:
   void BuyModule(ModuleKind _module);
   /// Ask the server for the further order the board offers. Whether it gave it shows on the board that comes back.
   void PressOn();
+  /// Ask the server to lift the case of the Recover order that is out, or to put it down (ADR-097). Whether it did
+  /// shows on the board that comes back.
+  void HandleCase(bool _lifts);
 
   /// The moment of the server's fight the others are drawn at, in server ticks, as of the last step.
   [[nodiscard]] double ViewTicks() const noexcept

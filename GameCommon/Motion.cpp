@@ -104,7 +104,9 @@ void StepMotion(MotionState& _state, const MoveInput& _input, const Arena& _aren
   {
     if (_state.grounded)
     {
-      const float topSpeed = (_input.buttons & Button::SPRINT) != 0 ? LIGHT_SPRINT_METERS_PER_SECOND : LIGHT_RUN_METERS_PER_SECOND;
+      // Whoever carries a case does not sprint (ADR-097).
+      const bool sprints = (_input.buttons & Button::SPRINT) != 0 && !_state.carries;
+      const float topSpeed = sprints ? LIGHT_SPRINT_METERS_PER_SECOND : LIGHT_RUN_METERS_PER_SECOND;
       const XMVECTOR target = XMVectorScale(wish, topSpeed);
       const XMVECTOR level = XMVectorSetY(velocity, 0.0f);
       const XMVECTOR change = XMVectorSubtract(target, level);

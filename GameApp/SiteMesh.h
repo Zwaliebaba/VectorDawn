@@ -52,6 +52,22 @@ private:
 /// Where the cores stand in the generators that run (ADR-096), turned as they are after this time.
 [[nodiscard]] std::vector<Neuron::MeshCopy> MakeGeneratorCoreCopies(const Arena& _arena, const OrderBoard& _board, double _seconds);
 
+/// The pieces that never move: all of them but the cases, which a Recover order takes from where they lie (ADR-097).
+[[nodiscard]] std::vector<SitePlacement> StillPiecesOf(std::span<const SitePlacement> _pieces);
+
+/// How far before the feet of whoever carries a case it is held, and how far over the ground.
+inline constexpr float CASE_HELD_AHEAD_METERS = 0.55f;
+inline constexpr float CASE_HELD_UP_METERS = 0.95f;
+
+/// Where the cases are now (ADR-097): each where its kit laid it, but for the one a Recover order is out for once it
+/// was lifted. That one is before whoever carries it, who stands at `_ownFeet` and faces `_yawRadians`, or lies where
+/// it was put down.
+[[nodiscard]] std::vector<Neuron::MeshCopy> MakeCaseCopies(const Arena& _arena, const OrderBoard& _board, const DirectX::XMFLOAT3& _ownFeet,
+                                                           float _yawRadians);
+
+/// The most copies of a case there can be: one for each that lies on the land.
+[[nodiscard]] std::size_t MostCaseCopies(const Arena& _arena) noexcept;
+
 /// The most copies of either there can be: one for each gate or generator of the land.
 [[nodiscard]] std::size_t MostLooseCopies(const Arena& _arena) noexcept;
 

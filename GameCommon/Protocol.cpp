@@ -138,7 +138,7 @@ void WriteOffer(Neuron::ByteWriter& _writer, const OrderOffer& _offer)
   _outOffer.site = _reader.ReadU8();
   _outOffer.strength = _reader.ReadU8();
   _outOffer.reward = _reader.ReadU16();
-  return kind <= static_cast<std::uint8_t>(OrderKind::Restart) && _outOffer.strength >= WEAKEST_ORDER_STRENGTH &&
+  return kind <= static_cast<std::uint8_t>(LAST_ORDER_KIND) && _outOffer.strength >= WEAKEST_ORDER_STRENGTH &&
          _outOffer.strength <= STRONGEST_ORDER_STRENGTH;
 }
 
@@ -202,7 +202,7 @@ bool PeekKind(std::span<const std::byte> _bytes, MessageKind& _outKind) noexcept
   }
   const auto wire = static_cast<std::uint8_t>(_bytes.front());
   _outKind = static_cast<MessageKind>(wire);
-  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::Refused);
+  return wire >= static_cast<std::uint8_t>(MessageKind::Hello) && wire <= static_cast<std::uint8_t>(MessageKind::HandleCase);
 }
 
 void Encode(const HelloMessage& _message, std::vector<std::byte>& _outBytes)
@@ -432,6 +432,9 @@ void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteU8(board.feedsDone);
   writer.WriteU8(board.feedsAtRisk);
   writer.WriteU8(board.workQuarters);
+  writer.WriteU8(static_cast<std::uint8_t>(board.caseState));
+  writer.WriteFloat(board.caseXMeters);
+  writer.WriteFloat(board.caseZMeters);
 }
 
 bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
@@ -486,7 +489,12 @@ bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
   board.feedsDone = reader.ReadU8();
   board.feedsAtRisk = reader.ReadU8();
   board.workQuarters = reader.ReadU8();
-  if (board.gateTrips > MOST_GATE_TRIPS || board.workQuarters > WORK_QUARTERS)
+  const std::uint8_t caseState = reader.ReadU8();
+  board.caseState = static_cast<CaseState>(caseState);
+  board.caseXMeters = reader.ReadFloat();
+  board.caseZMeters = reader.ReadFloat();
+  if (board.gateTrips > MOST_GATE_TRIPS || board.workQuarters > WORK_QUARTERS || caseState > static_cast<std::uint8_t>(LAST_CASE_STATE) ||
+      !IsUsable(board.caseXMeters) || !IsUsable(board.caseZMeters))
   {
     return false;
   }
@@ -550,6 +558,24 @@ bool Decode(std::span<const std::byte> _bytes, PressOnMessage& _outMessage)
   }
   const bool offerKnown = ReadOffer(reader, _outMessage.seen);
   return offerKnown && reader.OkAndDone();
+}
+
+void Encode(const HandleCaseMessage& _message, std::vector<std::byte>& _outBytes)
+{
+  Neuron::ByteWriter writer = Begin(_outBytes, MessageKind::HandleCase);
+  writer.WriteU8(_message.lifts ? 1 : 0);
+}
+
+bool Decode(std::span<const std::byte> _bytes, HandleCaseMessage& _outMessage)
+{
+  Neuron::ByteReader reader(_bytes);
+  if (!IsKind(reader, MessageKind::HandleCase))
+  {
+    return false;
+  }
+  const std::uint8_t lifts = reader.ReadU8();
+  _outMessage.lifts = lifts == 1;
+  return lifts <= 1 && reader.OkAndDone();
 }
 
 } // namespace Game

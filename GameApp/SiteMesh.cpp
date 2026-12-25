@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -232,6 +233,56 @@ std::vector<Neuron::MeshCopy> MakeGeneratorCoreCopies(const Arena& _arena, const
     }
   }
   return copies;
+}
+
+std::vector<SitePlacement> StillPiecesOf(std::span<const SitePlacement> _pieces)
+{
+  std::vector<SitePlacement> still;
+  still.reserve(_pieces.size());
+  std::ranges::copy_if(_pieces, std::back_inserter(still), [](const SitePlacement& _piece) { return _piece.kind != SitePieceKind::Case; });
+  return still;
+}
+
+std::vector<Neuron::MeshCopy> MakeCaseCopies(const Arena& _arena, const OrderBoard& _board, const DirectX::XMFLOAT3& _ownFeet,
+                                             float _yawRadians)
+{
+  const bool isOut =
+    _board.stage == OrderStage::Out && _board.active.kind == OrderKind::Recover && _board.active.site < _arena.Sites().size();
+  const bool wasMoved = isOut && (_board.caseState == CaseState::Carried || _board.caseState == CaseState::Down);
+  std::vector<Neuron::MeshCopy> copies;
+  for (const SitePlacement& piece : _arena.Pieces())
+  {
+    if (piece.kind != SitePieceKind::Case)
+    {
+      continue;
+    }
+    // The case of the order is the one on its pad.
+    const bool isTheOrders = wasMoved && std::hypot(piece.xMeters - _arena.Sites()[_board.active.site].xMeters,
+                                                    piece.zMeters - _arena.Sites()[_board.active.site].zMeters) <= SITE_PAD_RADIUS_METERS;
+    if (!isTheOrders)
+    {
+      copies.push_back({.placeMeters = {piece.xMeters, piece.baseMeters, piece.zMeters},
+                        .turnRadians = static_cast<float>(piece.quarterTurns) * DirectX::XM_PIDIV2});
+    }
+  }
+  if (wasMoved && _board.caseState == CaseState::Carried)
+  {
+    // Held across the body: there is no clip for carrying yet, so it floats before the chest.
+    copies.push_back({.placeMeters = {_ownFeet.x + std::sin(_yawRadians) * CASE_HELD_AHEAD_METERS, _ownFeet.y + CASE_HELD_UP_METERS,
+                                      _ownFeet.z + std::cos(_yawRadians) * CASE_HELD_AHEAD_METERS},
+                      .turnRadians = _yawRadians});
+  }
+  else if (wasMoved)
+  {
+    copies.push_back(
+      {.placeMeters = {_board.caseXMeters, _arena.GroundMeters(_board.caseXMeters, _board.caseZMeters), _board.caseZMeters}});
+  }
+  return copies;
+}
+
+std::size_t MostCaseCopies(const Arena& _arena) noexcept
+{
+  return static_cast<std::size_t>(std::ranges::count(_arena.Pieces(), SitePieceKind::Case, &SitePlacement::kind));
 }
 
 std::size_t MostLooseCopies(const Arena& _arena) noexcept

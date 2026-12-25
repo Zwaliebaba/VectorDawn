@@ -96,7 +96,7 @@ Missions are the orders of combat and the arena, section 10: generated from temp
 
 **Clear.** Defeat the garrison of a site. It counts as done when the last of the garrison falls and the site's light turns green.
 
-**Recover.** Take a case from a site and carry it to the hub. The carrier cannot sprint and can still shoot and dash. Lifting the case raises the alarm: a pack is released from an abandoned fabricator and crosses the player's way home. Putting the case down is allowed, and sometimes right.
+**Recover.** Take a case from a site and carry it to the hub. The carrier cannot sprint and can still shoot and dash. Lifting the case raises the alarm: a pack is released from an abandoned fabricator and crosses the player's way home. Putting the case down is allowed, and sometimes right. *Built on 2026-12-25 ([ADR-097](ADR/ADR-097-recover-orders.md)):* near the hub only, and only at sites with a fabricator ahead on the way home, because a pack that comes from behind was measured to reach nobody.
 
 **Where an order is taken.** At a terminal in the hub, a machine like a cash dispenser that the player walks up to. *Decided.* *Proposed:*
 

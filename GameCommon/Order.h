@@ -11,13 +11,16 @@ namespace Game
 
 // Orders, as the server and the client both know them (ADR-037; Design/04-first-outing.md, section 4).
 
-/// What an order asks for. Recover, Hold and Hunt come after this one.
+/// What an order asks for. Hold and Hunt come after these.
 enum class OrderKind : std::uint8_t
 {
   Clear,    // defeat everyone who stands at a site
   Shutdown, // cut every line that feeds a printer, which makes runners for as long as one is left (ADR-094)
-  Restart   // have every generator of a gate run at once, while soldiers come and shut them off again (ADR-096)
+  Restart,  // have every generator of a gate run at once, while soldiers come and shut them off again (ADR-096)
+  Recover   // take the case from a site and carry it home, while a pack of runners comes for whoever took it (ADR-097)
 };
+
+inline constexpr OrderKind LAST_ORDER_KIND = OrderKind::Recover;
 
 /// One line of the board: what to do, where, against how many, and for what.
 struct OrderOffer
@@ -58,6 +61,17 @@ enum class OrderEnding : std::uint8_t
   Failed
 };
 
+/// Where the case of a Recover order is (ADR-097).
+enum class CaseState : std::uint8_t
+{
+  None,    // no Recover order is out
+  AtSite,  // where it lies at the site, and nobody has touched it
+  Carried, // in the player's hands
+  Down     // where the player put it down
+};
+
+inline constexpr CaseState LAST_CASE_STATE = CaseState::Down;
+
 /// Everything a client is told about orders. It changes a few times in a minute, so it travels by
 /// itself and reliably, and not in every snapshot.
 struct OrderBoard
@@ -90,6 +104,11 @@ struct OrderBoard
   std::uint8_t feedsAtRisk = 0;  // of those that run, the ones that a soldier is shutting off
   std::uint8_t workQuarters = 0; // how far the cut or the start that is being made has come, in quarters of the time it takes
 
+  // Of a Recover that is out (ADR-097): where its case is. The place is where it lies, and means nothing while it is carried.
+  CaseState caseState = CaseState::None;
+  float caseXMeters = 0.0f;
+  float caseZMeters = 0.0f;
+
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
 };
 
@@ -103,6 +122,9 @@ inline constexpr float GATE_REACH_METERS = 1.6f;
 /// off. Both are about three meters wide.
 inline constexpr float FEED_REACH_METERS = 3.2f;
 inline constexpr std::uint8_t WORK_QUARTERS = 4;
+
+/// A player this close to the middle of the case can lift it (ADR-097): within arm's length of it.
+inline constexpr float CASE_REACH_METERS = 2.5f;
 
 /// A player this close to the middle of the terminal can use it. The terminal is 1.2 meters wide, so
 /// this is about two meters from its face.

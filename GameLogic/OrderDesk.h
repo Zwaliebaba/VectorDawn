@@ -39,8 +39,10 @@ struct StrengthRange
 class OrderDesk
 {
 public:
-  /// `_rings` has the ring of each site, in the order of the sites.
-  OrderDesk(std::span<const OrderRing> _rings, std::uint64_t _seed);
+  /// `_rings` has the ring of each site, in the order of the sites. `_recoverSites` are the numbers of the sites a
+  /// Recover order can be for (ADR-097): the offer near the hub is a Recover for one of them and a Clear in turn, the
+  /// Recover first.
+  OrderDesk(std::span<const OrderRing> _rings, std::uint64_t _seed, std::span<const std::uint8_t> _recoverSites = {});
 
   /// The offers that stand.
   [[nodiscard]] std::span<const OrderOffer> Offers() const noexcept
@@ -58,6 +60,8 @@ private:
 
   Random m_random;
   std::vector<OrderRing> m_rings;
+  std::vector<std::uint8_t> m_recoverSites;
+  bool m_nextIsRecover = true; // of the offers near the hub
   std::array<OrderOffer, BOARD_OFFERS> m_offers{};
   std::size_t m_offerCount = 0;
   // The sites of the last two orders taken, the newest first.

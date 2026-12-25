@@ -47,6 +47,9 @@ constexpr std::uint32_t FIRST_PRINT_TICKS = 2 * TICKS_PER_SECOND;
 // A runner lies this long before its body is printed anew, so that nobody sees it go.
 constexpr std::uint32_t LIES_TICKS = 3 * TICKS_PER_SECOND;
 constexpr std::uint32_t MOST_MONEY = 0xFFFFFFFFU;
+// The pack of a Recover order (ADR-097) comes out around its fabricator, this far from its middle.
+constexpr float PACK_RING_METERS = 7.0f;
+constexpr std::array<std::uint32_t, STRONGEST_ORDER_STRENGTH> PACKS = {4, 6, 9, 12, 16};
 
 constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> GARRISONS = {
   GarrisonDesc{.riflemen = 2, .runners = 0}, GarrisonDesc{.riflemen = 2, .runners = 2}, GarrisonDesc{.riflemen = 3, .runners = 3},
@@ -66,6 +69,20 @@ constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> NEST_GARRISONS = {G
     rings.push_back(IsOnIsland(site.kit) ? OrderRing::Island : RingOf(std::hypot(site.xMeters - hub.xMeters, site.zMeters - hub.zMeters)));
   }
   return rings;
+}
+
+// The sites a Recover order can be for: those with a fabricator to release the pack from.
+[[nodiscard]] std::vector<std::uint8_t> RecoverSitesOf(const Arena& _arena, const OrderTuning& _tuning)
+{
+  std::vector<std::uint8_t> sites;
+  for (std::size_t index = 0; index < _arena.Sites().size() && index <= 0xFFU; ++index)
+  {
+    if (PackPlaceOf(_arena, _arena.Sites()[index], _tuning).has_value())
+    {
+      sites.push_back(static_cast<std::uint8_t>(index));
+    }
+  }
+  return sites;
 }
 
 [[nodiscard]] float PointsOf(const Soldier& _soldier) noexcept
@@ -107,15 +124,72 @@ GarrisonDesc NestGarrisonOf(std::uint8_t _strength) noexcept
   return NEST_GARRISONS[std::clamp(_strength, WEAKEST_ORDER_STRENGTH, STRONGEST_ORDER_STRENGTH) - WEAKEST_ORDER_STRENGTH];
 }
 
+std::uint32_t PackOf(std::uint8_t _strength) noexcept
+{
+  return PACKS[std::clamp(_strength, WEAKEST_ORDER_STRENGTH, STRONGEST_ORDER_STRENGTH) - WEAKEST_ORDER_STRENGTH];
+}
+
+XMFLOAT2 CasePlaceOf(const Arena& _arena, const Arena::SiteDesc& _site) noexcept
+{
+  XMFLOAT2 place{_site.xMeters, _site.zMeters};
+  float nearestMeters = SITE_PAD_RADIUS_METERS;
+  for (const SitePlacement& piece : _arena.Pieces())
+  {
+    const float meters = std::hypot(piece.xMeters - _site.xMeters, piece.zMeters - _site.zMeters);
+    if (piece.kind == SitePieceKind::Case && meters <= nearestMeters)
+    {
+      place = {piece.xMeters, piece.zMeters};
+      nearestMeters = meters;
+    }
+  }
+  return place;
+}
+
+std::optional<XMFLOAT2> PackPlaceOf(const Arena& _arena, const Arena::SiteDesc& _site, const OrderTuning& _tuning)
+{
+  // Nobody carries a case through a gate, and a nest has its own runners.
+  if (IsOnIsland(_site.kit) || _site.kit == SiteKitKind::Nest)
+  {
+    return std::nullopt;
+  }
+  const XMFLOAT2 from = CasePlaceOf(_arena, _site);
+  const float wayX = _arena.Hub().xMeters - from.x;
+  const float wayZ = _arena.Hub().zMeters - from.y;
+  const float waySquared = wayX * wayX + wayZ * wayZ;
+  std::optional<XMFLOAT2> nearest;
+  float nearestMeters = _tuning.packFromWayMeters;
+  for (const SitePlacement& piece : _arena.Pieces())
+  {
+    if (piece.kind != SitePieceKind::Fabricator || std::hypot(piece.xMeters - from.x, piece.zMeters - from.y) < _tuning.packFromCaseMeters)
+    {
+      continue;
+    }
+    // How far along the way home the fabricator is abreast of, from the case at 0 to the hub at 1.
+    const float along = waySquared > 0.0f ? ((piece.xMeters - from.x) * wayX + (piece.zMeters - from.y) * wayZ) / waySquared : 0.0f;
+    const float meters = std::hypot(from.x + wayX * along - piece.xMeters, from.y + wayZ * along - piece.zMeters);
+    if (along >= _tuning.packAlongWayShare && along <= 1.0f && meters <= nearestMeters)
+    {
+      nearest = XMFLOAT2{piece.xMeters, piece.zMeters};
+      nearestMeters = meters;
+    }
+  }
+  return nearest;
+}
+
 OrderDirector::OrderDirector(SoldierId _player, const Arena& _arena, const OrderTuning& _tuning)
   : m_tuning(_tuning),
     m_random(_tuning.seed),
-    m_desk(RingsOf(_arena), _tuning.seed),
+    m_desk(RingsOf(_arena), _tuning.seed, RecoverSitesOf(_arena, _tuning)),
     m_player(_player),
     m_sites(_arena.Sites()),
     m_hub(_arena.Hub()),
     m_start(_arena.Start())
 {
+  for (const Arena::SiteDesc& site : m_sites)
+  {
+    m_casePlaces.push_back(CasePlaceOf(_arena, site));
+    m_packPlaces.push_back(PackPlaceOf(_arena, site, _tuning));
+  }
   for (std::size_t index = 0; m_hub.gate.has_value() && index < m_sites.size(); ++index)
   {
     const Arena::SiteDesc& site = m_sites[index];
@@ -275,9 +349,122 @@ bool OrderDirector::Take(std::size_t _offer, const OrderOffer& _seen, Simulation
   m_board.stage = OrderStage::Out;
   m_orderTicks = 0;
   ShowOffers();
-  StandGarrison(_simulation);
+  if (taken.kind == OrderKind::Recover)
+  {
+    LayCase();
+  }
+  else
+  {
+    StandGarrison(_simulation);
+  }
   ++m_revision;
   return true;
+}
+
+void OrderDirector::LayCase()
+{
+  // Nobody holds the site: the case lies there, and the pack is not out until it is lifted.
+  const XMFLOAT2 place = m_casePlaces[m_board.active.site];
+  m_board.caseState = CaseState::AtSite;
+  m_board.caseXMeters = place.x;
+  m_board.caseZMeters = place.y;
+  m_packIsOut = false;
+  m_riflemenOut = 0;
+  m_runnersOut = 0;
+  m_standing = 0;
+  // Nobody of the pack is posted: whoever is released comes at once.
+  m_groupAwake.assign(1, true);
+}
+
+bool OrderDirector::HandleCase(bool _lifts, Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  if (m_board.stage != OrderStage::Out || m_board.active.kind != OrderKind::Recover || player == nullptr || !IsAlive(player->vitals))
+  {
+    return false;
+  }
+  const bool isCarried = m_board.caseState == CaseState::Carried;
+  if (_lifts)
+  {
+    // The server decides whether the player is at the case, as it does at the terminal.
+    if (isCarried || FlatMeters(XMLoadFloat3(&player->motion.feet), m_board.caseXMeters, m_board.caseZMeters) > CASE_REACH_METERS)
+    {
+      return false;
+    }
+    m_board.caseState = CaseState::Carried;
+    _simulation.SetCarries(m_player, true);
+    // Lifting it raises the alarm, once (Design/04-first-outing.md, section 4).
+    if (!m_packIsOut)
+    {
+      ReleasePack(_simulation);
+    }
+  }
+  else
+  {
+    if (!isCarried)
+    {
+      return false;
+    }
+    m_board.caseState = CaseState::Down;
+    m_board.caseXMeters = player->motion.feet.x;
+    m_board.caseZMeters = player->motion.feet.z;
+    _simulation.SetCarries(m_player, false);
+  }
+  ++m_revision;
+  return true;
+}
+
+void OrderDirector::ReleasePack(Simulation& _simulation)
+{
+  m_packIsOut = true;
+  const std::size_t site = m_board.active.site;
+  // A site without a fabricator gets no such order from the desk. Should one be out all the same, the pack comes from the site.
+  const XMFLOAT2 from = m_packPlaces[site].value_or(XMFLOAT2{m_sites[site].xMeters, m_sites[site].zMeters});
+  const std::uint32_t pack = PackOf(m_board.active.strength);
+  m_runnersOut = pack;
+  m_standing = pack;
+  // Half around the fabricator, on the side of it the case is on: its walls are too high for a runner, and one that
+  // came out behind them would first have to find its way around.
+  const float towardRadians = std::atan2(m_board.caseXMeters - from.x, m_board.caseZMeters - from.y);
+  for (std::size_t index = 0; index < m_runnersOut; ++index)
+  {
+    if (index == m_runners.size())
+    {
+      (void)AddRunner(_simulation, from.x, from.y);
+    }
+    m_runnerMinds[index].Reset();
+    m_runners[index].downTicks = 0;
+    const float bearingRadians = towardRadians + XM_PI * ((static_cast<float>(index) + 0.5f) / static_cast<float>(pack) - 0.5f);
+    const XMVECTOR place = _simulation.World().KeepClear(
+      XMVectorAdd(XMVectorSet(from.x, 0.0f, from.y, 0.0f), XMVectorScale(FacingOf(bearingRadians), PACK_RING_METERS)));
+    Stand(_simulation, m_runners[index], 0, {.xMeters = XMVectorGetX(place), .zMeters = XMVectorGetZ(place), .yawRadians = bearingRadians},
+          m_tuning.runner.strength);
+  }
+}
+
+void OrderDirector::StepRecover(Simulation& _simulation)
+{
+  const Soldier* player = _simulation.Find(m_player);
+  const bool playerIsThere = player != nullptr && IsAlive(player->vitals);
+  // The order is done when the case is carried into the hub. As with any order that comes home the player is
+  // mended and not restored: it is walking.
+  if (playerIsThere && m_board.caseState == CaseState::Carried &&
+      FlatMeters(XMLoadFloat3(&player->motion.feet), m_hub.xMeters, m_hub.zMeters) <= HUB_RADIUS_METERS)
+  {
+    End(OrderEnding::Completed, _simulation);
+    _simulation.Mend(m_player);
+    return;
+  }
+  CountStanding(_simulation, m_runners, m_runnersOut);
+  // The pack comes for whoever took the case, whether it is carried or lies somewhere.
+  for (std::size_t index = 0; index < m_runnersOut; ++index)
+  {
+    const Soldier* body = _simulation.Find(m_runners[index].id);
+    if (body != nullptr && IsAlive(body->vitals))
+    {
+      _simulation.Command(body->id, m_runnerMinds[index].Think(*body, player, m_random));
+    }
+  }
 }
 
 std::vector<Box> OrderDirector::CoverOf(const Simulation& _simulation, const Arena::SiteDesc& _site)
@@ -538,6 +725,11 @@ void OrderDirector::End(OrderEnding _ending, Simulation& _simulation)
     m_board.gateTrips = static_cast<std::uint8_t>(std::min<std::uint32_t>(m_board.gateTrips + 1U, MOST_GATE_TRIPS));
   }
   m_clearedFar = false;
+  m_board.caseState = CaseState::None;
+  m_board.caseXMeters = 0.0f;
+  m_board.caseZMeters = 0.0f;
+  m_packIsOut = false;
+  _simulation.SetCarries(m_player, false);
   m_board.feedsDone = 0;
   m_board.feedsAtRisk = 0;
   m_board.workQuarters = 0;
@@ -1001,6 +1193,11 @@ void OrderDirector::Step(Simulation& _simulation)
   if (m_board.active.kind == OrderKind::Restart)
   {
     StepStation(_simulation);
+    return;
+  }
+  if (m_board.active.kind == OrderKind::Recover)
+  {
+    StepRecover(_simulation);
     return;
   }
 

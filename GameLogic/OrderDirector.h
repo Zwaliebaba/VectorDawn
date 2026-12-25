@@ -56,6 +56,13 @@ struct OrderTuning
   std::uint32_t startTicks = 3 * TICKS_PER_SECOND;
   std::uint32_t shutTicks = 3 * TICKS_PER_SECOND;
   std::uint32_t reliefTicks = 10 * TICKS_PER_SECOND;
+  // A Recover order (ADR-097). The pack comes from a fabricator that stands ahead of the carrier: no further than
+  // this from the straight way home from the case, at least this share of that way along it, and no nearer to the case
+  // than the third. Measured, a pack that comes from behind or from the side reaches nobody who shoots back, and one
+  // that is on the carrier at once is no chase.
+  float packFromWayMeters = 60.0f;
+  float packAlongWayShare = 0.15f;
+  float packFromCaseMeters = 40.0f;
   std::uint64_t seed = 0x4F5244455253ULL;
 };
 
@@ -74,6 +81,19 @@ struct GarrisonDesc
 /// The garrison of a nest (ADR-092): misprints only. Fewer than the budget would buy, since nobody of them keeps their distance.
 [[nodiscard]] GarrisonDesc NestGarrisonOf(std::uint8_t _strength) noexcept;
 
+/// The pack that comes for whoever lifts the case of a Recover order of this strength (ADR-097): the whole budget of a
+/// garrison of that strength, spent on runners at 1 each (Design/04-first-outing.md, section 4).
+[[nodiscard]] std::uint32_t PackOf(std::uint8_t _strength) noexcept;
+
+/// Where the case of a site lies: the middle of the case its kit has, or of the pad where it has none.
+[[nodiscard]] DirectX::XMFLOAT2 CasePlaceOf(const Arena& _arena, const Arena::SiteDesc& _site) noexcept;
+
+/// The fabricator the pack of a Recover order for a site is released from (ADR-097): the one nearest to the straight way
+/// from the case to the hub, of those that stand ahead of whoever carries the case home as `OrderTuning` says. A site
+/// that has none gets no Recover order.
+[[nodiscard]] std::optional<DirectX::XMFLOAT2> PackPlaceOf(const Arena& _arena, const Arena::SiteDesc& _site,
+                                                           const OrderTuning& _tuning = {});
+
 /// Runs the orders around the simulation (ADR-037): keeps the
 /// board, stands a garrison at the site of the order that is taken, wakes it when the player comes,
 /// thinks for those of it that are awake, and decides when the order is done, brought home or failed.
@@ -82,6 +102,9 @@ struct GarrisonDesc
 /// The garrison defends its site (ADR-043): the riflemen are posted at the cover that stands there
 /// and fight from behind it, and the runners wait out of sight behind a building until the player is
 /// close. At a nest there are only runners, in packs around the fabricator (ADR-092). Nobody walks out to meet the player.
+///
+/// A Recover order has no garrison (ADR-097): its case lies at the site, and when the player lifts it a pack of runners
+/// is released from a fabricator near the way home. The order is done when the case is carried into the hub.
 class OrderDirector
 {
 public:
@@ -99,6 +122,10 @@ public:
   /// `_seen`. It is given when the site of the order that is out is cleared, the player is alive and
   /// the further order still stands. The pay of the order that is done is carried from then on.
   [[nodiscard]] bool PressOn(const OrderOffer& _seen, Simulation& _simulation);
+
+  /// The player asks to lift the case of the Recover order that is out, or to put it down (ADR-097). It is lifted when
+  /// the player is alive and within reach of it, and put down where the player stands. The first lift releases the pack.
+  [[nodiscard]] bool HandleCase(bool _lifts, Simulation& _simulation);
 
   /// What the player has, as it was kept from an earlier run. An order that is brought home adds its reward.
   void SetMoney(std::uint32_t _money) noexcept;
@@ -213,6 +240,10 @@ private:
   // Where it comes out: about the middle of the site.
   [[nodiscard]] Post DoorstepOf(const Simulation& _simulation, const Arena::SiteDesc& _site);
   void StepStation(Simulation& _simulation);
+  // A Recover order (ADR-097): lay the case out, release the pack, and think for it until the case is home.
+  void LayCase();
+  void ReleasePack(Simulation& _simulation);
+  void StepRecover(Simulation& _simulation);
   void StepShutting(const Simulation& _simulation);
   void PostSoldier(Simulation& _simulation);
   // The generator the soldiers go for, and the way there. None while no generator runs.
@@ -228,6 +259,8 @@ private:
   std::vector<Arena::SiteDesc> m_sites;
   Arena::HubDesc m_hub;
   Arena::StartDesc m_start;
+  std::vector<DirectX::XMFLOAT2> m_casePlaces;                // where the case of each site lies
+  std::vector<std::optional<DirectX::XMFLOAT2>> m_packPlaces; // the fabricator the pack of each site comes from, where it has one
   OrderBoard m_board;
   std::uint32_t m_revision = 1;
 
@@ -263,6 +296,7 @@ private:
   std::optional<WayField> m_errandWays;                // and the ways there
   DirectX::XMFLOAT3 m_errandPlace{};
   bool m_nextGoesForFeeds = true;
+  bool m_packIsOut = false; // of a Recover order: the case was lifted once, and its pack released
 };
 
 } // namespace Game

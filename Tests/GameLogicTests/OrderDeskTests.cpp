@@ -176,6 +176,38 @@ public:
     }
   }
 
+  TEST_METHOD(NearTheHubARecoverAndAClearComeInTurnWhereACaseCanBeCarriedHome)
+  {
+    // The first and the fourth site are near the hub and can have a Recover order, and the fifth is near and cannot.
+    // The second is on the list and far from the hub, and gets none.
+    constexpr std::array<std::uint8_t, 3> RECOVER_SITES = {0, 3, 1};
+    Game::OrderDesk desk(RINGS, 0x5EEDULL, RECOVER_SITES);
+    bool lastWasRecover = false;
+    int recovers = 0;
+    Assert::IsTrue(desk.Offers()[0].kind == Game::OrderKind::Recover);
+    for (int taken = 0; taken < 200; ++taken)
+    {
+      for (std::size_t place = 0; place < desk.Offers().size(); ++place)
+      {
+        const Game::OrderOffer& offer = desk.Offers()[place];
+        // Never far from the hub, whatever the list says, and never at a site that is not on it.
+        Assert::IsTrue(offer.kind == Game::OrderKind::Clear ||
+                       (offer.kind == Game::OrderKind::Recover && (offer.site == 0 || offer.site == 3)));
+        Assert::IsTrue(IsStrengthOf(offer, RINGS[offer.site]));
+      }
+      // The offer near the hub is never a Recover twice running, and a Recover is nowhere else on the board.
+      const Game::OrderOffer near = desk.Offers()[0];
+      Assert::IsFalse(lastWasRecover && near.kind == Game::OrderKind::Recover);
+      Assert::IsTrue(desk.Offers()[1].kind == Game::OrderKind::Clear && desk.Offers()[2].kind == Game::OrderKind::Clear);
+      lastWasRecover = near.kind == Game::OrderKind::Recover;
+      recovers += lastWasRecover ? 1 : 0;
+      Game::OrderOffer offer;
+      Assert::IsTrue(desk.Take(0, offer));
+    }
+    // Every other time where a site for it is free, which with two such sites and three near ones is not always.
+    Assert::IsTrue(recovers >= 60 && recovers <= 100);
+  }
+
   TEST_METHOD(TheSameSeedMakesTheSameBoard)
   {
     Game::OrderDesk one(RINGS, 99);

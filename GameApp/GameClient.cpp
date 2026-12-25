@@ -187,6 +187,16 @@ void GameClient::PressOn()
   m_server->Send(Neuron::Delivery::Reliable, m_bytes);
 }
 
+void GameClient::HandleCase(bool _lifts)
+{
+  if (m_server == nullptr || !m_server->IsOpen() || m_board.active.kind != OrderKind::Recover || m_board.stage != OrderStage::Out)
+  {
+    return;
+  }
+  Encode(HandleCaseMessage{.lifts = _lifts}, m_bytes);
+  m_server->Send(Neuron::Delivery::Reliable, m_bytes);
+}
+
 void GameClient::TakeSnapshot(SnapshotMessage& _snapshot)
 {
   // Datagrams overtake each other. One older than the newest held says nothing new.

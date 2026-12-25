@@ -464,6 +464,88 @@ public:
     Assert::IsTrue(CountOf(atTerminal, Game::HUD_LIME_COLOR) == CountOf(without, Game::HUD_LIME_COLOR));
   }
 
+  TEST_METHOD(ARecoverOrderSendsThePlayerToTheCaseAndWithItToTheHub)
+  {
+    const Game::Arena arena = OrderLand();
+    Game::OrderBoard board;
+    board.stage = Game::OrderStage::Out;
+    board.active = {.kind = Game::OrderKind::Recover, .site = 0, .strength = 2, .reward = 200};
+    board.caseState = Game::CaseState::AtSite;
+    board.caseXMeters = 300.0f;
+    board.caseZMeters = 61.5f;
+    Assert::IsTrue(Game::TitleOf(arena, board.active) == "RECOVER THE CASE AT RELAY 1");
+    XMFLOAT3 destination = Game::DestinationOf(arena, board).value_or(XMFLOAT3{});
+    Assert::AreEqual(300.0f, destination.x, 1.0e-4f);
+    Assert::AreEqual(61.5f, destination.z, 1.0e-4f);
+    Assert::IsFalse(Game::IsCarryingCase(board));
+    // Within reach of it, and not from further off.
+    Assert::IsTrue(Game::IsAtCase(board, XMVectorSet(300.0f + Game::CASE_REACH_METERS - 0.1f, 0.0f, 61.5f, 0.0f)));
+    Assert::IsFalse(Game::IsAtCase(board, XMVectorSet(300.0f + Game::CASE_REACH_METERS + 0.1f, 0.0f, 61.5f, 0.0f)));
+
+    board.caseState = Game::CaseState::Carried;
+    Assert::IsTrue(Game::IsCarryingCase(board));
+    destination = Game::DestinationOf(arena, board).value_or(XMFLOAT3{});
+    Assert::AreEqual(60.0f, destination.x, 1.0e-4f);
+    Assert::AreEqual(60.0f, destination.z, 1.0e-4f);
+    // A case that is carried is not lifted again.
+    Assert::IsFalse(Game::IsAtCase(board, XMVectorSet(300.0f, 0.0f, 61.5f, 0.0f)));
+
+    board.caseState = Game::CaseState::Down;
+    board.caseXMeters = 200.0f;
+    board.caseZMeters = 80.0f;
+    destination = Game::DestinationOf(arena, board).value_or(XMFLOAT3{});
+    Assert::AreEqual(200.0f, destination.x, 1.0e-4f);
+    Assert::AreEqual(80.0f, destination.z, 1.0e-4f);
+    Assert::IsTrue(Game::IsAtCase(board, XMVectorSet(201.0f, 0.0f, 80.0f, 0.0f)));
+
+    // Another kind of order has no case, whatever the board holds.
+    board.active.kind = Game::OrderKind::Clear;
+    Assert::IsFalse(Game::IsAtCase(board, XMVectorSet(200.0f, 0.0f, 80.0f, 0.0f)));
+    board.caseState = Game::CaseState::Carried;
+    Assert::IsFalse(Game::IsCarryingCase(board));
+  }
+
+  TEST_METHOD(AtTheCaseItSaysWhatLiftingItDoesAndWithItHowToPutItDown)
+  {
+    const Game::Arena arena = OrderLand();
+    Game::OrderGuide guide;
+    Game::OrderBoard board;
+    board.stage = Game::OrderStage::Out;
+    board.active = {.kind = Game::OrderKind::Recover, .site = 0, .strength = 2, .reward = 200};
+    board.caseState = Game::CaseState::AtSite;
+    // Ten meters to the right of somebody who looks away from it and from the hub, so that no mark is in the picture.
+    board.caseXMeters = 210.0f;
+    board.caseZMeters = 61.5f;
+    const Game::OrderGuide::ViewDesc away = ViewOf(ViewFrom(200.0f, 61.5f, 0.0f), 200.0f, 61.5f);
+    std::vector<Neuron::OverlayVertex> far;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, away, far);
+
+    // The same picture with the case within reach: the key as a cap, what it does, and what that costs.
+    board.caseXMeters = 201.0f;
+    std::vector<Neuron::OverlayVertex> atCase;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, away, atCase);
+    Assert::IsTrue(CountOf(atCase, Game::HUD_DEEP_COLOR) == CountOf(far, Game::HUD_DEEP_COLOR) + VerticesOf("E"));
+    Assert::IsTrue(CountOf(atCase, Game::HUD_LIME_COLOR) ==
+                   CountOf(far, Game::HUD_LIME_COLOR) + VerticesOf("A PACK COMES FOR WHOEVER TAKES IT. NO SPRINTING WITH IT"));
+
+    // Carried: the line says where to, with the hub's mark, and under it which key puts it down. No key is shown as a cap.
+    board.caseState = Game::CaseState::Carried;
+    std::vector<Neuron::OverlayVertex> carried;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, away, carried);
+    Assert::IsTrue(CountOf(carried, Game::HUD_DEEP_COLOR) == CountOf(far, Game::HUD_DEEP_COLOR));
+    Assert::IsTrue(IconCount(carried, Game::HudIcon::Hub) == IconCount(far, Game::HudIcon::Hub) + 1);
+    Assert::IsTrue(CountOf(carried, Game::HUD_PALE_COLOR) ==
+                   CountOf(far, Game::HUD_PALE_COLOR) - VerticesOf(Game::TitleOf(arena, board.active)) +
+                     VerticesOf("CARRY THE CASE TO THE HUB") + VerticesOf("E PUTS THE CASE DOWN. NO SPRINTING WITH IT"));
+
+    // Put down where the player stands: lifting it again is offered, and no pack is promised twice.
+    board.caseState = Game::CaseState::Down;
+    std::vector<Neuron::OverlayVertex> down;
+    guide.Build(WIDTH_PIXELS, HEIGHT_PIXELS, board, arena, away, down);
+    Assert::IsTrue(CountOf(down, Game::HUD_DEEP_COLOR) == CountOf(far, Game::HUD_DEEP_COLOR) + VerticesOf("E"));
+    Assert::IsTrue(CountOf(down, Game::HUD_LIME_COLOR) == CountOf(far, Game::HUD_LIME_COLOR) + VerticesOf("NO SPRINTING WITH IT"));
+  }
+
   TEST_METHOD(WhatIsCarriedIsSaidWithTheOrderThatWasPressedOnTo)
   {
     const Game::Arena arena = OrderLand();

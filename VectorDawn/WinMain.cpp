@@ -504,8 +504,19 @@ enum class RunEnd : std::uint8_t
   // blocks that stop a shot, so the fight is never against something unseen.
   const Game::SiteModels siteModels = Game::SiteModels::Load(Game::FindSiteModelDirectory(ExecutableDirectory()));
   const std::vector<Neuron::MeshVertex> siteVertices = Game::MakeSiteVertices(siteModels, arena.Pieces());
-  const StillMesh site = MakeStillMesh(graphics, siteVertices);
+  // The cases are not among what stands still: a Recover order takes one from where it lies (ADR-097). Their lamps
+  // light the ground where they lay all the same.
+  const bool hasCaseModel = siteModels.Find(Game::SitePieceKind::Case) != nullptr && Game::MostCaseCopies(arena) > 0;
+  const StillMesh site =
+    MakeStillMesh(graphics, hasCaseModel ? Game::MakeSiteVertices(siteModels, Game::StillPiecesOf(arena.Pieces())) : siteVertices);
   pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
+  std::optional<FallPiece> cases;
+  if (hasCaseModel)
+  {
+    cases.emplace(FallPiece{
+      .model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(Game::MakeLoosePieceVertices(siteModels, Game::SitePieceKind::Case))),
+      .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(Game::MostCaseCopies(arena)))});
+  }
   // The field in the jump gates (ADR-094): the hub's comes and goes with the trips the player has.
   // And the cores in the generators that run (ADR-096).
   const auto makeLoosePiece = [&](Game::SitePieceKind _kind) -> std::optional<FallPiece>
@@ -758,6 +769,16 @@ enum class RunEnd : std::uint8_t
       // In the field the same key presses on (ADR-058). The server decides, and the board that comes back says so.
       client.PressOn();
     }
+    else if (usePressed && !atTerminal && client.IsPlaying() && Game::IsCarryingCase(client.Board()))
+    {
+      // And it puts the case of a Recover order down, or lifts it where it lies (ADR-097). The server decides here too.
+      client.HandleCase(false);
+    }
+    else if (usePressed && !atTerminal && client.IsPlaying() && Game::IsAlive(client.OwnVitals()) &&
+             Game::IsAtCase(client.Board(), XMLoadFloat3(&client.OwnMotion().feet)))
+    {
+      client.HandleCase(true);
+    }
     if (menu.IsOpen())
     {
       menu.Pointer().Move(static_cast<float>(mouse.xPixels), static_cast<float>(mouse.yPixels), window.WidthPixels(),
@@ -997,6 +1018,11 @@ enum class RunEnd : std::uint8_t
       const double seconds = std::chrono::duration<double>(now - start).count();
       generatorCore->copies.Set(graphics.FrameIndex(), Game::MakeGeneratorCoreCopies(arena, client.Board(), seconds));
       facePipeline.Draw(commandList, generatorCore->model, generatorCore->copies);
+    }
+    if (cases.has_value())
+    {
+      cases->copies.Set(graphics.FrameIndex(), Game::MakeCaseCopies(arena, client.Board(), ownFeet, controls.yawRadians));
+      facePipeline.Draw(commandList, cases->model, cases->copies);
     }
     // The falls come down and the river flows: where their slabs, shards and streaks are is a matter of the time alone.
     fallWater.At(std::chrono::duration<double>(now - start).count(), fallCopies);

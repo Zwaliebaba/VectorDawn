@@ -63,6 +63,12 @@ struct StandInServer
         Assert::IsTrue(Game::Decode(message.bytes, asked));
         ++asks;
       }
+      else if (kind == Game::MessageKind::HandleCase)
+      {
+        Assert::IsTrue(message.delivery == Neuron::Delivery::Reliable);
+        Assert::IsTrue(Game::Decode(message.bytes, handled));
+        ++handles;
+      }
       else
       {
         Game::InputMessage input;
@@ -137,6 +143,8 @@ struct StandInServer
   Game::SnapshotEncoder encoder;
   Game::TakeOrderMessage asked;
   int asks = 0;
+  Game::HandleCaseMessage handled;
+  int handles = 0;
   int hellos = 0;
 };
 
@@ -513,6 +521,47 @@ public:
     table.server.Send(Neuron::Delivery::Reliable, board);
     table.Step({});
     Assert::IsTrue(table.client.Board().stage == Game::OrderStage::Out);
+
+    // A case is asked for only while a Recover order is out, and whether to lift it or put it down goes along.
+    table.client.HandleCase(true);
+    table.Step({});
+    table.Step({});
+    Assert::IsTrue(table.server.handles == 0);
+    board.board.active.kind = Game::OrderKind::Recover;
+    board.board.caseState = Game::CaseState::AtSite;
+    table.server.Send(Neuron::Delivery::Reliable, board);
+    table.Step({});
+    table.client.HandleCase(true);
+    table.Step({});
+    table.Step({});
+    Assert::IsTrue(table.server.handles == 1 && table.server.handled.lifts);
+    table.client.HandleCase(false);
+    table.Step({});
+    table.Step({});
+    Assert::IsTrue(table.server.handles == 2 && !table.server.handled.lifts);
+  }
+
+  TEST_METHOD(WhoeverCarriesACaseIsPredictedToRunAndNotToSprint)
+  {
+    Table table;
+    while (!table.client.IsPlaying())
+    {
+      table.Step({});
+    }
+    const Game::MoveInput sprint{.forward = 1.0f, .buttons = Game::Button::SPRINT};
+    for (int tick = 0; tick < 40; ++tick)
+    {
+      table.Step(sprint);
+    }
+    Assert::AreEqual(Game::LIGHT_SPRINT_METERS_PER_SECOND, table.client.OwnMotion().velocity.z, 1.0e-3f);
+    // The server says that the body carries, in the snapshot of its own motion, and the client steps by that.
+    table.server.motion.carries = true;
+    for (int tick = 0; tick < 40; ++tick)
+    {
+      table.Step(sprint);
+    }
+    Assert::AreEqual(Game::LIGHT_RUN_METERS_PER_SECOND, table.client.OwnMotion().velocity.z, 1.0e-3f);
+    Assert::IsTrue(table.client.OwnMotion().carries);
   }
 };
 

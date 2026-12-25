@@ -394,6 +394,56 @@ public:
     board.active.kind = Game::OrderKind::Shutdown;
     Assert::IsTrue(Game::MakeGeneratorCoreCopies(arena, board, 1.0).empty());
   }
+
+  TEST_METHOD(EveryCaseLiesAtItsSiteButTheOneThatWasLifted)
+  {
+    const Game::Arena arena = Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                                       Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 300 1\n"));
+    // What stands still has no case among it, and nothing else is missing.
+    const std::vector<Game::SitePlacement> still = Game::StillPiecesOf(arena.Pieces());
+    Assert::IsTrue(Game::MostCaseCopies(arena) == 2);
+    Assert::IsTrue(still.size() + 2 == arena.Pieces().size());
+    Assert::IsTrue(std::ranges::none_of(still, [](const Game::SitePlacement& _piece) { return _piece.kind == Game::SitePieceKind::Case; }));
+
+    const DirectX::XMFLOAT3 feet{200.0f, 0.0f, 80.0f};
+    Game::OrderBoard board;
+    const std::vector<Neuron::MeshCopy> lying = Game::MakeCaseCopies(arena, board, feet, 0.0f);
+    Assert::IsTrue(lying.size() == 2);
+    // Each where its kit laid it, turned as its site is.
+    Assert::IsTrue(std::hypot(lying[0].placeMeters.x - 300.0f, lying[0].placeMeters.z - 60.0f) < Game::SITE_PAD_RADIUS_METERS);
+    Assert::IsTrue(std::hypot(lying[1].placeMeters.x - 60.0f, lying[1].placeMeters.z - 300.0f) < Game::SITE_PAD_RADIUS_METERS);
+    Assert::AreEqual(DirectX::XM_PIDIV2, lying[1].turnRadians, 1.0e-4f);
+
+    // A Recover order whose case nobody has touched changes nothing.
+    board.stage = Game::OrderStage::Out;
+    board.active = {.kind = Game::OrderKind::Recover, .site = 0, .strength = 1};
+    board.caseState = Game::CaseState::AtSite;
+    board.caseXMeters = lying[0].placeMeters.x;
+    board.caseZMeters = lying[0].placeMeters.z;
+    const std::vector<Neuron::MeshCopy> untouched = Game::MakeCaseCopies(arena, board, feet, 0.0f);
+    Assert::IsTrue(untouched.size() == 2);
+    Assert::AreEqual(lying[0].placeMeters.x, untouched[0].placeMeters.x, 0.0f);
+
+    // Carried: gone from its site, and before whoever carries it, the way it faces.
+    board.caseState = Game::CaseState::Carried;
+    const std::vector<Neuron::MeshCopy> carried = Game::MakeCaseCopies(arena, board, feet, DirectX::XM_PIDIV2);
+    Assert::IsTrue(carried.size() == 2);
+    Assert::AreEqual(60.0f, carried[0].placeMeters.x, Game::SITE_PAD_RADIUS_METERS);
+    Assert::AreEqual(200.0f + Game::CASE_HELD_AHEAD_METERS, carried[1].placeMeters.x, 1.0e-4f);
+    Assert::AreEqual(Game::CASE_HELD_UP_METERS, carried[1].placeMeters.y, 1.0e-4f);
+    Assert::AreEqual(80.0f, carried[1].placeMeters.z, 1.0e-4f);
+    Assert::AreEqual(DirectX::XM_PIDIV2, carried[1].turnRadians, 1.0e-4f);
+
+    // Put down: on the ground where the board says.
+    board.caseState = Game::CaseState::Down;
+    board.caseXMeters = 210.0f;
+    board.caseZMeters = 90.0f;
+    const std::vector<Neuron::MeshCopy> down = Game::MakeCaseCopies(arena, board, feet, 0.0f);
+    Assert::IsTrue(down.size() == 2);
+    Assert::AreEqual(210.0f, down[1].placeMeters.x, 1.0e-4f);
+    Assert::AreEqual(0.0f, down[1].placeMeters.y, 1.0e-4f);
+    Assert::AreEqual(90.0f, down[1].placeMeters.z, 1.0e-4f);
+  }
 };
 
 } // namespace GameAppTests

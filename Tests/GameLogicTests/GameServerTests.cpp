@@ -97,6 +97,28 @@ struct Table
                    Game::TERMINAL_REACH_METERS);
   }
 
+  // Walk to a place until within `_reachMeters` of it, by input alone. The key to sprint is held down all the way.
+  void WalkTo(float _xMeters, float _zMeters, float _reachMeters, int _mostTicks)
+  {
+    for (int tick = 0; tick < _mostTicks; ++tick)
+    {
+      const float towardX = _xMeters - snapshot.ownMotion.feet.x;
+      const float towardZ = _zMeters - snapshot.ownMotion.feet.z;
+      if (std::hypot(towardX, towardZ) < _reachMeters)
+      {
+        break;
+      }
+      Game::InputMessage input;
+      input.clientTick = ++clientTick;
+      input.frames.push_back(
+        {.move = Game::Quantized({.forward = 1.0f, .yawRadians = std::atan2(towardX, towardZ), .buttons = Game::Button::SPRINT})});
+      Send(Neuron::Delivery::Datagram, input);
+      server.Step();
+      Take();
+    }
+    Assert::IsTrue(std::hypot(_xMeters - snapshot.ownMotion.feet.x, _zMeters - snapshot.ownMotion.feet.z) < _reachMeters);
+  }
+
   // Walk to the terminal and take the strongest offer there. Returns how many stand at the site for it.
   std::size_t TakeStrongestOrder()
   {
@@ -662,6 +684,48 @@ public:
     Assert::IsTrue(Game::ReadSave(path) == Game::Save{.money = 1300});
     std::error_code failed;
     std::filesystem::remove(path, failed);
+  }
+
+  TEST_METHOD(TheCaseIsLiftedAndPutDownByAskingAndTheClientsOwnBodyIsToldThatItCarries)
+  {
+    // A pad a hundred meters north of the hub, out between its pylons, with a fabricator beside the way home from it.
+    Table table(Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 200, .cellsZ = 200, .spacingMeters = 2.0f}, 0.0f),
+                                         Game::ParsePlaces("Hub 60 60 0\nPad.001 60 170 0\nFabricator.001 75 125 0\n")));
+    table.SayHello();
+    table.WalkToTerminal();
+    const Game::OrderOffer wanted = table.board.board.offers[0];
+    Assert::IsTrue(wanted.kind == Game::OrderKind::Recover);
+    table.Send(Neuron::Delivery::Reliable, Game::TakeOrderMessage{.offer = 0, .seen = wanted});
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.board.board.stage == Game::OrderStage::Out && table.board.board.caseState == Game::CaseState::AtSite);
+    Assert::IsTrue(table.snapshot.standing == 0);
+
+    // Asked for from the terminal: the case stays where it is, and no board is sent.
+    const int boards = table.boards;
+    table.Send(Neuron::Delivery::Reliable, Game::HandleCaseMessage{.lifts = true});
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.boards == boards && !table.snapshot.ownMotion.carries);
+
+    // To the middle of the hub's way out, and up it to the case.
+    table.WalkTo(60.0f, 75.0f, 2.0f, 300);
+    table.WalkTo(table.board.board.caseXMeters, table.board.board.caseZMeters, Game::CASE_REACH_METERS - 0.5f, 900);
+    table.Send(Neuron::Delivery::Reliable, Game::HandleCaseMessage{.lifts = true});
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.boards == boards + 1 && table.board.board.caseState == Game::CaseState::Carried);
+    // The client's own body says so too, which is what its prediction goes by, and the pack is counted for it.
+    Assert::IsTrue(table.snapshot.ownMotion.carries);
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.snapshot.standing == Game::PackOf(wanted.strength));
+
+    table.Send(Neuron::Delivery::Reliable, Game::HandleCaseMessage{.lifts = false});
+    table.server.Step();
+    table.Take();
+    Assert::IsTrue(table.board.board.caseState == Game::CaseState::Down && !table.snapshot.ownMotion.carries);
+    Assert::AreEqual(table.snapshot.ownMotion.feet.x, table.board.board.caseXMeters, 0.5f);
   }
 
   TEST_METHOD(WithoutASaveThePlayerStartsWithNothing)
