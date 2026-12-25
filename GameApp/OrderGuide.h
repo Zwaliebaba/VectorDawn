@@ -36,6 +36,13 @@ inline constexpr std::uint16_t PAY_COUNT_TICKS = 45;
 /// same of the same distance before it gives an order.
 [[nodiscard]] bool XM_CALLCONV IsAtTerminal(const Arena& _arena, DirectX::FXMVECTOR _feet) noexcept;
 
+/// Whether the player carries the case of a Recover order (ADR-097).
+[[nodiscard]] bool IsCarryingCase(const OrderBoard& _board) noexcept;
+
+/// Whether somebody with its feet at `_feet` is within reach of the case of a Recover order that lies somewhere. The
+/// server asks the same of the same distance before it lets the case be lifted.
+[[nodiscard]] bool XM_CALLCONV IsAtCase(const OrderBoard& _board, DirectX::FXMVECTOR _feet) noexcept;
+
 /// The field of a gate stands in the gate of this island (ADR-096): always at a printer, and at a station only when its
 /// generators have done their work.
 [[nodiscard]] bool IsWayBackOpen(const OrderBoard& _board, SiteKitKind _kit) noexcept;
@@ -48,7 +55,8 @@ inline constexpr std::uint16_t PAY_COUNT_TICKS = 45;
 
 /// Where the order sends the player now: the site while somebody stands there, the hub once it is
 /// cleared, and nowhere without an order. On an island it is the first feed that is
-/// not cut or the first generator that does not run, and then the gate.
+/// not cut or the first generator that does not run, and then the gate. With a Recover order it is the case where
+/// it lies, and the hub while it is carried.
 [[nodiscard]] std::optional<DirectX::XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _board) noexcept;
 
 /// Where a point of the world is in the picture.

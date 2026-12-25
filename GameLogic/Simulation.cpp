@@ -138,6 +138,14 @@ void Simulation::SetModules(SoldierId _id, ModuleSet _modules)
   }
 }
 
+void Simulation::SetCarries(SoldierId _id, bool _carries)
+{
+  if (Soldier* soldier = FindMutable(_id))
+  {
+    soldier->motion.carries = _carries;
+  }
+}
+
 void Simulation::SetGivesWay(SoldierId _id, bool _givesWay)
 {
   if (Soldier* soldier = FindMutable(_id))

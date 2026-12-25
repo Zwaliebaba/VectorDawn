@@ -213,6 +213,15 @@ void GameServer::TakeMessages(Session& _session)
         (void)_session.orders->PressOn(press.seen, m_simulation);
       }
     }
+    else if (kind == MessageKind::HandleCase)
+    {
+      HandleCaseMessage handle;
+      // Likewise: the board that is sent back shows the case in the player's hands or on the ground, or neither.
+      if (Decode(message.bytes, handle) && _session.orders.has_value())
+      {
+        (void)_session.orders->HandleCase(handle.lifts, m_simulation);
+      }
+    }
   }
 }
 

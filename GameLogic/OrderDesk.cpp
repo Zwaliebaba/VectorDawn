@@ -40,9 +40,10 @@ StrengthRange StrengthsOf(OrderRing _ring) noexcept
   return STRENGTHS[static_cast<std::size_t>(_ring)];
 }
 
-OrderDesk::OrderDesk(std::span<const OrderRing> _rings, std::uint64_t _seed)
+OrderDesk::OrderDesk(std::span<const OrderRing> _rings, std::uint64_t _seed, std::span<const std::uint8_t> _recoverSites)
   : m_random(_seed),
-    m_rings(_rings.begin(), _rings.begin() + static_cast<std::ptrdiff_t>(std::min(_rings.size(), MOST_SITES)))
+    m_rings(_rings.begin(), _rings.begin() + static_cast<std::ptrdiff_t>(std::min(_rings.size(), MOST_SITES))),
+    m_recoverSites(_recoverSites.begin(), _recoverSites.end())
 {
   const auto walkedTo =
     static_cast<std::size_t>(std::ranges::count_if(m_rings, [](OrderRing _ring) { return _ring != OrderRing::Island; }));
@@ -98,6 +99,24 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
   const auto first = static_cast<std::size_t>(m_random.Next() % static_cast<std::uint32_t>(m_rings.size()));
   std::uint8_t site = static_cast<std::uint8_t>(first);
   bool found = false;
+  // Near the hub, where the way home is short enough to carry a case, a Recover and a Clear come in turn (ADR-097).
+  // When it is the Recover's turn the site is one that can have it, if any is free: otherwise its turn waits.
+  OrderKind kind = OrderKind::Clear;
+  if (ring == OrderRing::Near)
+  {
+    for (std::size_t step = 0; m_nextIsRecover && step < m_rings.size() && !found; ++step)
+    {
+      const auto candidate = static_cast<std::uint8_t>((first + step) % m_rings.size());
+      if (m_rings[candidate] == OrderRing::Near && std::ranges::find(m_recoverSites, candidate) != m_recoverSites.end() &&
+          isFree(candidate, false))
+      {
+        site = candidate;
+        found = true;
+        kind = OrderKind::Recover;
+      }
+    }
+    m_nextIsRecover = !found && !m_recoverSites.empty();
+  }
   for (const Search& search : SEARCHES)
   {
     for (std::size_t step = 0; step < m_rings.size() && !found; ++step)
@@ -127,8 +146,7 @@ OrderOffer OrderDesk::Make(std::size_t _index) noexcept
     strength = strength == strengths.strongest ? strengths.weakest : static_cast<std::uint8_t>(strength + 1);
   }
 
-  return {
-    .kind = OrderKind::Clear, .site = site, .strength = strength, .reward = static_cast<std::uint16_t>(strength * REWARD_PER_STRENGTH)};
+  return {.kind = kind, .site = site, .strength = strength, .reward = static_cast<std::uint16_t>(strength * REWARD_PER_STRENGTH)};
 }
 
 } // namespace Game

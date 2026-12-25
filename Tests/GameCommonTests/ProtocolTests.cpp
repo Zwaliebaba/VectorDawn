@@ -273,7 +273,11 @@ public:
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::PressOn);
     Game::Encode(Game::RefusedMessage{}, bytes);
     Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::Refused);
-    bytes[0] = std::byte{11};
+    // A refusal keeps its number in every version (ADR-063), so what comes later comes after it.
+    Assert::IsTrue(bytes[0] == std::byte{10});
+    Game::Encode(Game::HandleCaseMessage{}, bytes);
+    Assert::IsTrue(Game::PeekKind(bytes, kind) && kind == Game::MessageKind::HandleCase);
+    bytes[0] = std::byte{12};
     Assert::IsFalse(Game::PeekKind(bytes, kind));
   }
 
@@ -412,6 +416,55 @@ public:
     sent.board.gateTrips = Game::MOST_GATE_TRIPS + 1;
     bytes.clear();
     Game::Encode(sent, bytes);
+    Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(ARecoverOrderIsReadWithWhereItsCaseIs)
+  {
+    Game::BoardMessage sent;
+    sent.board.offers[0] = {.kind = Game::OrderKind::Recover, .site = 4, .strength = 2, .reward = 200};
+    sent.board.offerCount = 1;
+    sent.board.stage = Game::OrderStage::Out;
+    sent.board.active = {.kind = Game::OrderKind::Recover, .site = 1, .strength = 3, .reward = 300};
+    sent.board.caseState = Game::CaseState::Down;
+    sent.board.caseXMeters = -123.25f;
+    sent.board.caseZMeters = 456.5f;
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Game::BoardMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.board == sent.board);
+
+    // A state there is none of, or a place that is no number, is refused.
+    const std::size_t stateAt = bytes.size() - 9;
+    Assert::IsTrue(bytes[stateAt] == std::byte{static_cast<unsigned char>(Game::CaseState::Down)});
+    bytes[stateAt] = std::byte{static_cast<unsigned char>(Game::LAST_CASE_STATE) + 1};
+    Assert::IsFalse(Game::Decode(bytes, received));
+    sent.board.caseXMeters = std::numeric_limits<float>::quiet_NaN();
+    Game::Encode(sent, bytes);
+    Assert::IsFalse(Game::Decode(bytes, received));
+    // And so is a kind of order there is none of.
+    sent.board.caseXMeters = 0.0f;
+    Game::Encode(sent, bytes);
+    Assert::IsTrue(Game::Decode(bytes, received));
+    bytes[2] = std::byte{static_cast<unsigned char>(Game::LAST_ORDER_KIND) + 1};
+    Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(LiftingTheCaseAndPuttingItDownSurviveTheWire)
+  {
+    std::vector<std::byte> bytes;
+    Game::HandleCaseMessage received;
+    for (const bool lifts : {true, false})
+    {
+      Game::Encode(Game::HandleCaseMessage{.lifts = lifts}, bytes);
+      received.lifts = !lifts;
+      Assert::IsTrue(Game::Decode(bytes, received));
+      Assert::IsTrue(received.lifts == lifts);
+    }
+    bytes.back() = std::byte{2};
+    Assert::IsFalse(Game::Decode(bytes, received));
+    bytes.pop_back();
     Assert::IsFalse(Game::Decode(bytes, received));
   }
 

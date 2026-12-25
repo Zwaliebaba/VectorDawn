@@ -89,6 +89,23 @@ public:
     Assert::AreEqual(0.0f, state.velocity.x, 1.0e-4f);
   }
 
+  TEST_METHOD(WhoeverCarriesACaseRunsAndDoesNotSprintAndStillDashes)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::MotionState state = StandingAt(100.0f, 100.0f);
+    state.carries = true;
+    const Game::MoveInput input{.forward = 1.0f, .buttons = Game::Button::SPRINT};
+    for (int tick = 0; tick < 30; ++tick)
+    {
+      Game::StepMotion(state, input, arena);
+    }
+    Assert::AreEqual(Game::LIGHT_RUN_METERS_PER_SECOND, state.velocity.z, 1.0e-4f);
+    // The dash is as it is for anyone (Design/04-first-outing.md, section 4).
+    Game::StepMotion(state, {.forward = 1.0f, .buttons = static_cast<std::uint8_t>(Game::Button::SPRINT | Game::Button::DASH)}, arena);
+    Assert::AreEqual(Game::DASH_METERS_PER_SECOND, state.velocity.z, 1.0e-4f);
+    Assert::IsTrue(state.carries);
+  }
+
   TEST_METHOD(TheSeaIsWadedToTheAnklesAndNoDeeper)
   {
     // Level ground to x 100, then a bed that falls a meter over ten, and a sea as high as the level ground:

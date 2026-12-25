@@ -80,7 +80,23 @@ std::string TitleOf(const Arena& _arena, const OrderOffer& _offer)
   {
     return "START THE GENERATORS";
   }
+  if (_offer.kind == OrderKind::Recover)
+  {
+    return "RECOVER THE CASE AT " + SiteNameOf(_arena, _offer.site);
+  }
   return "CLEAR " + SiteNameOf(_arena, _offer.site);
+}
+
+bool IsCarryingCase(const OrderBoard& _board) noexcept
+{
+  return _board.stage == OrderStage::Out && _board.active.kind == OrderKind::Recover && _board.caseState == CaseState::Carried;
+}
+
+bool XM_CALLCONV IsAtCase(const OrderBoard& _board, FXMVECTOR _feet) noexcept
+{
+  const bool lies = _board.caseState == CaseState::AtSite || _board.caseState == CaseState::Down;
+  return _board.stage == OrderStage::Out && _board.active.kind == OrderKind::Recover && lies &&
+         std::hypot(XMVectorGetX(_feet) - _board.caseXMeters, XMVectorGetZ(_feet) - _board.caseZMeters) <= CASE_REACH_METERS;
 }
 
 bool XM_CALLCONV IsAtTerminal(const Arena& _arena, FXMVECTOR _feet) noexcept
@@ -108,6 +124,13 @@ bool HasGate(const Arena& _arena) noexcept
 
 std::optional<XMFLOAT3> DestinationOf(const Arena& _arena, const OrderBoard& _board) noexcept
 {
+  if (_board.stage == OrderStage::Out && _board.active.kind == OrderKind::Recover)
+  {
+    const Arena::HubDesc& hub = _arena.Hub();
+    const float xMeters = IsCarryingCase(_board) ? hub.xMeters : _board.caseXMeters;
+    const float zMeters = IsCarryingCase(_board) ? hub.zMeters : _board.caseZMeters;
+    return XMFLOAT3{xMeters, _arena.GroundMeters(xMeters, zMeters) + DESTINATION_ABOVE_GROUND_METERS, zMeters};
+  }
   if (_board.stage != OrderStage::None && _board.active.kind != OrderKind::Clear)
   {
     if (_board.active.site >= _arena.Sites().size())
@@ -234,8 +257,17 @@ void OrderGuide::AddOrder(HudPainter& _painter, const HudLayout& _layout, const 
   const bool isOut = _board.stage == OrderStage::Out;
   // What is carried from the order that was pressed on from is said with the order: it is what is at stake.
   const std::string carried = _board.carried > 0 ? "  +" + std::to_string(_board.carried) + " CARRIED" : std::string();
-  const bool isIsland = _board.active.kind != OrderKind::Clear;
+  const bool isIsland = _board.active.kind == OrderKind::Shutdown || _board.active.kind == OrderKind::Restart;
   std::string title = isOut ? TitleOf(_arena, _board.active) : std::string(isIsland ? "BACK TO THE GATE" : "RETURN TO THE HUB");
+  // A Recover order says what to do with the case now (ADR-097).
+  if (IsCarryingCase(_board))
+  {
+    title = "CARRY THE CASE TO THE HUB";
+  }
+  else if (isOut && _board.caseState == CaseState::Down)
+  {
+    title = "THE CASE IS DOWN: LIFT IT AND CARRY IT HOME";
+  }
   if (isIsland && isOut && _board.active.site < _arena.Sites().size())
   {
     title += "  " + std::to_string(FeedsDoneOf(_board)) + " OF " + std::to_string(_arena.Sites()[_board.active.site].feeds.size()) +
@@ -263,7 +295,8 @@ void OrderGuide::AddOrder(HudPainter& _painter, const HudLayout& _layout, const 
   const float middle = top + 20.0f * scale;
   _painter.Plate(HudRect{left - 12.0f * scale, top, left + width + 12.0f * scale, top + ORDER_HEIGHT_PIXELS * scale}, CUT_PIXELS * scale,
                  HudCut::BottomCorners, {});
-  _painter.Icon(isOut ? HudIcon::OrderClear : HudIcon::Hub, {left + 11.0f * scale, middle}, 24.0f * scale, HUD_LIME_COLOR);
+  _painter.Icon(isOut && !IsCarryingCase(_board) ? HudIcon::OrderClear : HudIcon::Hub, {left + 11.0f * scale, middle}, 24.0f * scale,
+                HUD_LIME_COLOR);
   _painter.Text(title, left + 34.0f * scale, textTop, LINE_CELL_PIXELS, HUD_PALE_COLOR);
   float x = left + 34.0f * scale + titleWidth + 23.0f * scale;
   for (std::uint32_t mark = 0; mark < marks; ++mark)
@@ -285,13 +318,13 @@ void OrderGuide::AddMark(HudPainter& _painter, const HudLayout& _layout, const O
   {
     return;
   }
-  const bool isHub = _board.stage == OrderStage::Homeward;
+  const bool isHub = _board.stage == OrderStage::Homeward || IsCarryingCase(_board);
   const float scale = _layout.scale;
-  // A feed and a gate are one thing each, and not everything that stands around them.
+  // A feed, a gate and a case are one thing each, and not everything that stands around them.
   constexpr float ONE_PIECE_METERS = 5.0f;
   const float aroundMeters = isHub ? HUB_RADIUS_METERS : SITE_PAD_RADIUS_METERS;
-  const XMFLOAT3 place =
-    MarkPlaceOver(_arena, destination->x, destination->z, _board.active.kind != OrderKind::Clear ? ONE_PIECE_METERS : aroundMeters);
+  const bool isOnePiece = _board.active.kind != OrderKind::Clear && !IsCarryingCase(_board);
+  const XMFLOAT3 place = MarkPlaceOver(_arena, destination->x, destination->z, isOnePiece ? ONE_PIECE_METERS : aroundMeters);
   const ScreenMark mark =
     PlaceScreenMark(XMLoadFloat4x4(&_view.viewProjection), XMLoadFloat3(&place), _widthPixels, _heightPixels, MARK_MARGIN_PIXELS * scale);
   // Which way to turn for a place out of view is what the minimap says.
@@ -480,6 +513,32 @@ void OrderGuide::Build(std::uint32_t _widthPixels, std::uint32_t _heightPixels, 
     painter.CenteredText("E", left + 15.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_DEEP_COLOR);
     painter.Text(order, left + 44.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_PALE_COLOR);
     painter.Text(stake, left, top + 46.0f * scale, SMALL_CELL_PIXELS, HUD_LIME_COLOR);
+  }
+
+  // In the field the same key lifts the case of a Recover order (ADR-097), and what lifting it does is said before it is done.
+  if (!_view.showsPrompt && IsAtCase(_board, XMLoadFloat3(&_view.ownFeet)))
+  {
+    const std::string_view line = "LIFT THE CASE";
+    const std::string_view under =
+      _board.caseState == CaseState::AtSite ? "A PACK COMES FOR WHOEVER TAKES IT. NO SPRINTING WITH IT" : "NO SPRINTING WITH IT";
+    const float width = std::max(44.0f * scale + painter.TextWidth(line, LINE_CELL_PIXELS), painter.TextWidth(under, SMALL_CELL_PIXELS));
+    const float left = std::floor(layout.centerX - width * 0.5f);
+    const float top = std::round(layout.centerY + PROMPT_BELOW_CENTER_PIXELS * scale);
+    painter.Plate(HudRect{left - 10.0f * scale, top, left + width + 14.0f * scale, top + (PROMPT_HEIGHT_PIXELS + 26.0f) * scale},
+                  CUT_PIXELS * scale, HudCut::TopLeftAndBottomRight, {});
+    painter.Rect({left, top + 9.0f * scale, left + 30.0f * scale, top + 37.0f * scale}, HUD_PALE_COLOR);
+    painter.CenteredText("E", left + 15.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_DEEP_COLOR);
+    painter.Text(line, left + 44.0f * scale, top + 13.0f * scale, LINE_CELL_PIXELS, HUD_PALE_COLOR);
+    painter.Text(under, left, top + 46.0f * scale, SMALL_CELL_PIXELS, HUD_LIME_COLOR);
+  }
+  // While it is carried the key puts it down: said under the line of the order, out of the way of the fight.
+  if (IsCarryingCase(_board))
+  {
+    const std::string_view hint = "E PUTS THE CASE DOWN. NO SPRINTING WITH IT";
+    const float half = painter.TextWidth(hint, SMALL_CELL_PIXELS) * 0.5f + 12.0f * scale;
+    const float top = std::round((ORDER_TOP_PIXELS + ORDER_HEIGHT_PIXELS + 6.0f) * scale);
+    painter.Plate(HudRect{layout.centerX - half, top, layout.centerX + half, top + 30.0f * scale}, 6.0f * scale, HudCut::BottomCorners, {});
+    painter.CenteredText(hint, layout.centerX, top + 8.0f * scale, SMALL_CELL_PIXELS, HUD_PALE_COLOR);
   }
 
   if (_view.showsPrompt)

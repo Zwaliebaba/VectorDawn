@@ -56,6 +56,7 @@ Game::SnapshotMessage SnapshotAt(std::uint32_t _serverTick, float _xMeters = 100
   snapshot.ownMotion.buttonsLastTick = Game::Button::DASH;
   snapshot.ownMotion.grounded = true;
   snapshot.ownMotion.modules = Game::ModuleBit(Game::ModuleKind::JumpJet);
+  snapshot.ownMotion.carries = true;
   snapshot.ownVitals = {.shieldPoints = 12.5f, .platingPoints = 99.0f, .ticksSinceHit = 17};
   snapshot.ownVitals.overchargeTicksLeft = 1199;
   snapshot.standing = 8;
@@ -162,6 +163,7 @@ public:
     Assert::AreEqual(3, static_cast<int>(received.ownMotion.dashTicksLeft));
     Assert::IsTrue(received.ownMotion.grounded && received.ownMotion.buttonsLastTick == Game::Button::DASH);
     Assert::IsTrue(received.ownMotion.modules == Game::ModuleBit(Game::ModuleKind::JumpJet));
+    Assert::IsTrue(received.ownMotion.carries);
     Assert::AreEqual(12.5f, received.ownVitals.shieldPoints, 0.0f);
     Assert::AreEqual(99.0f, received.ownVitals.platingPoints, 0.0f);
     Assert::IsTrue(received.ownVitals.ticksSinceHit == 17U && received.ownVitals.overchargeTicksLeft == 1199);

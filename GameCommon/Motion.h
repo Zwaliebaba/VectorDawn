@@ -45,6 +45,9 @@ struct MotionState
   // What the body is fitted with. It is here because the jump jet is part of how a body moves, which
   // the client predicts: the server sets it and a snapshot carries it.
   ModuleSet modules = 0;
+  // Whether the body carries the case of a Recover order (ADR-097). Whoever does cannot sprint. It is here for
+  // the reason the modules are: the client predicts how fast its body goes.
+  bool carries = false;
   bool grounded = false;
 };
 

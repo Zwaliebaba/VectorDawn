@@ -97,6 +97,9 @@ public:
   /// Say which modules a body is fitted with (ADR-045). It keeps them when it is restored or placed.
   void SetModules(SoldierId _id, ModuleSet _modules);
 
+  /// Say whether a body carries a case (ADR-097): one that does cannot sprint. It carries it until it is told otherwise.
+  void SetCarries(SoldierId _id, bool _carries);
+
   /// Say whether a body gives way to the bodies it runs into. A body starts out as one that does not,
   /// which is what a player's has to be: its owner predicts where it goes from the ground alone (ADR-016),
   /// and cannot know who shoved it.

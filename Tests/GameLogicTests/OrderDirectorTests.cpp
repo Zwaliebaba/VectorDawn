@@ -58,6 +58,14 @@ Game::Arena StationLand(bool _withPrinter = false)
                                   Game::ParsePlaces(places));
 }
 
+// The same land with a fabricator on the way home from the first pad, which is the one pad near the hub.
+Game::Arena RecoverLand()
+{
+  return Game::MakeLandscapeArena(
+    Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 500, .spacingMeters = 2.0f}, 0.0f),
+    Game::ParsePlaces("Hub 60 60 0\nPad.001 300 60 0\nPad.002 60 520 0\nPad.003 800 800 0\nFabricator.001 180 70 0\n"));
+}
+
 // Orders played by a test: it stands the player where it likes and fells whom it likes.
 struct Outing
 {
@@ -129,6 +137,15 @@ struct Outing
     const Game::Soldier* body = simulation.Find(player);
     const Game::Arena::HubDesc hub = simulation.World().Hub();
     return std::hypot(body->motion.feet.x - hub.xMeters, body->motion.feet.z - hub.zMeters);
+  }
+
+  // Take the Recover order the board of `RecoverLand` opens with, and stand at its case.
+  Game::OrderOffer TakeRecover()
+  {
+    const Game::OrderOffer offer = TakeAtTerminal(0);
+    Assert::IsTrue(offer.kind == Game::OrderKind::Recover);
+    simulation.Place(player, director.Board().caseXMeters + 1.0f, director.Board().caseZMeters);
+    return offer;
   }
 
   void StandAtGate(const Game::Arena::GateDesc& _gate)
@@ -1386,6 +1403,240 @@ public:
       Assert::IsTrue(board.stage == Game::OrderStage::None);
     }
     Assert::IsTrue(outing.director.NextIsland() == 1 && board.gateTrips == 0);
+  }
+
+  TEST_METHOD(ARecoverOrderIsOnlyForASiteWithAFabricatorAheadOnTheWayHome)
+  {
+    const Game::Arena land = RecoverLand();
+    const std::vector<Game::Arena::SiteDesc>& sites = land.Sites();
+    const std::optional<XMFLOAT2> from = Game::PackPlaceOf(land, sites[0]);
+    Assert::IsTrue(from.has_value());
+    Assert::AreEqual(180.0f, from.value_or(XMFLOAT2{}).x, 1.0e-3f);
+    Assert::AreEqual(70.0f, from.value_or(XMFLOAT2{}).y, 1.0e-3f);
+    // The same fabricator is far off the way home from the other pads.
+    Assert::IsFalse(Game::PackPlaceOf(land, sites[1]).has_value());
+    Assert::IsFalse(Game::PackPlaceOf(land, sites[2]).has_value());
+
+    // One that stands behind the site as the carrier goes, or right beside the case, releases no pack worth the name.
+    const auto landWith = [](const char* _fabricator)
+    {
+      return Game::MakeLandscapeArena(Game::Heightfield::Flat({.cellsX = 500, .cellsZ = 500, .spacingMeters = 2.0f}, 0.0f),
+                                      Game::ParsePlaces(std::string("Hub 60 60 0\nPad.001 300 60 0\n") + _fabricator));
+    };
+    const Game::Arena behind = landWith("Fabricator.001 380 60 0\n");
+    Assert::IsFalse(Game::PackPlaceOf(behind, behind.Sites()[0]).has_value());
+    const Game::Arena beside = landWith("Fabricator.001 272 64 0\n");
+    Assert::IsFalse(Game::PackPlaceOf(beside, beside.Sites()[0]).has_value());
+    const Game::Arena aside = landWith("Fabricator.001 180 140 0\n");
+    Assert::IsFalse(Game::PackPlaceOf(aside, aside.Sites()[0]).has_value());
+
+    // And the board offers it there and nowhere else. Land without a fabricator has no such order at all.
+    Outing outing({}, land);
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(board.offers[0].kind == Game::OrderKind::Recover && board.offers[0].site == 0);
+    Assert::IsTrue(board.offers[1].kind == Game::OrderKind::Clear && board.offers[2].kind == Game::OrderKind::Clear);
+    Outing plain;
+    for (std::size_t offer = 0; offer < Game::BOARD_OFFERS; ++offer)
+    {
+      Assert::IsTrue(plain.director.Board().offers[offer].kind == Game::OrderKind::Clear);
+    }
+  }
+
+  TEST_METHOD(NobodyHoldsTheSiteOfARecoverOrderAndItsCaseIsLiftedWithinReach)
+  {
+    Outing outing({}, RecoverLand());
+    const Game::OrderBoard& board = outing.director.Board();
+    const std::uint32_t revision = outing.director.Revision();
+    // Without such an order there is no case to lift.
+    Assert::IsFalse(outing.director.HandleCase(true, outing.simulation));
+
+    const Game::OrderOffer offer = outing.TakeAtTerminal(0);
+    Assert::IsTrue(offer.kind == Game::OrderKind::Recover);
+    const XMFLOAT2 place = Game::CasePlaceOf(outing.simulation.World(), outing.SiteOf(offer));
+    Assert::IsTrue(board.caseState == Game::CaseState::AtSite);
+    Assert::AreEqual(place.x, board.caseXMeters, 1.0e-3f);
+    Assert::AreEqual(place.y, board.caseZMeters, 1.0e-3f);
+    // The case is the one the kit has, on the pad.
+    Assert::IsTrue(std::hypot(place.x - outing.SiteOf(offer).xMeters, place.y - outing.SiteOf(offer).zMeters) <
+                   Game::SITE_PAD_RADIUS_METERS);
+    outing.Run(60);
+    Assert::IsTrue(outing.Standing() == 0 && outing.director.Standing() == 0);
+
+    // From the terminal it is out of reach, and a case that is not carried is not put down.
+    Assert::IsFalse(outing.director.HandleCase(true, outing.simulation));
+    Assert::IsFalse(outing.director.HandleCase(false, outing.simulation));
+    outing.simulation.Place(outing.player, place.x + Game::CASE_REACH_METERS + 0.5f, place.y);
+    Assert::IsFalse(outing.director.HandleCase(true, outing.simulation));
+    Assert::IsTrue(board.caseState == Game::CaseState::AtSite);
+
+    outing.simulation.Place(outing.player, place.x + 1.0f, place.y);
+    const std::uint32_t before = outing.director.Revision();
+    Assert::IsTrue(before != revision);
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    Assert::IsTrue(board.caseState == Game::CaseState::Carried);
+    Assert::IsTrue(outing.director.Revision() != before);
+    Assert::IsTrue(outing.simulation.Find(outing.player)->motion.carries);
+    // It is lifted once.
+    Assert::IsFalse(outing.director.HandleCase(true, outing.simulation));
+  }
+
+  TEST_METHOD(LiftingTheCaseReleasesThePackFromTheFabricatorOnce)
+  {
+    Outing outing({}, RecoverLand());
+    const Game::OrderOffer offer = outing.TakeRecover();
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    const std::uint32_t pack = Game::PackOf(offer.strength);
+    Assert::IsTrue(outing.director.Standing() == pack && outing.Standing() == pack);
+    // Runners only, around the fabricator and out of its walls, and every one of them awake.
+    for (const Game::SoldierId id : outing.director.Garrison())
+    {
+      const Game::Soldier* body = outing.simulation.Find(id);
+      Assert::IsTrue(body->kind == Game::BodyKind::Runner);
+      Assert::IsTrue(std::hypot(body->motion.feet.x - 180.0f, body->motion.feet.z - 70.0f) < 12.0f);
+      // On the side of it that the case was lifted on, so that its walls are in nobody's way.
+      Assert::IsTrue(body->motion.feet.x > 180.0f);
+      Assert::IsTrue(outing.director.IsAwake(id));
+    }
+    // They come: a second later every one of them is nearer to the player.
+    std::vector<float> metersBefore;
+    const auto metersOf = [&outing](Game::SoldierId _id)
+    {
+      const Game::Soldier* body = outing.simulation.Find(_id);
+      const Game::Soldier* player = outing.simulation.Find(outing.player);
+      return std::hypot(body->motion.feet.x - player->motion.feet.x, body->motion.feet.z - player->motion.feet.z);
+    };
+    for (const Game::SoldierId id : outing.director.Garrison())
+    {
+      metersBefore.push_back(metersOf(id));
+    }
+    outing.Run(30);
+    std::size_t index = 0;
+    for (const Game::SoldierId id : outing.director.Garrison())
+    {
+      Assert::IsTrue(metersOf(id) < metersBefore[index++] - 4.0f);
+    }
+
+    // Putting it down and lifting it again releases nobody else.
+    Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    Assert::IsTrue(outing.Standing() == pack && outing.simulation.Soldiers().size() == pack + 1);
+  }
+
+  TEST_METHOD(TheCaseThatIsPutDownLiesWhereThePlayerStoodAndIsLiftedThere)
+  {
+    Outing outing({}, RecoverLand());
+    (void)outing.TakeRecover();
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    outing.simulation.Place(outing.player, 240.0f, 90.0f);
+    Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
+    Assert::IsTrue(board.caseState == Game::CaseState::Down);
+    Assert::AreEqual(240.0f, board.caseXMeters, 0.5f);
+    Assert::AreEqual(90.0f, board.caseZMeters, 0.5f);
+    Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
+
+    // Not from where it lay at the site, and not from a few steps off.
+    outing.simulation.Place(outing.player, 250.0f, 90.0f);
+    Assert::IsFalse(outing.director.HandleCase(true, outing.simulation));
+    outing.simulation.Place(outing.player, 241.0f, 90.0f);
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    Assert::IsTrue(board.caseState == Game::CaseState::Carried);
+  }
+
+  TEST_METHOD(WhoeverCarriesTheCaseDoesNotSprintAndWhoeverPutItDownDoes)
+  {
+    Outing outing({}, RecoverLand());
+    (void)outing.TakeRecover();
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    Game::SoldierCommand sprint;
+    sprint.move = {.forward = 1.0f, .yawRadians = XM_PI, .buttons = Game::Button::SPRINT};
+    const auto speedAfterASecond = [&]
+    {
+      for (int tick = 0; tick < 30; ++tick)
+      {
+        outing.simulation.Command(outing.player, sprint);
+        outing.simulation.Step();
+      }
+      const XMFLOAT3 velocity = outing.simulation.Find(outing.player)->motion.velocity;
+      return std::hypot(velocity.x, velocity.z);
+    };
+    Assert::AreEqual(Game::LIGHT_RUN_METERS_PER_SECOND, speedAfterASecond(), 1.0e-3f);
+    Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
+    Assert::AreEqual(Game::LIGHT_SPRINT_METERS_PER_SECOND, speedAfterASecond(), 1.0e-3f);
+  }
+
+  TEST_METHOD(TheCaseCarriedIntoTheHubCompletesTheOrderAndWalkingInWithoutItDoesNot)
+  {
+    Outing outing({}, RecoverLand());
+    const Game::OrderOffer offer = outing.TakeRecover();
+    const Game::OrderBoard& board = outing.director.Board();
+    const Game::Arena::HubDesc hub = outing.simulation.World().Hub();
+
+    // Home with empty hands, before the case was touched and after it was put down outside.
+    outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
+    outing.Run(5);
+    Assert::IsTrue(board.stage == Game::OrderStage::Out);
+    outing.simulation.Place(outing.player, board.caseXMeters + 1.0f, board.caseZMeters);
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    outing.simulation.Place(outing.player, hub.xMeters + Game::HUB_RADIUS_METERS + 20.0f, hub.zMeters);
+    Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
+    outing.simulation.Place(outing.player, hub.xMeters, hub.zMeters);
+    outing.Run(5);
+    Assert::IsTrue(board.stage == Game::OrderStage::Out && board.money == 0);
+    // No further order is offered from a Recover.
+    Assert::IsFalse(board.hasFurther);
+
+    outing.simulation.Place(outing.player, hub.xMeters + Game::HUB_RADIUS_METERS + 20.0f, hub.zMeters);
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    outing.Run(5);
+    Assert::IsTrue(board.stage == Game::OrderStage::Out);
+    outing.simulation.Place(outing.player, hub.xMeters + Game::HUB_RADIUS_METERS - 2.0f, hub.zMeters);
+    outing.Run(2);
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Completed);
+    Assert::IsTrue(board.money == offer.reward && board.lastPay == offer.reward && board.completed == 1);
+    // The case is nobody's any more, the player's hands are free, and the pack is gone.
+    Assert::IsTrue(board.caseState == Game::CaseState::None);
+    Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
+    Assert::IsTrue(outing.Standing() == 0 && outing.director.Standing() == 0);
+    // The next order near the hub is a Clear, and stands a garrison as it did before.
+    Assert::IsTrue(board.offers[0].kind == Game::OrderKind::Clear);
+  }
+
+  TEST_METHOD(DyingWithTheCaseFailsTheOrderAndTheNextOneStartsWithItsOwnCase)
+  {
+    Outing outing({}, RecoverLand());
+    (void)outing.TakeRecover();
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    outing.simulation.Restore(outing.player, 0.0f);
+    outing.Run(static_cast<int>(Game::OrderTuning{}.playerRespawnTicks) + 5);
+    Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Failed);
+    Assert::IsTrue(board.money == 0 && board.caseState == Game::CaseState::None);
+    Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
+    Assert::IsTrue(outing.Standing() == 0);
+    Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS);
+  }
+
+  TEST_METHOD(ThePackReachesACarrierWhoWalksHomeAndDoesNotFight)
+  {
+    // The chase is the order (ADR-097): somebody who only walks is struck well before the hub.
+    Outing outing({}, RecoverLand());
+    (void)outing.TakeRecover();
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    Game::SoldierCommand walk;
+    // West, to the hub, with the key to sprint held down for nothing.
+    walk.move = {.forward = 1.0f, .yawRadians = -XM_PIDIV2, .buttons = Game::Button::SPRINT};
+    const float pointsBefore = Game::LIGHT_SHIELD_POINTS + Game::LIGHT_PLATING_POINTS;
+    float points = pointsBefore;
+    int ticks = 0;
+    for (; ticks < 40 * static_cast<int>(Game::TICKS_PER_SECOND) && outing.director.Board().stage == Game::OrderStage::Out; ++ticks)
+    {
+      outing.simulation.Command(outing.player, walk);
+      outing.Run(1);
+      const Game::Soldier* player = outing.simulation.Find(outing.player);
+      points = std::min(points, player->vitals.shieldPoints + player->vitals.platingPoints);
+    }
+    Assert::IsTrue(points < pointsBefore - 2.0f * Game::STRIKE.damagePoints);
   }
 };
 
