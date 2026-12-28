@@ -11,7 +11,7 @@ Accepted on 2026-12-25. Recover is the second of the two kinds of order the outi
 - **The fabricator has to stand ahead of the carrier,** or the site gets no Recover order: within 60 m of the straight way from the case to the hub, at least 15% of that way along it, and at least 40 m from the case. On the deployed land that is five of the sites near the hub: pads 2, 4, 5, 7 and 8.
 - **Only near the hub.** The offer the board has for that ring is a Recover and a Clear in turn, the Recover first, where a site for it is free.
 - **Dying fails it,** as with any order, and so do the fifteen minutes. The case is then back at its site for the next time. No further order is offered from the field: there is a case to bring home.
-- **The cases are drawn as copies that move** (ADR-078) and no longer as part of what stands still, so that the one that was lifted is not also at its site. It is drawn before the chest of whoever carries it.
+- **The cases are drawn as copies that move** (ADR-078) and no longer as part of what stands still, so that the one that was lifted is not also at its site. It is drawn on the back of whoever carries it ([ADR-108](ADR-108-the-case-on-the-back.md), which waits for Stefan's approval of the look), and before the chest where there is no model of the soldier.
 
 ## Why
 
@@ -41,8 +41,8 @@ Accepted on 2026-12-25. Recover is the second of the two kinds of order the outi
 
 - **The other near sites never get a Recover order,** for want of a fabricator ahead. A fabricator placed for each in Blender would change that without code.
 - **How hard it is depends on the site** more than on the strength, as the table shows. Pad 5 is the hard one.
-- **No clip for carrying.** The case floats before the chest and the hands do not hold it.
-- **The cases throw no shadow now.** What moves in copies is not in the shadow maps.
+- **No clip for carrying.** With ADR-108 none is needed: a latch on the back holds the case and the hands stay on the rifle.
+- **The cases that no order is out for throw no shadow.** What moves in copies is not in the shadow maps. The case of the order that is out does, with ADR-108.
 - **No sound** for the lift, the alarm or the pack.
 - **The pack is gone the moment the order ends,** at the hub's edge, as a garrison is.
 - **Other players** would see no case: it is told to its own player only.

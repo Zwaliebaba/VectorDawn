@@ -96,6 +96,9 @@
     <ClCompile Include="RunnerRigTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="CaseHarnessTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="SoldierCastTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

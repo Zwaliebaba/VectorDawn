@@ -61,9 +61,15 @@ inline constexpr float CASE_HELD_UP_METERS = 0.95f;
 
 /// Where the cases are now (ADR-097): each where its kit laid it, but for the one a Recover order is out for once it
 /// was lifted. That one is before whoever carries it, who stands at `_ownFeet` and faces `_yawRadians`, or lies where
-/// it was put down.
+/// it was put down. It is what is drawn without a model of the soldier, whose back would hold it (ADR-108).
 [[nodiscard]] std::vector<Neuron::MeshCopy> MakeCaseCopies(const Arena& _arena, const OrderBoard& _board, const DirectX::XMFLOAT3& _ownFeet,
                                                            float _yawRadians);
+
+/// The case a Recover order is out for as its site has it, wherever it is by now, or null while no such order is out.
+[[nodiscard]] const SitePlacement* FindOrderCase(const Arena& _arena, const OrderBoard& _board) noexcept;
+
+/// Every case but the one a Recover order is out for: that one is `CaseHarness`'s to draw (ADR-108).
+[[nodiscard]] std::vector<Neuron::MeshCopy> MakeOtherCaseCopies(const Arena& _arena, const OrderBoard& _board);
 
 /// The most copies of a case there can be: one for each that lies on the land.
 [[nodiscard]] std::size_t MostCaseCopies(const Arena& _arena) noexcept;

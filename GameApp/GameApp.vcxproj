@@ -83,6 +83,8 @@
     <ClInclude Include="LightSpill.h" />
     <ClInclude Include="SiteMesh.h" />
     <ClInclude Include="FallWater.h" />
+    <ClInclude Include="CaseHarness.h" />
+    <ClInclude Include="CaseHarnessRenderer.h" />
     <ClInclude Include="ChaseCamera.h" />
     <ClInclude Include="FightTally.h" />
     <ClInclude Include="GameClient.h" />
@@ -145,6 +147,8 @@
     <ClCompile Include="LightSpill.cpp" />
     <ClCompile Include="SiteMesh.cpp" />
     <ClCompile Include="FallWater.cpp" />
+    <ClCompile Include="CaseHarness.cpp" />
+    <ClCompile Include="CaseHarnessRenderer.cpp" />
     <ClCompile Include="ChaseCamera.cpp" />
     <ClCompile Include="GameClient.cpp" />
     <ClCompile Include="SoldierAnimator.cpp" />

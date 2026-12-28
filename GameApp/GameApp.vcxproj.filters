@@ -198,6 +198,18 @@
     <ClCompile Include="RunnerRig.cpp">
       <Filter>Animation</Filter>
     </ClCompile>
+    <ClInclude Include="CaseHarness.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="CaseHarness.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="CaseHarnessRenderer.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="CaseHarnessRenderer.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClInclude Include="RunnerRenderer.h">
       <Filter>Rendering</Filter>
     </ClInclude>
