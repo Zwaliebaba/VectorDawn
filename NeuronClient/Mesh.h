@@ -39,8 +39,4 @@ private:
   std::uint32_t m_vertexCount = 0;
 };
 
-std::uint32_t m_mostVertices = 0;
-std::uint32_t m_vertexCount = 0;
-};
-
 } // namespace Neuron

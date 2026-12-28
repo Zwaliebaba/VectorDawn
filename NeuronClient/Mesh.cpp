@@ -4,9 +4,6 @@
 
 #include "GraphicsFault.h"
 
-#include <algorithm>
-#include <cstring>
-
 namespace Neuron
 {
 
