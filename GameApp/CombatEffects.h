@@ -5,6 +5,7 @@
 #include "Arena.h"
 #include "CombatEvent.h"
 #include "EffectVertex.h"
+#include "PointLight.h"
 #include "Protocol.h"
 #include "SoldierCast.h"
 #include "Weapon.h"
@@ -61,6 +62,19 @@ inline constexpr float DASH_FLARE_SECONDS = 0.22f;
 inline constexpr float DASH_FLARE_RADIUS_METERS = 0.8f;
 // Feet that move further than this between two frames were put somewhere else, and leave no streak.
 inline constexpr float DASH_TELEPORT_METERS = 3.0f;
+
+// What the fight throws on the ground and on whoever stands near (ADR-102): how far from itself, and how strongly
+// beside it. The sun is about 1.5.
+inline constexpr float BOLT_LIGHT_REACH_METERS = 4.5f;
+inline constexpr float BOLT_LIGHT_STRENGTH = 1.8f;
+inline constexpr float FLASH_LIGHT_REACH_METERS = 6.0f;
+inline constexpr float FLASH_LIGHT_STRENGTH = 3.0f;
+inline constexpr float IMPACT_LIGHT_REACH_METERS = 4.0f;
+inline constexpr float IMPACT_LIGHT_STRENGTH = 3.0f;
+inline constexpr float SHIELD_BREAK_LIGHT_REACH_METERS = 7.0f;
+inline constexpr float SHIELD_BREAK_LIGHT_STRENGTH = 5.0f;
+// Further from the eye than this what they throw is too small to be seen.
+inline constexpr float FIGHT_LIGHT_SEEN_METERS = 90.0f;
 
 // The most of each kind kept at once. One more than that takes the place of the oldest.
 inline constexpr std::size_t MAX_BOLTS = 256;
@@ -187,6 +201,10 @@ public:
   /// from `_eyeMeters`: flashes, sparks and shield hits are sheets that show a texture, and a bolt and
   /// the start of a dash carry a glow turned to the eye. Bolts come first here too.
   void XM_CALLCONV Build(std::vector<Neuron::EffectVertex>& _outVertices, DirectX::FXMVECTOR _eyeMeters) const;
+
+  /// What the bolts, the muzzle flashes and the hits throw on what is near them, seen from `_eyeMeters`: the nearest
+  /// to the eye first, and no more than fit into `_outLights`. How many there are.
+  [[nodiscard]] std::size_t XM_CALLCONV Lights(std::span<Neuron::PointLight> _outLights, DirectX::FXMVECTOR _eyeMeters) const;
 
   /// Where a bolt is drawn: on the server's line, or between the muzzle and it during the first stretch.
   [[nodiscard]] static DirectX::XMVECTOR XM_CALLCONV BoltHead(const Bolt& _bolt) noexcept;

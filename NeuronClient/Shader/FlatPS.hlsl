@@ -1,6 +1,17 @@
 // The flat pipeline's pixel stage (ADR-012): a sun, light from the sky and the ground, and fog by distance.
 // Every vertex of a triangle carries the same normal, so a face is lit as one flat facet.
 
+// Neuron::PointLight, field for field, and Neuron::MAX_POINT_LIGHTS.
+struct FightLight
+{
+  float3 place;
+  float reach;
+  float3 color;
+  float unused;
+};
+
+static const uint MOST_FIGHT_LIGHTS = 12;
+
 cbuffer Frame : register(b0)
 {
   row_major float4x4 g_viewProjection;
@@ -23,6 +34,8 @@ cbuffer Frame : register(b0)
   float2 g_groundLightFirst;
   float g_groundLightPerMeter;
   uint g_groundLightBlocks;
+  FightLight g_fightLights[MOST_FIGHT_LIGHTS];
+  uint g_fightLightCount;
 };
 
 struct PixelInput
@@ -117,6 +130,27 @@ float3 LampLight(float3 _place, float3 _normal)
 // A light is fogged as if it stood this much nearer, so that a far tower still shows who holds it (ADR-040).
 static const float LIGHT_FOG_SHARE = 0.5f;
 
+// What bolts, flashes and hits throw on a face (ADR-102). The light goes out at its reach, and lies a little around an edge,
+// so that ground it only grazes still shows it.
+static const float FIGHT_LIGHT_WRAP = 0.25f;
+
+float3 LightOfFight(float3 _place, float3 _normal)
+{
+  float3 light = float3(0.0f, 0.0f, 0.0f);
+  for (uint index = 0; index < g_fightLightCount; ++index)
+  {
+    float3 way = g_fightLights[index].place - _place;
+    float squared = dot(way, way);
+    float left = 1.0f - squared / (g_fightLights[index].reach * g_fightLights[index].reach);
+    [branch] if (left > 0.0f)
+    {
+      float facing = dot(_normal, way) / max(sqrt(squared), 0.0001f);
+      light += g_fightLights[index].color * (left * left / (1.0f + squared) * saturate((facing + FIGHT_LIGHT_WRAP) / (1.0f + FIGHT_LIGHT_WRAP)));
+    }
+  }
+  return light;
+}
+
 float4 main(PixelInput _input) : SV_Target
 {
   float3 normal = normalize(_input.worldNormal);
@@ -128,7 +162,7 @@ float4 main(PixelInput _input) : SV_Target
   float sunlight = facing * LitBySun(_input.worldPosition, normal, facing);
   float3 ambient = lerp(g_groundColor, g_skyColor, normal.y * 0.5f + 0.5f);
   // Alpha is how much of the color the scene lights. At zero the face is a light of its own: a lamp, a glowing strip.
-  float3 lit = albedo * lerp(float3(1.0f, 1.0f, 1.0f), ambient + g_sunColor * sunlight + LampLight(_input.worldPosition, normal), _input.color.a);
+  float3 lit = albedo * lerp(float3(1.0f, 1.0f, 1.0f), ambient + g_sunColor * sunlight + LampLight(_input.worldPosition, normal) + LightOfFight(_input.worldPosition, normal), _input.color.a);
 
   float distanceMeters = length(_input.worldPosition - g_cameraPosition);
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter * lerp(LIGHT_FOG_SHARE, 1.0f, _input.color.a));

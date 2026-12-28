@@ -7,6 +7,7 @@
 #include "Tuning.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <utility>
@@ -681,6 +682,59 @@ public:
     effects.Build(vertices, EYE);
     Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::ShieldRipple) == 0);
     Assert::IsTrue(VerticesOf(vertices, Game::EffectTexture::Sparks) == 3 * Game::SHEET_VERTICES);
+  }
+
+  TEST_METHOD(ABoltLightsWhatItFliesPastInTheColorOfItsSide)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    std::array<Neuron::PointLight, Neuron::MAX_POINT_LIGHTS> lights{};
+    Assert::IsTrue(effects.Lights(lights, EYE) == 0);
+
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, {.own = PLAYER});
+    Run(effects, Game::FLASH_SECONDS + FRAME_SECONDS);
+    Assert::IsTrue(effects.Lights(lights, EYE) == 1);
+    XMFLOAT3 head{};
+    XMStoreFloat3(&head, Game::CombatEffects::BoltHead(effects.Bolts().front()));
+    Assert::AreEqual(head.z, lights[0].placeMeters.z, 0.001f);
+    Assert::IsTrue(lights[0].color.y > lights[0].color.x && lights[0].color.x > lights[0].color.z);
+  }
+
+  TEST_METHOD(AFlashLightsAndGoesOut)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    std::array<Neuron::PointLight, Neuron::MAX_POINT_LIGHTS> lights{};
+    effects.Play(std::vector{Fired(ENEMY, Game::WeaponKind::Autorifle)}, {.own = PLAYER});
+    effects.Advance(0.25f * Game::FLASH_SECONDS, {}, PLAYER);
+    const std::size_t early = effects.Lights(lights, EYE);
+    const float bright = lights[0].color.x;
+    effects.Advance(0.5f * Game::FLASH_SECONDS, {}, PLAYER);
+    Assert::IsTrue(early >= 1 && effects.Lights(lights, EYE) >= 1);
+    Assert::IsTrue(lights[0].color.x < bright);
+    Run(effects, 1.0f);
+    Assert::IsTrue(effects.Lights(lights, EYE) == 0);
+  }
+
+  TEST_METHOD(OfTooManyLightsTheNearestAreKept)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    std::vector<Game::CombatEvent> events;
+    for (int shot = 0; shot < 20; ++shot)
+    {
+      const XMFLOAT3 at{100.0f, 1.2f, 180.0f - 4.0f * static_cast<float>(shot)};
+      events.push_back(Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::Autorifle, at));
+    }
+    effects.Play(events, {.own = PLAYER});
+    std::array<Neuron::PointLight, Neuron::MAX_POINT_LIGHTS> lights{};
+    Assert::IsTrue(effects.Lights(lights, EYE) == lights.size());
+    // The last of them was the nearest, and each is a little on the shooter's side of what it hit.
+    Assert::AreEqual(103.7f, lights.front().placeMeters.z, 0.01f);
+    Assert::IsTrue(std::ranges::is_sorted(lights, {}, [](const Neuron::PointLight& _light) { return _light.placeMeters.z; }));
+
+    // An eye that is far off has none of it.
+    Assert::IsTrue(effects.Lights(lights, XMVectorSet(100.0f, 3.0f, -200.0f, 0.0f)) == 0);
   }
 
   TEST_METHOD(BoltsAreBuiltFirstWithTexturesToo)

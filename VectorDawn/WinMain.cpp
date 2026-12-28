@@ -924,6 +924,7 @@ enum class RunEnd : std::uint8_t
 
     // Who is drawn, and in which pose. The shadow map and the picture draw the same bodies.
     boxes.clear();
+    frame.lightCount = 0;
     if (client.IsPlaying())
     {
       // Everyone to draw: the others as the client shows them, and the player's own soldier as predicted.
@@ -964,6 +965,12 @@ enum class RunEnd : std::uint8_t
         // The pack takes its runners out of everyone shown.
         pack->Advance(frameSeconds, others);
       }
+      effects.Advance(frameSeconds, others, client.Own());
+      // Each bolt of another soldier hums where it is drawn (ADR-029).
+      audio.FollowBolts(effects.Bolts(), client.Own());
+      audio.FollowBodies(others, client.Own());
+      // What they throw on the ground and on who stands near (ADR-102) is part of the light of the whole frame.
+      frame.lightCount = static_cast<std::uint32_t>(effects.Lights(frame.lights, XMLoadFloat3(&frame.cameraPositionMeters)));
     }
 
     ID3D12GraphicsCommandList* const commandList = graphics.BeginFrame();
@@ -1073,10 +1080,6 @@ enum class RunEnd : std::uint8_t
     if (client.IsPlaying())
     {
       // The lights of the fight go over everything solid and under the HUD.
-      effects.Advance(frameSeconds, others, client.Own());
-      // Each bolt of another soldier hums where it is drawn (ADR-029).
-      audio.FollowBolts(effects.Bolts(), client.Own());
-      audio.FollowBodies(others, client.Own());
       if (effectTextures.empty())
       {
         effects.Build(effectVertices);

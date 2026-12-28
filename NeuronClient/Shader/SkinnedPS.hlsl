@@ -2,6 +2,17 @@
 // color of the part being drawn, a highlight where the sun reflects toward the camera, and a glow.
 // The normal is the one the mesh was authored with, so a curved plate shades as a curve.
 
+// Neuron::PointLight, field for field, and Neuron::MAX_POINT_LIGHTS.
+struct FightLight
+{
+  float3 place;
+  float reach;
+  float3 color;
+  float unused;
+};
+
+static const uint MOST_FIGHT_LIGHTS = 12;
+
 cbuffer Frame : register(b0)
 {
   row_major float4x4 g_viewProjection;
@@ -21,6 +32,9 @@ cbuffer Frame : register(b0)
   row_major float4x4 g_worldToMovingShadow;
   float2 g_stillShadowTexel;
   float2 g_movingShadowTexel;
+  float4 g_unused7; // where the flat pipeline has the light of the lamps
+  FightLight g_fightLights[MOST_FIGHT_LIGHTS];
+  uint g_fightLightCount;
 };
 
 cbuffer Material : register(b2)
@@ -83,6 +97,27 @@ float LitBySun(float3 _place, float3 _normal, float _sunlight)
              LitIn(g_movingShadow, g_worldToMovingShadow, g_movingShadowTexel, MOVING_SHADOW_STEP, _place, _normal, _sunlight));
 }
 
+// What bolts, flashes and hits throw on a face (ADR-102). The light goes out at its reach, and lies a little around an edge,
+// so that ground it only grazes still shows it.
+static const float FIGHT_LIGHT_WRAP = 0.25f;
+
+float3 LightOfFight(float3 _place, float3 _normal)
+{
+  float3 light = float3(0.0f, 0.0f, 0.0f);
+  for (uint index = 0; index < g_fightLightCount; ++index)
+  {
+    float3 way = g_fightLights[index].place - _place;
+    float squared = dot(way, way);
+    float left = 1.0f - squared / (g_fightLights[index].reach * g_fightLights[index].reach);
+    [branch] if (left > 0.0f)
+    {
+      float facing = dot(_normal, way) / max(sqrt(squared), 0.0001f);
+      light += g_fightLights[index].color * (left * left / (1.0f + squared) * saturate((facing + FIGHT_LIGHT_WRAP) / (1.0f + FIGHT_LIGHT_WRAP)));
+    }
+  }
+  return light;
+}
+
 float4 main(PixelInput _input) : SV_Target
 {
   float3 normal = normalize(_input.worldNormal);
@@ -106,7 +141,7 @@ float4 main(PixelInput _input) : SV_Target
   halfway = halfway / max(length(halfway), 0.0001f);
   float highlight = pow(abs(saturate(dot(normal, halfway))), max(g_specularPower, 1.0f)) * step(0.0001f, facing) * lit;
 
-  float3 color = albedo * (ambient + g_sunColor * sunlight) + shine * g_sunColor * highlight + glow;
+  float3 color = albedo * (ambient + g_sunColor * sunlight + LightOfFight(_input.worldPosition, normal)) + shine * g_sunColor * highlight + glow;
 
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
   // Toward the end of sight the fog closes, so that the farthest land goes into the sky and has no edge.

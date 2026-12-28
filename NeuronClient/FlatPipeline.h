@@ -5,8 +5,10 @@
 #include "GraphicsDevice.h"
 #include "GroundLight.h"
 #include "Mesh.h"
+#include "PointLight.h"
 #include "ShadowMaps.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -33,6 +35,9 @@ public:
     // From half this distance the fog thickens until, at it, nothing is left but the fog's color: what
     // stands at the end of sight goes into the sky and has no edge. Zero is no end.
     float fogEndMeters = 0.0f;
+    // The lights of this moment, of which the first `lightCount` shine.
+    std::array<PointLight, MAX_POINT_LIGHTS> lights{};
+    std::uint32_t lightCount = 0;
   };
 
   explicit FlatPipeline(GraphicsDevice& _graphics);
