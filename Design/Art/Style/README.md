@@ -56,7 +56,7 @@ The world is slate, stone and sky. Saturated color belongs to light.
 | Rock cool | `#8F8C88` | `#979293` | `#B0A49A` | `#3D4655` | Mountains, far ground |
 | Fall rock | `#454A53`, near the water `#31353D` | | | | The columns and boulders at the near fall. *Proposed* |
 | Rock warm | `#A18A7C` | `#AA9086` | `#C6A28C` | `#45454D` | Not used on the ground since 2026-12-23, when Stefan chose grey for steep rock too; kept for what may want it |
-| Sea | `#3E5568` | | | | The sea, one flat tone. *Proposed* |
+| Sea | `#3E5568` | | | | The sea in pictures and plans. In the game it runs from green at the shore to dark blue ([ADR-107](../../ADR/ADR-107-the-sea-has-waves.md)). *Proposed* |
 | River | `#4A7488`, some facets `#8FB0BC` | | | | Rivers and pools. *Proposed* |
 | White water | `#DDE7EA`, in shade `#A9C0CB` | | | | Falls. *Proposed* |
 | Bark | `#5E5A58` | | | | Trunks and branches. *Proposed* |
@@ -220,7 +220,7 @@ Energy weapons have vents and no magazine. Kinetic weapons have a magazine and n
 - **Facets are small where people fight and large between:** 11 m at the hub and the sites, 20 to 44 m on open land, and up to 82 m on land that is only looked at. The top and the foot of a cliff are edges of facets. *Decided on 2026-12-23.*
 - **Haze ends in the color of the sky at the horizon,** never in a gray of its own. *In the game.* Lights fade less than rock, so that a tower still shows who holds it. *In the game,* at half the fog.
 - **The sky is a gradient,** deep blue above and pale at the horizon, with white clouds. *In the game.*
-- **The sea is dark, with a slow swell.** *Decided on 2026-12-23.* Its large facets rise and fall slowly, without breaking waves or reflections. The game moves it since 2026-12-23 ([ADR-090](../../ADR/ADR-090-the-sea-swells.md)), calm at the shore; nobody has judged the look yet. A river is lighter.
+- **The sea is dark, with waves.** *Decided on 2026-12-23 as a slow swell without breaking waves or reflections, and changed by Stefan from a clip on 2026-12-28.* Its facets rise and fall in waves that run to the land, with foam on the crests and lines of it at the shore, and the sky and the sun are seen in it ([ADR-107](../../ADR/ADR-107-the-sea-has-waves.md)). It is still where somebody can wade. A river is lighter. *Nobody has judged it in the game yet.*
 - **The land ends in a low steep bank,** never in a wall that hides the view. *Decided.*
 - **Far buildings keep the rules of near ones,** drawn coarser: a line has the width that the table in section 5 gives for its distance. *Proposed.*
 - **Buildings cut into the ground** with a clean line. Paving is slabs of about 4 by 4 m, dark, with joints in slate light.

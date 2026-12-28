@@ -1,6 +1,6 @@
 # ADR-090: The sea swells: its facets are the pack's and the game moves their corners
 
-Accepted on 2026-12-23. Stefan decided that day that the sea is dark with a slow swell: its large facets rise and fall slowly, without breaking waves or reflections (style guide, section 7), and that it moves after the falls ([ADR-084](ADR-084-the-water-of-the-falls-moves.md)) and the river ([ADR-086](ADR-086-the-river-flows.md)) do. This says how. It changes [ADR-082](ADR-082-the-walked-land-reaches-a-kilometer.md) in nothing: how high the sea stands, and how deep anybody wades, stay as they are.
+Accepted on 2026-12-23, and replaced on 2026-12-28 by [ADR-107](ADR-107-the-sea-has-waves.md). Stefan decided that day that the sea is dark with a slow swell: its large facets rise and fall slowly, without breaking waves or reflections (style guide, section 7), and that it moves after the falls ([ADR-084](ADR-084-the-water-of-the-falls-moves.md)) and the river ([ADR-086](ADR-086-the-river-flows.md)) do. This says how. It changes [ADR-082](ADR-082-the-walked-land-reaches-a-kilometer.md) in nothing: how high the sea stands, and how deep anybody wades, stay as they are.
 
 ## What is decided
 

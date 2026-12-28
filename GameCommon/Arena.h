@@ -94,14 +94,14 @@ public:
   /// deep water already goes where they like, so that nobody is ever held in it. The height is that of `_to`.
   [[nodiscard]] DirectX::XMVECTOR XM_CALLCONV KeepOutOfTheDeep(DirectX::FXMVECTOR _from, DirectX::FXMVECTOR _to) const noexcept;
 
-  /// The facets of the sea (ADR-090), for what draws it. They stop nobody: the height above does.
-  [[nodiscard]] const SeaFacets& SeaSurface() const noexcept
+  /// How deep the sea is on a grid of places (ADR-107), for what draws it. What stops anybody is the ground itself.
+  [[nodiscard]] const SeaDepths& SeaDepthMap() const noexcept
   {
-    return m_seaFacets;
+    return m_seaDepths;
   }
-  void SetSeaSurface(SeaFacets _sea) noexcept
+  void SetSeaDepthMap(SeaDepths _sea) noexcept
   {
-    m_seaFacets = std::move(_sea);
+    m_seaDepths = std::move(_sea);
   }
 
   /// The falls of water (ADR-084), for what draws them.
@@ -248,7 +248,7 @@ private:
   std::optional<float> m_seaMeters;
   std::vector<Fall> m_falls;
   std::vector<RiverPoint> m_river;
-  SeaFacets m_seaFacets;
+  SeaDepths m_seaDepths;
   RiverFacets m_riverFacets;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;

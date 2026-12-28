@@ -33,7 +33,7 @@ constexpr std::size_t TRIANGLE_BYTES = 9 * sizeof(float);
 constexpr std::size_t PLANT_BYTES = sizeof(std::uint32_t) + 5 * sizeof(float);
 constexpr std::size_t FALL_BYTES = 10 * sizeof(float);
 constexpr std::size_t RIVER_POINT_BYTES = 4 * sizeof(float);
-constexpr std::size_t SEA_CORNER_BYTES = 3 * sizeof(float);
+constexpr std::size_t SEA_DEPTHS_HEAD_BYTES = 5 * sizeof(float) + sizeof(std::uint32_t);
 constexpr std::size_t RIVER_CORNER_BYTES = 7 * sizeof(float);
 // More than any river has, so that a wrong number is noticed.
 constexpr float DEEPEST_RIVER_METERS = 100.0f;
@@ -221,45 +221,33 @@ void WritePoint(Neuron::ByteWriter& _writer, const DirectX::XMFLOAT3& _point)
   return reader.OkAndDone() && _outRiver.size() >= 2;
 }
 
-[[nodiscard]] bool ReadSeaFacets(std::span<const std::byte> _bytes, SeaFacets& _outSea)
+[[nodiscard]] bool ReadSeaDepths(std::span<const std::byte> _bytes, SeaDepths& _outSea)
 {
   Neuron::ByteReader reader(_bytes);
-  const std::uint32_t cornerCount = reader.ReadU32();
-  const std::size_t cornerBytes = std::size_t{cornerCount} * SEA_CORNER_BYTES;
-  if (_bytes.size() < sizeof(std::uint32_t) + cornerBytes)
+  _outSea.firstXMeters = reader.ReadFloat();
+  _outSea.firstZMeters = reader.ReadFloat();
+  _outSea.stepMeters = reader.ReadFloat();
+  _outSea.side = reader.ReadU32();
+  const float least = reader.ReadFloat();
+  const float greatest = reader.ReadFloat();
+  if (!std::isfinite(_outSea.firstXMeters) || !std::isfinite(_outSea.firstZMeters) || !std::isfinite(_outSea.stepMeters) ||
+      !std::isfinite(least) || !std::isfinite(greatest) || _outSea.stepMeters <= 0.0f || greatest <= least)
   {
     return false;
   }
-  const std::size_t triangleBytes = _bytes.size() - sizeof(std::uint32_t) - cornerBytes;
-  if (triangleBytes == 0 || triangleBytes % (3 * sizeof(std::uint32_t)) != 0)
+  // Two places a side are the fewest that have something between them.
+  if (_outSea.side < 2 || _bytes.size() < SEA_DEPTHS_HEAD_BYTES ||
+      _bytes.size() - SEA_DEPTHS_HEAD_BYTES != std::size_t{_outSea.side} * _outSea.side)
   {
     return false;
   }
-  _outSea.corners.reserve(cornerCount);
-  for (std::uint32_t corner = 0; corner < cornerCount; ++corner)
+  const std::span<const std::byte> places = _bytes.subspan(SEA_DEPTHS_HEAD_BYTES);
+  _outSea.depthMeters.reserve(places.size());
+  for (const std::byte place : places)
   {
-    SeaCorner read;
-    read.xMeters = reader.ReadFloat();
-    read.zMeters = reader.ReadFloat();
-    read.swellShare = reader.ReadFloat();
-    if (!std::isfinite(read.xMeters) || !std::isfinite(read.zMeters) || !(read.swellShare >= 0.0f && read.swellShare <= 1.0f))
-    {
-      return false;
-    }
-    _outSea.corners.push_back(read);
+    _outSea.depthMeters.push_back(least + (greatest - least) * static_cast<float>(std::to_integer<std::uint32_t>(place)) / 255.0f);
   }
-  const std::size_t numbers = triangleBytes / sizeof(std::uint32_t);
-  _outSea.triangles.reserve(numbers);
-  for (std::size_t number = 0; number < numbers; ++number)
-  {
-    const std::uint32_t corner = reader.ReadU32();
-    if (corner >= cornerCount)
-    {
-      return false;
-    }
-    _outSea.triangles.push_back(corner);
-  }
-  return reader.OkAndDone();
+  return true;
 }
 
 [[nodiscard]] bool ReadRiverFacets(std::span<const std::byte> _bytes, RiverFacets& _outRiver)
@@ -405,22 +393,21 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
       writer.WriteFloat(point.waterMeters);
     }
   }
-  std::vector<std::byte> seaFacets;
-  if (_parts.seaFacets != nullptr && !_parts.seaFacets->IsEmpty())
+  std::vector<std::byte> seaDepths;
+  if (_parts.seaDepths != nullptr && !_parts.seaDepths->IsEmpty())
   {
-    seaFacets.reserve(sizeof(std::uint32_t) + _parts.seaFacets->corners.size() * SEA_CORNER_BYTES +
-                      _parts.seaFacets->triangles.size() * sizeof(std::uint32_t));
-    Neuron::ByteWriter writer(seaFacets);
-    writer.WriteU32(static_cast<std::uint32_t>(_parts.seaFacets->corners.size()));
-    for (const SeaCorner& corner : _parts.seaFacets->corners)
+    const auto [least, greatest] = std::ranges::minmax(_parts.seaDepths->depthMeters);
+    const float span = std::max(greatest - least, 1.0f); // a sea as deep everywhere has a span too
+    Neuron::ByteWriter writer(seaDepths);
+    writer.WriteFloat(_parts.seaDepths->firstXMeters);
+    writer.WriteFloat(_parts.seaDepths->firstZMeters);
+    writer.WriteFloat(_parts.seaDepths->stepMeters);
+    writer.WriteU32(_parts.seaDepths->side);
+    writer.WriteFloat(least);
+    writer.WriteFloat(least + span);
+    for (const float depth : _parts.seaDepths->depthMeters)
     {
-      writer.WriteFloat(corner.xMeters);
-      writer.WriteFloat(corner.zMeters);
-      writer.WriteFloat(corner.swellShare);
-    }
-    for (const std::uint32_t corner : _parts.seaFacets->triangles)
-    {
-      writer.WriteU32(corner);
+      seaDepths.push_back(static_cast<std::byte>(std::lround((depth - least) / span * 255.0f)));
     }
   }
   std::vector<std::byte> riverFacets;
@@ -454,7 +441,7 @@ std::vector<std::byte> WritePack(const WorldPackParts& _parts)
                                   {.kind = PackPart::Sea, .bytes = sea},
                                   {.kind = PackPart::Falls, .bytes = falls},
                                   {.kind = PackPart::River, .bytes = river},
-                                  {.kind = PackPart::SeaFacets, .bytes = seaFacets},
+                                  {.kind = PackPart::SeaDepths, .bytes = seaDepths},
                                   {.kind = PackPart::RiverFacets, .bytes = riverFacets}}};
   const auto count = static_cast<std::uint32_t>(std::ranges::count_if(all, [](const Part& _part) { return !_part.bytes.empty(); }));
 
@@ -591,10 +578,10 @@ PackFault ParsePack(std::span<const std::byte> _bytes, std::optional<WorldPack>&
         return PackFault::BadRiver;
       }
       break;
-    case std::to_underlying(PackPart::SeaFacets):
-      if (!ReadSeaFacets(part, pack.seaFacets))
+    case std::to_underlying(PackPart::SeaDepths):
+      if (!ReadSeaDepths(part, pack.seaDepths))
       {
-        return PackFault::BadSeaFacets;
+        return PackFault::BadSeaDepths;
       }
       break;
     case std::to_underlying(PackPart::RiverFacets):

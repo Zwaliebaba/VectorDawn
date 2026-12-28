@@ -1,31 +1,27 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
 namespace Game
 {
 
-// The facets of the sea (ADR-090; style guide, section 7): large and flat, and they rise and fall slowly. The
-// landscape build makes them and the pack holds them; what draws the sea raises and lowers their corners.
+// How deep the sea is (ADR-107), on a grid of places. The landscape build reads it off the land and the pack holds it.
+// What draws the sea calms its waves by it: where somebody can wade there are none.
 
-/// One corner of the sea's facets, at the height the sea stands at.
-struct SeaCorner
+/// A square of places, a row along X after another, the rows along Z.
+struct SeaDepths
 {
-  float xMeters = 0.0f;
-  float zMeters = 0.0f;
-  float swellShare = 0.0f; // how much of the swell reaches it: none at the shore, all of it out at sea
-};
-
-/// The sea as corners and the triangles between them, three numbers of corners each.
-struct SeaFacets
-{
-  std::vector<SeaCorner> corners;
-  std::vector<std::uint32_t> triangles;
+  float firstXMeters = 0.0f; // where the first place lies
+  float firstZMeters = 0.0f;
+  float stepMeters = 0.0f;        // from one place to the next
+  std::uint32_t side = 0;         // how many places a row has, and how many rows there are
+  std::vector<float> depthMeters; // under the still sea; below zero the ground stands over it
 
   [[nodiscard]] bool IsEmpty() const noexcept
   {
-    return triangles.empty();
+    return depthMeters.empty();
   }
 };
 
