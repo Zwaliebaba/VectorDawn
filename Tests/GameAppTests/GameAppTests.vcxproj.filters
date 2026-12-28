@@ -78,6 +78,9 @@
     <ClCompile Include="SoldierAnimatorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="BodyJoltTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="RunnerAnimatorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

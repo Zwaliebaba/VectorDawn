@@ -265,6 +265,15 @@ public:
     Assert::AreEqual(moved.pivotHeightMeters, view.eyeMeters.y, 1.0e-4f);
     Assert::AreEqual(FEET_Z_METERS - moved.distanceMeters, view.eyeMeters.z, 1.0e-4f);
   }
+
+  TEST_METHOD(AKickedCameraGoesStraightBackFromTheCrosshair)
+  {
+    const Game::ChaseView view{.eyeMeters = {3.0f, 4.0f, 5.0f}, .yawRadians = 0.7f, .pitchRadians = -0.2f};
+    const XMVECTOR moved = XMVectorSubtract(Game::KickedEye(view, 0.06f), XMLoadFloat3(&view.eyeMeters));
+    Assert::AreEqual(-0.06f, XMVectorGetX(XMVector3Dot(moved, Game::AimOf(view.yawRadians, view.pitchRadians))), 1.0e-5f);
+    Assert::AreEqual(0.06f, XMVectorGetX(XMVector3Length(moved)), 1.0e-5f);
+    Assert::IsTrue(Game::MOST_CAMERA_KICK_METERS < Game::CHASE_CLEARANCE_METERS);
+  }
 };
 
 } // namespace GameAppTests

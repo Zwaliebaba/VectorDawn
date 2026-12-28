@@ -157,6 +157,30 @@ public:
     Assert::IsTrue(ApartMeters(animator.BoneToModel(), untouched.BoneToModel()) < 1.0e-4f);
   }
 
+  TEST_METHOD(AShotKnocksItOffItsLineForAMoment)
+  {
+    Game::RunnerAnimator animator(TestRunnerRig());
+    Game::RunnerAnimator untouched(TestRunnerRig());
+    Game::RunnerStance stance;
+    Game::RunnerStance other;
+    Run(animator, stance, Game::RUNNER_METERS_PER_SECOND, 0.5f);
+    Run(untouched, other, Game::RUNNER_METERS_PER_SECOND, 0.5f);
+
+    animator.Jolt(XMVectorAdd(XMLoadFloat3(&stance.feet), XMVectorSet(0.2f, 0.6f, 0.0f, 0.0f)), XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f),
+                  Game::RUNNER_HIT_JOLT);
+    float mostApartMeters = 0.0f;
+    for (int frame = 0; frame < 8; ++frame)
+    {
+      Run(animator, stance, Game::RUNNER_METERS_PER_SECOND, FRAME_SECONDS);
+      Run(untouched, other, Game::RUNNER_METERS_PER_SECOND, FRAME_SECONDS);
+      mostApartMeters = std::max(mostApartMeters, ApartMeters(animator.BoneToModel(), untouched.BoneToModel()));
+    }
+    Assert::IsTrue(mostApartMeters > 0.10f && mostApartMeters < 0.35f);
+    Run(animator, stance, Game::RUNNER_METERS_PER_SECOND, 0.4f);
+    Run(untouched, other, Game::RUNNER_METERS_PER_SECOND, 0.4f);
+    Assert::IsTrue(ApartMeters(animator.BoneToModel(), untouched.BoneToModel()) < 2.0e-3f);
+  }
+
   TEST_METHOD(KilledItFallsApartAndLiesStill)
   {
     Game::RunnerAnimator animator(TestRunnerRig());

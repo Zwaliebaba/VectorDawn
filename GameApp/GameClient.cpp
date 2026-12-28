@@ -2,6 +2,8 @@
 
 #include "GameClient.h"
 
+#include "SoldierShape.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -48,6 +50,7 @@ GameClient::GameClient(Arena _arena)
 void GameClient::Step(const PlayerInput& _input)
 {
   m_events.clear();
+  m_firedAhead = false;
   if (m_server == nullptr || !m_server->IsOpen())
   {
     return;
@@ -59,6 +62,10 @@ void GameClient::Step(const PlayerInput& _input)
     m_saidHello = true;
   }
   TakeMessages();
+  while (!m_shotsAhead.empty() && m_shotsAhead.front() + SHOT_CONFIRM_TICKS < m_lastTickApplied)
+  {
+    m_shotsAhead.pop_front(); // the server never fired it: the soldier fell first
+  }
   if (!IsPlaying())
   {
     return;
@@ -77,6 +84,7 @@ void GameClient::Step(const PlayerInput& _input)
 
   m_feetBeforeStep = m_motion.feet;
   Predict(frame);
+  PredictShot(frame);
 
   m_unconfirmed.push_back({.clientTick = m_clientTick, .frame = frame});
   if (m_unconfirmed.size() > MAX_UNCONFIRMED_INPUTS)
@@ -104,6 +112,45 @@ void GameClient::Predict(const InputFrame& _frame) noexcept
   }
 }
 
+void GameClient::PredictShot(const InputFrame& _frame)
+{
+  // As `Simulation::Step` counts the ticks between two shots, and as `Simulation::Fire` aims one.
+  if (!IsAlive(m_vitals))
+  {
+    return;
+  }
+  if (m_ticksUntilShot > 0)
+  {
+    --m_ticksUntilShot;
+  }
+  if ((_frame.move.buttons & Button::FIRE) == 0 || m_ticksUntilShot > 0)
+  {
+    return;
+  }
+  m_ticksUntilShot = SpecOf(_frame.weapon).ticksBetweenShots;
+  CombatEvent& fired =
+    m_events.emplace_back(CombatEvent{.kind = CombatEventKind::Fired, .source = m_own, .target = m_own, .weapon = _frame.weapon});
+  XMStoreFloat3(&fired.position, ShotOriginAt(XMLoadFloat3(&m_motion.feet)));
+  XMStoreFloat3(&fired.direction,
+                AimOf(_frame.move.yawRadians + _frame.aimYawOffsetRadians, _frame.move.pitchRadians + _frame.aimPitchOffsetRadians));
+  m_shotsAhead.push_back(m_clientTick);
+  m_firedAhead = true;
+}
+
+void GameClient::TakeEvents(const std::vector<CombatEvent>& _events)
+{
+  for (const CombatEvent& event : _events)
+  {
+    if (event.kind == CombatEventKind::Fired && event.source == m_own && !m_shotsAhead.empty())
+    {
+      // This shot was seen and heard when it was fired. One that was not foreseen is late, and better than never.
+      m_shotsAhead.pop_front();
+      continue;
+    }
+    m_events.push_back(event);
+  }
+}
+
 void GameClient::TakeMessages()
 {
   Neuron::Message message;
@@ -127,7 +174,7 @@ void GameClient::TakeMessages()
       EventsMessage events;
       if (Decode(message.bytes, events))
       {
-        m_events.insert(m_events.end(), events.events.begin(), events.events.end());
+        TakeEvents(events.events);
       }
     }
     else if (kind == MessageKind::Board)
@@ -206,6 +253,7 @@ void GameClient::TakeSnapshot(SnapshotMessage& _snapshot)
   }
   m_own = _snapshot.ownId;
   m_vitals = _snapshot.ownVitals;
+  m_lastTickApplied = _snapshot.lastClientTickApplied;
   m_standing = {.soldiers = _snapshot.standing, .playerDeaths = _snapshot.playerDeaths};
 
   // Start again from what the server says is so, and play again every input it had not yet played.

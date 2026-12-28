@@ -111,6 +111,8 @@
     <ClInclude Include="BodySound.h" />
     <ClInclude Include="SoundOcclusion.h" />
     <ClInclude Include="CombatEffects.h" />
+    <ClInclude Include="KickSpring.h" />
+    <ClInclude Include="BodyJolt.h" />
     <ClInclude Include="EffectShape.h" />
     <ClInclude Include="EffectTexture.h" />
     <ClInclude Include="HudIcon.h" />
@@ -154,6 +156,7 @@
     <ClCompile Include="RunnerRig.cpp" />
     <ClCompile Include="SoldierRig.cpp" />
     <ClCompile Include="CombatEffects.cpp" />
+    <ClCompile Include="BodyJolt.cpp" />
     <ClCompile Include="EffectShape.cpp" />
     <ClCompile Include="EffectTexture.cpp" />
     <ClCompile Include="HudIcon.cpp" />

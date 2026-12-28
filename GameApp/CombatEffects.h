@@ -29,6 +29,10 @@ inline constexpr float BOLT_CORE_RADIUS_METERS = 0.15f;
 inline constexpr float BOLT_JOIN_METERS = 8.0f;
 // A bolt that starts behind where it should be drawn flies this much faster until it is there.
 inline constexpr float BOLT_CATCH_UP_SCALE = 1.0f;
+// The player's own bolt leaves at the click, before the server has fired it, and flies at this part of its
+// speed until the events' clock has caught up with it. So past a few dozen meters it is seen to land when
+// the server says what it hit.
+inline constexpr float BOLT_HOLD_BACK_SCALE = 0.5f;
 // No more of a head start than this is believed, whatever the caller measured.
 inline constexpr float MAX_LEAD_SECONDS = 0.25f;
 // A hit is the end of the bolt of its shooter that is nearest to it along its flight, within this far.
@@ -96,6 +100,10 @@ public:
     float leadSeconds = 0.0f;
     // Where muzzles are. Null, or a shooter it does not hold, starts a shot's lights where the shot starts.
     const SoldierCast* cast = nullptr;
+    // Whether the player's own shot is one the server has not told of yet (`GameClient::FiredAhead`).
+    bool ownAhead = false;
+    // Everyone else as drawn when that shot was fired: a slug fired ahead ends on them.
+    std::span<const SoldierView> others;
   };
 
   struct Bolt
@@ -107,11 +115,12 @@ public:
     float wireMeters = 0.0f;          // how far along it is by the clock the events arrive on
     float endMeters = 0.0f;           // where the arena or its reach ends it
     float leadSecondsLeft = 0.0f;     // the head start it has still to make up
+    float aheadSecondsLeft = 0.0f;    // the head start it was fired with and has still to give up: the player's own
     std::uint32_t serial = 0;         // counts up with every bolt made, so that one is told from another while it flies
     SoldierId source = 0;
     bool hostile = false;
     bool endsOnSurface = false;
-    bool meetsSoldiers = false; // drawn ahead of the server's word, so it ends on a soldier as drawn
+    bool meetsSoldiers = false; // while it is drawn ahead of the server's word it ends on a soldier as drawn
     bool spent = false;         // no longer drawn, and kept only until the server's word on it is past
   };
 

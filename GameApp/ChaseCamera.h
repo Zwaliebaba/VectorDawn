@@ -4,6 +4,7 @@
 
 #include "Arena.h"
 #include "Protocol.h"
+#include "Weapon.h"
 
 #include <span>
 
@@ -53,6 +54,21 @@ struct ChaseView
 /// beside the soldier pushes the pivot in toward its head, so that the camera is never inside it.
 [[nodiscard]] ChaseView XM_CALLCONV PlaceChaseCamera(const Arena& _arena, DirectX::FXMVECTOR _feet, float _yawRadians, float _pitchRadians,
                                                      const ChaseRig& _rig = {}) noexcept;
+
+// How far a shot kicks the camera back, and how soon it is furthest (ADR-098). The camera goes straight back
+// along the way it looks, so the crosshair stays on its point and the aim is the player's own.
+inline constexpr float PULSE_RIFLE_KICK_METERS = 0.06f;
+inline constexpr float AUTORIFLE_KICK_METERS = 0.03f;
+inline constexpr float CAMERA_KICK_PEAK_SECONDS = 0.035f;
+inline constexpr float MOST_CAMERA_KICK_METERS = 0.10f; // half of `CHASE_CLEARANCE_METERS`, so never into what is behind
+
+[[nodiscard]] constexpr float CameraKickMeters(WeaponKind _weapon) noexcept
+{
+  return _weapon == WeaponKind::PulseRifle ? PULSE_RIFLE_KICK_METERS : AUTORIFLE_KICK_METERS;
+}
+
+/// Where the camera is drawn from while it is kicked back by `_kickMeters`.
+[[nodiscard]] DirectX::XMVECTOR XM_CALLCONV KickedEye(const ChaseView& _view, float _kickMeters) noexcept;
 
 /// What the crosshair is on, and how a shot gets there.
 struct CrosshairAim

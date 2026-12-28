@@ -32,6 +32,9 @@ inline constexpr double VIEW_SNAP_TICKS = 4.0;
 // Inputs the server has not confirmed are kept to be played again. About two seconds; past that the oldest go.
 inline constexpr std::size_t MAX_UNCONFIRMED_INPUTS = 64;
 inline constexpr std::size_t MAX_KEPT_SNAPSHOTS = 32;
+// A shot shown ahead of the server is given up on when the server has played this many inputs past the one
+// that fired it and has still not told of it. The word of it may be sent again and come late, so this is long.
+inline constexpr std::uint32_t SHOT_CONFIRM_TICKS = 30;
 
 /// What the player asks for in one tick: the move, the weapon in hand, and where its shot is to go.
 struct PlayerInput
@@ -107,10 +110,18 @@ public:
     return m_snapshots.empty() ? std::span<const SoldierView>{} : std::span<const SoldierView>(m_snapshots.back().others);
   }
 
-  /// What the server reported since the step before the last one. Each event is here for one step.
+  /// What happened since the step before the last one. Each event is here for one step. It is what the
+  /// server reported, but for the player's own shots: such a shot is here in the step that fires it, and
+  /// the server's word of it is not handed over again (ADR-098). What a shot hits only the server says.
   [[nodiscard]] const std::vector<CombatEvent>& Events() const noexcept
   {
     return m_events;
+  }
+
+  /// Whether the player's own shot among `Events` is one the server has not told of yet.
+  [[nodiscard]] bool FiredAhead() const noexcept
+  {
+    return m_firedAhead;
   }
 
   /// The offers and the order taken, as the server last told them. Empty on ground that has no orders.
@@ -162,6 +173,9 @@ private:
 
   /// Move the player's own body by the tick `_frame` was the input of, as the server will.
   void Predict(const InputFrame& _frame) noexcept;
+  /// Fire the player's weapon in the tick `_frame` was the input of, when the server will.
+  void PredictShot(const InputFrame& _frame);
+  void TakeEvents(const std::vector<CombatEvent>& _events);
   void TakeMessages();
   void TakeSnapshot(SnapshotMessage& _snapshot);
   void AdvanceView() noexcept;
@@ -180,10 +194,14 @@ private:
   std::deque<KeptSnapshot> m_snapshots;  // oldest first
   SnapshotDecoder m_decoder;             // puts each snapshot together from what changed since one it holds
   std::vector<CombatEvent> m_events;
+  std::deque<std::uint32_t> m_shotsAhead; // the client ticks of the shots the server has not told of yet, oldest first
   std::vector<std::byte> m_bytes;
   double m_viewTicks = 0.0;
   std::uint32_t m_clientTick = 0;
+  std::uint32_t m_lastTickApplied = 0; // the newest of the client ticks the server has played
   std::uint32_t m_corrections = 0;
+  std::uint8_t m_ticksUntilShot = 0;
+  bool m_firedAhead = false;
   bool m_saidHello = false;
   std::optional<RefusalReason> m_refusal;
   bool m_viewStarted = false;

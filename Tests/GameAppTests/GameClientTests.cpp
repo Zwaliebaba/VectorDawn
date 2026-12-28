@@ -463,6 +463,77 @@ public:
     Assert::IsTrue(table.client.Events().empty());
   }
 
+  TEST_METHOD(ThePlayersShotIsThereAtTheClickAndNotAgain)
+  {
+    Table table;
+    while (!table.client.IsPlaying())
+    {
+      table.Step({});
+    }
+    const Game::MoveInput firing{.buttons = Game::Button::FIRE};
+    int shots = 0;
+    for (int tick = 0; tick < 11; ++tick)
+    {
+      table.Step(firing);
+      const bool fires = tick % Game::PULSE_RIFLE.ticksBetweenShots == 0;
+      Assert::AreEqual(fires, table.client.FiredAhead());
+      Assert::AreEqual(fires, !table.client.Events().empty());
+      if (fires)
+      {
+        const Game::CombatEvent& fired = table.client.Events().front();
+        Assert::IsTrue(fired.kind == Game::CombatEventKind::Fired && fired.source == PLAYER && fired.target == PLAYER);
+        Assert::AreEqual(table.client.OwnMotion().feet.x, fired.position.x);
+        Assert::AreEqual(1.0f, fired.direction.z, 1.0e-4f);
+        ++shots;
+      }
+    }
+    Assert::AreEqual(3, shots);
+
+    // The server's word of the three says nothing new. A fourth was not foreseen, and is handed over.
+    Game::EventsMessage events;
+    events.serverTick = table.server.tick;
+    events.events.assign(4, {.kind = Game::CombatEventKind::Fired, .source = PLAYER, .target = PLAYER});
+    events.events.push_back({.kind = Game::CombatEventKind::Fired, .source = WALKER, .target = WALKER});
+    table.server.Send(Neuron::Delivery::Reliable, events);
+    table.Step({});
+    Assert::IsTrue(table.client.Events().size() == 2);
+    Assert::IsTrue(table.client.Events()[0].source == PLAYER && table.client.Events()[1].source == WALKER);
+    Assert::IsFalse(table.client.FiredAhead());
+  }
+
+  TEST_METHOD(AShotTheServerNeverFiredIsForgotten)
+  {
+    Table table;
+    while (!table.client.IsPlaying())
+    {
+      table.Step({});
+    }
+    table.Step({.buttons = Game::Button::FIRE});
+    Assert::IsTrue(table.client.FiredAhead());
+    for (std::uint32_t tick = 0; tick < Game::SHOT_CONFIRM_TICKS + 20; ++tick)
+    {
+      table.Step({});
+    }
+    Game::EventsMessage events;
+    events.serverTick = table.server.tick;
+    events.events.push_back({.kind = Game::CombatEventKind::Fired, .source = PLAYER, .target = PLAYER});
+    table.server.Send(Neuron::Delivery::Reliable, events);
+    table.Step({});
+    Assert::IsTrue(table.client.Events().size() == 1);
+  }
+
+  TEST_METHOD(TheDeadDoNotFireAhead)
+  {
+    Table table;
+    table.server.vitals.platingPoints = 0.0f;
+    while (!table.client.IsPlaying())
+    {
+      table.Step({});
+    }
+    table.Step({.buttons = Game::Button::FIRE});
+    Assert::IsTrue(table.client.Events().empty());
+  }
+
   TEST_METHOD(BetweenStepsTheOwnSoldierIsDrawnOnItsWay)
   {
     Table table;
