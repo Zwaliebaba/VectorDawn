@@ -149,7 +149,7 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 
 **`FallRock` is the rock the near fall comes down between:** dark columns, their ledges, and boulders in the pool and the river, up to 6,000 triangles of the materials DarkRock and WetRock. `build_landscape.py` makes it, with the solids that stop people and shots, from the tables above `make_fall_rock` ([ADR-105](../ADR/ADR-105-the-falls-are-triangles-that-fall.md)). The parts the fall comes down in are in a table there too.
 
-**`River` is one model of the water,** up to 2,000 triangles and two materials: River and RiverLight. It stops nothing. The game draws it at the origin of the world, without a turn, as it draws the far land ([ADR-053](../ADR/ADR-053-the-river.md)).
+**`River` is one model of the water,** up to 2,000 triangles and two materials: River and RiverLight. It is for `Layout.blend` and the pictures. The game draws facets of its own, with the flow that the build works out ([ADR-106](../ADR/ADR-106-the-river-runs-through-its-facets.md)).
 
 **Stay out of the range from 35 to 45 degrees.** Up to 40 a soldier can walk and beyond it not, so a slope in between looks climbable and is not. 40 degrees is a rise of 1.7 m from one vertex to the next.
 

@@ -316,9 +316,6 @@
     <None Include="Assets\Sites\RelayHouse.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
-    <None Include="Assets\Sites\River.cmo">
-      <Filter>Assets\Sites</Filter>
-    </None>
     <None Include="Assets\Sites\TreeOrchard.cmo">
       <Filter>Assets\Sites</Filter>
     </None>

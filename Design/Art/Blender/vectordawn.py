@@ -30,7 +30,7 @@ PIECE_NAMES = ("LowWall", "HighBlock", "GuardHut", "LightTower", "RelayHouse", "
                "TreeOrchard", "TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeWideC",
                "TreeMisprintA", "TreeMisprintB", "TreeMisprintC", "TreeFarTall", "TreeFarWide", "GrassA", "GrassB")
 HELD = ("MarksmanRifle",)  # pieces the game loads from Assets/Models, and not from Assets/Sites
-PARTS = ("Capital",)  # pieces that are built into another one, and that the game does not load
+PARTS = ("Capital", "River")  # pieces that are built into another one or only shown, and that the game does not load
 WAITING = ()  # pieces that are made before anything in the game draws them
 SITES = ("Relay", "Depot", "Outpost")
 SHOWN = "Reference buildings"  # the collection that shows the buildings in the landscape

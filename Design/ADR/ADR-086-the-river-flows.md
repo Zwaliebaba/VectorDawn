@@ -1,6 +1,6 @@
 # ADR-086: The river flows as streaks that drift down its line
 
-Accepted on 2026-12-23. Stefan asked that day for water that moves, the falls first and then the river, and after walking the hub wrote: "the water is not flowing yet". The falls are [ADR-084](ADR-084-the-water-of-the-falls-moves.md); this is the river, and it is made the same way.
+Accepted on 2026-12-23, and replaced on 2026-12-28 by [ADR-106](ADR-106-the-river-runs-through-its-facets.md). Stefan asked that day for water that moves, the falls first and then the river, and after walking the hub wrote: "the water is not flowing yet". The falls are [ADR-084](ADR-084-the-water-of-the-falls-moves.md); this is the river, and it is made the same way.
 
 ## What is decided
 

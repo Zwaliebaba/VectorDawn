@@ -51,6 +51,12 @@
     <ClInclude Include="PointLight.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="RiverCorner.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="RiverPipeline.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="SkyPipeline.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -192,13 +198,22 @@
     <ClCompile Include="OverlayPipeline.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="RiverPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClInclude Include="OverlayVertex.h">
       <Filter>Rendering</Filter>
     </ClInclude>
     <FXCompile Include="Shader\OverlayPS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
+    <FXCompile Include="Shader\RiverPS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
     <FXCompile Include="Shader\OverlayVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\RiverVS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
     <ClInclude Include="SoundClip.h">

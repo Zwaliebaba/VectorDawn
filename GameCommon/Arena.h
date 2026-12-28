@@ -8,6 +8,7 @@
 #include "FacetGround.h"
 #include "Heightfield.h"
 #include "Plant.h"
+#include "RiverFacets.h"
 #include "Sea.h"
 #include "SiteKit.h"
 #include "SitePiece.h"
@@ -113,7 +114,17 @@ public:
     m_falls = std::move(_falls);
   }
 
-  /// The middle of the river, downstream (ADR-086), for what draws its flow.
+  /// The facets of the river and how the water runs through them (ADR-106), for what draws it. They stop nobody.
+  [[nodiscard]] const RiverFacets& RiverSurface() const noexcept
+  {
+    return m_riverFacets;
+  }
+  void SetRiverSurface(RiverFacets _river) noexcept
+  {
+    m_riverFacets = std::move(_river);
+  }
+
+  /// The middle of the river, downstream (ADR-086).
   [[nodiscard]] const std::vector<RiverPoint>& River() const noexcept
   {
     return m_river;
@@ -238,6 +249,7 @@ private:
   std::vector<Fall> m_falls;
   std::vector<RiverPoint> m_river;
   SeaFacets m_seaFacets;
+  RiverFacets m_riverFacets;
   Solids m_solids; // the same boxes by where they stand, for a query that reads only what is near it (ADR-058)
   std::vector<SitePlacement> m_pieces;
   StartDesc m_start;
