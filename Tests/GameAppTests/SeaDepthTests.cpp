@@ -54,10 +54,12 @@ public:
     std::size_t waded = 0;
     std::size_t rough = 0;
     std::size_t open = 0;
-    for (float x = -990.0f; x < 990.0f; x += 3.0f)
+    for (int column = -990; column < 990; column += 3)
     {
-      for (float z = -990.0f; z < 990.0f; z += 3.0f)
+      for (int row = -990; row < 990; row += 3)
       {
+        const float x = static_cast<float>(column);
+        const float z = static_cast<float>(row);
         const float deep = seaMeters - land->GroundMeters(x, z);
         const float mapped = DepthAt(sea, x, z);
         if (deep > 0.0f && deep < Game::DEEPEST_WADE_METERS)
