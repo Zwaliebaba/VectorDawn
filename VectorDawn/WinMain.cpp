@@ -35,6 +35,7 @@
 #include "OverlayPipeline.h"
 #include "QuicApi.h"
 #include "QuicConnection.h"
+#include "RiverPipeline.h"
 #include "RunnerPack.h"
 #include "RunnerRenderer.h"
 #include "RunnerRig.h"
@@ -304,15 +305,14 @@ struct GpuRecord
     std::uint64_t bytes = 0;
   };
   Plants plants;
-  // The river's streaks (ADR-086): the most copies a frame drew of its pieces, and their triangles then. And the falls (ADR-105).
-  struct Falls
+  // The falls (ADR-105) and the river (ADR-106), which move in their shaders: how many falls, and the triangles of all of it.
+  struct RunningWater
   {
-    std::uint32_t mostCopies = 0;
-    std::uint64_t mostTriangles = 0;
     std::uint32_t cascades = 0;
     std::uint64_t cascadeTriangles = 0;
+    std::uint32_t riverTriangles = 0;
   };
-  Falls falls;
+  RunningWater water;
   // The sea (ADR-090): the triangles that are made anew for every frame.
   std::uint32_t seaTriangles = 0;
   // How often the shadows of what stands still were drawn (ADR-092): once, and again each time the player has left them.
@@ -343,9 +343,8 @@ struct PlantMesh
   bool shadowed = true; // the far woods throw no shadow: where the still map reaches them they are too far off to show one (ADR-088)
 };
 
-// A model whose copies are elsewhere or fewer from one frame to the next: the falls' spray (ADR-100), or the field
-// of the jump gates (ADR-094).
-struct FallPiece
+// A model whose copies are elsewhere or fewer from one frame to the next, as the field of the jump gates (ADR-094).
+struct MovingPiece
 {
   Neuron::FaceMesh model;
   Neuron::MovingCopies copies;
@@ -426,9 +425,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
         << " triangles have corners that disagree and are drawn by their first\n";
     out << "plants, drawn in copies: " << _gpu.plants.copies << " of " << _gpu.plants.models << " models, " << _gpu.plants.triangles
         << " triangles a frame, " << static_cast<double>(_gpu.plants.bytes) / BYTES_PER_MEGABYTE << " megabytes\n";
-    out << "the falls, made in their shaders: " << _gpu.falls.cascades << " of " << _gpu.falls.cascadeTriangles << " triangles\n";
-    out << "the river's streaks, in copies that move: at most " << _gpu.falls.mostCopies << " in a frame, " << _gpu.falls.mostTriangles
-        << " triangles\n";
+    out << "the falls and the river, which move in their shaders: " << _gpu.water.cascades << " falls of " << _gpu.water.cascadeTriangles
+        << " triangles, and a river of " << _gpu.water.riverTriangles << "\n";
     out << "the sea, made anew for every frame: " << _gpu.seaTriangles << " triangles\n";
     out << '\n';
   }
@@ -520,33 +518,30 @@ enum class RunEnd : std::uint8_t
   const StillMesh site =
     MakeStillMesh(graphics, hasCaseModel ? Game::MakeSiteVertices(siteModels, Game::StillPiecesOf(arena.Pieces())) : siteVertices);
   pipeline.SetGroundLight(graphics, Game::MakeGroundLight(siteVertices, arena));
-  std::optional<FallPiece> cases;
+  std::optional<MovingPiece> cases;
   if (hasCaseModel)
   {
-    cases.emplace(FallPiece{
+    cases.emplace(MovingPiece{
       .model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(Game::MakeLoosePieceVertices(siteModels, Game::SitePieceKind::Case))),
       .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(Game::MostCaseCopies(arena)))});
   }
   // The field in the jump gates (ADR-094): the hub's comes and goes with the trips the player has.
   // And the cores in the generators that run (ADR-096).
-  const auto makeLoosePiece = [&](Game::SitePieceKind _kind) -> std::optional<FallPiece>
+  const auto makeLoosePiece = [&](Game::SitePieceKind _kind) -> std::optional<MovingPiece>
   {
     const std::vector<Neuron::MeshVertex> vertices = Game::MakeLoosePieceVertices(siteModels, _kind);
     if (vertices.empty() || !Game::HasGate(arena))
     {
       return std::nullopt;
     }
-    return FallPiece{.model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(vertices)),
-                     .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(Game::MostLooseCopies(arena)))};
+    return MovingPiece{.model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(vertices)),
+                       .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(Game::MostLooseCopies(arena)))};
   };
-  std::optional<FallPiece> jumpField = makeLoosePiece(Game::SitePieceKind::JumpField);
-  std::optional<FallPiece> generatorCore = makeLoosePiece(Game::SitePieceKind::GeneratorCore);
+  std::optional<MovingPiece> jumpField = makeLoosePiece(Game::SitePieceKind::JumpField);
+  std::optional<MovingPiece> generatorCore = makeLoosePiece(Game::SitePieceKind::GeneratorCore);
   // The land that is only looked at, around the sculpted land whose edge it was built to (ADR-040).
   const std::vector<Neuron::MeshVertex> farLandVertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
   const StillMesh farLand = MakeStillMesh(graphics, farLandVertices);
-  // The water of the sculpted land, in the bed that was cut for it (ADR-053).
-  const std::vector<Neuron::MeshVertex> riverVertices = Game::MakeRiverVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
-  const StillMesh river = MakeStillMesh(graphics, riverVertices);
   // The rock the near fall comes down between (ADR-105). What stops people and shots of it is in the land's pack.
   const std::vector<Neuron::MeshVertex> fallRockVertices = Game::MakeFallRockVertices(Game::FindSiteModelDirectory(ExecutableDirectory()));
   const StillMesh fallRock = MakeStillMesh(graphics, fallRockVertices);
@@ -574,19 +569,11 @@ enum class RunEnd : std::uint8_t
   Game::SeaSwell seaSwell(arena.SeaSurface(), arena.SeaMeters().value_or(0.0f));
   std::vector<Neuron::MeshVertex> seaVertices;
   Neuron::MovingMesh sea(graphics, static_cast<std::uint32_t>(seaSwell.VertexCount()));
-  // What drifts down the river (ADR-086): a model for each kind of piece, and room for as many copies as a moment has.
-  const Game::FallWater fallWater(arena.River());
   // The falling water is made in its shaders from a line and a landing (ADR-105).
   const std::vector<Neuron::Cascade> cascades = Game::CascadesOf(arena.Falls(), arena.River());
-  Game::FallCopies fallCopies;
-  std::vector<FallPiece> fallPieces;
-  fallPieces.reserve(Game::FALL_PIECE_KIND_COUNT);
-  for (std::size_t number = 0; number < Game::FALL_PIECE_KIND_COUNT; ++number)
-  {
-    const auto kind = static_cast<Game::FallPieceKind>(number);
-    fallPieces.push_back({.model = Neuron::FaceMesh(graphics, Neuron::MakeIndexedMesh(Game::MakeFallPieceVertices(kind))),
-                          .copies = Neuron::MovingCopies(graphics, static_cast<std::uint32_t>(fallWater.MostCopies(kind)))});
-  }
+  // The river (ADR-106): its facets and how the water runs through them are the pack's, and the falls are seen in it.
+  const Neuron::RiverPipeline riverPipeline(graphics, Game::MakeRiverCorners(arena.RiverSurface()), arena.RiverSurface().triangles,
+                                            Game::CascadesAtTheRiver(cascades, arena.River()));
   const Neuron::Mesh soldier(graphics, MakeSoldierVertices());
   const Neuron::Mesh runner(graphics, MakeRunnerVertices(RUNNER_COLOR));
   const Neuron::Mesh runnerStriking(graphics, MakeRunnerVertices(RUNNER_STRIKING_COLOR));
@@ -1038,7 +1025,7 @@ enum class RunEnd : std::uint8_t
     // What stands still is drawn with shared corners (ADR-068), after everything the flat pipeline draws:
     // the face pipeline binds a pipeline of its own in the flat pipeline's light.
     facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline);
-    for (const StillMesh* still : {&ground, &farLand, &site, &river, &fallRock})
+    for (const StillMesh* still : {&ground, &farLand, &site, &fallRock})
     {
       facePipeline.Draw(commandList, still->mesh, IDENTITY);
     }
@@ -1062,21 +1049,9 @@ enum class RunEnd : std::uint8_t
       cases->copies.Set(graphics.FrameIndex(), Game::MakeCaseCopies(arena, client.Board(), ownFeet, controls.yawRadians));
       facePipeline.Draw(commandList, cases->model, cases->copies);
     }
-    // The river flows: where its streaks are is a matter of the time alone, as the falling water is.
+    // How the river and the falls run is a matter of the time alone.
     const double waterSeconds = std::chrono::duration<double>(now - start).count();
-    fallWater.At(waterSeconds, fallCopies);
-    std::uint32_t fallCopiesDrawn = 0;
-    std::uint64_t fallTrianglesDrawn = 0;
-    for (std::size_t kind = 0; kind < fallPieces.size(); ++kind)
-    {
-      FallPiece& piece = fallPieces[kind];
-      piece.copies.Set(graphics.FrameIndex(), fallCopies.at(kind));
-      facePipeline.Draw(commandList, piece.model, piece.copies);
-      fallCopiesDrawn += piece.copies.Count();
-      fallTrianglesDrawn += std::uint64_t{piece.model.TriangleCount()} * piece.copies.Count();
-    }
-    gpu.falls.mostCopies = std::max(gpu.falls.mostCopies, fallCopiesDrawn);
-    gpu.falls.mostTriangles = std::max(gpu.falls.mostTriangles, fallTrianglesDrawn);
+    riverPipeline.Draw(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), shadows, waterSeconds);
     cascadePipeline.DrawWater(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), cascades, waterSeconds);
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
@@ -1142,7 +1117,7 @@ enum class RunEnd : std::uint8_t
   gpu.heightPixels = graphics.HeightPixels();
   gpu.adapterName = graphics.AdapterName();
   gpu.videoMemory = graphics.VideoMemoryNow();
-  for (const StillMesh* still : {&ground, &site, &farLand, &river, &fallRock})
+  for (const StillMesh* still : {&ground, &site, &farLand, &fallRock})
   {
     ++gpu.stillMeshes.meshes;
     gpu.stillMeshes.triangles += still->mesh.TriangleCount();
@@ -1152,9 +1127,10 @@ enum class RunEnd : std::uint8_t
   }
   for (const Neuron::Cascade& cascade : cascades)
   {
-    ++gpu.falls.cascades;
-    gpu.falls.cascadeTriangles += Neuron::TrianglesOf(Neuron::PiecesOf(cascade));
+    ++gpu.water.cascades;
+    gpu.water.cascadeTriangles += Neuron::TrianglesOf(Neuron::PiecesOf(cascade));
   }
+  gpu.water.riverTriangles = riverPipeline.TriangleCount();
   for (const PlantMesh& plant : plants)
   {
     ++gpu.plants.models;

@@ -100,6 +100,8 @@
     <ClInclude Include="GroundLight.h" />
     <ClInclude Include="GroundShade.h" />
     <ClInclude Include="PointLight.h" />
+    <ClInclude Include="RiverCorner.h" />
+    <ClInclude Include="RiverPipeline.h" />
     <ClInclude Include="HaloPipeline.h" />
     <ClInclude Include="GraphicsFault.h" />
     <ClInclude Include="IndexedMesh.h" />
@@ -132,6 +134,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="OverlayPipeline.cpp" />
+    <ClCompile Include="RiverPipeline.cpp" />
     <ClCompile Include="SoundDevice.cpp" />
     <ClCompile Include="SoundSpace.cpp" />
     <ClCompile Include="WavFile.cpp" />
@@ -164,7 +167,13 @@
     <FXCompile Include="Shader\OverlayPS.hlsl">
       <ShaderType>Pixel</ShaderType>
     </FXCompile>
+    <FXCompile Include="Shader\RiverPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FXCompile>
     <FXCompile Include="Shader\OverlayVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\RiverVS.hlsl">
       <ShaderType>Vertex</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\SkyPS.hlsl">

@@ -34,34 +34,6 @@ constexpr Game::Fall FALL{.lipMeters = {0.0f, 20.0f, 0.0f},
 TEST_CLASS(FallWaterTests)
 {
 public:
-  TEST_METHOD(EveryPieceIsClosedAndFacesOutward)
-  {
-    for (std::size_t number = 0; number < Game::FALL_PIECE_KIND_COUNT; ++number)
-    {
-      const std::vector<Neuron::MeshVertex> vertices = Game::MakeFallPieceVertices(static_cast<Game::FallPieceKind>(number));
-      Assert::IsFalse(vertices.empty());
-      Assert::AreEqual(std::size_t{0}, vertices.size() % 3);
-      XMVECTOR middle = XMVectorZero();
-      for (const Neuron::MeshVertex& vertex : vertices)
-      {
-        middle = XMVectorAdd(middle, XMLoadFloat3(&vertex.position));
-      }
-      middle = XMVectorScale(middle, 1.0f / static_cast<float>(vertices.size()));
-      for (std::size_t first = 0; first < vertices.size(); first += 3)
-      {
-        // The normal is that of the corners taken clockwise, and it points away from the middle of the piece.
-        const XMVECTOR a = XMLoadFloat3(&vertices[first].position);
-        const XMVECTOR b = XMLoadFloat3(&vertices[first + 1].position);
-        const XMVECTOR c = XMLoadFloat3(&vertices[first + 2].position);
-        const XMVECTOR normal = XMLoadFloat3(&vertices[first].normal);
-        Assert::AreEqual(
-          1.0f, XMVectorGetX(XMVector3Dot(normal, XMVector3Normalize(XMVector3Cross(XMVectorSubtract(b, a), XMVectorSubtract(c, a))))),
-          1.0e-4f);
-        Assert::IsTrue(XMVectorGetX(XMVector3Dot(normal, XMVectorSubtract(a, middle))) > 0.0f);
-      }
-    }
-  }
-
   TEST_METHOD(AFallIsDrawnFromItsLineAndItsLanding)
   {
     const std::array<Game::RiverPoint, 2> river{
@@ -104,25 +76,6 @@ public:
     Neuron::Cascade cascade = Game::CascadesOf({&FALL, 1}).front();
     cascade.footMeters = cascade.lipMeters.y;
     Assert::AreEqual(0U, Neuron::TrianglesOf(Neuron::PiecesOf(cascade)));
-    Assert::AreEqual(std::size_t{0}, Game::FallWater({}).MostCopies(Game::FallPieceKind::StreakWhite));
-  }
-
-  TEST_METHOD(TheSameTimeGivesTheSameWater)
-  {
-    const std::array<Game::RiverPoint, 2> river{{{.halfWidthMeters = 6.0f}, {.xMeters = 60.0f, .halfWidthMeters = 6.0f}}};
-    const Game::FallWater water(river);
-    Game::FallCopies before;
-    Game::FallCopies again;
-    water.At(12.5, before);
-    water.At(3.0, again);
-    water.At(12.5, again);
-    const std::vector<Neuron::MeshCopy>& first = before.at(std::to_underlying(Game::FallPieceKind::StreakWhite));
-    const std::vector<Neuron::MeshCopy>& second = again.at(std::to_underlying(Game::FallPieceKind::StreakWhite));
-    Assert::IsTrue(!first.empty() && first.size() == second.size());
-    for (std::size_t copy = 0; copy < first.size(); ++copy)
-    {
-      Assert::AreEqual(first[copy].placeMeters.x, second[copy].placeMeters.x);
-    }
   }
 
   TEST_METHOD(TheDeployedLandHasAFarFallAndANearOneInEightParts)
@@ -163,73 +116,6 @@ public:
     Assert::IsTrue(std::ranges::count(cascades, 1.0f, &Neuron::Cascade::hasPool) == 3);
   }
 
-  TEST_METHOD(StreaksDriftDownTheRiverFasterInItsMiddleAndStayOnItsWater)
-  {
-    // A river 12 m wide that runs 60 m east and then 40 m south, and comes down 2 m on its way.
-    const std::array<Game::RiverPoint, 3> river{{{.xMeters = 0.0f, .zMeters = 0.0f, .halfWidthMeters = 6.0f, .waterMeters = 5.0f},
-                                                 {.xMeters = 60.0f, .zMeters = 0.0f, .halfWidthMeters = 6.0f, .waterMeters = 4.0f},
-                                                 {.xMeters = 60.0f, .zMeters = -40.0f, .halfWidthMeters = 6.0f, .waterMeters = 3.0f}}};
-    const Game::FallWater water(river);
-    const std::size_t all = water.MostCopies(Game::FallPieceKind::StreakWhite) + water.MostCopies(Game::FallPieceKind::StreakShade);
-    Assert::IsTrue(all >= 100);
-    // How far down the river a place is, and how far from its middle.
-    const auto down = [](const Neuron::MeshCopy& _copy)
-    { return _copy.placeMeters.z > _copy.placeMeters.x - 60.0f ? _copy.placeMeters.x : 60.0f - _copy.placeMeters.z; };
-    const auto off = [](const Neuron::MeshCopy& _copy)
-    { return _copy.placeMeters.z > _copy.placeMeters.x - 60.0f ? std::abs(_copy.placeMeters.z) : std::abs(_copy.placeMeters.x - 60.0f); };
-    Game::FallCopies before;
-    Game::FallCopies after;
-    water.At(40.0, before);
-    water.At(40.02, after);
-    std::size_t compared = 0;
-    float slowestAtTheBank = 100.0f;
-    float fastestInTheMiddle = 0.0f;
-    for (const Game::FallPieceKind kind : {Game::FallPieceKind::StreakWhite, Game::FallPieceKind::StreakShade})
-    {
-      const std::vector<Neuron::MeshCopy>& first = before.at(std::to_underlying(kind));
-      const std::vector<Neuron::MeshCopy>& second = after.at(std::to_underlying(kind));
-      Assert::IsTrue(first.size() <= water.MostCopies(kind));
-      for (std::size_t copy = 0; copy < first.size(); ++copy)
-      {
-        // On the water: between the banks with room to spare, at its height, and no larger than a streak is.
-        Assert::IsTrue(off(first[copy]) <= 6.0f * 0.75f);
-        const float level = 5.0f - down(first[copy]) / 60.0f;
-        Assert::IsTrue(
-          std::abs(first[copy].placeMeters.y - (down(first[copy]) < 60.0f ? level : 4.0f - (down(first[copy]) - 60.0f) / 40.0f)) < 0.15f);
-        Assert::IsTrue(first[copy].scale > 0.0f && first[copy].scale <= 1.7f);
-        // Its length lies the way the river goes, but where the river turns.
-        const XMFLOAT3 lengthwise = Neuron::TurnedInCopy(first[copy], {1.0f, 0.0f, 0.0f});
-        if (down(first[copy]) < 50.0f)
-        {
-          Assert::AreEqual(1.0f, lengthwise.x, 1.0e-4f);
-        }
-        else if (down(first[copy]) > 70.0f)
-        {
-          Assert::AreEqual(-1.0f, lengthwise.z, 1.0e-4f);
-        }
-        // A fiftieth of a second on it is the same streak, a little farther down, unless it has come to the end.
-        if (second.size() != first.size() || down(first[copy]) > 95.0f || down(first[copy]) < 5.0f ||
-            std::abs(down(first[copy]) - 60.0f) < 8.0f)
-        {
-          continue;
-        }
-        const float speed = (down(second[copy]) - down(first[copy])) / 0.02f;
-        Assert::IsTrue(speed > 0.5f && speed < 3.0f);
-        ++compared;
-        if (off(first[copy]) > 3.5f)
-        {
-          slowestAtTheBank = std::min(slowestAtTheBank, speed);
-        }
-        else if (off(first[copy]) < 1.0f)
-        {
-          fastestInTheMiddle = std::max(fastestInTheMiddle, speed);
-        }
-      }
-    }
-    Assert::IsTrue(compared >= 60);
-    Assert::IsTrue(fastestInTheMiddle > slowestAtTheBank + 0.5f);
-  }
-
   TEST_METHOD(OnTheDeployedLandTheRiverRunsFromTheNearFallOverItsOwnBed)
   {
     const std::optional<Game::Arena> land = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(FindGameAssetRoot()));
@@ -246,21 +132,72 @@ public:
       const float bed = land->GroundMeters(point.xMeters, point.zMeters);
       Assert::IsTrue(point.waterMeters > bed && point.waterMeters < bed + 1.0f);
     }
-    const Game::FallWater water(river);
-    Game::FallCopies copies;
-    water.At(100.0, copies);
-    const std::size_t streaks = copies.at(std::to_underlying(Game::FallPieceKind::StreakWhite)).size() +
-                                copies.at(std::to_underlying(Game::FallPieceKind::StreakShade)).size();
-    Assert::IsTrue(streaks > 120);
-    for (const Game::FallPieceKind kind : {Game::FallPieceKind::StreakWhite, Game::FallPieceKind::StreakShade})
+  }
+
+  TEST_METHOD(TheRiverOfTheDeployedLandRunsDownhillAroundItsRocks)
+  {
+    const std::optional<Game::Arena> land = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(FindGameAssetRoot()));
+    if (!land.has_value())
     {
-      for (const Neuron::MeshCopy& copy : copies.at(std::to_underlying(kind)))
-      {
-        // Every streak lies over the bed, and not deeper in the water than it is thick nor in the air.
-        const float bed = land->GroundMeters(copy.placeMeters.x, copy.placeMeters.z);
-        Assert::IsTrue(copy.placeMeters.y > bed - 0.05f && copy.placeMeters.y < bed + 1.0f);
-      }
+      Assert::Fail(L"The landscape is not deployed.");
+      return;
     }
+    const std::vector<Game::RiverPoint>& river = land->River();
+    const std::vector<Neuron::RiverCorner> corners = Game::MakeRiverCorners(land->RiverSurface());
+    Assert::IsTrue(corners.size() > 5000 && corners.size() == land->RiverSurface().corners.size());
+    std::size_t running = 0;
+    std::size_t downstream = 0;
+    for (const Neuron::RiverCorner& corner : corners)
+    {
+      const float speed = std::hypot(corner.flowMetersPerSecond.x, corner.flowMetersPerSecond.y);
+      Assert::IsTrue(speed < 5.0f);
+      // The stream on top of the cliff is no part of the bed.
+      if (corner.placeMeters.y > river.front().waterMeters + 5.0f || corner.deepMeters <= 0.0f)
+      {
+        continue;
+      }
+      // Where there is water it stands over the ground, and no deeper than is waded.
+      const float bed = land->GroundMeters(corner.placeMeters.x, corner.placeMeters.z);
+      Assert::IsTrue(corner.placeMeters.y > bed && corner.placeMeters.y < bed + 1.0f);
+      // In the river, past the pool, it runs from each point of the middle toward the next.
+      std::size_t nearest = 0;
+      float nearestMeters = 1.0e6f;
+      for (std::size_t point = 0; point < river.size(); ++point)
+      {
+        const float meters = std::hypot(river[point].xMeters - corner.placeMeters.x, river[point].zMeters - corner.placeMeters.z);
+        if (meters < nearestMeters)
+        {
+          nearestMeters = meters;
+          nearest = point;
+        }
+      }
+      if (river[nearest].halfWidthMeters > 5.0f || nearest + 1 >= river.size() || speed < 0.5f)
+      {
+        continue;
+      }
+      ++running;
+      const float along = corner.flowMetersPerSecond.x * (river[nearest + 1].xMeters - river[nearest].xMeters) +
+                          corner.flowMetersPerSecond.y * (river[nearest + 1].zMeters - river[nearest].zMeters);
+      downstream += along > 0.0f ? 1 : 0;
+    }
+    Assert::IsTrue(running > 1000);
+    // Close to a rock it may turn aside, and nowhere else.
+    Assert::IsTrue(downstream * 100 > running * 99);
+  }
+
+  TEST_METHOD(TheFallsAtTheRiverAreSeenInItTheGreatestFirst)
+  {
+    Game::Fall narrow = FALL;
+    narrow.halfWidthMeters = 2.0f;
+    Game::Fall far = FALL;
+    far.lipMeters.x = 500.0f;
+    const std::array<Game::Fall, 3> falls{narrow, far, FALL};
+    const std::array<Game::RiverPoint, 1> river{{{.xMeters = 0.0f, .zMeters = -8.0f, .waterMeters = 2.4f}}};
+    const std::vector<Neuron::Cascade> all = Game::CascadesOf(falls, river);
+    const std::vector<Neuron::Cascade> seen = Game::CascadesAtTheRiver(all, river);
+    Assert::IsTrue(seen.size() == 2);
+    Assert::IsTrue(seen[0].halfWidthMeters == 6.0f && seen[1].halfWidthMeters == 2.0f);
+    Assert::IsTrue(Game::CascadesAtTheRiver(all, {}).empty());
   }
 };
 

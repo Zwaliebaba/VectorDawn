@@ -2,39 +2,17 @@
 
 #include "Cascade.h"
 #include "Fall.h"
-#include "MeshCopy.h"
-#include "MeshVertex.h"
+#include "RiverCorner.h"
+#include "RiverFacets.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
 #include <span>
 #include <vector>
 
 namespace Game
 {
 
-// The water that moves (style guide, section 7). What falls, leaps and foams is drawn by the cascade pipeline from a
-// line and a landing (ADR-105), and is handed over here. The river flows as copies of a few small models (ADR-086):
-// flat streaks of white water that drift down it, faster in its middle. Where the copies are is worked out anew for
-// every frame from the time alone, so that it looks the same on every machine and nothing has to be remembered.
-
-/// The models the water is made of.
-enum class FallPieceKind : std::uint8_t
-{
-  StreakWhite, // the streaks that drift down the river
-  StreakShade
-};
-inline constexpr std::size_t FALL_PIECE_KIND_COUNT = 2;
-
-/// How long a streak is at a size of one, in meters, along its own X. Its origin is its middle, at the height of the water.
-inline constexpr float RIVER_STREAK_LONG_METERS = 1.6f;
-
-/// One of the models, in its own space, three vertices to a triangle, clockwise seen from the front.
-[[nodiscard]] std::vector<Neuron::MeshVertex> MakeFallPieceVertices(FallPieceKind _kind);
-
-/// Where the copies of each model are, by its kind.
-using FallCopies = std::array<std::vector<Neuron::MeshCopy>, FALL_PIECE_KIND_COUNT>;
+// The water that runs (style guide, section 7), handed from the land to what draws it: the falls to the cascade
+// pipeline (ADR-105) and the river to the river pipeline (ADR-106). How it moves is made in their shaders from the time.
 
 /// How large the pieces of a fall are, by its width: one for a fall about nine meters wide, and larger where it is wider,
 /// so that a fall that is seen from far is not made of specks.
@@ -43,31 +21,12 @@ using FallCopies = std::array<std::vector<Neuron::MeshCopy>, FALL_PIECE_KIND_COU
 /// The falls that come down, as they are drawn. One that lands in the river, wherever that starts, has a pool.
 [[nodiscard]] std::vector<Neuron::Cascade> CascadesOf(std::span<const Fall> _falls, std::span<const RiverPoint> _river = {});
 
-/// What drifts down a river whose middle is given downstream. A river of fewer than two points is none.
-class FallWater
-{
-public:
-  explicit FallWater(std::span<const RiverPoint> _river);
+/// The falls among `_cascades` that are seen in the river, the widest first: those that stand close to where it starts.
+/// There are none without a river.
+[[nodiscard]] std::vector<Neuron::Cascade> CascadesAtTheRiver(std::span<const Neuron::Cascade> _cascades,
+                                                              std::span<const RiverPoint> _river);
 
-  /// The most copies of one kind that any moment has.
-  [[nodiscard]] std::size_t MostCopies(FallPieceKind _kind) const noexcept;
-
-  /// Where everything is at a time, into `_outCopies`, which is emptied first. The same time gives the same water.
-  void At(double _seconds, FallCopies& _outCopies) const;
-
-private:
-  struct Streak
-  {
-    float startMeters = 0.0f; // how far down the river it is at the time zero
-    float metersPerSecond = 0.0f;
-    float across = 0.0f; // where between the banks it drifts: -1 and 1 are the river's half width to either side
-    float size = 1.0f;
-    FallPieceKind kind = FallPieceKind::StreakWhite;
-  };
-
-  std::vector<RiverPoint> m_river;
-  std::vector<float> m_riverMeters; // how far down the river each of its points is
-  std::vector<Streak> m_streaks;
-};
+/// The corners of the river's surface, as they are drawn.
+[[nodiscard]] std::vector<Neuron::RiverCorner> MakeRiverCorners(const RiverFacets& _river);
 
 } // namespace Game

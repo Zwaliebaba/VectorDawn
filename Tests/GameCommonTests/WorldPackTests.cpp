@@ -278,6 +278,52 @@ public:
     Assert::IsTrue(FaultOf(bytes) != Game::PackFault::None);
   }
 
+  TEST_METHOD(TheFacetsOfTheRiverAreAPartOfTheirOwnAndACornerThatIsNoneIsRefused)
+  {
+    const Game::RiverFacets river{
+      .corners = {{.xMeters = -90.0f,
+                   .zMeters = 220.0f,
+                   .waterMeters = 2.0f,
+                   .deepMeters = 0.35f,
+                   .flowMetersPerSecond = {-1.5f, 0.5f},
+                   .foam = 0.8f},
+                  {.xMeters = -90.0f, .zMeters = 221.0f, .waterMeters = 2.0f, .deepMeters = 0.0f, .flowMetersPerSecond = {}, .foam = 0.2f},
+                  {.xMeters = -89.0f,
+                   .zMeters = 220.0f,
+                   .waterMeters = 2.1f,
+                   .deepMeters = 0.1f,
+                   .flowMetersPerSecond = {-1.0f, 0.0f},
+                   .foam = 0.0f}},
+      .triangles = {0, 1, 2}};
+    std::vector<std::byte> bytes = Game::WritePack({.boxes = BOXES, .riverFacets = &river});
+    std::optional<Game::WorldPack> read;
+    Assert::IsTrue(Game::ParsePack(bytes, read) == Game::PackFault::None);
+    const Game::WorldPack pack = read.value_or(Game::WorldPack{});
+    Assert::IsTrue(river.triangles == pack.riverFacets.triangles);
+    Assert::AreEqual(river.corners.size(), pack.riverFacets.corners.size());
+    const Game::RiverFacetCorner& first = pack.riverFacets.corners.front();
+    Assert::AreEqual(-90.0f, first.xMeters);
+    Assert::AreEqual(220.0f, first.zMeters);
+    Assert::AreEqual(2.0f, first.waterMeters);
+    Assert::AreEqual(0.35f, first.deepMeters);
+    Assert::AreEqual(-1.5f, first.flowMetersPerSecond.x);
+    Assert::AreEqual(0.5f, first.flowMetersPerSecond.y);
+    Assert::AreEqual(0.8f, first.foam);
+
+    // The triangle is the file's last 12 bytes, and before it lies the last corner: its foam last, and its depth 12 before that.
+    std::vector<std::byte> noCorner = bytes;
+    PutAt(noCorner, bytes.size() - 4, std::uint32_t{3});
+    Assert::IsTrue(FaultOf(noCorner) == Game::PackFault::BadRiverFacets);
+    std::vector<std::byte> noFoam = bytes;
+    PutAt(noFoam, bytes.size() - 12 - 4, -0.5f);
+    Assert::IsTrue(FaultOf(noFoam) == Game::PackFault::BadRiverFacets);
+    std::vector<std::byte> noDepth = bytes;
+    PutAt(noDepth, bytes.size() - 12 - 16, -0.5f);
+    Assert::IsTrue(FaultOf(noDepth) == Game::PackFault::BadRiverFacets);
+    bytes.pop_back();
+    Assert::IsTrue(FaultOf(bytes) != Game::PackFault::None);
+  }
+
   TEST_METHOD(WhatGrowsIsAPartOfItsOwnAndAPlantThatIsNoneIsRefused)
   {
     const std::array<Game::PlacedPlant, 2> plants{

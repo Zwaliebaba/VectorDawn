@@ -22,6 +22,9 @@ import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+from scipy.sparse import csr_matrix
+from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 sys.dont_write_bytecode = True
@@ -604,14 +607,16 @@ PACK_SEA = 8  # and of the part that says how high the sea stands (ADR-082)
 PACK_FALLS = 9  # and of the part that holds the falls (ADR-084)
 PACK_RIVER = 10  # and of the part that holds the middle of the river (ADR-086)
 PACK_SEA_FACETS = 11  # and of the part that holds the facets of the sea, which swell (ADR-090)
+PACK_RIVER_FACETS = 12  # and of the part that holds the facets of the river, which flow (ADR-106)
 
 
-def export_pack(corners, faces, plants, falls, river, sea, solids):
+def export_pack(corners, faces, plants, falls, river, sea, solids, flow):
     """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z,
     after them the plants, each as its number in PLANTS and its x, y, z, turn and size, then how high the sea stands, and
     then the falls as fall_rows gives them, and the middle of the river downstream as x, z, half its width and the height
     of its water. Last the sea: how many corners it has, each corner as x, z and how much of the swell reaches it, and
-    its triangles as three numbers of corners each. Before all of them the solids of the rock at the near fall, each the
+    its triangles as three numbers of corners each. After it the river in the same way,
+    with the seven numbers that flow_river has for each corner. Before all of them the solids of the rock at the near fall, each the
     middle, the half sizes and the turn of a box."""
     facets = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4").tobytes()
     rows = np.zeros(len(plants), np.dtype([("kind", "<u4"), ("place", "<f4", 3), ("turn", "<f4"), ("size", "<f4")]))
@@ -620,7 +625,9 @@ def export_pack(corners, faces, plants, falls, river, sea, solids):
                                                   (PACK_FALLS, falls.tobytes()),
                                                   (PACK_RIVER, np.asarray(river, "<f4").tobytes()),
                                                   (PACK_SEA_FACETS, struct.pack("<I", len(sea[0])) + np.asarray(sea[0], "<f4").tobytes()
-                                                   + np.asarray(sea[1], "<u4").tobytes())) if part]
+                                                   + np.asarray(sea[1], "<u4").tobytes()),
+                                                  (PACK_RIVER_FACETS, struct.pack("<I", len(flow[0])) + np.asarray(flow[0], "<f4").tobytes()
+                                                   + np.asarray(flow[1], "<u4").tobytes())) if part]
     header, start = struct.pack("<4sIiiI", b"VDPK", 1, 0, 0, len(parts)), 20 + 12 * len(parts)
     for kind, part in parts:
         header += struct.pack("<III", kind, start, len(part))
@@ -1089,9 +1096,13 @@ def make_sea(layout):
     return corners, faces
 
 
+def walked_place(x, z):
+    return max(abs(x), abs(z)) < HALF
+
+
 def walked(fall):
     """Whether a fall comes down on the ground that is walked on."""
-    return max(abs(fall.x), abs(fall.z)) < HALF
+    return walked_place(fall.x, fall.z)
 
 
 def fall_rows(layout, heights, pool, around, around_faces):
@@ -1124,7 +1135,8 @@ def near_brink(fall, heights, layout):
 
 
 def make_river(heights, water, layout):
-    """River: the water on the walked ground, with the falls that feed it. It stops nothing and nobody."""
+    """River: the water on the walked ground, with the falls that feed it, standing still. Layout.blend and the pictures
+    show it. The game draws the facets of flow_river (ADR-106)."""
     stand, dice = start_piece("River"), np.random.default_rng(seed_of("River"))
     middle, forward = water[:, :2], np.gradient(water[:, :2], axis=0)
     forward /= np.linalg.norm(forward, axis=1, keepdims=True)
@@ -1150,7 +1162,6 @@ def make_river(heights, water, layout):
     bpy.context.view_layer.update()
     save(RIVER)
     _, triangles, remarks = addon.export_piece(RIVER.with_suffix(".cmo"))
-    remarks += addon.put_in_assets("Sites", {"River.cmo": RIVER.with_suffix(".cmo").read_bytes()})
     return triangles, remarks
 
 
@@ -1163,6 +1174,150 @@ def stand_near_fall(stand, name, fall, heights, layout):
     edge = (HALF - fall.z) / nz if abs(nz) > 0.5 else 12.0
     stand(f"{name} RiverLight", [place(-wide, 1.5, brink), place(wide, 1.5, brink), place(wide, edge, brink), place(-wide, edge, brink)],
           [(0, 1, 2), (0, 2, 3)], "RiverLight")
+
+
+# ---- the river as it flows (ADR-106)
+
+
+FLOW_CELL = 0.5  # how large the facets of the river are, and the cells its flow is worked out on
+STREAM_CELL = 1.0  # and those of the stream on top of the cliff, which is seen from afar
+UNDER_BANK_METERS = 1.6  # how far the surface goes on under the bank, so that no gap opens where the two meet
+RIVER_METERS_PER_SECOND = 2.1  # how fast it is where it is as wide as it mostly is
+FASTEST_METERS_PER_SECOND = 4.5  # and nowhere faster, or its foam would tear
+STREAM_METERS_PER_SECOND = 2.5
+
+
+def steps(outward):
+    """The slope of a field that is nothing but a number outside: over both neighbors, or over the one there is."""
+    slope = []
+    for axis in (1, 0):
+        before, after = np.roll(outward, 1, axis), np.roll(outward, -1, axis)
+        one = np.where(np.isnan(after), outward - before, after - outward)
+        slope.append(np.nan_to_num(np.where(np.isnan(before) | np.isnan(after), one, (after - before) / 2)))
+    return slope
+
+
+def flow_river(corners, faces, water, falls, solids):
+    """The river's surface as facets that know how the water runs through them. Gives corners, each as x, z, the height of
+    the water, how deep it looks, the way it flows as meters a second along x and z, and how much foam it carries, and
+    triangles as numbers of corners.
+
+    The flow is that of water that neither piles up nor turns in circles: it has a potential, one at the falls and zero
+    at the river's end, and runs around every rock in its way.
+    """
+    near = [fall for fall in falls if walked_place(fall[0], fall[2])]
+    reach = float(water[:, 2].max()) + BANK_METERS
+    low, high = water[:, :2].min(axis=0) - reach, water[:, :2].max(axis=0) + reach
+    across, up = (np.ceil((high - low) / FLOW_CELL)).astype(int) + 1
+    # Every other row is moved by half a cell, and every corner a little, so that no line runs through the facets.
+    columns, rows = np.meshgrid(np.arange(across), np.arange(up))
+    dice = np.random.default_rng(seed_of("Flow"))
+    x = low[0] + (columns + 0.5 * (rows % 2) + dice.uniform(-0.25, 0.25, columns.shape)) * FLOW_CELL
+    z = low[1] + (rows + dice.uniform(-0.25, 0.25, columns.shape)) * FLOW_CELL
+    # The middle of the river, fine enough that the nearest point of it says how high the water stands.
+    fine = np.linspace(0, len(water) - 1, 40 * len(water))
+    middle = np.column_stack([np.interp(fine, np.arange(len(water)), water[:, n]) for n in range(4)])
+    away, nearest = cKDTree(middle[:, :2]).query(np.column_stack([x.ravel(), z.ravel()]))
+    away, nearest = away.reshape(x.shape), nearest.reshape(x.shape)
+    level = middle[nearest, 3]
+    tree = BVHTree.FromPolygons(corners.tolist(), faces.tolist())
+    maybe = away < middle[nearest, 2] + BANK_METERS
+    ground = np.full(x.shape, 1000.0)
+    for spot in zip(*np.nonzero(maybe)):
+        hit = tree.ray_cast((x[spot], z[spot], 1000.0), (0, 0, -1))[0]
+        ground[spot] = hit.z if hit else 1000.0
+    wet = level - ground > 0.02
+    for sx, sy, sz, half, tall, _, _ in solids:
+        wet &= (np.hypot(x - sx, z - sz) > half * 1.12) | (sy + tall < level)
+    # One water: what the first fall lands in, and all that hangs together with it.
+    great = near[0]
+    landing = lambda fall: (fall[0] + fall[5] * fall[8], fall[2] + fall[6] * fall[8])
+    parts, _ = label(wet)
+    wet = parts == parts[np.unravel_index(np.argmin(np.where(wet, np.hypot(x - landing(great)[0], z - landing(great)[1]), np.inf)), x.shape)]
+
+    # How far each corner is from the line a fall lands on, for the falls that end in the pool.
+    lands = []
+    for fall in near:
+        if abs(fall[9] + WATER_DEPTH - water[0, 3]) < 0.5:
+            fx, fz = landing(fall)
+            along = np.maximum(np.abs((x - fx) * fall[3] + (z - fz) * fall[4]) - fall[7], 0)
+            lands.append((along, (x - fx) * fall[5] + (z - fz) * fall[6]))
+    source = wet & np.any([(along <= 0) & (np.abs(out) < 1.0) for along, out in lands], axis=0)
+    drain = wet & (nearest > len(middle) - 12) & (away < 6.0)
+    fixed = source | drain
+    number = np.cumsum(wet).reshape(wet.shape) - 1
+    count, first, second = int(wet.sum()), [], []
+    for a, b in (((slice(None), slice(None, -1)), (slice(None), slice(1, None))), ((slice(None, -1),), (slice(1, None),))):
+        both = wet[a] & wet[b]
+        first += [number[a][both], number[b][both]]
+        second += [number[b][both], number[a][both]]
+    first, second = np.concatenate(first), np.concatenate(second)
+    held = fixed[wet]
+    open_ = ~held[first]
+    joins = np.bincount(first, minlength=count).astype(float)
+    matrix = csr_matrix((np.concatenate([-np.ones(open_.sum()), np.where(held, 1.0, joins + 1e-9)]),
+                         (np.concatenate([first[open_], np.arange(count)]), np.concatenate([second[open_], np.arange(count)]))), (count, count))
+    potential = np.full(x.shape, np.nan)
+    potential[wet] = spsolve(matrix.tocsc(), source[wet].astype(float))
+    flow_x, flow_z = (-slope for slope in steps(potential))
+    speed = np.hypot(flow_x, flow_z)
+    scale = RIVER_METERS_PER_SECOND / np.median(speed[wet & (middle[nearest, 2] < water[:, 2].min() + 1.0)])
+    scale = scale * np.minimum(1, FASTEST_METERS_PER_SECOND / np.maximum(speed * scale, 1e-6))
+    flow_x, flow_z, speed = flow_x * scale, flow_z * scale, speed * scale
+
+    bank = distance_transform_edt(wet) * FLOW_CELL
+    run = np.maximum(np.hypot(np.gradient(middle[:, 0]), np.gradient(middle[:, 1])), 1e-6)
+    falling = gaussian_filter(-np.gradient(middle[:, 3]) / run, 12)[nearest]
+    # Foam: where the river runs downhill, where it is fast, along the banks, where the falls land, and behind rocks.
+    foam = 0.36 * np.clip(falling / 0.16, 0, 1) + 0.10 * np.clip((speed - 1.6) / 2.5, 0, 1) + 0.20 * np.exp(-bank / 0.55)
+    for along, out in lands:
+        apart = np.hypot(along, np.where(out > 0, out * 0.75, out))
+        foam = np.maximum(foam, 1.15 * np.exp(-apart / 2.4) + 0.36 * np.exp(-apart / 11))
+    for sx, sy, sz, half, tall, _, _ in solids:
+        distance = np.hypot(x - sx, z - sz)
+        close = wet & (distance < half * 1.5 + 2)
+        if tall > 3.0 or not close.any():
+            continue  # a column, or a rock on land
+        ux, uz = flow_x[close].mean(), flow_z[close].mean()
+        length = max(math.hypot(ux, uz), 1e-6)
+        ux, uz = ux / length, uz / length
+        behind_it, beside_it = (x - sx) * ux + (z - sz) * uz, np.abs((z - sz) * ux - (x - sx) * uz)
+        tail = 0.72 * np.exp(-np.maximum(behind_it, 0) / (half * 3.6)) * np.exp(-((beside_it - half * 0.66) / (0.5 * half + 0.08 * np.maximum(behind_it, 0))) ** 2)
+        foam = np.maximum(foam, np.where(behind_it > 0, tail, 0.75 * np.exp(-((distance - half * 1.1) / 0.4) ** 2)))
+    foam, flow_x, flow_z = gaussian_filter(foam, 0.7), gaussian_filter(flow_x, 1), gaussian_filter(flow_z, 1)
+    deep = np.where(wet, np.maximum(level - ground, 0) + 0.09 * bank, 0.0)
+    kept = distance_transform_edt(~wet) * FLOW_CELL < UNDER_BANK_METERS
+    table = np.stack([x, z, level, deep, flow_x, flow_z, foam], axis=-1)
+    parts = [grid_facets(table, kept, wet)]
+
+    # On top of the cliff each part of the fall has a stream that comes to its lip, from the edge of the heights.
+    brink = max(fall[1] for fall in near)
+    for fall in near:
+        if brink - fall[1] > 3.0:
+            continue
+        ox, oz = -fall[5], -fall[6]
+        far = (HALF - fall[2]) / oz if abs(oz) > 0.5 else 12.0
+        u, v = np.meshgrid(np.linspace(-fall[7], fall[7], int(2 * fall[7] / STREAM_CELL) + 2), np.linspace(0.0, far, int(far / STREAM_CELL) + 1))
+        height = fall[1] + (brink - fall[1]) * smooth(3.0, 8.0, v)
+        stream = np.stack([fall[0] + fall[3] * u + ox * v, fall[2] + fall[4] * u + oz * v, height, np.full(u.shape, 0.4),
+                           np.full(u.shape, -ox * STREAM_METERS_PER_SECOND), np.full(u.shape, -oz * STREAM_METERS_PER_SECOND), 0.15 + 0.25 * np.exp(-v / 2)], axis=-1)
+        parts.append(grid_facets(stream, np.ones(u.shape, bool), np.ones(u.shape, bool)))
+    starts = np.cumsum([0] + [len(table) for table, _ in parts])
+    return np.concatenate([table for table, _ in parts]), np.concatenate([triangles + start for (_, triangles), start in zip(parts, starts)])
+
+
+def grid_facets(table, kept, wet):
+    """The two triangles of every cell of a grid whose corners are all kept, if one of a triangle's corners is wet."""
+    up, across = kept.shape
+    number = np.arange(up * across).reshape(up, across)
+    a, b, c, d = number[:-1, :-1], number[:-1, 1:], number[1:, :-1], number[1:, 1:]
+    odd = (np.arange(up - 1) % 2 == 1)[:, None]  # an odd row stands to the right, so its cells are cut the other way
+    first = np.where(odd[..., None], np.stack([a, d, b], -1), np.stack([a, c, b], -1))
+    second = np.where(odd[..., None], np.stack([a, c, d], -1), np.stack([b, c, d], -1))
+    triangles = np.concatenate([first.reshape(-1, 3), second.reshape(-1, 3)])
+    triangles = triangles[kept.ravel()[triangles].all(axis=1) & wet.ravel()[triangles].any(axis=1)]
+    used, places = np.unique(triangles, return_inverse=True)
+    return table.reshape(-1, table.shape[-1])[used], places.reshape(-1, 3)
 
 
 # ---- the rock at the near fall (ADR-105)
@@ -1303,7 +1458,10 @@ def main():
     corners = np.concatenate([corners, around_corners])
     solids, triangles, remarks = make_fall_rock(heights, water, layout)
     print(f"FallRock.cmo: {triangles} triangles, {len(solids)} solids; " + ("; ".join(remarks) or "everything is as the brief asks"))
-    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around_corners, around_faces), water, sea, solids)
+    falls = fall_rows(layout, heights, water[0, 3], around_corners, around_faces)
+    flow = flow_river(corners, faces, water, falls, solids)
+    print(f"The river: {len(flow[1])} facets with {len(flow[0])} corners")
+    found = export_pack(corners, faces, plants, falls, water, sea, solids, flow)
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
     print(f"Landscape.pack: {len(faces)} facets, {trees} trees, {len(plants) - trees - len(far_trees)} tufts of grass and "
           f"{len(far_trees)} far trees, {len(sea[1])} facets of sea; "
