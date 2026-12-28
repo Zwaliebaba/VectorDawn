@@ -31,6 +31,7 @@ TEST_CLASS(BodyShadeTests)
   TEST_METHOD(TheNearestAreKeptWhenThereAreTooMany)
   {
     std::vector<Game::SoldierView> bodies;
+    bodies.reserve(30);
     for (int body = 0; body < 30; ++body)
     {
       bodies.push_back(
