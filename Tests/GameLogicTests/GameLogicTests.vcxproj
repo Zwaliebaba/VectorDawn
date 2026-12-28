@@ -84,12 +84,15 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="CrowdBench.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="CrowdBaselineTests.cpp" />
+    <ClCompile Include="CrowdBench.cpp" />
     <ClCompile Include="GameServerTests.cpp" />
     <ClCompile Include="RandomTests.cpp" />
     <ClCompile Include="RunnerAiTests.cpp" />
