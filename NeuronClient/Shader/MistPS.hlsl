@@ -1,5 +1,6 @@
-// The pixel stage of the mist at the foot of a fall (ADR-100): thin, soft at every edge, drifting up.
-// It is water in the air and gives no light of its own: it takes the color of the sky and the sun.
+// The pixel stage of the mist at the foot of a fall (ADR-105): soft at every edge, and drifting.
+// It is water in the air and gives no light of its own: it takes the color of the sky and the sun, and with the sun
+// behind the eye it holds a rainbow. The color is multiplied by the cover already, so that the bow adds light.
 
 cbuffer Frame : register(b0)
 {
@@ -18,7 +19,7 @@ cbuffer Frame : register(b0)
   float g_fogEndMeters;
 };
 
-// Neuron::Cascade and the time, field for field.
+// Neuron::Cascade, the time and what is drawn of it, field for field.
 cbuffer Cascade : register(b1)
 {
   float3 g_lip; // the middle of the line the water comes over
@@ -29,15 +30,17 @@ cbuffer Cascade : register(b1)
   float g_foot;     // and how high that is
   float g_pool;     // how high the water stands that it lands in
   float g_hasPool;  // zero when it lands on rock
-  float g_scale;    // how large its pieces are; one for a fall a dozen meters wide
+  float g_scale;    // how large its pieces are; one for a fall about nine meters wide
   float g_seconds;
+  uint g_columns; // of a sheet
+  uint g_part;    // which of the pieces below this draw is
 };
 
-static const float THICKEST = 0.20f; // the cover of one sheet in its middle
-static const float RISES_METERS_PER_SECOND = 0.5f;
-static const float SOFT_OVER_WATER_METERS = 0.6f;
+static const float THICKEST = 0.52f; // the cover of one sheet in its middle, at its thickest moment
+static const float BOW_STRENGTH = 0.55f;
+static const float SOFT_OVER_WATER_METERS = 1.2f;
 // Nearer the eye than this it thins, so that nobody walks into a wall of it.
-static const float THINS_AT_METERS = 6.0f;
+static const float THINS_AT_METERS = 9.0f;
 
 struct PixelInput
 {
@@ -45,8 +48,10 @@ struct PixelInput
   float3 worldPosition : WORLDPOSITION;
   float2 corner : CORNER;
   nointerpolation float seed : SEED;
+  nointerpolation float strength : STRENGTH;
 };
 
+// A number from 0 to 1 that looks drawn by chance, the same for the same cell.
 float Chance(int _x, int _y)
 {
   uint hash = uint(_x) * 0x9E3779B9u + uint(_y) * 0x85EBCA6Bu + 0x27D4EB2Fu;
@@ -68,20 +73,33 @@ float Noise(float2 _at)
               lerp(Chance(corner.x, corner.y + 1), Chance(corner.x + 1, corner.y + 1), within.x), within.y);
 }
 
+float Band(float _degrees, float _middle, float _wide)
+{
+  float off = (_degrees - _middle) / _wide;
+  return exp(-off * off);
+}
+
+// Drops throw the sun back at about 42 degrees around the point opposite it, red outermost, and again, weakly and
+// the other way around, at about 51. Inside the first bow it is a little lighter.
+float3 Rainbow(float3 _ray)
+{
+  float away = degrees(acos(clamp(dot(_ray, -g_towardSun), -1.0f, 1.0f)));
+  float3 first = float3(Band(away, 42.6f, 0.75f) + 0.35f * Band(away, 39.9f, 0.5f), Band(away, 41.5f, 0.75f), Band(away, 40.4f, 0.8f));
+  float3 second = float3(Band(away, 50.4f, 1.0f), Band(away, 51.8f, 1.0f), Band(away, 53.2f, 1.0f));
+  return first + second * 0.22f + 0.10f * step(away, 40.4f);
+}
+
 float4 main(PixelInput _input) : SV_Target
 {
   float soft = saturate(1.0f - dot(_input.corner, _input.corner));
-  float2 at = float2(dot(_input.worldPosition.xz, g_along) + _input.seed * 50.0f,
-                     _input.worldPosition.y - g_seconds * RISES_METERS_PER_SECOND * g_scale) *
-              (0.55f / g_scale);
-  float drift = Noise(at) * 0.65f + Noise(at * 2.3f + 11.0f) * 0.35f;
-  float distanceMeters = length(_input.worldPosition - g_cameraPosition);
+  float2 at = _input.corner * 1.3f + _input.seed * 57.0f;
+  float drift = Noise(at + g_seconds * 0.12f) * 0.65f + Noise(at * 2.3f + 11.0f - g_seconds * 0.17f) * 0.35f;
+  float3 fromEye = _input.worldPosition - g_cameraPosition;
+  float distanceMeters = max(length(fromEye), 0.01f);
   float standsOn = max(g_foot, g_hasPool != 0.0f ? g_pool : g_foot);
-  float cover = THICKEST * soft * soft * saturate(drift * 1.8f - 0.25f) *
-                saturate((_input.worldPosition.y - standsOn) / (SOFT_OVER_WATER_METERS * g_scale)) *
-                saturate((distanceMeters - 1.0f) / THINS_AT_METERS);
+  float cover = THICKEST * soft * soft * saturate(drift * 1.9f - 0.3f) * _input.strength *
+                saturate((_input.worldPosition.y - standsOn) / SOFT_OVER_WATER_METERS) * saturate((distanceMeters - 1.5f) / THINS_AT_METERS);
 
-  float3 color = g_skyColor * 0.75f + g_sunColor * 0.30f;
-  float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
-  return float4(lerp(color, g_fogColor, fog), cover);
+  float3 color = lerp(g_skyColor + g_sunColor * 0.50f, g_fogColor, 1.0f - exp(-distanceMeters * g_fogPerMeter));
+  return float4((color + Rainbow(fromEye / distanceMeters) * BOW_STRENGTH) * cover, cover);
 }

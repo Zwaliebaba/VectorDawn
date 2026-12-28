@@ -250,13 +250,15 @@ private:
 /// hub and at least one pad, or there is nowhere to take an order and nothing to take one for.
 /// With `_facets` the ground is those (ADR-074), and `_ground` says only where the grid derived from them has its samples.
 /// `_plants` grow on it (ADR-080): the trunk of every tree among them stops people and shots.
+/// `_solids` stand on it as well (ADR-105): the rock at the near fall, which is a model and not ground.
 [[nodiscard]] Arena MakeLandscapeArena(Heightfield _ground, std::span<const GroundPlace> _places,
-                                       std::optional<FacetGround> _facets = std::nullopt, std::span<const PlacedPlant> _plants = {});
+                                       std::optional<FacetGround> _facets = std::nullopt, std::span<const PlacedPlant> _plants = {},
+                                       std::vector<TurnedBox> _solids = {});
 
 /// The arena of the `Landscape.ground` and `Landscape.places` in a directory, or nothing when the ground
 /// is not there or is refused, or when the places name no hub or no pad.
 /// When a `Landscape.pack` lies beside them, its facets are the ground (ADR-074) and its plants grow on it
-/// (ADR-080), and a pack that is refused is nothing as well.
+/// (ADR-080), its turned boxes stand on it (ADR-105), and a pack that is refused is nothing as well.
 [[nodiscard]] std::optional<Arena> LoadLandscapeArena(const std::filesystem::path& _directory);
 
 /// The directory the landscape is in: `Assets/Landscape` under `_start` or under the nearest directory

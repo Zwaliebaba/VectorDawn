@@ -33,6 +33,7 @@ Everything that has to be modeled for [the first outing](../04-first-outing.md):
 | 18 | Emblem, EmblemBroken | Site | 4 on each tower | 3 |
 | 19 | FarLand | Scenery | 1 | *Made* |
 | 24 | River | Scenery | 1 | *Made.* |
+| 28 | FallRock | Scenery | 1 | *Made.* |
 | 23 | Capital | Scenery, part of FarLand | 1 | *Made* |
 | 25 | Trees, twelve models | Scenery | Hundreds of copies | *Made.* The game draws them all, the two simple ones in the far woods |
 | 26 | GrassA, GrassB | Scenery | Many copies | *Made.* |
@@ -144,9 +145,11 @@ Glow is the soldier's own material with its own values. Model it in green, and l
 | Ridges | 11 to 19 m high, 40 to 52 m wide at the foot, steeper than 45 degrees | They stop people and hide one approach from the other |
 | Edge | A steep bank, 5.4 m high, between 988 and 992 m from the middle, where the land does not end in the sea ([ADR-082](../ADR/ADR-082-the-walked-land-reaches-a-kilometer.md)). Until 2026-12-23 it stood between 244 and 248 m, and 2.6 m high in the west | The end of the land. It stops people, and the view goes over it to the sea and the mountains. *Decided.* In the west the ground lies lower and the bank is lower, because the sea is below eye level |
 
-**The river** comes down a fall of about 18 m on the northern edge, runs 150 m west and ends in a lagoon behind the western bank. It is 435 m on foot from the hub, crosses no path, and leaves every way to a pad as long as it was. The water never climbs and is 0.35 m deep. The cliff cannot be walked up, and its ends turn to the edge so that nobody gets onto it from the side.
+**The river** comes down a fall of about 28 m on the northern edge into a pool 49 m wide, runs 150 m west and ends in a lagoon behind the western bank. It is 435 m on foot from the hub, crosses no path, and leaves every way to a pad as long as it was. The water never climbs and is 0.35 m deep. The cliff cannot be walked up, and its ends turn to the edge so that nobody gets onto it from the side.
 
-**`River` is one model of the water and the near fall,** up to 2,000 triangles and four materials: River, RiverLight, WhiteWater and WhiteWaterShade. It stops nothing. The game draws it at the origin of the world, without a turn, as it draws the far land ([ADR-053](../ADR/ADR-053-the-river.md)).
+**`FallRock` is the rock the near fall comes down between:** dark columns, their ledges, and boulders in the pool and the river, up to 6,000 triangles of the materials DarkRock and WetRock. `build_landscape.py` makes it, with the solids that stop people and shots, from the tables above `make_fall_rock` ([ADR-105](../ADR/ADR-105-the-falls-are-triangles-that-fall.md)). The parts the fall comes down in are in a table there too.
+
+**`River` is one model of the water,** up to 2,000 triangles and two materials: River and RiverLight. It stops nothing. The game draws it at the origin of the world, without a turn, as it draws the far land ([ADR-053](../ADR/ADR-053-the-river.md)).
 
 **Stay out of the range from 35 to 45 degrees.** Up to 40 a soldier can walk and beyond it not, so a slope in between looks climbable and is not. 40 degrees is a rise of 1.7 m from one vertex to the next.
 

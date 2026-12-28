@@ -2,8 +2,8 @@
 
     blender -b --factory-startup --python build_landscape.py
 
-Move a line in Layout.blend, save, and run this again. It writes Landscape.blend, River.blend and FarLand.blend, and the files
-the game loads. What was sculpted in Landscape.blend since the last run is kept: the script remembers the heights it made, takes the
+Move a line in Layout.blend, save, and run this again. It writes Landscape.blend, River.blend, FallRock.blend and FarLand.blend, and
+the files the game loads. What was sculpted in Landscape.blend since the last run is kept: the script remembers the heights it made, takes the
 difference as the correction, and puts that on the new heights.
 
 It also runs without Blender's own program, in a Python that has the bpy package. In here X is east, Z is north and Y is up,
@@ -27,7 +27,7 @@ from scipy.spatial import cKDTree
 sys.dont_write_bytecode = True
 ART = Path(__file__).resolve().parent.parent
 LAYOUT, LANDSCAPE = ART / "Landscape" / "Layout.blend", ART / "Landscape" / "Landscape.blend"
-FAR_LAND, RIVER = ART / "Site" / "FarLand.blend", ART / "Site" / "River.blend"
+FAR_LAND, RIVER, FALL_ROCK = (ART / "Site" / f"{name}.blend" for name in ("FarLand", "River", "FallRock"))
 
 
 def load(path):
@@ -45,6 +45,8 @@ smooth, line_distance, HALF = land.smooth, land.line_distance, land.HALF
 BUILT = "built"  # the attribute of the ground that remembers the heights this script made
 FACET_METERS = 11.0  # how large the facets of the walked ground are
 EDGE_STEP = 4.0  # how far apart the corners stand along an edge that the facets have to follow
+POOL_ROW = (-22.0, 23.0)  # from where to where along the brink of the near fall corners keep its pool level
+POOL_ROWS = (-3.2, -7.2, -11.2)  # and how far before the brink
 NO_NEARER = 2.0  # corners nearer to each other than this become one, so that no facet is a sliver
 FLANK_DEGREES = 57.0  # the sides of a ridge
 PAVED_METERS = 5.0  # half the width of the level part of a path
@@ -539,6 +541,10 @@ def level_points(layout):
 def slope_points(layout):
     """The corners that let the facets follow a slope someone made: down from a pad or a path, the river, a bluff."""
     parts = []
+    # The pool of the near fall is far wider than the river, and level right up to the foot of its cliff.
+    for fall in (fall for fall in layout.falls if walked(fall)):
+        (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
+        parts += [np.array([(fall.x + tx * u + nx * v, fall.z + tz * u + nz * v) for u in np.arange(*POOL_ROW, EDGE_STEP)]) for v in POOL_ROWS]
     for place, radius in ((layout.hub, land.HUB_RADIUS), *((pad, land.PAD_RADIUS) for pad in layout.pads.values())):
         parts += [around(place, radius + out, EDGE_STEP) for out in (5, 11, 16)] + [np.array([place[:2]])]
     parts += [around(place, land.FABRICATOR_RADIUS + 8, EDGE_STEP) for place in layout.fabricators.values()]
@@ -591,7 +597,8 @@ def make_facets(heights, layout):
     return triangulate(np.column_stack([points, height]))
 
 
-PACK_FACETS = 6  # the kind of the part that holds the facets (ADR-072)
+PACK_TURNED_BOXES = 3  # the kind of the part that holds what is solid of the rock at the near fall (ADR-105)
+PACK_FACETS = 6  # and of the part that holds the facets (ADR-072)
 PACK_PLANTS = 7  # and of the part that holds what grows (ADR-080)
 PACK_SEA = 8  # and of the part that says how high the sea stands (ADR-082)
 PACK_FALLS = 9  # and of the part that holds the falls (ADR-084)
@@ -599,16 +606,17 @@ PACK_RIVER = 10  # and of the part that holds the middle of the river (ADR-086)
 PACK_SEA_FACETS = 11  # and of the part that holds the facets of the sea, which swell (ADR-090)
 
 
-def export_pack(corners, faces, plants, falls, river, sea):
+def export_pack(corners, faces, plants, falls, river, sea, solids):
     """Write Landscape.pack: the facets as triangles of nine floats, clockwise seen from above, in the game's x, y and z,
     after them the plants, each as its number in PLANTS and its x, y, z, turn and size, then how high the sea stands, and
     then the falls as fall_rows gives them, and the middle of the river downstream as x, z, half its width and the height
     of its water. Last the sea: how many corners it has, each corner as x, z and how much of the swell reaches it, and
-    its triangles as three numbers of corners each."""
+    its triangles as three numbers of corners each. Before all of them the solids of the rock at the near fall, each the
+    middle, the half sizes and the turn of a box."""
     facets = corners[faces[:, ::-1]][:, :, (0, 2, 1)].astype("<f4").tobytes()
     rows = np.zeros(len(plants), np.dtype([("kind", "<u4"), ("place", "<f4", 3), ("turn", "<f4"), ("size", "<f4")]))
     rows["kind"], rows["place"], rows["turn"], rows["size"] = plants[:, 0], plants[:, (1, 3, 2)], plants[:, 4], plants[:, 5]
-    parts = [(kind, part) for kind, part in ((PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes()), (PACK_SEA, struct.pack("<f", SEA_LEVEL)),
+    parts = [(kind, part) for kind, part in ((PACK_TURNED_BOXES, solids.tobytes()), (PACK_FACETS, facets), (PACK_PLANTS, rows.tobytes()), (PACK_SEA, struct.pack("<f", SEA_LEVEL)),
                                                   (PACK_FALLS, falls.tobytes()),
                                                   (PACK_RIVER, np.asarray(river, "<f4").tobytes()),
                                                   (PACK_SEA_FACETS, struct.pack("<I", len(sea[0])) + np.asarray(sea[0], "<f4").tobytes()
@@ -635,6 +643,7 @@ TUFT_SIZE = (0.75, 1.0)  # never larger than modelled: a tuft stays under 0.3 m 
 CLEAR_OF_PATH = PAVED_METERS + 4.0  # from the middle of a path
 CLEAR_OF_PAD = 14.0  # beyond the rim of a pad or the hub: the ground people fight on stays as it is
 CLEAR_OF_FALL = 14.0  # so that the fall is seen from the ground before it
+VIEW_OF_FALL = (100.0, math.radians(-28.0), math.radians(48.0))  # how far off, and from where to where from straight before it to the east, no tree hides it
 GROWN = ("TreeTallA", "TreeTallB", "TreeTallC", "TreeWideA", "TreeWideB", "TreeWideC")
 # The Canon's orchard: its middle, how many trees along X and along Z, and how far apart. None stands here if this is None.
 ORCHARD = ((186.0, -196.0), 6, 6, 8.0)
@@ -695,6 +704,12 @@ def free_ground(x, z, layout):
     return free
 
 
+def hides_fall(x, z, layout):
+    """Whether a tree would stand between the near fall and those who come to it."""
+    reach, first, last = VIEW_OF_FALL
+    return any(math.hypot(x - fall.x, z - fall.z) < reach and first < math.atan2(x - fall.x, fall.z - z) < last for fall in layout.falls if walked(fall))
+
+
 def place_plants(corners, faces, layout):
     """Where the trees and the tufts of grass stand (style guide, section 9): grown trees in a wood at the river and
     misprinted ones around the abandoned fabricators. The open ground between the sites has none.
@@ -738,6 +753,8 @@ def place_plants(corners, faces, layout):
     gx, gz, height = gx[grows], gz[grows], height[grows]
     tufts = [(PLANTS.index(name), *row) for name, row in
              zip(dice.choice(pieces.UNDERGROWTH, len(gx)), zip(gx, gz, height, dice.uniform(0, 2 * math.pi, len(gx)), dice.uniform(*TUFT_SIZE, len(gx))))]
+    # The trees between the way in and the fall are taken out last, so that all others stay as they were.
+    trees = [tree for tree in trees if not hides_fall(tree[1], tree[2], layout)]
     return np.array(trees + tufts + place_orchard(corners, faces, layout), np.float64).reshape(-1, 6)
 
 
@@ -1080,18 +1097,21 @@ def walked(fall):
 def fall_rows(layout, heights, pool, around, around_faces):
     """The falls as the pack holds them (ADR-084), in the game's axes: the middle of the lip the water comes over as
     x, y and z, the level direction along it, the level direction the water goes, half its width, how far out it lands
-    and how high that is. The game makes slabs of water from this that slide down and break."""
+    and how high that is. The far fall is one, and the near one is as many as FALL_PARTS has."""
     tree, rows = BVHTree.FromPolygons(around.tolist(), around_faces.tolist()), []
     for fall in layout.falls:
         (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
-        place = lambda v: (fall.x + nx * v, fall.z + nz * v)
+        place = lambda u, v: (fall.x + tx * u + nx * v, fall.z + tz * u + nz * v)
         if walked(fall):
-            lip, run = land.SPACING, 2 * land.SPACING + 0.7
             brink, foot = near_brink(fall, heights, layout), pool - WATER_DEPTH
-        else:
-            lip, run = FAR_BRINK, 2 * FAR_BRINK + 2.0
-            brink, foot = (tree.ray_cast((*place(v), 2000.0), (0, 0, -1))[0].z for v in (lip, lip - run))
-        x, z = place(lip)
+            rise = brink - foot
+            for u, v, half, run, start, end in FALL_PARTS:
+                x, z = place(u, v)
+                rows.append((x, foot + rise * start, z, tx, tz, -nx, -nz, half, run, foot + rise * end))
+            continue
+        lip, run = FAR_BRINK, 2 * FAR_BRINK + 2.0
+        brink, foot = (tree.ray_cast((*place(0.0, v), 2000.0), (0, 0, -1))[0].z for v in (lip, lip - run))
+        x, z = place(0.0, lip)
         rows.append((x, brink, z, tx, tz, -nx, -nz, fall.half_width, run, foot))
     return np.array(rows, "<f4").reshape(-1, 10)
 
@@ -1130,6 +1150,7 @@ def make_river(heights, water, layout):
     bpy.context.view_layer.update()
     save(RIVER)
     _, triangles, remarks = addon.export_piece(RIVER.with_suffix(".cmo"))
+    remarks += addon.put_in_assets("Sites", {"River.cmo": RIVER.with_suffix(".cmo").read_bytes()})
     return triangles, remarks
 
 
@@ -1142,6 +1163,103 @@ def stand_near_fall(stand, name, fall, heights, layout):
     edge = (HALF - fall.z) / nz if abs(nz) > 0.5 else 12.0
     stand(f"{name} RiverLight", [place(-wide, 1.5, brink), place(wide, 1.5, brink), place(wide, edge, brink), place(-wide, edge, brink)],
           [(0, 1, 2), (0, 2, 3)], "RiverLight")
+
+
+# ---- the rock at the near fall (ADR-105)
+
+
+# The near fall comes down in parts. For each: how far along the brink its middle is, how far back its lip lies, half its
+# width, how far out it lands, and where between the pool at 0 and the brink at 1 it starts and lands.
+FALL_PARTS = (
+    (-2.0, 0.6, 7.0, 5.4, 1.0, 0.0),  # the great one, in one leap
+    (-16.3, 0.0, 3.6, 3.2, 0.96, 0.52), (-17.6, -3.4, 4.6, 3.6, 0.53, 0.0),  # to its left over one ledge
+    (11.6, 0.2, 3.4, 2.8, 0.98, 0.69), (12.8, -2.8, 3.8, 2.8, 0.70, 0.31), (14.0, -5.8, 4.6, 2.8, 0.32, 0.0),  # to its right over two
+    (-27.6, -2.7, 0.8, 1.9, 0.97, 0.52), (22.0, -2.9, 0.7, 1.8, 0.96, 0.44))  # and a thread at each end
+COLUMN_METERS = 1.55  # from the middle of a column to its corners
+# The columns stand in blocks: from where to where along the brink, from where to where behind it, how high they reach on
+# the same scale, and how many meters lower or higher than that one of them may be.
+COLUMN_BLOCKS = (
+    (-10.0, 5.6, 1.4, 8.0, 0.985, 0.1),  # behind the great fall
+    (-21.0, -12.0, 1.2, 8.0, 0.945, 0.1), (-22.5, -12.6, -3.1, 1.0, 0.52, 0.3),  # and behind the others, with their ledges
+    (7.6, 15.4, 1.2, 8.0, 0.965, 0.1), (8.4, 17.6, -2.2, 1.0, 0.69, 0.3), (9.0, 19.4, -5.1, -2.6, 0.31, 0.3),
+    (-11.8, -10.2, -1.4, 9.0, 1.05, 0.8), (5.6, 7.0, -1.2, 9.0, 1.07, 0.8),  # the noses that part them
+    (-38.0, -30.0, -1.4, 8.0, 1.01, 2.6), (-29.4, -26.0, -1.0, 8.0, 0.975, 0.1), (-24.8, -21.8, -1.4, 8.0, 1.01, 2.6),
+    (16.0, 19.6, -1.6, 8.0, 1.01, 2.8), (20.6, 23.4, -1.2, 8.0, 0.965, 0.1), (25.0, 33.0, -1.6, 8.0, 1.01, 2.8),  # the sides, lower toward the front
+    (-42.0, -29.4, -4.6, -2.0, 0.56, 4.5), (24.0, 35.0, -4.8, -2.0, 0.49, 4.5),
+    (-30.3, -24.8, -5.2, -2.6, 0.52, 0.3), (20.6, 23.4, -5.2, -2.6, 0.44, 0.3),  # and in them the ledges that the threads land on
+    (-39.0, -29.0, -7.4, -5.0, 0.23, 3.0), (24.0, 33.0, -7.6, -5.0, 0.20, 3.0))
+# The boulders: along the brink, behind it, how wide to either side, and how high above the water. First those in the pool.
+FALL_BOULDERS = (
+    (-9.6, -8.4, 1.5, 1.6), (6.4, -8.8, 1.7, 1.8), (-12.4, -11.4, 1.0, 0.9), (9.8, -12.2, 1.1, 1.0), (-23.8, -9.7, 1.4, 1.4),
+    (20.8, -10.0, 1.5, 1.5), (-4.0, -15.6, 0.8, 0.55))
+# And those in the river: how far down it, how far to the left of its middle as a share of half its width, and the same sizes.
+RIVER_BOULDERS = ((24.0, 0.5, 0.9, 0.65), (36.0, -0.5, 0.8, 0.55), (39.0, 0.35, 1.1, 0.8), (54.0, -0.45, 1.0, 0.7), (63.0, 0.5, 0.8, 0.65),
+                  (76.0, -0.35, 0.9, 0.65), (86.0, 0.45, 1.0, 0.7), (100.0, -0.5, 1.1, 0.8), (108.0, 0.3, 0.9, 0.65), (121.0, 0.5, 1.2, 0.9),
+                  (130.0, -0.4, 1.1, 0.8))
+WET_WITHIN = 22.0  # this far from the fall's middle along the brink its rock is wet, which is darker
+
+
+def prism(x, z, reach, low, high, dice, sides=6, turn=None, lean=0.05):
+    """A column with an uneven outline and a cut top. Gives its corners and its triangles, which face outward. It has no underside."""
+    turn = dice.uniform(0, math.tau) if turn is None else turn
+    angle, out = turn + np.arange(sides) * math.tau / sides, reach * dice.uniform(0.88, 1.12, sides)
+    px, pz = x + out * np.cos(angle), z + out * np.sin(angle)
+    slope = dice.uniform(-1, 1, 2) * lean
+    top = high + (px - x) * slope[0] + (pz - z) * slope[1]
+    corners = np.concatenate([np.column_stack([px, pz, np.full(sides, low)]), np.column_stack([px, pz, top]), [(x, z, high)]])
+    faces = []
+    for n in range(sides):
+        after = (n + 1) % sides
+        faces += [(n, after, sides + after), (n, sides + after, sides + n), (sides + n, sides + after, 2 * sides)]
+    return corners, faces
+
+
+def turned_box(x, z, reach, low, high, turn):
+    """A box that stops people and shots where a prism stands, as the pack holds it: its middle, its half sizes and its yaw."""
+    half = reach * 0.88  # the columns of a row stand 1.74 of this apart, so that no shot goes between two
+    return x, (low + high) / 2, z, half, (high - low) / 2, half, turn
+
+
+def make_fall_rock(heights, water, layout):
+    """FallRock: the columns that the near fall comes down between, and the boulders in its pool and in the river. Gives
+    their solids, the number of triangles and the remarks."""
+    stand, dice, solids = start_piece("FallRock"), np.random.default_rng(seed_of("FallRock")), []
+    parts = {"WetRock": [], "DarkRock": []}
+    for fall in (fall for fall in layout.falls if walked(fall)):
+        (tx, tz), (nx, nz) = fall_axes(fall, layout.hub)
+        place = lambda u, v: (fall.x + tx * u + nx * v, fall.z + tz * u + nz * v)
+        pool, foot = float(water[0, 3]), float(water[0, 3]) - WATER_DEPTH
+        rise = near_brink(fall, heights, layout) - foot
+        for first, last, front, back, share, uneven in COLUMN_BLOCKS:
+            for row, v in enumerate(np.arange(front, back + 0.01, COLUMN_METERS * 1.5)):
+                for u in np.arange(first + (COLUMN_METERS * 0.87 if row % 2 else 0.0), last + 0.01, COLUMN_METERS * 1.74):
+                    high = foot + rise * share + dice.uniform(-uneven, 0.35 * uneven) - (dice.uniform(0, uneven) if row == 0 else 0.0)
+                    x, z = place(u + dice.uniform(-0.15, 0.15), v)
+                    # The corners point along the brink's normal, so that the rows close.
+                    turn = math.atan2(nz, nx)
+                    parts["WetRock" if abs(u) < WET_WITHIN else "DarkRock"].append(prism(x, z, COLUMN_METERS * 1.02, foot - 1.5, high, dice, turn=turn))
+                    solids.append(turned_box(x, z, COLUMN_METERS, foot - 1.5, high, math.atan2(nx, nz)))
+        boulders = [(*place(u, v), reach, high, pool) for u, v, reach, high in FALL_BOULDERS]
+        run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(water[:, :2], axis=0).T))])
+        forward = np.gradient(water[:, :2], axis=0)
+        forward /= np.linalg.norm(forward, axis=1, keepdims=True)
+        for down, side, reach, high in RIVER_BOULDERS:
+            x, z, half, level, fx, fz = (np.interp(down, run, column) for column in (*water.T, *forward.T))
+            boulders.append((x - fz * side * half, z + fx * side * half, reach, high, level))
+        for x, z, reach, high, level in boulders:
+            turn = dice.uniform(0, math.tau)
+            parts["WetRock"].append(prism(x, z, reach, level - 1.2, level + high, dice, turn=turn, lean=0.3))
+            parts["WetRock"].append(prism(x + reach * 0.8, z - reach * 0.3, reach * 0.6, level - 1.2, level + high * 0.45, dice, sides=5, lean=0.3))
+            solids.append(turned_box(x, z, reach, level - 1.2, level + high, -turn))
+    for material, prisms in parts.items():
+        starts = np.cumsum([0] + [len(corners) for corners, _ in prisms])
+        stand(material, np.concatenate([corners for corners, _ in prisms]),
+              np.concatenate([np.array(faces) + start for (_, faces), start in zip(prisms, starts)]), material)
+    bpy.context.view_layer.update()
+    save(FALL_ROCK)
+    _, triangles, remarks = addon.export_piece(FALL_ROCK.with_suffix(".cmo"))
+    remarks += addon.put_in_assets("Sites", {"FallRock.cmo": FALL_ROCK.with_suffix(".cmo").read_bytes()})
+    return np.array(solids, "<f4").reshape(-1, 7), triangles, remarks
 
 
 # ---- showing the result among the lines
@@ -1183,7 +1301,9 @@ def main():
     # The facets of the heights first, as they always were, then those of the land around them out to where it is walked.
     faces = np.concatenate([faces, around_faces[walked] + len(corners)])
     corners = np.concatenate([corners, around_corners])
-    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around_corners, around_faces), water, sea)
+    solids, triangles, remarks = make_fall_rock(heights, water, layout)
+    print(f"FallRock.cmo: {triangles} triangles, {len(solids)} solids; " + ("; ".join(remarks) or "everything is as the brief asks"))
+    found = export_pack(corners, faces, plants, fall_rows(layout, heights, water[0, 3], around_corners, around_faces), water, sea, solids)
     trees = int(np.isin(plants[:, 0], [PLANTS.index(name) for name in pieces.TREES]).sum())
     print(f"Landscape.pack: {len(faces)} facets, {trees} trees, {len(plants) - trees - len(far_trees)} tufts of grass and "
           f"{len(far_trees)} far trees, {len(sea[1])} facets of sea; "

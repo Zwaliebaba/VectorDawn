@@ -60,6 +60,9 @@
     <ClCompile Include="FlatPipeline.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="Cascade.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="CascadePipeline.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
