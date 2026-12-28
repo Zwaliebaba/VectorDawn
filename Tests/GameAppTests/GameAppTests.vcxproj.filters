@@ -81,6 +81,9 @@
     <ClCompile Include="BodyJoltTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="BodyShadeTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="RunnerAnimatorTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

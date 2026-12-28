@@ -4,6 +4,7 @@
 
 #include "GraphicsDevice.h"
 #include "GroundLight.h"
+#include "GroundShade.h"
 #include "Mesh.h"
 #include "PointLight.h"
 #include "ShadowMaps.h"
@@ -31,13 +32,17 @@ public:
     DirectX::XMFLOAT3 skyColor{};    // the light a face gets from above
     DirectX::XMFLOAT3 groundColor{}; // and from below
     DirectX::XMFLOAT3 fogColor{};
-    float fogPerMeter = 0.0f; // zero is no fog
+    DirectX::XMFLOAT3 zenithColor{}; // the sky overhead, as what shines throws it back; at the horizon it is the fog's
+    float fogPerMeter = 0.0f;        // zero is no fog
     // From half this distance the fog thickens until, at it, nothing is left but the fog's color: what
     // stands at the end of sight goes into the sky and has no edge. Zero is no end.
     float fogEndMeters = 0.0f;
     // The lights of this moment, of which the first `lightCount` shine.
     std::array<PointLight, MAX_POINT_LIGHTS> lights{};
     std::uint32_t lightCount = 0;
+    // What stands on the ground at this moment, of which the first `shadeCount` count.
+    std::array<GroundShade, MAX_GROUND_SHADES> shades{};
+    std::uint32_t shadeCount = 0;
   };
 
   explicit FlatPipeline(GraphicsDevice& _graphics);

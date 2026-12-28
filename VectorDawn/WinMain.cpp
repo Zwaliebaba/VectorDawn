@@ -3,6 +3,7 @@
 #include "Arena.h"
 #include "ArenaMesh.h"
 #include "BodyKind.h"
+#include "BodyShade.h"
 #include "Box.h"
 #include "Camera.h"
 #include "CascadePipeline.h"
@@ -659,6 +660,7 @@ enum class RunEnd : std::uint8_t
   frame.skyColor = SKY_LIGHT_COLOR;
   frame.groundColor = GROUND_LIGHT_COLOR;
   frame.fogColor = HORIZON_COLOR;
+  frame.zenithColor = ZENITH_COLOR;
   frame.fogPerMeter = FOG_PER_METER;
   // And it closes at the end of sight, so that the sea goes into the sky and has no edge.
   frame.fogEndMeters = Neuron::Camera{}.farMeters;
@@ -925,6 +927,7 @@ enum class RunEnd : std::uint8_t
     // Who is drawn, and in which pose. The shadow map and the picture draw the same bodies.
     boxes.clear();
     frame.lightCount = 0;
+    frame.shadeCount = 0;
     if (client.IsPlaying())
     {
       // Everyone to draw: the others as the client shows them, and the player's own soldier as predicted.
@@ -971,6 +974,7 @@ enum class RunEnd : std::uint8_t
       audio.FollowBodies(others, client.Own());
       // What they throw on the ground and on who stands near (ADR-102) is part of the light of the whole frame.
       frame.lightCount = static_cast<std::uint32_t>(effects.Lights(frame.lights, XMLoadFloat3(&frame.cameraPositionMeters)));
+      frame.shadeCount = static_cast<std::uint32_t>(Game::ShadesOf(others, XMLoadFloat3(&frame.cameraPositionMeters), frame.shades));
     }
 
     ID3D12GraphicsCommandList* const commandList = graphics.BeginFrame();

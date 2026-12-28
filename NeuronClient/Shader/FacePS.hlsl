@@ -12,6 +12,7 @@ struct FightLight
 };
 
 static const uint MOST_FIGHT_LIGHTS = 12;
+static const uint MOST_SHADES = 12; // Neuron::MAX_GROUND_SHADES
 
 cbuffer Frame : register(b0)
 {
@@ -36,7 +37,10 @@ cbuffer Frame : register(b0)
   float g_groundLightPerMeter;
   uint g_groundLightBlocks;
   FightLight g_fightLights[MOST_FIGHT_LIGHTS];
+  float3 g_zenithColor;
   uint g_fightLightCount;
+  float4 g_shades[MOST_SHADES]; // Neuron::GroundShade: the middle of a ball, and its radius
+  uint g_shadeCount;
 };
 
 cbuffer Object : register(b1)
@@ -143,6 +147,58 @@ float3 LampLight(float3 _place, float3 _normal)
   return lerp(near, far, between.y) * _normal.y;
 }
 
+// The sky as SkyPS.hlsl has it, without its clouds, and below the horizon the ground.
+float3 SkyToward(float3 _ray)
+{
+  float3 sky = lerp(g_fogColor, g_zenithColor, pow(saturate(_ray.y * 2.0f), 0.55f));
+  return lerp(g_groundColor, sky, smoothstep(-0.08f, 0.04f, _ray.y));
+}
+
+// How a surface throws light back (ADR-103), a row for each Neuron::Surface: how strongly it shows the sun, how narrowly,
+// and how much of the sky it shows at a grazing look.
+struct Shine
+{
+  float sun;
+  float power;
+  float sky;
+};
+
+static const uint SURFACES = 6u;
+static const Shine SHINE[SURFACES] = {
+  {0.00f, 1.0f, 0.00f},  // Plain
+  {0.05f, 10.0f, 0.06f}, // Rock
+  {0.20f, 24.0f, 0.45f}, // Plate
+  {0.14f, 16.0f, 0.22f}, // Paving
+  {0.40f, 60.0f, 0.70f}, // Glass
+  {0.45f, 60.0f, 0.80f}, // Water
+};
+// The part of its sky a surface shows when it is looked at straight on.
+static const float STRAIGHT_ON = 0.08f;
+
+float3 ShineOf(Shine _shine, float3 _normal, float3 _towardCamera, float _lit)
+{
+  float3 halfway = normalize(g_towardSun + _towardCamera);
+  float highlight = _shine.sun * pow(saturate(dot(_normal, halfway)), _shine.power) * _lit;
+  float grazing = 1.0f - saturate(dot(_normal, _towardCamera));
+  float squared = grazing * grazing;
+  float shown = _shine.sky * lerp(STRAIGHT_ON, 1.0f, squared * squared * grazing);
+  return g_sunColor * highlight + SkyToward(reflect(-_towardCamera, _normal)) * shown;
+}
+
+// How much light reaches a face past the feet and bodies that stand close to it, as balls: all of it is one.
+float OpenAt(float3 _place, float3 _normal)
+{
+  float covered = 0.0f;
+  for (uint index = 0; index < g_shadeCount; ++index)
+  {
+    float3 way = g_shades[index].xyz - _place;
+    float squared = max(dot(way, way), 0.0001f);
+    float share = g_shades[index].w * g_shades[index].w / squared;
+    covered += saturate(dot(_normal, way) / sqrt(squared)) * min(share, 1.0f);
+  }
+  return 1.0f - 0.75f * saturate(covered);
+}
+
 // A light is fogged as if it stood this much nearer, so that a far tower still shows who holds it (ADR-040).
 static const float LIGHT_FOG_SHARE = 0.5f;
 
@@ -170,7 +226,11 @@ float3 LightOfFight(float3 _place, float3 _normal)
 float4 main(PixelInput _input) : SV_Target
 {
   Face face = g_faces[_input.triangleNumber];
-  float4 color = float4(face.color & 255, (face.color >> 8) & 255, (face.color >> 16) & 255, face.color >> 24) / 255.0f;
+  // Zero is a light of its own: a lamp, a glowing strip. Anything else counts down to what the face is made of (Neuron::PackColor).
+  uint kind = face.color >> 24;
+  float scene = kind == 0u ? 0.0f : 1.0f;
+  Shine shine = SHINE[min(255u - kind, SURFACES - 1u)];
+  float3 color = float3(face.color & 255, (face.color >> 8) & 255, (face.color >> 16) & 255) / 255.0f;
   // The shifts carry the sign of each half. The square unfolds to an octahedron, as Neuron::UnpackNormal does it:
   // what is left of one is the part toward +Y, and where that is below zero the corners fold back down.
   float2 square = float2(int(face.normal << 16) >> 16, int(face.normal) >> 16) / 32767.0f;
@@ -186,19 +246,24 @@ float4 main(PixelInput _input) : SV_Target
   float3 normal = mul(turned, (float3x3)g_world);
 
   // Colors are authored as sRGB and lit in linear light. The render target encodes on write.
-  float3 albedo = pow(abs(color.rgb), 2.2f);
+  float3 albedo = pow(abs(color), 2.2f);
 
+  float3 toCamera = g_cameraPosition - _input.worldPosition;
+  float distanceMeters = length(toCamera);
   float facing = saturate(dot(normal, g_towardSun));
-  float sunlight = facing * LitBySun(_input.worldPosition, normal, facing);
-  float3 ambient = lerp(g_groundColor, g_skyColor, normal.y * 0.5f + 0.5f);
-  // Alpha is how much of the color the scene lights. At zero the face is a light of its own: a lamp, a glowing strip.
-  float3 lit = albedo * lerp(float3(1.0f, 1.0f, 1.0f), ambient + g_sunColor * sunlight + LampLight(_input.worldPosition, normal) + LightOfFight(_input.worldPosition, normal), color.a);
+  float reached = LitBySun(_input.worldPosition, normal, facing);
+  float open = OpenAt(_input.worldPosition, normal);
+  float3 ambient = lerp(g_groundColor, g_skyColor, normal.y * 0.5f + 0.5f) * open;
+  // What stands close takes some of the sun's light as well, or a foot in the sun would seem to float.
+  float3 light = ambient + g_sunColor * (facing * reached * lerp(1.0f, open, 0.4f)) + LampLight(_input.worldPosition, normal) +
+                 LightOfFight(_input.worldPosition, normal);
+  float3 lit = albedo * light + ShineOf(shine, normal, toCamera / max(distanceMeters, 0.0001f), facing > 0.0f ? reached : 0.0f) * open;
+  lit = lerp(albedo, lit, scene);
 
-  float distanceMeters = length(_input.worldPosition - g_cameraPosition);
-  float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter * lerp(LIGHT_FOG_SHARE, 1.0f, color.a));
+  float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter * lerp(LIGHT_FOG_SHARE, 1.0f, scene));
   // Toward the end of sight the fog closes, so that the farthest land goes into the sky and has no edge.
   float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
   fog = lerp(fog, 1.0f, closing);
   // Alpha is how much of the color is a light's own, which is what the halo is made from (ADR-049).
-  return float4(lerp(lit, g_fogColor, fog), (1.0f - color.a) * (1.0f - fog));
+  return float4(lerp(lit, g_fogColor, fog), (1.0f - scene) * (1.0f - fog));
 }

@@ -8,6 +8,7 @@
 #include "SiteKit.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -51,6 +52,24 @@ constexpr std::wstring_view HOLDER_MATERIAL = L"Glow";
 constexpr std::uint32_t APOCRYPHA_LIGHT = Neuron::PackLight(255, 31, 20);
 constexpr std::uint32_t MISPRINT_LIGHT = Neuron::PackLight(128, 130, 132);
 
+// What the materials of Design/Art/Style/README.md, section 6, are made of. The rest is dull.
+struct NamedSurface
+{
+  std::wstring_view material;
+  Neuron::Surface surface;
+};
+constexpr std::array NAMED_SURFACES{
+  NamedSurface{L"Rock", Neuron::Surface::Rock},       NamedSurface{L"Slab", Neuron::Surface::Plate},
+  NamedSurface{L"SlabDeep", Neuron::Surface::Plate},  NamedSurface{L"SlabLight", Neuron::Surface::Plate},
+  NamedSurface{L"Pavement", Neuron::Surface::Paving}, NamedSurface{L"Screen", Neuron::Surface::Glass},
+  NamedSurface{L"River", Neuron::Surface::Water},     NamedSurface{L"RiverLight", Neuron::Surface::Water}};
+
+[[nodiscard]] Neuron::Surface SurfaceOf(std::wstring_view _material) noexcept
+{
+  const auto found = std::ranges::find(NAMED_SURFACES, _material, &NamedSurface::material);
+  return found == NAMED_SURFACES.end() ? Neuron::Surface::Plain : found->surface;
+}
+
 // The color every vertex of a material carries. One that glows at all is shown as its glow.
 [[nodiscard]] std::uint32_t ColorOf(const Neuron::CmoMaterial& _material, SiteHolder _holder) noexcept
 {
@@ -61,7 +80,8 @@ constexpr std::uint32_t MISPRINT_LIGHT = Neuron::PackLight(128, 130, 132);
   }
   const bool glows = _material.emissive[0] > 0.0f || _material.emissive[1] > 0.0f || _material.emissive[2] > 0.0f;
   return glows ? Neuron::PackLight(ByteOf(_material.emissive[0]), ByteOf(_material.emissive[1]), ByteOf(_material.emissive[2]))
-               : Neuron::PackColor(ByteOf(_material.diffuse[0]), ByteOf(_material.diffuse[1]), ByteOf(_material.diffuse[2]));
+               : Neuron::PackColor(ByteOf(_material.diffuse[0]), ByteOf(_material.diffuse[1]), ByteOf(_material.diffuse[2]),
+                                   SurfaceOf(_material.name));
 }
 
 // A material the file does not have is drawn in a color nobody would choose.

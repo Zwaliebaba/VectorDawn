@@ -150,7 +150,7 @@ public:
 
   TEST_METHOD(WhatGlowsIsALightOfItsOwn)
   {
-    // The emblem is all glow, and a low wall has none. The top byte is how much the scene lights a color.
+    // The emblem is all glow, and a low wall has none. The top byte is zero for a light, and says what anything else is made of.
     const Game::SitePlacement emblem{.kind = Game::SitePieceKind::Emblem};
     for (const Neuron::MeshVertex& vertex : Game::MakeSiteVertices(TestSiteModels(), std::span(&emblem, 1)))
     {
@@ -160,7 +160,7 @@ public:
     const Game::SitePlacement wall{.kind = Game::SitePieceKind::LowWall};
     for (const Neuron::MeshVertex& vertex : Game::MakeSiteVertices(TestSiteModels(), std::span(&wall, 1)))
     {
-      Assert::IsTrue((vertex.colorSrgb >> 24U) == 0xFFU);
+      Assert::IsTrue((vertex.colorSrgb >> 24U) == 0xFFU - static_cast<std::uint32_t>(Neuron::Surface::Plate));
     }
   }
 
@@ -210,7 +210,7 @@ public:
     const std::vector<Neuron::MeshVertex> vertices = Game::MakeFarLandVertices(Game::FindSiteModelDirectory(FindGameAssetRoot()));
     Assert::IsTrue(vertices.size() >= std::size_t{3} * 10000);
     // The material named Rock: the land itself, without the sea, the far falls and the capital.
-    constexpr std::uint32_t ROCK_COLOR = Neuron::PackColor(143, 140, 136);
+    constexpr std::uint32_t ROCK_COLOR = Neuron::PackColor(143, 140, 136, Neuron::Surface::Rock);
     Assert::AreEqual(std::size_t{0}, vertices.size() % 3);
     for (const Neuron::MeshVertex& vertex : vertices)
     {
@@ -232,7 +232,7 @@ public:
       Assert::Fail(L"The landscape is not deployed.");
       return;
     }
-    constexpr std::uint32_t ROCK_COLOR = Neuron::PackColor(143, 140, 136);
+    constexpr std::uint32_t ROCK_COLOR = Neuron::PackColor(143, 140, 136, Neuron::Surface::Rock);
     std::size_t onTheEdge = 0;
     for (const Neuron::MeshVertex& vertex : Game::MakeFarLandVertices(Game::FindSiteModelDirectory(FindGameAssetRoot())))
     {
@@ -310,7 +310,7 @@ public:
       return;
     }
     // The material named River: still water, without the fall and its foam.
-    constexpr std::uint32_t WATER_COLOR = Neuron::PackColor(74, 116, 136);
+    constexpr std::uint32_t WATER_COLOR = Neuron::PackColor(74, 116, 136, Neuron::Surface::Water);
     constexpr float DEEPEST_METERS = 0.4f;
     const std::vector<Neuron::MeshVertex> vertices = Game::MakeRiverVertices(Game::FindSiteModelDirectory(FindGameAssetRoot()));
     Assert::IsFalse(vertices.empty());

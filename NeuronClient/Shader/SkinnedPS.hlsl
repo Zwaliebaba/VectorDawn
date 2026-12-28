@@ -34,6 +34,7 @@ cbuffer Frame : register(b0)
   float2 g_movingShadowTexel;
   float4 g_unused7; // where the flat pipeline has the light of the lamps
   FightLight g_fightLights[MOST_FIGHT_LIGHTS];
+  float3 g_zenithColor;
   uint g_fightLightCount;
 };
 
@@ -118,6 +119,19 @@ float3 LightOfFight(float3 _place, float3 _normal)
   return light;
 }
 
+// The sky as SkyPS.hlsl has it, without its clouds, and below the horizon the ground.
+float3 SkyToward(float3 _ray)
+{
+  float3 sky = lerp(g_fogColor, g_zenithColor, pow(saturate(_ray.y * 2.0f), 0.55f));
+  return lerp(g_groundColor, sky, smoothstep(-0.08f, 0.04f, _ray.y));
+}
+
+// How much of the sky a body shows (ADR-103): in what shines, by how much it shines, and along every outline that is turned
+// up a little, so that a body stands out from whatever is behind it.
+static const float MIRRORED = 0.6f;
+static const float RIM_STRENGTH = 0.55f;
+static const float RIM_POWER = 3.0f;
+
 float4 main(PixelInput _input) : SV_Target
 {
   float3 normal = normalize(_input.worldNormal);
@@ -142,6 +156,11 @@ float4 main(PixelInput _input) : SV_Target
   float highlight = pow(abs(saturate(dot(normal, halfway))), max(g_specularPower, 1.0f)) * step(0.0001f, facing) * lit;
 
   float3 color = albedo * (ambient + g_sunColor * sunlight + LightOfFight(_input.worldPosition, normal)) + shine * g_sunColor * highlight + glow;
+
+  float grazing = pow(saturate(1.0f - dot(normal, towardCamera)), RIM_POWER);
+  float3 mirrored = SkyToward(reflect(-towardCamera, normal));
+  color += mirrored * shine * (MIRRORED * lerp(0.35f, 1.0f, grazing));
+  color += g_fogColor * (RIM_STRENGTH * grazing * saturate(normal.y * 0.6f + 0.4f));
 
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
   // Toward the end of sight the fog closes, so that the farthest land goes into the sky and has no edge.

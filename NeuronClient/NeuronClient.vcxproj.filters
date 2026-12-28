@@ -45,6 +45,9 @@
     <ClInclude Include="CascadePipeline.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="GroundShade.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="PointLight.h">
       <Filter>Rendering</Filter>
     </ClInclude>

@@ -148,11 +148,11 @@ So the palette is resident, about 180 MB on top of the geometry, and the low tie
 
 - **The moving sun is the reason.** By day the plaza gains little from the two extra maps. At a low sun the relief follows the light, which relief painted into a color map cannot do.
 - **Two textures a surface, not three.** Roughness goes in the alpha of the color map, which BC7 stores at no extra size.
-- **The flat pipeline needs a sun highlight,** which it does not have today. Most of the shine on the plaza at a low sun comes from it and not from the maps, so it is worth building first.
+- **The flat pipeline needs a sun highlight,** which it did not have then and has since 2026-12-28 ([ADR-103](ADR/ADR-103-what-surfaces-throw-back.md)). Most of the shine on the plaza at a low sun comes from it and not from the maps, so it is worth building first.
 - **Relief stays gentle.** Strong relief on the rock drowned the facets, against the style guide's first principle.
 - *Decided on 2026-12-23:* the highlight is on at every graphics setting, because its glare can hide a player and no setting may change what a player can see. Lower settings shrink the maps and never remove it, so slower machines pay for it too.
 - *Proposed:* far versions stay vertex-colored but take the highlight too, with one roughness a face. Otherwise a low sun would show where the detail ends.
-- *Not checked:* flicker in motion. The game has no antialiasing ([ADR-012](ADR/ADR-012-renderer-shape.md)), and fine relief with a highlight is where it would show. *Proposed:* the build adds the slope that a smaller mip loses to that mip's roughness, as the mock-up did.
+- *Not checked:* flicker in motion. The game had no antialiasing then and has four samples to a pixel since 2026-12-28 ([ADR-101](ADR/ADR-101-four-samples-to-a-pixel.md)), which smooths edges and not what a texture does within a face, and fine relief with a highlight is where it would show. *Proposed:* the build adds the slope that a smaller mip loses to that mip's roughness, as the mock-up did.
 
 ### Streaming
 

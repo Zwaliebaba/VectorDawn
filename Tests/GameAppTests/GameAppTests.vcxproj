@@ -116,6 +116,7 @@
     <ClCompile Include="SoldierRigTests.cpp" />
     <ClCompile Include="CombatEffectsTests.cpp" />
     <ClCompile Include="BodyJoltTests.cpp" />
+    <ClCompile Include="BodyShadeTests.cpp" />
     <ClCompile Include="EffectShapeTests.cpp" />
     <ClCompile Include="EffectTextureTests.cpp" />
     <ClCompile Include="HudIconTests.cpp" />
