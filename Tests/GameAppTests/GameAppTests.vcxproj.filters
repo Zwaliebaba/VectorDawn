@@ -36,7 +36,7 @@
     <ClCompile Include="FallWaterTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
-    <ClCompile Include="SeaSwellTests.cpp">
+    <ClCompile Include="SeaDepthTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
     <ClCompile Include="CombatSoundTests.cpp">

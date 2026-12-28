@@ -36,7 +36,7 @@ enum class PackFault : std::uint8_t
   BadSea,        // the part of the sea is not one height
   BadFalls,      // the part of falls is not a whole number of them, or holds one that is none
   BadRiver,      // the part of the river is not a whole number of points, holds one that is none, or climbs
-  BadSeaFacets,  // the part of the sea's facets is cut short, or names a corner it does not have
+  BadSeaDepths,  // the part of the sea's depth is no square of places, or lies nowhere
   BadRiverFacets // the part of the river's facets is, or holds a corner that is none
 };
 
@@ -54,8 +54,10 @@ enum class PackPart : std::uint32_t
   Sea = 8,         // how high the sea stands (ADR-082): one float, in meters
   Falls = 9,       // the falls of water (ADR-084): ten floats each, as in Game::Fall
   River = 10,      // the middle of the river (ADR-086), downstream: four floats a point, as in Game::RiverPoint
-  SeaFacets = 11,  // the facets of the sea (ADR-090): how many corners, three floats a corner, then three numbers a triangle
-  RiverFacets = 12 // the facets of the river (ADR-106): the same, with seven floats a corner, as in Game::RiverFacetCorner
+  // 11 was the facets of the sea (ADR-090).
+  RiverFacets = 12, // the facets of the river (ADR-106): the same, with seven floats a corner, as in Game::RiverFacetCorner
+  SeaDepths =
+    13 // how deep the sea is (ADR-107): the first place, the step, how many a side has, the least and the greatest depth, a byte a place
 };
 
 /// Where a square lies, counted in squares from the world's origin.
@@ -79,7 +81,7 @@ struct WorldPack
   std::optional<float> seaMeters;  // how high the sea stands, where there is one
   std::vector<Fall> falls;         // the falls of water, which are drawn moving
   std::vector<RiverPoint> river;   // the middle of the river, downstream
-  SeaFacets seaFacets;             // the facets of the sea, which swell
+  SeaDepths seaDepths;             // how deep the sea is
   RiverFacets riverFacets;         // the facets of the river, which flow
 };
 
@@ -96,7 +98,7 @@ struct WorldPackParts
   std::optional<float> seaMeters;
   std::span<const Fall> falls;
   std::span<const RiverPoint> river;
-  const SeaFacets* seaFacets = nullptr;
+  const SeaDepths* seaDepths = nullptr;
   const RiverFacets* riverFacets = nullptr;
 };
 

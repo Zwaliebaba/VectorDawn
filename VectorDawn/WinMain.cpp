@@ -36,10 +36,10 @@
 #include "QuicApi.h"
 #include "QuicConnection.h"
 #include "RiverPipeline.h"
+#include "SeaPipeline.h"
 #include "RunnerPack.h"
 #include "RunnerRenderer.h"
 #include "RunnerRig.h"
-#include "SeaSwell.h"
 #include "ServerHost.h"
 #include "ShadowMaps.h"
 #include "ShadowView.h"
@@ -305,16 +305,15 @@ struct GpuRecord
     std::uint64_t bytes = 0;
   };
   Plants plants;
-  // The falls (ADR-105) and the river (ADR-106), which move in their shaders: how many falls, and the triangles of all of it.
+  // The falls (ADR-105), the river (ADR-106) and the sea (ADR-107), which move in their shaders: how many falls, and triangles.
   struct RunningWater
   {
     std::uint32_t cascades = 0;
     std::uint64_t cascadeTriangles = 0;
     std::uint32_t riverTriangles = 0;
+    std::uint32_t seaTriangles = 0;
   };
   RunningWater water;
-  // The sea (ADR-090): the triangles that are made anew for every frame.
-  std::uint32_t seaTriangles = 0;
   // How often the shadows of what stands still were drawn (ADR-092): once, and again each time the player has left them.
   std::uint32_t stillShadowDraws = 0;
 };
@@ -425,9 +424,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
         << " triangles have corners that disagree and are drawn by their first\n";
     out << "plants, drawn in copies: " << _gpu.plants.copies << " of " << _gpu.plants.models << " models, " << _gpu.plants.triangles
         << " triangles a frame, " << static_cast<double>(_gpu.plants.bytes) / BYTES_PER_MEGABYTE << " megabytes\n";
-    out << "the falls and the river, which move in their shaders: " << _gpu.water.cascades << " falls of " << _gpu.water.cascadeTriangles
-        << " triangles, and a river of " << _gpu.water.riverTriangles << "\n";
-    out << "the sea, made anew for every frame: " << _gpu.seaTriangles << " triangles\n";
+    out << "the water, which moves in its shaders: " << _gpu.water.cascades << " falls of " << _gpu.water.cascadeTriangles
+        << " triangles, a river of " << _gpu.water.riverTriangles << " and a sea of " << _gpu.water.seaTriangles << "\n";
     out << '\n';
   }
   out << "client ticks: " << _clientTicks << '\n';
@@ -565,10 +563,15 @@ enum class RunEnd : std::uint8_t
   }
   // Where the camera was when the shadows of all of these were drawn last (ADR-092).
   XMFLOAT3 stillShadowMiddle{};
-  // The sea (ADR-090): its facets are the pack's, and how high their corners stand is a matter of the time.
-  Game::SeaSwell seaSwell(arena.SeaSurface(), arena.SeaMeters().value_or(0.0f));
-  std::vector<Neuron::MeshVertex> seaVertices;
-  Neuron::MovingMesh sea(graphics, static_cast<std::uint32_t>(seaSwell.VertexCount()));
+  // The sea (ADR-107): its waves are made in its shaders, and calmed by how deep the pack says it is.
+  const Game::SeaDepths& seaDepths = arena.SeaDepthMap();
+  const Neuron::SeaPipeline seaPipeline(graphics,
+                                        {.firstXMeters = seaDepths.firstXMeters,
+                                         .firstZMeters = seaDepths.firstZMeters,
+                                         .stepMeters = seaDepths.stepMeters,
+                                         .side = seaDepths.side,
+                                         .depthMeters = seaDepths.depthMeters},
+                                        arena.SeaMeters().value_or(0.0f));
   // The falling water is made in its shaders from a line and a landing (ADR-105).
   const std::vector<Neuron::Cascade> cascades = Game::CascadesOf(arena.Falls(), arena.River());
   // The river (ADR-106): its facets and how the water runs through them are the pack's, and the falls are seen in it.
@@ -1017,11 +1020,6 @@ enum class RunEnd : std::uint8_t
     {
       pipeline.Draw(commandList, *box.mesh, box.world);
     }
-    // The sea swells: its triangles are made for this moment and written where this frame reads them.
-    seaSwell.At(std::chrono::duration<double>(now - start).count(), seaVertices);
-    sea.Set(graphics.FrameIndex(), seaVertices);
-    pipeline.Draw(commandList, sea, IDENTITY);
-    gpu.seaTriangles = sea.VertexCount() / 3;
     // What stands still is drawn with shared corners (ADR-068), after everything the flat pipeline draws:
     // the face pipeline binds a pipeline of its own in the flat pipeline's light.
     facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline);
@@ -1049,8 +1047,9 @@ enum class RunEnd : std::uint8_t
       cases->copies.Set(graphics.FrameIndex(), Game::MakeCaseCopies(arena, client.Board(), ownFeet, controls.yawRadians));
       facePipeline.Draw(commandList, cases->model, cases->copies);
     }
-    // How the river and the falls run is a matter of the time alone.
+    // How the sea, the river and the falls move is a matter of the time alone.
     const double waterSeconds = std::chrono::duration<double>(now - start).count();
+    seaPipeline.Draw(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), shadows, waterSeconds);
     riverPipeline.Draw(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), shadows, waterSeconds);
     cascadePipeline.DrawWater(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), cascades, waterSeconds);
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
@@ -1131,6 +1130,7 @@ enum class RunEnd : std::uint8_t
     gpu.water.cascadeTriangles += Neuron::TrianglesOf(Neuron::PiecesOf(cascade));
   }
   gpu.water.riverTriangles = riverPipeline.TriangleCount();
+  gpu.water.seaTriangles = seaPipeline.TriangleCount();
   for (const PlantMesh& plant : plants)
   {
     ++gpu.plants.models;
