@@ -32,6 +32,12 @@ std::span<const MaterialTint> TintsOf(SoldierSide _side) noexcept
   return HOSTILE_TINTS;
 }
 
+DirectX::XMFLOAT3 BreakLightOf(SoldierSide _side) noexcept
+{
+  // As the lights of each side's shots (CombatEffects.cpp).
+  return _side == SoldierSide::Own ? DirectX::XMFLOAT3{0.45f, 1.0f, 0.12f} : DirectX::XMFLOAT3{1.0f, 0.12f, 0.08f};
+}
+
 std::vector<Neuron::SkinnedMaterial> TintedMaterials(const Neuron::CmoMesh& _mesh, std::span<const Neuron::SkinnedPart> _parts,
                                                      std::span<const MaterialTint> _tints)
 {

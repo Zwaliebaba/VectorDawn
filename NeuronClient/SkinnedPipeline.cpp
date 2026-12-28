@@ -4,6 +4,7 @@
 
 #include "GraphicsFault.h"
 
+#include "CompiledShader/BreakVS.h"
 #include "CompiledShader/SkinnedPS.h"
 #include "CompiledShader/SkinnedVS.h"
 
@@ -52,8 +53,16 @@ constexpr UINT FRAME_PARAMETER = 0;
 constexpr UINT BONES_PARAMETER = 1;
 constexpr UINT MATERIAL_PARAMETER = 2;
 constexpr UINT SHADOW_MAPS_PARAMETER = 3;
+constexpr UINT BREAK_PARAMETER = 4;
+constexpr UINT VERTICES_PARAMETER = 5;
+constexpr UINT INDICES_PARAMETER = 6;
+constexpr UINT PARAMETER_COUNT = 7;
 constexpr UINT MATERIAL_VALUES = 12;
 static_assert(sizeof(SkinnedMaterial) == MATERIAL_VALUES * sizeof(float));
+
+// What the breaking vertex shader declares as `cbuffer Break`: SkinnedBreak, and then the first index of the part.
+constexpr UINT BREAK_VALUES = 11;
+static_assert(sizeof(SkinnedBreak) == BREAK_VALUES * sizeof(float));
 
 constexpr D3D12_RENDER_TARGET_BLEND_DESC OPAQUE_TARGET{.BlendEnable = FALSE,
                                                        .LogicOpEnable = FALSE,
@@ -75,7 +84,8 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 {
   // The frame's constants as a buffer every stage reads, the bones of the draw as a buffer for the vertex
   // stage, the material of the part as values in the signature itself, and the shadow maps for the pixel stage.
-  D3D12_ROOT_PARAMETER parameters[4] = {};
+  // The last three are for a body that comes apart: how, and the mesh's buffers for the vertex stage to read.
+  D3D12_ROOT_PARAMETER parameters[PARAMETER_COUNT] = {};
   parameters[FRAME_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
   parameters[FRAME_PARAMETER].Descriptor.ShaderRegister = 0;
   parameters[FRAME_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -90,8 +100,18 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
   parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.pDescriptorRanges = &ShadowMaps::MAPS_RANGE;
   parameters[SHADOW_MAPS_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[BREAK_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  parameters[BREAK_PARAMETER].Constants.ShaderRegister = 3;
+  parameters[BREAK_PARAMETER].Constants.Num32BitValues = BREAK_VALUES + 1;
+  parameters[BREAK_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  parameters[VERTICES_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  parameters[VERTICES_PARAMETER].Descriptor.ShaderRegister = 2;
+  parameters[VERTICES_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  parameters[INDICES_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  parameters[INDICES_PARAMETER].Descriptor.ShaderRegister = 3;
+  parameters[INDICES_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
 
-  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = 4,
+  const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = PARAMETER_COUNT,
                                                 .pParameters = parameters,
                                                 .NumStaticSamplers = 1,
                                                 .pStaticSamplers = &ShadowMaps::SAMPLER,
@@ -107,7 +127,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   return rootSignature;
 }
 
-[[nodiscard]] ComPtr<ID3D12PipelineState> CreatePipelineState(ID3D12Device* _device, ID3D12RootSignature* _rootSignature)
+[[nodiscard]] ComPtr<ID3D12PipelineState> CreatePipelineState(ID3D12Device* _device, ID3D12RootSignature* _rootSignature, bool _breaking)
 {
   // Neuron::SkinnedVertex, field for field.
   const D3D12_INPUT_ELEMENT_DESC inputElements[] = {
@@ -117,20 +137,27 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
     {"BLENDWEIGHT", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 28, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
   };
 
+  const D3D12_SHADER_BYTECODE whole{.pShaderBytecode = g_SkinnedVS, .BytecodeLength = sizeof(g_SkinnedVS)};
+  const D3D12_SHADER_BYTECODE breaking{.pShaderBytecode = g_BreakVS, .BytecodeLength = sizeof(g_BreakVS)};
+  const D3D12_INPUT_LAYOUT_DESC fromAssembler{.pInputElementDescs = inputElements,
+                                              .NumElements = static_cast<UINT>(std::size(inputElements))};
+  // The breaking stage reads the mesh itself.
+  const D3D12_INPUT_LAYOUT_DESC nothing{.pInputElementDescs = nullptr, .NumElements = 0};
+
   // Every state is spelled out. Several of these enumerations have no zero value, so a field left to
   // default would hold a value that names nothing.
   const D3D12_GRAPHICS_PIPELINE_STATE_DESC pipelineDesc{
     .pRootSignature = _rootSignature,
-    .VS = {.pShaderBytecode = g_SkinnedVS, .BytecodeLength = sizeof(g_SkinnedVS)},
+    .VS = _breaking ? breaking : whole,
     .PS = {.pShaderBytecode = g_SkinnedPS, .BytecodeLength = sizeof(g_SkinnedPS)},
     .BlendState = {.AlphaToCoverageEnable = FALSE,
                    .IndependentBlendEnable = FALSE,
                    .RenderTarget = {OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET,
                                     OPAQUE_TARGET}},
     .SampleMask = 0xFFFFFFFFU, // every sample; there is one
-    // A triangle is seen from the side on which its corners run clockwise, and its other side is not drawn.
+    // A triangle is seen from the side on which its corners run clockwise, and its other side is not drawn. A piece that has come off turns, and is seen from both.
     .RasterizerState = {.FillMode = D3D12_FILL_MODE_SOLID,
-                        .CullMode = D3D12_CULL_MODE_BACK,
+                        .CullMode = _breaking ? D3D12_CULL_MODE_NONE : D3D12_CULL_MODE_BACK,
                         .FrontCounterClockwise = FALSE,
                         .DepthBias = 0,
                         .DepthBiasClamp = 0.0f,
@@ -148,7 +175,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
                           .StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK,
                           .FrontFace = NO_STENCIL,
                           .BackFace = NO_STENCIL},
-    .InputLayout = {.pInputElementDescs = inputElements, .NumElements = static_cast<UINT>(std::size(inputElements))},
+    .InputLayout = _breaking ? nothing : fromAssembler,
     .IBStripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED,
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
@@ -197,7 +224,8 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 
 SkinnedPipeline::SkinnedPipeline(GraphicsDevice& _graphics)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
-    m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get()))
+    m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), false)),
+    m_breakingState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), true))
 {
   // One slot of constants, and one run of palettes, for each frame the CPU may record while the GPU
   // still reads the one before.
@@ -234,16 +262,15 @@ void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
-bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette,
-                           std::span<const SkinnedMaterial> _materials)
+bool SkinnedPipeline::TakeDraw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette,
+                               std::span<const SkinnedMaterial> _materials)
 {
-  const std::span<const SkinnedPart> parts = _mesh.Parts();
   if (m_drawsThisFrame >= MAX_DRAWS_PER_FRAME || _palette.empty() || _palette.size() > MAX_SKIN_BONES ||
-      _palette.size() < _mesh.BoneCount() || (!_materials.empty() && _materials.size() != parts.size()))
+      _palette.size() < _mesh.BoneCount() || (!_materials.empty() && _materials.size() != _mesh.Parts().size()))
   {
     return false;
   }
-  if (parts.empty())
+  if (_mesh.Parts().empty())
   {
     return true;
   }
@@ -252,8 +279,18 @@ bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const Skinne
   const std::uint64_t slotBytes = PALETTES_PER_FRAME_BYTES * m_frameSlot + PALETTE_BYTES * m_drawsThisFrame;
   std::memcpy(m_palettesMapped + slotBytes, _palette.data(), _palette.size_bytes());
   ++m_drawsThisFrame;
-
   _commandList->SetGraphicsRootConstantBufferView(BONES_PARAMETER, m_palettes->GetGPUVirtualAddress() + slotBytes);
+  return true;
+}
+
+bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette,
+                           std::span<const SkinnedMaterial> _materials)
+{
+  if (!TakeDraw(_commandList, _mesh, _palette, _materials))
+  {
+    return false;
+  }
+  const std::span<const SkinnedPart> parts = _mesh.Parts();
   _mesh.Bind(_commandList);
   for (std::size_t part = 0; part < parts.size(); ++part)
   {
@@ -261,6 +298,33 @@ bool SkinnedPipeline::Draw(ID3D12GraphicsCommandList* _commandList, const Skinne
     _commandList->SetGraphicsRoot32BitConstants(MATERIAL_PARAMETER, MATERIAL_VALUES, &material, 0);
     _commandList->DrawIndexedInstanced(parts[part].indexCount, 1, parts[part].firstIndex, 0, 0);
   }
+  return true;
+}
+
+bool SkinnedPipeline::DrawBreaking(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const XMFLOAT4X4> _palette,
+                                   const SkinnedBreak& _break, std::span<const SkinnedMaterial> _materials)
+{
+  if (!TakeDraw(_commandList, _mesh, _palette, _materials))
+  {
+    return false;
+  }
+  const std::span<const SkinnedPart> parts = _mesh.Parts();
+  if (parts.empty())
+  {
+    return true;
+  }
+  _commandList->SetPipelineState(m_breakingState.Get());
+  _commandList->SetGraphicsRoot32BitConstants(BREAK_PARAMETER, BREAK_VALUES, &_break, 0);
+  _commandList->SetGraphicsRootShaderResourceView(VERTICES_PARAMETER, _mesh.VertexAddress());
+  _commandList->SetGraphicsRootShaderResourceView(INDICES_PARAMETER, _mesh.IndexAddress());
+  for (std::size_t part = 0; part < parts.size(); ++part)
+  {
+    const SkinnedMaterial& material = _materials.empty() ? parts[part].material : _materials[part];
+    _commandList->SetGraphicsRoot32BitConstants(MATERIAL_PARAMETER, MATERIAL_VALUES, &material, 0);
+    _commandList->SetGraphicsRoot32BitConstant(BREAK_PARAMETER, parts[part].firstIndex, BREAK_VALUES);
+    _commandList->DrawInstanced(parts[part].indexCount, 1, 0, 0);
+  }
+  _commandList->SetPipelineState(m_pipelineState.Get());
   return true;
 }
 

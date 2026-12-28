@@ -234,6 +234,9 @@
     <FXCompile Include="Shader\SkinnedPS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
+    <FXCompile Include="Shader\BreakVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
     <FXCompile Include="Shader\SkinnedVS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>

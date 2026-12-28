@@ -138,6 +138,38 @@ public:
     Assert::AreEqual(lying[TestRig().Hips()].translation.y, cast.Find(5)->animator.Pose()[TestRig().Hips()].translation.y, 1.0e-6f);
   }
 
+  TEST_METHOD(ABodyComesApartAfterItsFallAndIsGoneBeforeItIsForgotten)
+  {
+    Game::SoldierCast cast(TestRig());
+    Advance(cast, {ViewOf(5)}, 0.2f);
+    Assert::AreEqual(0.0f, cast.Find(5)->animator.Broken());
+    const Game::CombatEvent killed[] = {{.kind = Game::CombatEventKind::Killed, .source = 1, .target = 5, .direction = {0.0f, 0.0f, 1.0f}}};
+    cast.Play(killed);
+    // Its fall is seen whole, and from then on there is a little less of it in every frame, shown by the server or not.
+    Advance(cast, {}, 1.4f);
+    Assert::AreEqual(0.0f, cast.Find(5)->animator.Broken());
+    float before = 0.0f;
+    for (int frame = 0; frame < 120; ++frame)
+    {
+      cast.Advance(FRAME_SECONDS, {});
+      const float broken = cast.Find(5)->animator.Broken();
+      Assert::IsTrue(broken >= before && broken - before < 0.03f);
+      before = broken;
+    }
+    Assert::AreEqual(1.0f, before);
+  }
+
+  TEST_METHOD(ASoldierFirstShownDeadHasLongBeenGone)
+  {
+    Game::SoldierCast cast(TestRig());
+    cast.Advance(FRAME_SECONDS, std::vector{ViewOf(5, {}, 0.0f)});
+    Assert::IsTrue(cast.Find(5)->animator.IsDead());
+    Assert::AreEqual(1.0f, cast.Find(5)->animator.Broken());
+    // And it is whole again when it stands up.
+    cast.Advance(FRAME_SECONDS, std::vector{ViewOf(5)});
+    Assert::AreEqual(0.0f, cast.Find(5)->animator.Broken());
+  }
+
   TEST_METHOD(ASoldierWhosePlatingIsBackStandsUp)
   {
     Game::SoldierCast cast(TestRig());

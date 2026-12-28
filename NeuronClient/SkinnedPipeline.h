@@ -14,6 +14,16 @@
 namespace Neuron
 {
 
+/// How a body that comes apart is drawn (ADR-099).
+struct SkinnedBreak
+{
+  DirectX::XMFLOAT3 light{};                 // what its pieces glow in as they let go, linear
+  float amount = 0.0f;                       // 0 is whole and 1 is gone
+  DirectX::XMFLOAT3 along{0.0f, 0.0f, 1.0f}; // level, length one: slices are cut across this
+  float sliceMeters = 0.0f;                  // how thick they are. Zero comes apart in facets
+  DirectX::XMFLOAT3 origin{};                // where the slices are counted from, near the body
+};
+
 /// The second look (ADR-019): a mesh that bones move, lit by the same sun, sky and fog as the flat
 /// pipeline, with a color and a highlight for each of its parts. A frame binds it once with Begin and
 /// then draws with it; the bones of each draw are that draw's own.
@@ -40,9 +50,19 @@ public:
   [[nodiscard]] bool Draw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh, std::span<const DirectX::XMFLOAT4X4> _palette,
                           std::span<const SkinnedMaterial> _materials = {});
 
+  /// Draw a mesh that comes apart, otherwise as `Draw` does. It counts as one of the frame's draws.
+  [[nodiscard]] bool DrawBreaking(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh,
+                                  std::span<const DirectX::XMFLOAT4X4> _palette, const SkinnedBreak& _break,
+                                  std::span<const SkinnedMaterial> _materials = {});
+
 private:
+  // Whether a draw can be made; if so its bones are bound and it is counted.
+  [[nodiscard]] bool TakeDraw(ID3D12GraphicsCommandList* _commandList, const SkinnedMesh& _mesh,
+                              std::span<const DirectX::XMFLOAT4X4> _palette, std::span<const SkinnedMaterial> _materials);
+
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipelineState;
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_breakingState;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_frameConstants;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_palettes;
   std::byte* m_frameConstantsMapped = nullptr; // both stay mapped for as long as the buffers live

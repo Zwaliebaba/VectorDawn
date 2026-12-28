@@ -34,6 +34,12 @@ struct MaterialTint
 /// across and the armor is what is seen at forty meters.
 [[nodiscard]] std::span<const MaterialTint> TintsOf(SoldierSide _side) noexcept;
 
+/// What a body of a side glows in as it comes apart (ADR-099), in linear light: the color of its lights.
+[[nodiscard]] DirectX::XMFLOAT3 BreakLightOf(SoldierSide _side) noexcept;
+
+// A body that comes apart throws its shadow until this much of it is gone.
+inline constexpr float BREAKING_CASTS_BELOW = 0.45f;
+
 /// The materials to draw a mesh's parts with, one for each part in order: the part's own, or a tint's
 /// colors where the part's material carries the tint's name. The highlight is the material's own either
 /// way. `_parts` are the parts `Neuron::MakeSkinnedMeshData` made of `_mesh`; for any others the parts'

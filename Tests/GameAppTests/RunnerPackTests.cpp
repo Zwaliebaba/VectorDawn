@@ -97,6 +97,23 @@ public:
     Assert::IsNull(pack.Find(4));
   }
 
+  TEST_METHOD(ARunnerFirstShownDeadHasLongBeenGone)
+  {
+    Game::RunnerPack pack(TestRunnerRig());
+    std::vector<Game::SoldierView> shown{RunnerAt(4, {5.0f, 0.0f, 5.0f}, 0.0f)};
+    pack.Advance(FRAME_SECONDS, shown);
+    Assert::AreEqual(1.0f, pack.Find(4)->animator.Broken());
+
+    // One that falls here is whole first.
+    shown[0] = RunnerAt(6);
+    Advance(pack, shown, 0.1f);
+    shown[0].platingPoints = 0.0f;
+    pack.Advance(FRAME_SECONDS, shown);
+    Assert::AreEqual(0.0f, pack.Find(6)->animator.Broken());
+    Advance(pack, shown, 3.0f);
+    Assert::AreEqual(1.0f, pack.Find(6)->animator.Broken());
+  }
+
   TEST_METHOD(ARunnerKilledInALeapIsDrawnComingDown)
   {
     Game::RunnerPack pack(TestRunnerRig());

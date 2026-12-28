@@ -56,6 +56,10 @@ void SoldierCast::Advance(float _deltaSeconds, std::span<const SoldierView> _sol
     if (member == nullptr)
     {
       member = &m_members.emplace_back(Member{.id = view.id, .animator = SoldierAnimator(*m_rig), .modelToWorld = Neuron::IDENTITY_MATRIX});
+      if (!(view.platingPoints > 0.0f))
+      {
+        member->animator.FellLongAgo();
+      }
     }
     else if (member->seen)
     {

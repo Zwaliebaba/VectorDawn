@@ -159,6 +159,9 @@
     <ClInclude Include="KickSpring.h">
       <Filter>Animation</Filter>
     </ClInclude>
+    <ClInclude Include="BodyBreak.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
     <ClInclude Include="BodyJolt.h">
       <Filter>Animation</Filter>
     </ClInclude>

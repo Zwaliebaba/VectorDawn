@@ -113,6 +113,7 @@
     <ClInclude Include="CombatEffects.h" />
     <ClInclude Include="KickSpring.h" />
     <ClInclude Include="BodyJolt.h" />
+    <ClInclude Include="BodyBreak.h" />
     <ClInclude Include="EffectShape.h" />
     <ClInclude Include="EffectTexture.h" />
     <ClInclude Include="HudIcon.h" />

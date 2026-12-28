@@ -38,6 +38,7 @@ struct PixelInput
   float4 clipPosition : SV_Position;
   float3 worldPosition : WORLDPOSITION;
   float3 worldNormal : NORMAL;
+  float3 light : LIGHT; // linear, and there whatever shines on it
 };
 
 // The two shadow maps (ADR-048): of what never moves, and of the bodies near the camera. Nearer the sun is more.
@@ -92,7 +93,7 @@ float4 main(PixelInput _input) : SV_Target
   // Material colors are authored as sRGB and lit in linear light. The render target encodes on write.
   float3 albedo = pow(abs(g_diffuse), 2.2f);
   float3 shine = pow(abs(g_specular), 2.2f);
-  float3 glow = pow(abs(g_emissive), 2.2f);
+  float3 glow = pow(abs(g_emissive), 2.2f) + _input.light;
 
   float facing = saturate(dot(normal, g_towardSun));
   float lit = LitBySun(_input.worldPosition, normal, facing);

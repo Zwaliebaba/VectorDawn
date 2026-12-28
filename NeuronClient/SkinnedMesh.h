@@ -30,6 +30,16 @@ public:
   /// Bind the mesh's buffers. Nothing is bound for a mesh without triangles, and it has no parts to draw.
   void Bind(ID3D12GraphicsCommandList* _commandList) const;
 
+  /// Where the two buffers are, for a shader that reads them itself.
+  [[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS VertexAddress() const noexcept
+  {
+    return m_vertexView.BufferLocation;
+  }
+  [[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS IndexAddress() const noexcept
+  {
+    return m_indexView.BufferLocation;
+  }
+
 private:
   Microsoft::WRL::ComPtr<ID3D12Resource> m_vertexBuffer;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_indexBuffer;
