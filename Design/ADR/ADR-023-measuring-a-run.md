@@ -48,3 +48,13 @@ For the baseline that [the open world](../06-open-world.md) asks of the machine 
 - **Video memory at the end of the run**: what the process holds and what the system grants it (`GraphicsDevice::VideoMemoryNow`, the local segment group of `IDXGIAdapter3::QueryVideoMemoryInfo`). On a machine whose graphics card shares the system's memory, that is the shared memory.
 
 Not in it: how many draws and triangles a frame has. Each pipeline issues its own draws today, and the count belongs with the one draw list that the renderer's groundwork brings (phase 2).
+
+## Amended on 2026-12-28: a measured minute
+
+[The implementation plan](../07-multi-agent-implementation-plan.md) judges a picture by its median and its 99th percentile over 60 seconds of a named route. The report had neither: no median but the server's, and one record for the whole session, in which the way to the route and the loading weigh as much as the route.
+
+- **F8 starts a measured minute, and starts it over.** Its frames are counted beside the session's, and it stops by itself after 60 seconds. Windows' own sound says that it has begun and that it is over. The report says whether it was whole, where the camera was at both ends, and the most video memory the process held, asked for once a second.
+- **Every record of frames is given as mean, median, 99th percentile and longest**, the GPU's parts among them, and there is a line for all of the GPU's work on a frame, because quantiles of parts cannot be added.
+- **Nothing that is drawn, simulated or heard changes.** What it adds to a frame is a second set of counters and, once a second in that minute, one question about video memory. *Not measured.*
+
+The server's records still cover the whole session.

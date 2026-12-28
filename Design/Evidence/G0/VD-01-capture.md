@@ -1,14 +1,16 @@
 # VD-01: Capturing the existing picture
 
-**Status: pending.** This is the protocol for the baseline of [gate G0](../../07-multi-agent-implementation-plan.md#g0). No run has been made, and every result below is empty. The runs need Stefan's x64 laptop (RTX 3070 Ti Laptop, 1920 by 1080). The protocol was written in a container without Windows, a GPU or PowerShell, so [CaptureRun.ps1](CaptureRun.ps1) has never been run either.
+**Status: pending.** This is the protocol for the baseline of [gate G0](../../07-multi-agent-implementation-plan.md#g0). No run has been made, and every result below is empty. The runs need Stefan's x64 laptop (RTX 3070 Ti Laptop, 1920 by 1080). The protocol was written in a container without Windows, a GPU or PowerShell, so [CaptureRun.ps1](CaptureRun.ps1) has never run beside the game. PowerShell 7.5 on Linux parses it without an error, and its check for faults was tried on made-up reports. Windows PowerShell 5.1 has not read it.
 
 The routes were taken from the code and the deployed land. They were also walked by a stand-in: the game's own movement, orders and land, compiled with g++ on Linux and given the same keys. That gives the walking times below. It says nothing about frames.
+
+**One thing differs from the card, on purpose.** The card asks for the unchanged build, and that build's report has no medians and no window of 60 seconds, so it could not have met the card's own acceptance. The build measured here has the game of `83ccd46` with a longer run report: F8 starts a measured minute ([ADR-023](../../ADR/ADR-023-measuring-a-run.md), amended on 2026-12-28). What is drawn, simulated and heard is untouched. Line numbers of `WinMain.cpp` below are those of `83ccd46`.
 
 ## 1. The session in short
 
 The session takes about 40 minutes at the PC, besides one Release build that needs nobody.
 
-1. **Build.** Check out this branch with a clean tree. It has the game sources of `83ccd46`, and only `Design/Evidence` differs. Build and deploy Release for x64 through the solution. Start the game without a debugger.
+1. **Build.** Check out this branch with a clean tree. Its game is that of `83ccd46`: only `Design`, `Tests` and the run report in `VectorDawn/WinMain.cpp` differ. Build and deploy Release for x64 through the solution. Start the game without a debugger.
 2. **Prepare the laptop.** Use mains power, the performance mode you normally play in, and the laptop's own screen as the primary one at 1920 by 1080. Close what draws or records in the background. Set the screen to 120 Hz if Windows offers it, and otherwise to its highest rate. Keep that rate, and the setting for a variable refresh rate, for every later comparison (section 5).
 3. **Run each route once** in the order of section 3. Start the script and then the game:
 
@@ -43,7 +45,7 @@ If F9 does not bring the game back, quit the game and start it again for each pa
 
 **Warm-up.** The warm-up is one whole pass of the same route in the same process, a minute or more. It is archived as `warm-up` and never counted. After F9 the land and the pipelines are loaded again, so each sample also starts by standing still for five seconds.
 
-**The 60 seconds.** Press F8 while standing still, at the point each route names, and count 60 seconds from there on a phone. The game does not use F8. It starts PresentMon when that is used, and otherwise only marks the moment for you. Release Shift before pressing it, because a hotkey with Shift down is another hotkey. Going on for a few seconds too long is fine and stopping early is not.
+**The 60 seconds.** Press **F8** while standing still, at the point each route names. Windows' own sound says that the minute has begun, and says it again when it is over. Play on until the second one; going on longer does no harm. If something goes wrong at the start, F8 starts the minute over. Tapping F9 before the second sound spoils the sample, and the script says so.
 
 **Filming.** Film the warm-up pass only, with the Game Bar (Windows+Alt+R) or whatever is already on the PC. A recorder uses the GPU that is being measured, so the samples are not filmed. Do not start or stop a recorder with Alt+F9. The game also reads F9 with Alt held (`NeuronClient/Window.cpp:296`) and would start over. Keep the clip as it was recorded, beside the archive and not in Git.
 
@@ -99,29 +101,26 @@ The nearest shore is straight west of the hub, at X = -350 (`Landscape.pack`, wi
 
 Each route has a folder `VectorDawn-G0\<route>\<time in UTC>` with these files:
 
-- `environment.json`: the PC's model, processor and memory, the Windows build, each graphics card with its driver and the mode of its screen, the power line and power scheme, the commit, whether the tree is dirty, how many files outside `Design/Evidence` differ from `83ccd46`, and the hash and date of the executable.
+- `environment.json`: the PC's model, processor and memory, the Windows build, each graphics card with its driver and the mode of its screen, the power line and power scheme, the commit, whether the tree is dirty, how many files of the game differ from `83ccd46`, and the hash and date of the executable.
 - `warm-up-report.txt` and `sample-1-report.txt` to `sample-3-report.txt`: the game's reports, unchanged.
 - A `.json` for each pass with its number, times and faults, and the copies of the save.
-- `sample-N-presentmon-*.csv`, when PresentMon was used.
 
 The script refuses a report that was there before the pass, that is not whole, or whose text and file disagree about the time. It also refuses when a game ends without one. It reads both places a report can be in. The game writes to the folder for temporary files (`WinMain.cpp:373`) and keeps its save in `%LOCALAPPDATA%\VectorDawn` (`WinMain.cpp:255`). Windows keeps files that a packaged application creates under `AppData` in a private folder of the package, and opens a file that is already in the real folder there ([Microsoft's description](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)). That page does not name the folder for temporary files, so the script looks in both and writes down which one it was.
 
-The script asks for neither the user's name nor the PC's, and writes no paths. Only the reports, the `.json` files and the filled tables go to Git. The clips and the PresentMon files stay outside.
-
-**PresentMon is optional.** Add `-PresentMonPath` only when version 2 of its console program is already on the PC, and then run PowerShell as an administrator. Do not install it for this. With it, each sample also has every frame of exactly the 60 seconds.
+The script asks for neither the user's name nor the PC's, and writes no paths. Only the reports, the `.json` files and the filled tables go to Git. The clips stay outside.
 
 ## 5. How to read the numbers
 
-- **The report covers the whole session, not the 60 seconds.** For the Print Hall the two are nearly the same. The relay fight's report also holds 45 to 50 seconds of the first order, and the shoreline's holds 45 seconds of the way there. Only PresentMon separates them. Without it, compare these reports only with reports of the same route made in the same way.
+- **The report has the frames twice**: for the whole session, and for the measured minute. The tables below take the minute.
 - **The frame interval waits for the screen.** The game always presents with an interval of one (`NeuronClient/GraphicsDevice.cpp:414`). At 120 Hz no interval is shorter than 8.33 ms, however little the GPU has to do. At 165 Hz, a frame that takes 7 ms misses one refresh and may be shown after 12.1 ms. That is why 120 Hz is asked for. The CPU and GPU times say how much room is left.
 - **Quantiles are rounded up to a tenth of a millisecond** (`GameLogic/StepRecord.cpp:61`). A steady 8.33 ms reads as 8.4, which is not a failure of the 8.33 ms goal. A quantile past 50 ms is given as the longest frame.
-- **The GPU's time is given in three parts,** the shadows, the picture, and the halo with the HUD. Their means can be added. Their 99% values cannot, and the sum is only an upper guide.
-- **A longest frame in the first seconds** may be loading. The report does not say when it was.
+- **The GPU's time is given in three parts,** the shadows, the picture, and the halo with the HUD. and as all of its work together. The 99% values of the parts cannot be added; the line for all of it can be read as it stands. A frame's GPU time comes back a few frames after the frame, so the minute's GPU times are shifted by that much.
+- **The longest frame** has no time with it. The report does not say when in the minute it was.
 - **Compare the video memory** of the warm-up and sample 3. If it grows, F9 does not free everything, and later comparisons need the same number of passes.
 
 ## 6. Results
 
-*Pending.* All times are in milliseconds and video memory is in megabytes. "Window" says what a row covers: `session` for the report, or `60 s` for PresentMon. Quantiles from PresentMon are taken by nearest rank.
+*Pending.* All times are in milliseconds and video memory is in megabytes. Every row is the measured minute.
 
 ### The machine and the build
 
@@ -138,7 +137,7 @@ The script asks for neither the user's name nor the PC's, and writes no paths. O
 
 ### Frames
 
-| Route | Sample | Window | Frame p50 | Frame p99 | Frame worst | CPU mean | CPU p99 | CPU worst | VRAM in use |
+| Route | Sample | Frames | Frame p50 | Frame p99 | Frame worst | CPU p50 | CPU p99 | CPU worst | Most VRAM |
 |---|---|---|---|---|---|---|---|---|---|
 | Print Hall exit | 1 | | | | | | | | |
 | Print Hall exit | 2 | | | | | | | | |
@@ -152,7 +151,7 @@ The script asks for neither the user's name nor the PC's, and writes no paths. O
 
 ### The GPU and the pass
 
-| Route | Sample | Shadows mean / p99 | Picture mean / p99 | Halo and HUD mean / p99 | Whole GPU p50 / p99 / worst (PresentMon only) | Shield break: rifleman / own | Faults |
+| Route | Sample | Shadows p50 / p99 | Picture p50 / p99 | Halo and HUD p50 / p99 | Whole GPU p50 / p99 / worst | Shield break: rifleman / own | Faults |
 |---|---|---|---|---|---|---|---|
 | Print Hall exit | 1 | | | | | does not apply | |
 | Print Hall exit | 2 | | | | | does not apply | |
@@ -172,30 +171,20 @@ The script asks for neither the user's name nor the PC's, and writes no paths. O
 | Relay fight | pending | |
 | Shoreline sprint | pending | |
 
-## 7. What the unchanged build does not record
-
-`WriteRunReport` (`WinMain.cpp:368`) gives the mean, the 99% value and the longest of the frame interval and the CPU's work, the three GPU parts, and the video memory at the end. These are the gaps:
+## 7. What the report still does not record
 
 | Missing from the report | How it is covered |
 |---|---|
-| The median (p50) of frame, CPU and GPU. The report has a median only for the server's steps | PresentMon. **Missing without it**, and the mean does not stand in for it |
-| A window of 60 seconds, apart from the warm-up and the way there | PresentMon. **Missing without it** |
-| The GPU's time for a whole frame, as a quantile | PresentMon. **Missing without it** |
-| The longest GPU time of the picture and of the halo with the HUD | **Missing.** PresentMon has the longest of whole frames only |
-| When the slow frames were, and their order | PresentMon. **Missing without it** |
-| The highest video memory during the run | **Missing.** The report has only the end |
-| Driver version, Windows build and power state | The script |
-| Refresh rate of the screen | The script |
-| Interval and mode of presentation | The interval is fixed in the code. The mode is in PresentMon, and **missing without it** |
+| When the slow frames were, and their order | **Missing.** The clip of the warm-up may show where they are likely |
+| The mode of presentation | **Missing.** The interval is fixed in the code |
+| Driver version, Windows build, power state and refresh rate | The script |
 | Variable refresh rate | Stefan writes it in `-Notes` |
-| Position and view of the camera over time | **Missing.** The report has only the camera's place behind the player. The route and the clip of the warm-up stand in for it |
+| Position and view of the camera between the start and the end of the minute | **Missing.** The report has both ends. The route and the clip stand in for the rest |
 | The keys and the mouse, for replay | **Missing.** The written route stands in for them |
 | Shield breaks | Stefan writes them down |
 | The commit of the build | The script gives the commit of the tree and the hash of the executable. Nothing proves that one was built from the other |
 | Sun, seed and pretended network | Fixed in the code, except that F2 changes the network and the report does not say so |
 | Heat and clock rates of the GPU | **Missing.** Reading them during a pass could itself cost frames |
-
-Without PresentMon the card's request for p50 is not met. The runs are then still worth making, for the 99% values, the longest frames, and the GPU's and CPU's means.
 
 ## 8. When this is done
 
