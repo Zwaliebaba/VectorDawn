@@ -2,6 +2,8 @@
 
 Accepted on 2026-12-23. Stefan decided that day that a fall moves, as slabs that slide down at different speeds and break into shards, with no smooth texture and no mist (style guide, section 7). This says how. It builds on [ADR-078](ADR-078-many-copies-of-one-mesh.md) and [ADR-072](ADR-072-the-world-pack.md), and changes [ADR-053](ADR-053-the-river.md), in which the falls were part of a model that stands still.
 
+**Changed on 2026-12-28 by [ADR-100](ADR-100-the-falls-are-sheets-of-shards.md):** Stefan judged the look, "not good at all". The slabs are gone, and the falling water is made in shaders. How the pack tells of a fall still holds, and so do the shards at the foot, of which there are more and smaller ones.
+
 ## What is decided
 
 - **A fall is told to the game as a line and a landing,** in the pack, as a part of its own, kind 9: for each fall the middle of the lip the water comes over, the level direction along it, the level direction the water goes, half its width, how far out it lands and how high that is, ten floats. `fall_rows` in the landscape build writes them from the falls of the layout. A fall that does not come down, has no width or has a direction that is none refuses the pack.

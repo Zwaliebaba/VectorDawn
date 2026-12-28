@@ -92,6 +92,8 @@
     <ClInclude Include="FacePipeline.h" />
     <ClInclude Include="FlatPipeline.h" />
     <ClInclude Include="SkyPipeline.h" />
+    <ClInclude Include="Cascade.h" />
+    <ClInclude Include="CascadePipeline.h" />
     <ClInclude Include="ShadowMaps.h" />
     <ClInclude Include="ShadowView.h" />
     <ClInclude Include="GraphicsDevice.h" />
@@ -135,6 +137,7 @@
     <ClCompile Include="FacePipeline.cpp" />
     <ClCompile Include="FlatPipeline.cpp" />
     <ClCompile Include="SkyPipeline.cpp" />
+    <ClCompile Include="CascadePipeline.cpp" />
     <ClCompile Include="ShadowMaps.cpp" />
     <ClCompile Include="ShadowView.cpp" />
     <ClCompile Include="GraphicsDevice.cpp" />
@@ -165,6 +168,18 @@
       <ShaderType>Pixel</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\SkyVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\CascadePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\CascadeVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\MistPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+    </FXCompile>
+    <FXCompile Include="Shader\MistVS.hlsl">
       <ShaderType>Vertex</ShaderType>
     </FXCompile>
     <FXCompile Include="Shader\ShadowMeshVS.hlsl">

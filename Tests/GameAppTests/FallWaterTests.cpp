@@ -29,19 +29,6 @@ constexpr Game::Fall FALL{.lipMeters = {0.0f, 20.0f, 0.0f},
                           .runMeters = 4.0f,
                           .footMeters = 2.0f};
 
-constexpr std::array<Game::FallPieceKind, 3> SLABS{Game::FallPieceKind::SlabWhite, Game::FallPieceKind::SlabShade,
-                                                   Game::FallPieceKind::SlabLight};
-
-[[nodiscard]] std::size_t SlabsIn(const Game::FallCopies& _copies)
-{
-  std::size_t count = 0;
-  for (const Game::FallPieceKind kind : SLABS)
-  {
-    count += _copies.at(std::to_underlying(kind)).size();
-  }
-  return count;
-}
-
 } // namespace
 
 TEST_CLASS(FallWaterTests)
@@ -75,108 +62,42 @@ public:
     }
   }
 
-  TEST_METHOD(ASlabHangsFromItsOriginAndIsAsWideAndTallAsSaid)
+  TEST_METHOD(AFallIsDrawnFromItsLineAndItsLanding)
   {
-    float lowest = 0.0f;
-    float highest = -100.0f;
-    float widest = 0.0f;
-    for (const Neuron::MeshVertex& vertex : Game::MakeFallPieceVertices(Game::FallPieceKind::SlabShade))
-    {
-      lowest = std::min(lowest, vertex.position.y);
-      highest = std::max(highest, vertex.position.y);
-      widest = std::max(widest, std::abs(vertex.position.x));
-    }
-    Assert::AreEqual(-Game::FALL_SLAB_TALL_METERS, lowest);
-    Assert::AreEqual(0.0f, highest);
-    Assert::AreEqual(Game::FALL_SLAB_WIDE_METERS * 0.5f, widest);
+    const std::array<Game::RiverPoint, 2> river{
+      {{.xMeters = 1.0f, .zMeters = -7.0f, .waterMeters = 2.4f}, {.xMeters = 1.0f, .zMeters = -20.0f, .waterMeters = 2.4f}}};
+    const std::vector<Neuron::Cascade> cascades = Game::CascadesOf({&FALL, 1}, river);
+    Assert::IsTrue(cascades.size() == 1);
+    Assert::AreEqual(20.0f, cascades[0].lipMeters.y);
+    Assert::AreEqual(4.0f, cascades[0].runMeters);
+    Assert::AreEqual(1.0f, cascades[0].scale);
+    // It lands three meters from where the river starts, so in the river's water.
+    Assert::AreEqual(1.0f, cascades[0].hasPool);
+    Assert::AreEqual(2.4f, cascades[0].poolMeters);
+    Assert::AreEqual(0.0f, Game::CascadesOf({&FALL, 1}).front().hasPool);
   }
 
-  TEST_METHOD(TheSlabsStayBetweenTheLipAndTheFootAndWithinTheFall)
-  {
-    const Game::FallWater water({&FALL, 1});
-    Game::FallCopies copies;
-    std::size_t most = 0;
-    std::size_t fewest = 100000;
-    for (int step = 0; step < 600; ++step)
-    {
-      water.At(static_cast<double>(step) * 0.05, copies);
-      most = std::max(most, SlabsIn(copies));
-      fewest = std::min(fewest, SlabsIn(copies));
-      for (const Game::FallPieceKind kind : SLABS)
-      {
-        Assert::IsTrue(copies.at(std::to_underlying(kind)).size() <= water.MostCopies(kind));
-        for (const Neuron::MeshCopy& copy : copies.at(std::to_underlying(kind)))
-        {
-          // Its upper edge is under the lip, its lower edge over the foot but for the lean of the fall, and it is no
-          // larger than its column is wide.
-          Assert::IsTrue(copy.placeMeters.y <= FALL.lipMeters.y + 1.0e-3f);
-          Assert::IsTrue(copy.placeMeters.y - copy.scale * Game::FALL_SLAB_TALL_METERS >= FALL.footMeters - 0.2f);
-          Assert::IsTrue(copy.scale > 0.0f && copy.scale * Game::FALL_SLAB_WIDE_METERS <= 12.0f / 11.0f + 1.0e-3f);
-          Assert::IsTrue(std::abs(copy.placeMeters.x) <= FALL.halfWidthMeters);
-          // Before the rock and not in it: out from the lip, and no farther than where it lands and its own way out.
-          Assert::IsTrue(copy.placeMeters.z < 0.0f && copy.placeMeters.z > -FALL.runMeters - 1.2f);
-        }
-      }
-    }
-    // Eleven columns, each with slabs enough for its whole height: the fall is never bare and never one sheet.
-    Assert::IsTrue(fewest >= 33);
-    Assert::IsTrue(most <= water.MostCopies(SLABS[0]) + water.MostCopies(SLABS[1]) + water.MostCopies(SLABS[2]));
-    Assert::IsTrue(most >= 44);
-  }
-
-  TEST_METHOD(TheWaterMovesDownAndTheSameTimeGivesTheSameWater)
+  TEST_METHOD(TheSameTimeGivesTheSameWater)
   {
     const Game::FallWater water({&FALL, 1});
     Game::FallCopies before;
     Game::FallCopies again;
-    Game::FallCopies after;
     water.At(12.5, before);
+    water.At(3.0, again);
     water.At(12.5, again);
-    water.At(12.52, after);
-    std::size_t lower = 0;
-    std::size_t compared = 0;
-    std::array<float, 16> speeds{};
-    std::size_t speedCount = 0;
-    for (const Game::FallPieceKind kind : SLABS)
+    const std::vector<Neuron::MeshCopy>& first = before.at(std::to_underlying(Game::FallPieceKind::Shard));
+    const std::vector<Neuron::MeshCopy>& second = again.at(std::to_underlying(Game::FallPieceKind::Shard));
+    Assert::IsTrue(first.size() == second.size());
+    for (std::size_t copy = 0; copy < first.size(); ++copy)
     {
-      const std::vector<Neuron::MeshCopy>& first = before.at(std::to_underlying(kind));
-      const std::vector<Neuron::MeshCopy>& second = after.at(std::to_underlying(kind));
-      Assert::AreEqual(first.size(), again.at(std::to_underlying(kind)).size());
-      for (std::size_t copy = 0; copy < first.size(); ++copy)
-      {
-        Assert::AreEqual(first[copy].placeMeters.y, again.at(std::to_underlying(kind))[copy].placeMeters.y);
-      }
-      // A fiftieth of a second on, nearly every slab is the one it was, a little lower.
-      for (const Neuron::MeshCopy& copy : first)
-      {
-        const auto same = std::ranges::find_if(
-          second, [&](const Neuron::MeshCopy& _other)
-          { return _other.placeMeters.x == copy.placeMeters.x && std::abs(_other.placeMeters.y - copy.placeMeters.y) < 0.5f; });
-        if (same == second.end())
-        {
-          continue;
-        }
-        ++compared;
-        lower += same->placeMeters.y < copy.placeMeters.y ? 1 : 0;
-        const float speed = (copy.placeMeters.y - same->placeMeters.y) / 0.02f;
-        if (std::ranges::none_of(speeds.begin(), speeds.begin() + static_cast<std::ptrdiff_t>(speedCount),
-                                 [&](float _known) { return std::abs(_known - speed) < 0.05f; }) &&
-            speedCount < speeds.size())
-        {
-          speeds.at(speedCount++) = speed;
-        }
-      }
+      Assert::AreEqual(first[copy].placeMeters.y, second[copy].placeMeters.y);
     }
-    Assert::IsTrue(compared >= 30);
-    Assert::AreEqual(compared, lower);
-    // The columns slide at speeds of their own.
-    Assert::IsTrue(speedCount >= 6);
   }
 
   TEST_METHOD(ShardsLeapWhereTheWaterLandsAndComeBackDown)
   {
     const Game::FallWater water({&FALL, 1});
-    Assert::IsTrue(water.MostCopies(Game::FallPieceKind::Shard) >= 20);
+    Assert::IsTrue(water.MostCopies(Game::FallPieceKind::Shard) == 420);
     Game::FallCopies copies;
     std::size_t seen = 0;
     float highest = FALL.footMeters;
@@ -198,39 +119,12 @@ public:
     Assert::IsTrue(highest > FALL.footMeters + 0.3f);
   }
 
-  TEST_METHOD(ASlabIsTurnedSoThatItsWidthLiesAlongTheFall)
-  {
-    // A fall that runs to the north-east and comes down toward the south-east.
-    Game::Fall turned = FALL;
-    turned.along = {0.6f, 0.8f};
-    turned.outward = {0.8f, -0.6f};
-    const Game::FallWater water({&turned, 1});
-    Game::FallCopies copies;
-    water.At(7.0, copies);
-    Assert::IsTrue(SlabsIn(copies) > 0);
-    for (const Game::FallPieceKind kind : SLABS)
-    {
-      for (const Neuron::MeshCopy& copy : copies.at(std::to_underlying(kind)))
-      {
-        const XMFLOAT3 wide = Neuron::TurnedInCopy(copy, {1.0f, 0.0f, 0.0f});
-        Assert::AreEqual(0.6f, wide.x, 1.0e-4f);
-        Assert::AreEqual(0.8f, wide.z, 1.0e-4f);
-        // And it is out before the lip, the way the water goes.
-        const float out =
-          (copy.placeMeters.x - turned.lipMeters.x) * turned.outward.x + (copy.placeMeters.z - turned.lipMeters.z) * turned.outward.y;
-        Assert::IsTrue(out > 0.0f);
-      }
-    }
-  }
-
   TEST_METHOD(AFallThatDoesNotComeDownHasNoWater)
   {
     Game::Fall level = FALL;
     level.footMeters = level.lipMeters.y;
-    const Game::FallWater water({&level, 1});
-    Game::FallCopies copies;
-    water.At(3.0, copies);
-    Assert::AreEqual(std::size_t{0}, SlabsIn(copies));
+    Assert::IsTrue(Game::CascadesOf({&level, 1}).empty());
+    Assert::AreEqual(std::size_t{0}, Game::FallWater({&level, 1}).MostCopies(Game::FallPieceKind::Shard));
     Assert::AreEqual(std::size_t{0}, Game::FallWater({}).MostCopies(Game::FallPieceKind::Shard));
   }
 
@@ -254,10 +148,12 @@ public:
       Assert::IsTrue(std::abs(fall.footMeters - landing) < 3.0f);
       Assert::IsTrue(fall.lipMeters.y - fall.footMeters > 10.0f);
     }
-    const Game::FallWater water(land->Falls());
-    Game::FallCopies copies;
-    water.At(100.0, copies);
-    Assert::IsTrue(SlabsIn(copies) > 100);
+    // The far one is larger all over and lands on rock; the near one lands in the river.
+    const std::vector<Neuron::Cascade> cascades = Game::CascadesOf(land->Falls(), land->River());
+    Assert::IsTrue(cascades.size() == 2);
+    Assert::IsTrue(cascades[0].scale > 2.0f && cascades[0].hasPool == 0.0f);
+    Assert::IsTrue(cascades[1].scale == 1.0f && cascades[1].hasPool == 1.0f);
+    Assert::IsTrue(cascades[1].poolMeters > cascades[1].footMeters);
   }
 
   TEST_METHOD(StreaksDriftDownTheRiverFasterInItsMiddleAndStayOnItsWater)
@@ -269,7 +165,7 @@ public:
     const Game::FallWater water({}, river);
     const std::size_t all = water.MostCopies(Game::FallPieceKind::StreakWhite) + water.MostCopies(Game::FallPieceKind::StreakShade);
     Assert::IsTrue(all >= 100);
-    Assert::AreEqual(std::size_t{0}, water.MostCopies(Game::FallPieceKind::SlabWhite));
+    Assert::AreEqual(std::size_t{0}, water.MostCopies(Game::FallPieceKind::Shard));
     // How far down the river a place is, and how far from its middle.
     const auto down = [](const Neuron::MeshCopy& _copy)
     { return _copy.placeMeters.z > _copy.placeMeters.x - 60.0f ? _copy.placeMeters.x : 60.0f - _copy.placeMeters.z; };
