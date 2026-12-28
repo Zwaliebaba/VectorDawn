@@ -54,7 +54,7 @@ void XM_CALLCONV AddFace(std::vector<MeshVertex>& _vertices, FXMVECTOR _first, F
 
 std::uint32_t RockColor() noexcept
 {
-  return Neuron::PackColor(ROCK_COLOR.red, ROCK_COLOR.green, ROCK_COLOR.blue);
+  return Neuron::PackColor(ROCK_COLOR.red, ROCK_COLOR.green, ROCK_COLOR.blue, Neuron::Surface::Rock);
 }
 
 std::vector<MeshVertex> MakeFacetVertices(const FacetGround& _ground)

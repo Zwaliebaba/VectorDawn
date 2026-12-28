@@ -42,12 +42,15 @@ struct FrameConstants
   float groundLightPerMeter;
   std::uint32_t groundLightBlocks;
   std::array<PointLight, MAX_POINT_LIGHTS> lights;
+  XMFLOAT3 zenithColor;
   std::uint32_t lightCount;
+  std::array<GroundShade, MAX_GROUND_SHADES> shades;
+  std::uint32_t shadeCount;
 };
 
 // A constant buffer view covers a multiple of 256 bytes.
-constexpr std::uint64_t FRAME_CONSTANTS_BYTES = 768;
-static_assert(sizeof(FrameConstants) == 708);
+constexpr std::uint64_t FRAME_CONSTANTS_BYTES = 1024;
+static_assert(sizeof(FrameConstants) == 916);
 static_assert(sizeof(FrameConstants) <= FRAME_CONSTANTS_BYTES);
 
 constexpr UINT FRAME_PARAMETER = 0;
@@ -230,7 +233,10 @@ void FlatPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t 
                                  .groundLightPerMeter = m_groundLightPerMeter,
                                  .groundLightBlocks = m_groundLightBlocks,
                                  .lights = _frame.lights,
-                                 .lightCount = _frame.lightCount};
+                                 .zenithColor = _frame.zenithColor,
+                                 .lightCount = _frame.lightCount,
+                                 .shades = _frame.shades,
+                                 .shadeCount = _frame.shadeCount};
   const std::uint64_t slotBytes = FRAME_CONSTANTS_BYTES * (_frameIndex % GraphicsDevice::FRAME_COUNT);
   std::memcpy(m_frameConstantsMapped + slotBytes, &constants, sizeof(constants));
 

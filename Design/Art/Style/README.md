@@ -142,11 +142,11 @@ There are no surface textures today. They come later as a small shared palette o
 |---|---|---|
 | Flat facets, sun and sky | Yes | Rely on it |
 | Soft shifts across a face | Possible by vertex color | Subtle, on buildings and terrain |
-| Glow on characters and weapons | Yes, with a halo | It does not light its surroundings |
+| Glow on characters and weapons | Yes, with a halo | It does not light its surroundings. Shots and hits do ([ADR-102](../../ADR/ADR-102-the-fight-lights-what-is-near-it.md)) |
 | Glow on buildings | Yes, with a halo and light on the ground before it ([ADR-049](../../ADR/ADR-049-halo-and-light-on-the-ground.md)) | Model the strips as a separate `Glow` part. Walls are not lit by them |
 | Halo around lights | Yes | Do not fake it with geometry |
 | Cast shadows | Yes, from everything the player can walk to ([ADR-048](../../ADR/ADR-048-cast-shadows.md)) | A recess shades itself when it is deeper than about 0.2 m; keep the darker color in shallower ones |
-| Wet reflections | No | Paving has to work as a matte surface |
+| Reflections | The sky and the sun, in slabs, glass, water, visors and metal, and barely in paving ([ADR-103](../../ADR/ADR-103-what-surfaces-throw-back.md)) | The material's name decides. Paving has to work as a matte surface |
 | Holograms, light beams | The effect pipeline could; none is built | Deliver as separate meshes |
 
 **Cast shadows were the first of these the engine got.** *Decided.* The glow of buildings came next. A held place still needs its emblem, because not everyone can tell the colors apart.

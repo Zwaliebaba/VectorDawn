@@ -35,6 +35,7 @@ cbuffer Frame : register(b0)
   float g_groundLightPerMeter;
   uint g_groundLightBlocks;
   FightLight g_fightLights[MOST_FIGHT_LIGHTS];
+  float3 g_zenithColor;
   uint g_fightLightCount;
 };
 

@@ -26,8 +26,25 @@ static_assert(sizeof(MeshVertex) == 28);
          0xFF000000U;
 }
 
+/// What a face is made of, which is how it throws the sun and the sky back (ADR-103). FacePS.hlsl has a row for each.
+enum class Surface : std::uint8_t
+{
+  Plain, // dull: leaves, bark, and whatever nobody named
+  Rock,
+  Plate,  // the slabs that buildings are printed from
+  Paving, // rough enough not to look wet
+  Glass,
+  Water
+};
+
+/// The same for a surface: the top byte counts down from all of it, and a face that is lit at all is lit whole.
+[[nodiscard]] constexpr std::uint32_t PackColor(std::uint8_t _red, std::uint8_t _green, std::uint8_t _blue, Surface _surface) noexcept
+{
+  return PackColor(_red, _green, _blue) - (static_cast<std::uint32_t>(_surface) << 24U);
+}
+
 /// An sRGB color that shines by itself: the sun and the sky add nothing to it and shade takes nothing away.
-/// The top byte says how much of a color is lit by the scene, and here it is none.
+/// Its top byte is zero, which no surface has.
 [[nodiscard]] constexpr std::uint32_t PackLight(std::uint8_t _red, std::uint8_t _green, std::uint8_t _blue) noexcept
 {
   return PackColor(_red, _green, _blue) & 0x00FFFFFFU;

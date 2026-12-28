@@ -39,12 +39,15 @@ struct FrameConstants
   ShadowMaps::Constants shadows;
   XMFLOAT4 unused4; // where the flat pipeline has the light of the lamps
   std::array<PointLight, MAX_POINT_LIGHTS> lights;
+  XMFLOAT3 zenithColor;
   std::uint32_t lightCount;
+  std::array<GroundShade, MAX_GROUND_SHADES> shades;
+  std::uint32_t shadeCount;
 };
 
 // A constant buffer view covers a multiple of 256 bytes.
-constexpr std::uint64_t FRAME_CONSTANTS_BYTES = 768;
-static_assert(sizeof(FrameConstants) == 708);
+constexpr std::uint64_t FRAME_CONSTANTS_BYTES = 1024;
+static_assert(sizeof(FrameConstants) == 916);
 static_assert(sizeof(FrameConstants) <= FRAME_CONSTANTS_BYTES);
 
 // What the vertex shader declares as `cbuffer Bones`: MAX_SKIN_BONES matrices, one slot for each draw of a frame.
@@ -255,7 +258,10 @@ void SkinnedPipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32
                                  .shadows = _shadows.Current(),
                                  .unused4 = {},
                                  .lights = _frame.lights,
-                                 .lightCount = _frame.lightCount};
+                                 .zenithColor = _frame.zenithColor,
+                                 .lightCount = _frame.lightCount,
+                                 .shades = _frame.shades,
+                                 .shadeCount = _frame.shadeCount};
   m_frameSlot = _frameIndex % GraphicsDevice::FRAME_COUNT;
   m_drawsThisFrame = 0;
   const std::uint64_t slotBytes = FRAME_CONSTANTS_BYTES * m_frameSlot;

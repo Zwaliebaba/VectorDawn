@@ -162,6 +162,12 @@
     <ClInclude Include="BodyBreak.h">
       <Filter>Animation</Filter>
     </ClInclude>
+    <ClInclude Include="BodyShade.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="BodyShade.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
     <ClInclude Include="BodyJolt.h">
       <Filter>Animation</Filter>
     </ClInclude>
