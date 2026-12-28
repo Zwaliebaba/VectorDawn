@@ -39,6 +39,7 @@ constexpr std::uint32_t CAPS2_CUBE_OR_VOLUME = 0x200U | 0x200000U;
 constexpr std::uint32_t DIMENSION_TEXTURE2D = 3;
 constexpr std::uint32_t MISC_CUBE = 0x4U;
 constexpr std::uint32_t DXGI_BC4_UNORM = 80;
+constexpr std::uint32_t DXGI_BC5_UNORM = 83;
 
 [[nodiscard]] std::uint32_t NumberAt(std::span<const std::byte> _bytes, std::size_t _at) noexcept
 {
@@ -117,7 +118,8 @@ DdsFault ParseDds(std::span<const std::byte> _bytes, DdsImage& _outImage)
   {
     return DdsFault::UnsupportedLayout;
   }
-  if (NumberAt(_bytes, DXGI_FORMAT_AT) != DXGI_BC4_UNORM)
+  const std::uint32_t format = NumberAt(_bytes, DXGI_FORMAT_AT);
+  if (format != DXGI_BC4_UNORM && format != DXGI_BC5_UNORM)
   {
     return DdsFault::UnsupportedFormat;
   }
@@ -127,7 +129,7 @@ DdsFault ParseDds(std::span<const std::byte> _bytes, DdsImage& _outImage)
   image.heightTexels = NumberAt(_bytes, HEIGHT_AT);
   // A file with no mips below the image may say none at all.
   image.mipCount = NumberAt(_bytes, MIP_COUNT_AT) == 0 ? 1 : NumberAt(_bytes, MIP_COUNT_AT);
-  image.format = TextureFormat::Bc4Unorm;
+  image.format = format == DXGI_BC5_UNORM ? TextureFormat::Bc5Unorm : TextureFormat::Bc4Unorm;
   if (!IsWholeBlocks(image.widthTexels) || !IsWholeBlocks(image.heightTexels) ||
       image.mipCount > FullMipCount(image.widthTexels, image.heightTexels))
   {

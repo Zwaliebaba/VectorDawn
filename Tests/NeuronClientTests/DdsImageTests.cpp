@@ -25,6 +25,7 @@ constexpr std::size_t DIMENSION_AT = 132;
 constexpr std::size_t MISC_FLAGS_AT = 136;
 constexpr std::size_t ARRAY_SIZE_AT = 140;
 constexpr std::uint32_t BC4_UNORM = 80;
+constexpr std::uint32_t BC5_UNORM = 83;
 constexpr std::uint32_t BC7_UNORM = 98;
 
 void Put(std::vector<std::byte>& _bytes, std::size_t _at, std::uint32_t _number)
@@ -103,6 +104,19 @@ public:
       Assert::IsTrue(blocks.back() == static_cast<std::byte>(mip + 1));
     }
     Assert::IsTrue(Neuron::MipOf(image, 5).empty());
+  }
+
+  TEST_METHOD(TwoChannelsTakeTwiceTheBytes)
+  {
+    // One block of one channel is half a block of two, so this file ends too early, and with as much again it does not.
+    std::vector<std::byte> bytes = MakeDds(4, 4, 1);
+    Put(bytes, DXGI_FORMAT_AT, BC5_UNORM);
+    Assert::IsTrue(FaultOf(bytes) == Neuron::DdsFault::Truncated);
+    bytes.insert(bytes.end(), 8, std::byte{7});
+    Neuron::DdsImage image;
+    Assert::IsTrue(Neuron::ParseDds(bytes, image) == Neuron::DdsFault::None);
+    Assert::IsTrue(image.format == Neuron::TextureFormat::Bc5Unorm);
+    Assert::IsTrue(Neuron::MipOf(image, 0).size() == 16);
   }
 
   TEST_METHOD(AFileThatNamesNoMipsHasOne)

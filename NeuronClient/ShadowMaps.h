@@ -93,6 +93,10 @@ public:
   /// End the map that was begun last: from here a pixel stage may read it.
   void End(ID3D12GraphicsCommandList* _commandList);
 
+  /// Show both maps in another descriptor heap as well: two views, the first at `_view`. It is for a pipeline that reads more
+  /// textures than these, because only one heap can be bound at a time.
+  void Show(ID3D12Device* _device, D3D12_CPU_DESCRIPTOR_HANDLE _view) const;
+
   /// Hand both maps to the pipeline that is bound, as the table at `_parameter` of its root signature.
   void Bind(ID3D12GraphicsCommandList* _commandList, UINT _parameter) const;
 

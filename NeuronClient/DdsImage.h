@@ -31,7 +31,8 @@ enum class DdsFault : std::uint8_t
 /// How the texels are stored. Each one names the DXGI format of the same name.
 enum class TextureFormat : std::uint8_t
 {
-  Bc4Unorm // one channel from 0 to 1, in blocks of four by four texels, eight bytes a block
+  Bc4Unorm, // one channel from 0 to 1, in blocks of four by four texels, eight bytes a block
+  Bc5Unorm  // two channels, each as BC4 has its one, sixteen bytes a block
 };
 
 /// The longest side a texture may have.
@@ -57,6 +58,8 @@ struct DdsImage
   {
   case TextureFormat::Bc4Unorm:
     return 8;
+  case TextureFormat::Bc5Unorm:
+    return 16;
   }
   return 0;
 }

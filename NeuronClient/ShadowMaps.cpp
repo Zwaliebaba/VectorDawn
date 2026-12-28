@@ -215,20 +215,13 @@ ShadowMaps::ShadowMaps(GraphicsDevice& _graphics)
   D3D12_DEPTH_STENCIL_VIEW_DESC depthViewDesc{};
   depthViewDesc.Format = DEPTH_VIEW_FORMAT;
   depthViewDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-  D3D12_SHADER_RESOURCE_VIEW_DESC readViewDesc{};
-  readViewDesc.Format = READ_VIEW_FORMAT;
-  readViewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-  readViewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-  readViewDesc.Texture2D.MipLevels = 1;
   D3D12_CPU_DESCRIPTOR_HANDLE depthView = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
-  D3D12_CPU_DESCRIPTOR_HANDLE readView = m_mapsHeap->GetCPUDescriptorHandleForHeapStart();
   for (ID3D12Resource* const map : {m_still.Get(), m_moving.Get()})
   {
     device->CreateDepthStencilView(map, &depthViewDesc, depthView);
-    device->CreateShaderResourceView(map, &readViewDesc, readView);
     depthView.ptr += m_depthViewBytes;
-    readView.ptr += device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
   }
+  Show(device, m_mapsHeap->GetCPUDescriptorHandleForHeapStart());
 
   // A run of palettes for each frame the CPU may record while the GPU still reads the one before.
   const D3D12_HEAP_PROPERTIES uploadHeap{.Type = D3D12_HEAP_TYPE_UPLOAD,
@@ -352,6 +345,20 @@ void ShadowMaps::End(ID3D12GraphicsCommandList* _commandList)
   Transition(_commandList, still ? m_still.Get() : m_moving.Get(), D3D12_RESOURCE_STATE_DEPTH_WRITE,
              D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
   (still ? m_hasStill : m_movingWasRead) = true;
+}
+
+void ShadowMaps::Show(ID3D12Device* _device, D3D12_CPU_DESCRIPTOR_HANDLE _view) const
+{
+  D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc{};
+  viewDesc.Format = READ_VIEW_FORMAT;
+  viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+  viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  viewDesc.Texture2D.MipLevels = 1;
+  for (ID3D12Resource* const map : {m_still.Get(), m_moving.Get()})
+  {
+    _device->CreateShaderResourceView(map, &viewDesc, _view);
+    _view.ptr += _device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+  }
 }
 
 void ShadowMaps::Bind(ID3D12GraphicsCommandList* _commandList, UINT _parameter) const

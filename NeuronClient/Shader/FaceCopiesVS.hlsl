@@ -33,6 +33,7 @@ struct VertexOutput
   float4 clipPosition : SV_Position;
   float3 worldPosition : WORLDPOSITION;
   nointerpolation float2 turn : TURN;
+  float3 tilePlace : TILEPLACE; // where a tile lies: on the mesh as it was made, so that it goes along with a copy that moves
 };
 
 VertexOutput main(VertexInput _input)
@@ -47,5 +48,6 @@ VertexOutput main(VertexInput _input)
   result.clipPosition = mul(float4(worldPosition, 1.0f), g_viewProjection);
   result.worldPosition = worldPosition;
   result.turn = float2(cosine, sine);
+  result.tilePlace = _input.position * _input.copyPlaceAndScale.w;
   return result;
 }

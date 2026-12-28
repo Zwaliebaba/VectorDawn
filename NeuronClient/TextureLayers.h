@@ -10,6 +10,10 @@
 namespace Neuron
 {
 
+/// Show `_texture`, made from `_layers` by `GraphicsDevice::CreateStaticTextureArray`, to a shader: a view of all of its
+/// layers and mips at `_view`, a place in a descriptor heap.
+void ShowLayers(ID3D12Device* _device, ID3D12Resource* _texture, std::span<const DdsImage> _layers, D3D12_CPU_DESCRIPTOR_HANDLE _view);
+
 /// The one-channel images a pipeline draws with, as the layers of a texture for each set of them (ADR-027, ADR-050,
 /// ADR-051), and the descriptor heap that shows them to a pixel shader. The sets are together because only one such heap
 /// can be bound at a time. What each layer is for is the caller's business.

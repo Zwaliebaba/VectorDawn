@@ -130,6 +130,8 @@ public:
     {
     case TextureFormat::Bc4Unorm:
       return DXGI_FORMAT_BC4_UNORM;
+    case TextureFormat::Bc5Unorm:
+      return DXGI_FORMAT_BC5_UNORM;
     }
     return DXGI_FORMAT_UNKNOWN;
   }

@@ -52,6 +52,7 @@
 #include "SoundTable.h"
 #include "SplashPicture.h"
 #include "StepRecord.h"
+#include "SurfaceTile.h"
 #include "Tuning.h"
 #include "Weapon.h"
 #include "Window.h"
@@ -500,7 +501,8 @@ enum class RunEnd : std::uint8_t
   const Neuron::CascadePipeline cascadePipeline(graphics);
   Neuron::ShadowMaps shadows(graphics);
   Neuron::HaloPipeline halo(graphics);
-  const Neuron::FacePipeline facePipeline(graphics);
+  // What printing leaves on rock, plate and paving, read from deployed Assets (ADR-104). Without the files the faces are plain.
+  const Neuron::FacePipeline facePipeline(graphics, shadows, Game::LoadSurfaceTiles(Game::FindSurfaceTileDirectory(ExecutableDirectory())));
   // The ground that is drawn is the one that is stood on: its facets when it has them (ADR-074), and its grid when not.
   const std::vector<Neuron::MeshVertex> groundVertices =
     arena.Facets().has_value() ? Game::MakeFacetVertices(*arena.Facets()) : Game::MakeGroundVertices(arena.Ground());
@@ -1028,7 +1030,7 @@ enum class RunEnd : std::uint8_t
     gpu.seaTriangles = sea.VertexCount() / 3;
     // What stands still is drawn with shared corners (ADR-068), after everything the flat pipeline draws:
     // the face pipeline binds a pipeline of its own in the flat pipeline's light.
-    facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline, shadows);
+    facePipeline.Begin(commandList, graphics.FrameIndex(), pipeline);
     for (const StillMesh* still : {&ground, &farLand, &site, &river})
     {
       facePipeline.Draw(commandList, still->mesh, IDENTITY);

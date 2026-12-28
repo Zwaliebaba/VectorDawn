@@ -111,6 +111,9 @@
     <ClCompile Include="EffectTextureTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>
+    <ClCompile Include="SurfaceTileTests.cpp">
+      <Filter>Suites</Filter>
+    </ClCompile>
     <ClCompile Include="GroundReliefTests.cpp">
       <Filter>Suites</Filter>
     </ClCompile>

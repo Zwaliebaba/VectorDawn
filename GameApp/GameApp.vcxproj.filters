@@ -237,6 +237,9 @@
     <ClInclude Include="EffectTexture.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="SurfaceTile.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="HudPaint.h">
       <Filter>Hud</Filter>
     </ClInclude>
@@ -253,6 +256,9 @@
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClCompile Include="EffectTexture.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="SurfaceTile.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="HudPaint.cpp">

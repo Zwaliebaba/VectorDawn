@@ -23,6 +23,21 @@ namespace
 
 } // namespace
 
+void ShowLayers(ID3D12Device* _device, ID3D12Resource* _texture, std::span<const DdsImage> _layers, D3D12_CPU_DESCRIPTOR_HANDLE _view)
+{
+  D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc{};
+  viewDesc.Format = GraphicsDevice::FormatOf(_layers.front().format);
+  viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
+  viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  viewDesc.Texture2DArray.MostDetailedMip = 0;
+  viewDesc.Texture2DArray.MipLevels = _layers.front().mipCount;
+  viewDesc.Texture2DArray.FirstArraySlice = 0;
+  viewDesc.Texture2DArray.ArraySize = static_cast<UINT>(_layers.size());
+  viewDesc.Texture2DArray.PlaneSlice = 0;
+  viewDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
+  _device->CreateShaderResourceView(_texture, &viewDesc, _view);
+}
+
 TextureLayers::TextureLayers(GraphicsDevice& _graphics, std::initializer_list<std::span<const DdsImage>> _sets)
 {
   const D3D12_DESCRIPTOR_HEAP_DESC heapDesc{.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
@@ -39,18 +54,7 @@ TextureLayers::TextureLayers(GraphicsDevice& _graphics, std::initializer_list<st
   {
     const std::span<const DdsImage> images = set.empty() ? std::span<const DdsImage>(&full, 1) : set;
     m_textures.push_back(_graphics.CreateStaticTextureArray(images));
-
-    D3D12_SHADER_RESOURCE_VIEW_DESC viewDesc{};
-    viewDesc.Format = GraphicsDevice::FormatOf(images.front().format);
-    viewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
-    viewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    viewDesc.Texture2DArray.MostDetailedMip = 0;
-    viewDesc.Texture2DArray.MipLevels = images.front().mipCount;
-    viewDesc.Texture2DArray.FirstArraySlice = 0;
-    viewDesc.Texture2DArray.ArraySize = static_cast<UINT>(images.size());
-    viewDesc.Texture2DArray.PlaneSlice = 0;
-    viewDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
-    _graphics.Device()->CreateShaderResourceView(m_textures.back().Get(), &viewDesc, view);
+    ShowLayers(_graphics.Device(), m_textures.back().Get(), images, view);
     view.ptr += viewBytes;
   }
 }

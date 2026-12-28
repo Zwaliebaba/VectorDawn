@@ -128,16 +128,18 @@ private:
 };
 
 /// Draws meshes with shared corners (ADR-068): flat faces whose color and normal the pixel stage reads
-/// from a record for each triangle. It draws in the flat pipeline's light, so a frame begins that one first.
+/// from a record for each triangle. It draws in the flat pipeline's light, so a frame begins that one first. Close by, faces of
+/// rock, plate and paving carry a tile (ADR-104), which every such face of the world shares.
 class FacePipeline
 {
 public:
-  explicit FacePipeline(GraphicsDevice& _graphics);
+  /// `_shadows` are the maps that every frame will be drawn with. `_tiles` are two BC5 images for each surface that has a
+  /// tile, in the order FacePS.hlsl reads them. Without any the faces are plain.
+  FacePipeline(GraphicsDevice& _graphics, const ShadowMaps& _shadows, std::span<const DdsImage> _tiles);
 
   /// Bind the pipeline for the meshes of this frame. `_light` must have begun this frame, and has to
   /// begin again before it draws more.
-  void Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline& _light,
-             const ShadowMaps& _shadows) const;
+  void Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline& _light) const;
 
   /// Draw a mesh. `_world` takes the mesh's space to the world's, as a row-vector matrix.
   void Draw(ID3D12GraphicsCommandList* _commandList, const FaceMesh& _mesh, const DirectX::XMFLOAT4X4& _world) const;
@@ -152,6 +154,8 @@ private:
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipelineState;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_copiesState;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_tiles;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_heap; // the two shadow maps, and all the tiles behind them
 };
 
 } // namespace Neuron
