@@ -150,6 +150,7 @@ void SoldierAnimator::Update(float _deltaSeconds, const SoldierStance& _stance)
     return;
   }
 
+  m_jolt.Advance(deltaSeconds);
   if (m_sinceShotSeconds >= 0.0f)
   {
     m_sinceShotSeconds += deltaSeconds;
@@ -221,6 +222,8 @@ void SoldierAnimator::Fire() noexcept
   if (!m_dead)
   {
     m_sinceShotSeconds = 0.0f;
+    const XMVECTOR feet = XMLoadFloat3(&m_feet);
+    m_jolt.Strike(feet, feet, XMVectorNegate(FacingOf(m_yawRadians)), RECOIL_JOLT);
   }
 }
 
@@ -229,6 +232,14 @@ void SoldierAnimator::Hit() noexcept
   if (!m_dead)
   {
     m_sinceHitSeconds = 0.0f;
+  }
+}
+
+void XM_CALLCONV SoldierAnimator::Jolt(FXMVECTOR _point, FXMVECTOR _direction, const JoltSize& _size) noexcept
+{
+  if (!m_dead)
+  {
+    m_jolt.Strike(XMLoadFloat3(&m_feet), _point, _direction, _size);
   }
 }
 
@@ -258,6 +269,7 @@ void XM_CALLCONV SoldierAnimator::Kill(FXMVECTOR _shotDirection)
 void SoldierAnimator::Revive()
 {
   m_velocity = {};
+  m_jolt.Rest();
   m_idleSeconds = 0.0f;
   m_gaitPhase = 0.0f;
   m_gaitFadeSeconds = GAIT_FADE_SECONDS;
@@ -369,7 +381,8 @@ void SoldierAnimator::EvaluateLiving()
     else if (IsFiring())
     {
       const Neuron::CmoClip& shoot = m_rig->Clip(SoldierClip::Shoot);
-      Neuron::SampleClip(soldier, shoot, shoot.startSeconds + m_sinceShotSeconds, false, m_action);
+      Neuron::SampleClip(soldier, shoot, shoot.startSeconds + m_sinceShotSeconds, false, m_sampled);
+      Neuron::BlendPoses(m_rig->ReadyPose(), m_sampled, RECOIL_SCALE, m_action);
       upper = &m_action;
     }
     // The aiming clips turn the hips a little, and the legs' clip turns them its own way. The spine is
@@ -411,6 +424,14 @@ void SoldierAnimator::EvaluateLiving()
                     XMQuaternionNormalize(XMQuaternionSlerp(XMLoadFloat4(&m_pose[chest].rotation), steady, sight)));
     }
   }
+
+  // The jolt is a turn of everything above the hips, in the soldier's own space, so it goes in between
+  // the spine and the hips. The rifle goes with it: a body that is struck does not hold its aim.
+  const XMVECTOR hipsInModel = XMLoadFloat4(&m_pose[hips].rotation);
+  const XMVECTOR spineInModel = XMQuaternionMultiply(XMLoadFloat4(&m_pose[spine].rotation), hipsInModel);
+  XMStoreFloat4(&m_pose[spine].rotation,
+                XMQuaternionNormalize(
+                  XMQuaternionMultiply(XMQuaternionMultiply(spineInModel, m_jolt.Turn(m_yawRadians)), XMQuaternionConjugate(hipsInModel))));
 }
 
 void SoldierAnimator::EvaluateRifle()

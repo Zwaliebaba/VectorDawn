@@ -69,6 +69,12 @@ ChaseView XM_CALLCONV PlaceChaseCamera(const Arena& _arena, FXMVECTOR _feet, flo
   return view;
 }
 
+XMVECTOR XM_CALLCONV KickedEye(const ChaseView& _view, float _kickMeters) noexcept
+{
+  const XMVECTOR look = AimOf(_view.yawRadians, _view.pitchRadians);
+  return XMVectorSubtract(XMLoadFloat3(&_view.eyeMeters), XMVectorScale(look, _kickMeters));
+}
+
 CrosshairAim XM_CALLCONV AimThroughCrosshair(const Arena& _arena, const ChaseView& _view, FXMVECTOR _feet,
                                              std::span<const SoldierView> _others) noexcept
 {

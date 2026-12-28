@@ -23,6 +23,7 @@
 #include "Hud.h"
 #include "HudIcon.h"
 #include "IndexedMesh.h"
+#include "KickSpring.h"
 #include "LeaveMenu.h"
 #include "LightSpill.h"
 #include "Mesh.h"
@@ -667,6 +668,7 @@ enum class RunEnd : std::uint8_t
   // The camera's place, for setting by eye: the arrow keys raise and lower it and move it across,
   // Page Up and Page Down move it away and closer, and Home puts it back. The run report says where it was left.
   Game::ChaseRig chase;
+  Game::KickSpring cameraKick(Game::CAMERA_KICK_PEAK_SECONDS, Game::MOST_CAMERA_KICK_METERS);
   PressedKey styleKey(VK_F11);
   PressedKey linkKey(VK_F2);
   PressedKey earsKey(VK_F3);
@@ -877,7 +879,16 @@ enum class RunEnd : std::uint8_t
         // What the server reports is old by the trip there and back, and the player's own soldier is not.
         effects.Play(client.Events(), {.own = client.Own(),
                                        .leadSeconds = static_cast<float>(client.LeadTicks()) * Game::TICK_SECONDS,
-                                       .cast = cast.has_value() ? &*cast : nullptr});
+                                       .cast = cast.has_value() ? &*cast : nullptr,
+                                       .ownAhead = client.FiredAhead(),
+                                       .others = others});
+        for (const Game::CombatEvent& event : client.Events())
+        {
+          if (event.kind == Game::CombatEventKind::Fired && event.source == client.Own())
+          {
+            cameraKick.Kick(Game::CameraKickMeters(event.weapon));
+          }
+        }
       }
     }
 
@@ -894,7 +905,9 @@ enum class RunEnd : std::uint8_t
     XMStoreFloat3(&ownFeet, client.OwnFeet(stepFraction));
     const Game::ChaseView view = Game::PlaceChaseCamera(arena, XMLoadFloat3(&ownFeet), controls.yawRadians, controls.pitchRadians, chase);
     Neuron::Camera camera;
-    camera.positionMeters = view.eyeMeters;
+    // A shot of the player's kicks what is drawn. What the crosshair is on is worked out from the camera at rest.
+    cameraKick.Advance(frameSeconds);
+    XMStoreFloat3(&camera.positionMeters, Game::KickedEye(view, cameraKick.Offset()));
     camera.yawRadians = view.yawRadians;
     camera.pitchRadians = view.pitchRadians;
 

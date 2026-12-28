@@ -61,6 +61,7 @@ void RunnerAnimator::Update(float _deltaSeconds, const RunnerStance& _stance)
     movedMeters = meters <= TELEPORT_METERS ? meters : 0.0f;
   }
   m_feet = _stance.feet;
+  m_yawRadians = _stance.yawRadians;
   m_hasStance = true;
 
   if (m_dead)
@@ -100,6 +101,7 @@ void RunnerAnimator::Update(float _deltaSeconds, const RunnerStance& _stance)
   }
   m_strike = Toward(m_strike, m_strikeSeconds > 0.0f ? 1.0f : 0.0f, deltaSeconds / STRIKE_FADE_SECONDS);
 
+  m_jolt.Advance(deltaSeconds);
   if (m_sinceHitSeconds >= 0.0f)
   {
     m_sinceHitSeconds += deltaSeconds;
@@ -120,6 +122,14 @@ void RunnerAnimator::Hit() noexcept
   }
 }
 
+void XM_CALLCONV RunnerAnimator::Jolt(FXMVECTOR _point, FXMVECTOR _direction, const JoltSize& _size) noexcept
+{
+  if (!m_dead)
+  {
+    m_jolt.Strike(XMLoadFloat3(&m_feet), _point, _direction, _size);
+  }
+}
+
 void RunnerAnimator::Kill()
 {
   if (m_dead)
@@ -134,6 +144,7 @@ void RunnerAnimator::Kill()
 
 void RunnerAnimator::Revive()
 {
+  m_jolt.Rest();
   m_metersPerSecond = 0.0f;
   m_idleSeconds = 0.0f;
   m_stridePhase = 0.0f;
@@ -191,6 +202,10 @@ void RunnerAnimator::Evaluate()
     Neuron::BlendPoses(m_pose, m_scratch, Neuron::SmoothStep(1.0f - std::abs(2.0f * through - 1.0f)), m_blended);
     m_pose.swap(m_blended);
   }
+  // The bone all others hang from stands on the ground under the body, so a turn of it knocks the body over its feet.
+  const std::size_t root = mesh.boneOrder.front();
+  XMStoreFloat4(&m_pose[root].rotation,
+                XMQuaternionNormalize(XMQuaternionMultiply(XMLoadFloat4(&m_pose[root].rotation), m_jolt.Turn(m_yawRadians))));
   Neuron::ComputeBoneMatrices(mesh, m_pose, m_boneToModel);
 }
 

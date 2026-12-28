@@ -23,6 +23,7 @@ void SoldierCast::Play(std::span<const CombatEvent> _events)
       if (Member* const target = FindMember(event.target); target != nullptr)
       {
         target->animator.Hit();
+        target->animator.Jolt(DirectX::XMLoadFloat3(&event.position), DirectX::XMLoadFloat3(&event.direction), HIT_JOLT);
       }
       break;
     case CombatEventKind::Killed:
@@ -32,6 +33,11 @@ void SoldierCast::Play(std::span<const CombatEvent> _events)
       }
       break;
     case CombatEventKind::ShieldBroke:
+      // It comes with the hit that broke it, and adds to that hit's jolt.
+      if (Member* const target = FindMember(event.target); target != nullptr)
+      {
+        target->animator.Jolt(DirectX::XMLoadFloat3(&event.position), DirectX::XMLoadFloat3(&event.direction), SHIELD_BREAK_JOLT);
+      }
       break;
     }
   }

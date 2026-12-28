@@ -39,6 +39,7 @@ void RunnerPack::Play(std::span<const CombatEvent> _events)
       if (Member* const target = FindMember(event.target); target != nullptr)
       {
         target->animator.Hit();
+        target->animator.Jolt(DirectX::XMLoadFloat3(&event.position), DirectX::XMLoadFloat3(&event.direction), RUNNER_HIT_JOLT);
       }
       break;
     case CombatEventKind::Killed:

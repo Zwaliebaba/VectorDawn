@@ -156,6 +156,15 @@
     <ClCompile Include="SoldierAnimator.cpp">
       <Filter>Animation</Filter>
     </ClCompile>
+    <ClInclude Include="KickSpring.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="BodyJolt.h">
+      <Filter>Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="BodyJolt.cpp">
+      <Filter>Animation</Filter>
+    </ClCompile>
     <ClInclude Include="SoldierCast.h">
       <Filter>Animation</Filter>
     </ClInclude>

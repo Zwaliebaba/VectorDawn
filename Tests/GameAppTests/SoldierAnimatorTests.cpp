@@ -505,6 +505,69 @@ public:
     Assert::IsTrue(TurnBetween(steady.animator.Pose()[head].rotation, hit.animator.Pose()[head].rotation) > 1.0e-4f);
   }
 
+  TEST_METHOD(AShotKnocksTheUpperBodyTheWayItWentAndLeavesTheLegs)
+  {
+    Walker steady;
+    Walker hit;
+    for (Walker* walker : {&steady, &hit})
+    {
+      walker->stance.aiming = true;
+      walker->velocity = {0.0f, 0.0f, Game::LIGHT_RUN_METERS_PER_SECOND};
+      walker->Run(0.5f);
+    }
+    // From ahead, at the chest, and then the shield goes with it.
+    const XMVECTOR chest = XMVectorAdd(XMLoadFloat3(&hit.stance.feet), XMVectorSet(0.1f, 1.3f, 0.0f, 0.0f));
+    const XMVECTOR back = XMVectorSet(0.0f, 0.0f, -1.0f, 0.0f);
+    const std::size_t head = TestRig().Head();
+    for (const bool breaks : {false, true})
+    {
+      hit.animator.Jolt(chest, back, Game::HIT_JOLT);
+      if (breaks)
+      {
+        hit.animator.Jolt(chest, back, Game::SHIELD_BREAK_JOLT);
+      }
+      float headMeters = 0.0f;
+      float muzzleMeters = 0.0f;
+      for (int frame = 0; frame < 12; ++frame)
+      {
+        steady.Step();
+        hit.Step();
+        Assert::IsTrue(SameLegs(steady.animator.Pose(), hit.animator.Pose()));
+        headMeters = std::max(headMeters, steady.BoneAt(head).z - hit.BoneAt(head).z);
+        XMFLOAT3 steadyMuzzle{};
+        XMFLOAT3 hitMuzzle{};
+        XMStoreFloat3(&steadyMuzzle, steady.animator.MuzzleInModel());
+        XMStoreFloat3(&hitMuzzle, hit.animator.MuzzleInModel());
+        muzzleMeters = std::max(muzzleMeters, ApartMeters(steadyMuzzle, hitMuzzle));
+      }
+      // Far enough to be seen, and no further from the boxes a shot is tested against than armor may be.
+      Assert::IsTrue(headMeters > (breaks ? 0.08f : 0.05f) && headMeters < 0.12f);
+      Assert::IsTrue(muzzleMeters > (breaks ? 0.30f : 0.15f));
+      steady.Run(0.4f);
+      hit.Run(0.4f);
+      Assert::IsTrue(ApartMeters(steady.BoneAt(head), hit.BoneAt(head)) < 0.002f);
+    }
+  }
+
+  TEST_METHOD(AShotKicksTheMuzzleFurtherThanTheClipDoes)
+  {
+    Walker walker;
+    walker.stance.aiming = true;
+    walker.Run(0.5f);
+    XMFLOAT3 settled{};
+    XMStoreFloat3(&settled, walker.animator.MuzzleInModel());
+    walker.animator.Fire();
+    float furthestMeters = 0.0f;
+    for (int frame = 0; frame < 10; ++frame)
+    {
+      walker.Step(0.01f);
+      XMFLOAT3 kicked{};
+      XMStoreFloat3(&kicked, walker.animator.MuzzleInModel());
+      furthestMeters = std::max(furthestMeters, ApartMeters(settled, kicked));
+    }
+    Assert::IsTrue(furthestMeters > 0.13f && furthestMeters < 0.30f);
+  }
+
   TEST_METHOD(AHitWhileTheRifleIsDownFlinchesTheWholeUpperBody)
   {
     Walker steady;

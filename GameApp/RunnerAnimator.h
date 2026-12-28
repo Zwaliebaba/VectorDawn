@@ -2,6 +2,7 @@
 
 #include <DirectXMath.h>
 
+#include "BodyJolt.h"
 #include "BonePose.h"
 #include "RunnerRig.h"
 
@@ -17,6 +18,9 @@ struct RunnerStance
   float yawRadians = 0.0f;
   float windUp = 0.0f; // 0 when it is not striking, rising to 1 at the moment the blow lands
 };
+
+// A runner that is hit is knocked whole, around the ground under it, and loses its line for a moment (ADR-098).
+inline constexpr JoltSize RUNNER_HIT_JOLT = {.leanRadians = 0.13f, .twistRadians = 0.40f};
 
 /// The matrix that stands a runner's model at its feet, facing its yaw.
 [[nodiscard]] DirectX::XMMATRIX XM_CALLCONV RunnerWorld(DirectX::FXMVECTOR _feet, float _yawRadians) noexcept;
@@ -37,6 +41,8 @@ public:
 
   /// Start a flinch.
   void Hit() noexcept;
+  /// Stumble: a shot landed at a point of the world, going in a direction.
+  void XM_CALLCONV Jolt(DirectX::FXMVECTOR _point, DirectX::FXMVECTOR _direction, const JoltSize& _size) noexcept;
   /// Fall apart, from the pose the body is in.
   void Kill();
   /// Stand again, as new.
@@ -85,6 +91,8 @@ private:
   Neuron::BonePose m_fallFrom;
   std::vector<DirectX::XMFLOAT4X4> m_boneToModel;
   DirectX::XMFLOAT3 m_feet{};
+  BodyJolt m_jolt;
+  float m_yawRadians = 0.0f;
   float m_metersPerSecond = 0.0f;
   float m_idleSeconds = 0.0f;
   float m_stridePhase = 0.0f;

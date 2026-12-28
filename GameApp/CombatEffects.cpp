@@ -96,6 +96,31 @@ constexpr float SHORTEST_METERS = 1.0e-3f;
   return XMVectorAdd(onLine, XMVectorScale(XMLoadFloat3(&_bolt.muzzleOffset), lean));
 }
 
+// How far a shot gets from a point, up to `_reachMeters`, before it meets somebody who is standing, as
+// drawn. The body and the head are the boxes the server tests.
+[[nodiscard]] std::optional<float> XM_CALLCONV MeetsMeters(FXMVECTOR _from, FXMVECTOR _direction, float _reachMeters, SoldierId _shooter,
+                                                           std::span<const SoldierView> _soldiers) noexcept
+{
+  std::optional<float> nearest;
+  for (const SoldierView& soldier : _soldiers)
+  {
+    if (soldier.id == _shooter || !(soldier.platingPoints > 0.0f))
+    {
+      continue;
+    }
+    const XMVECTOR feet = XMLoadFloat3(&soldier.feet);
+    const Box body = BodyOf(soldier.kind, feet);
+    for (const Box& box : {body, HeadOf(soldier.kind, feet).value_or(body)})
+    {
+      if (const std::optional<float> meters = RayBoxMeters(_from, _direction, nearest.value_or(_reachMeters), box); meters.has_value())
+      {
+        nearest = meters;
+      }
+    }
+  }
+  return nearest;
+}
+
 // Add to a list that holds no more than `_most`: the oldest goes to make room.
 template <typename T> void Keep(std::vector<T>& _list, std::size_t _most, const T& _added)
 {
@@ -412,6 +437,7 @@ void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
   }
 
   const bool hostile = _event.source != _scene.own;
+  const bool ahead = !hostile && _scene.ownAhead;
   Flash flash{.weapon = _event.weapon, .hostile = hostile};
   XMStoreFloat3(&flash.position, muzzle);
   XMStoreFloat3(&flash.direction, direction);
@@ -429,7 +455,13 @@ void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
               .source = _event.source,
               .hostile = hostile,
               .endsOnSurface = surfaceMeters.has_value()};
-    bolt.meetsSoldiers = bolt.leadSecondsLeft > 0.0f;
+    if (ahead)
+    {
+      // By the clock the events arrive on the bolt has not left yet.
+      bolt.aheadSecondsLeft = std::clamp(_scene.leadSeconds, 0.0f, MAX_LEAD_SECONDS);
+      bolt.wireMeters = -bolt.aheadSecondsLeft * spec.boltMetersPerSecond;
+    }
+    bolt.meetsSoldiers = bolt.leadSecondsLeft > 0.0f || bolt.aheadSecondsLeft > 0.0f;
     bolt.serial = ++m_boltsMade;
     XMStoreFloat3(&bolt.origin, origin);
     XMStoreFloat3(&bolt.direction, direction);
@@ -438,10 +470,13 @@ void CombatEffects::PlayFired(const CombatEvent& _event, const Scene& _scene)
     return;
   }
 
-  Tracer tracer{.source = _event.source, .hostile = hostile, .endsOnSurface = surfaceMeters.has_value()};
+  // The hit of a shot fired ahead comes too late to shorten its tracer, so it ends on whoever is in its way.
+  const std::optional<float> metMeters =
+    ahead ? MeetsMeters(origin, direction, endMeters, _event.source, _scene.others) : std::optional<float>{};
+  Tracer tracer{.source = _event.source, .hostile = hostile, .endsOnSurface = surfaceMeters.has_value() && !metMeters.has_value()};
   XMStoreFloat3(&tracer.from, muzzle);
   XMStoreFloat3(&tracer.shotFrom, origin);
-  XMStoreFloat3(&tracer.to, XMVectorAdd(origin, XMVectorScale(direction, endMeters)));
+  XMStoreFloat3(&tracer.to, XMVectorAdd(origin, XMVectorScale(direction, metMeters.value_or(endMeters))));
   Keep(m_tracers, MAX_TRACERS, tracer);
 }
 
@@ -537,31 +572,22 @@ void CombatEffects::AdvanceBolts(float _deltaSeconds, std::span<const SoldierVie
     }
     const float madeUpSeconds = std::min(bolt.leadSecondsLeft, _deltaSeconds * BOLT_CATCH_UP_SCALE);
     bolt.leadSecondsLeft -= madeUpSeconds;
-    float stepMeters = std::min(metersPerSecond * (_deltaSeconds + madeUpSeconds), bolt.endMeters - bolt.drawnMeters);
+    const float heldBackSeconds = std::min(bolt.aheadSecondsLeft, _deltaSeconds * BOLT_HOLD_BACK_SCALE);
+    bolt.aheadSecondsLeft -= heldBackSeconds;
+    float stepMeters = std::min(metersPerSecond * (_deltaSeconds + madeUpSeconds - heldBackSeconds), bolt.endMeters - bolt.drawnMeters);
 
     bool stopped = false;
-    if (bolt.meetsSoldiers)
+    // The player's own bolt is back on the server's clock once it has given up its head start, and waits for the word again.
+    if (bolt.meetsSoldiers && (bolt.hostile || heldBackSeconds > 0.0f))
     {
       // A bolt drawn ahead of the server's word on it cannot wait for that word: it ends on whoever is
       // in its way as drawn, as the server's bolt ends on whoever is in its way (Simulation::StepBolts).
       const XMVECTOR direction = XMLoadFloat3(&bolt.direction);
       const XMVECTOR from = XMVectorAdd(XMLoadFloat3(&bolt.origin), XMVectorScale(direction, bolt.drawnMeters));
-      for (const SoldierView& soldier : _soldiers)
+      if (const std::optional<float> meters = MeetsMeters(from, direction, stepMeters, bolt.source, _soldiers); meters.has_value())
       {
-        if (soldier.id == bolt.source || !(soldier.platingPoints > 0.0f))
-        {
-          continue;
-        }
-        const XMVECTOR feet = XMLoadFloat3(&soldier.feet);
-        const Box body = BodyOf(soldier.kind, feet);
-        for (const Box& box : {body, HeadOf(soldier.kind, feet).value_or(body)})
-        {
-          if (const std::optional<float> meters = RayBoxMeters(from, direction, stepMeters, box); meters.has_value())
-          {
-            stepMeters = *meters;
-            stopped = true;
-          }
-        }
+        stepMeters = *meters;
+        stopped = true;
       }
     }
 

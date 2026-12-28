@@ -250,6 +250,45 @@ public:
     Assert::AreEqual(24.0f, own.drawnMeters, 0.05f);
   }
 
+  TEST_METHOD(ThePlayersOwnBoltLeavesAtTheClickAndLandsWithTheServersWord)
+  {
+    const Game::Arena arena = LevelArena();
+    Game::CombatEffects effects(arena);
+    effects.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)},
+                 {.own = PLAYER, .leadSeconds = TWELVE_METERS_OF_LEAD_SECONDS, .ownAhead = true});
+    Assert::AreEqual(-12.0f, effects.Bolts().front().wireMeters, 1.0e-3f);
+    Fly(effects, 12.0f);
+    Assert::AreEqual(6.0f, effects.Bolts().front().drawnMeters, 0.1f);
+    Assert::AreEqual(0.0f, effects.Bolts().front().wireMeters, 0.1f);
+    // It gives its head start up by half of the way it could have gone, and is then where the server has it.
+    Fly(effects, 18.0f);
+    Assert::AreEqual(18.0f, effects.Bolts().front().drawnMeters, 0.1f);
+    Assert::AreEqual(18.0f, effects.Bolts().front().wireMeters, 0.1f);
+    effects.Play(std::vector{Landed(Game::CombatEventKind::Hit, PLAYER, ENEMY, Game::WeaponKind::PulseRifle, {100.0f, 1.3f, 118.0f})},
+                 {.own = PLAYER});
+    Assert::IsTrue(effects.Bolts().empty());
+  }
+
+  TEST_METHOD(AShotFiredAheadStopsAtWhoeverIsInItsWay)
+  {
+    const Game::Arena arena = LevelArena();
+    const std::vector<Game::SoldierView> soldiers = {Soldier(ENEMY, {100.0f, 0.0f, 106.0f})};
+    const Game::CombatEffects::Scene scene{
+      .own = PLAYER, .leadSeconds = TWELVE_METERS_OF_LEAD_SECONDS, .ownAhead = true, .others = soldiers};
+
+    Game::CombatEffects bolts(arena);
+    bolts.Play(std::vector{Fired(PLAYER, Game::WeaponKind::PulseRifle)}, scene);
+    Fly(bolts, 16.0f, soldiers);
+    Assert::IsTrue(bolts.Bolts().front().spent);
+    Assert::IsTrue(bolts.Bolts().front().drawnMeters < 6.0f);
+    Assert::IsTrue(bolts.Impacts().empty()); // that it hit is the server's to say
+
+    Game::CombatEffects slugs(arena);
+    slugs.Play(std::vector{Fired(PLAYER, Game::WeaponKind::Autorifle)}, scene);
+    Assert::IsTrue(slugs.Tracers().front().to.z < 106.0f);
+    Assert::IsTrue(slugs.Impacts().empty());
+  }
+
   TEST_METHOD(ALeadIsBelievedOnlySoFar)
   {
     const Game::Arena arena = LevelArena();
