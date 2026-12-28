@@ -154,7 +154,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
                    .IndependentBlendEnable = FALSE,
                    .RenderTarget = {OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET,
                                     OPAQUE_TARGET}},
-    .SampleMask = 0xFFFFFFFFU, // every sample; there is one
+    .SampleMask = 0xFFFFFFFFU, // every sample
     // A triangle is seen from the side on which its corners run clockwise, and its other side is not drawn. A piece that has come off turns, and is seen from both.
     .RasterizerState = {.FillMode = D3D12_FILL_MODE_SOLID,
                         .CullMode = _breaking ? D3D12_CULL_MODE_NONE : D3D12_CULL_MODE_BACK,
@@ -181,7 +181,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
     .NumRenderTargets = 1,
     .RTVFormats = {GraphicsDevice::RENDER_TARGET_FORMAT},
     .DSVFormat = GraphicsDevice::DEPTH_FORMAT,
-    .SampleDesc = {.Count = 1, .Quality = 0},
+    .SampleDesc = GraphicsDevice::PICTURE_SAMPLING,
   };
 
   ComPtr<ID3D12PipelineState> pipelineState;

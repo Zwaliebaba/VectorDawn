@@ -23,7 +23,7 @@ This is the smallest shape that draws that, written down so that the next thing 
 - The swap chain is flip-discard with two back buffers of `R8G8B8A8_UNORM`, at the size of the window's client area. There is no separate render resolution and no scaling.
 - **Shading is in linear light.** The back buffer is written through an sRGB view, which encodes on write. Colors authored as sRGB are made linear in the shader.
 - **One forward pass straight into the back buffer**, with a `D32_FLOAT` depth buffer. Depth runs from 0 at the near plane to 1 at the far one.
-- **No multisampling.**
+- **No multisampling.** (Four samples to a pixel since [ADR-101](ADR-101-four-samples-to-a-pixel.md).)
 - A frame is presented at the vertical blank.
 - One thread records one command list. The CPU may record one frame while the GPU draws the one before; a fence keeps it from getting further ahead.
 

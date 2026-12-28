@@ -121,7 +121,7 @@ constexpr XMFLOAT4X4 NO_MOVE{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0
                    .IndependentBlendEnable = FALSE,
                    .RenderTarget = {OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET,
                                     OPAQUE_TARGET}},
-    .SampleMask = 0xFFFFFFFFU, // every sample; there is one
+    .SampleMask = 0xFFFFFFFFU, // every sample
     // A triangle is seen from the side on which its corners run clockwise, and its other side is not drawn.
     .RasterizerState = {.FillMode = D3D12_FILL_MODE_SOLID,
                         .CullMode = D3D12_CULL_MODE_BACK,
@@ -148,7 +148,7 @@ constexpr XMFLOAT4X4 NO_MOVE{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0
     .NumRenderTargets = 1,
     .RTVFormats = {GraphicsDevice::RENDER_TARGET_FORMAT},
     .DSVFormat = GraphicsDevice::DEPTH_FORMAT,
-    .SampleDesc = {.Count = 1, .Quality = 0},
+    .SampleDesc = GraphicsDevice::PICTURE_SAMPLING,
   };
 
   ComPtr<ID3D12PipelineState> pipelineState;
