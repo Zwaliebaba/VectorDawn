@@ -4,6 +4,9 @@
     <Filter Include="Precompiled">
       <UniqueIdentifier>{06c37d00-f5d7-5319-b314-bb051830adf7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Benchmark">
+      <UniqueIdentifier>{5b0c7a52-3f7e-5c1d-9a64-2d8e71f4b903}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Suites">
       <UniqueIdentifier>{c713ee45-c188-5136-b2de-3ac99922b522}</UniqueIdentifier>
     </Filter>
@@ -14,6 +17,15 @@
     </ClInclude>
     <ClCompile Include="pch.cpp">
       <Filter>Precompiled</Filter>
+    </ClCompile>
+    <ClInclude Include="CrowdBench.h">
+      <Filter>Benchmark</Filter>
+    </ClInclude>
+    <ClCompile Include="CrowdBench.cpp">
+      <Filter>Benchmark</Filter>
+    </ClCompile>
+    <ClCompile Include="CrowdBaselineTests.cpp">
+      <Filter>Suites</Filter>
     </ClCompile>
     <ClCompile Include="GameServerTests.cpp">
       <Filter>Suites</Filter>

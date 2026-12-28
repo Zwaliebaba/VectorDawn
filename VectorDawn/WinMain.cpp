@@ -270,18 +270,47 @@ struct BoxedBody
   XMFLOAT4X4 world{};
 };
 
-// How long the GPU was at work on the frames of a run, and how large the last of them was.
-struct GpuRecord
+// How long frames took: the parts the GPU worked on and all of them together, and the frame as the player has it
+// (ADR-023), which is from one frame's start to the next, and the part of that the CPU was at work before it handed
+// the frame over. The rest is waiting for the screen.
+struct FrameTimes
 {
   Game::StepRecord shadows;
   Game::StepRecord picture;
   Game::StepRecord screen;
-  std::uint32_t widthPixels = 0;
-  std::uint32_t heightPixels = 0;
-  // The frame as the player has it (ADR-023): from one frame's start to the next, and the part of that
-  // the CPU was at work before it handed the frame over. The rest is waiting for the screen.
+  Game::StepRecord wholeGpu;
   Game::StepRecord frameInterval;
   Game::StepRecord cpuWork;
+};
+
+// Where the camera was, for a run that is to be made again.
+struct CameraPose
+{
+  XMFLOAT3 feet{};
+  float yawRadians = 0.0f;
+  float pitchRadians = 0.0f;
+};
+
+// The minute that F8 starts: its frames and no others, so that two builds can be compared on the same stretch of the game.
+struct MeasuredMinute
+{
+  FrameTimes times;
+  CameraPose from;
+  CameraPose to;
+  std::uint64_t mostVideoMemoryBytes = 0; // asked for once a second
+  std::chrono::steady_clock::time_point start;
+  std::chrono::steady_clock::time_point nextMemoryLook;
+  bool isOver = false; // false in a report: the session ended first
+};
+constexpr std::chrono::seconds MEASURED_DURATION{60};
+
+// How long the frames of a run took, how large the last of them was, and what was drawn.
+struct GpuRecord
+{
+  FrameTimes session;
+  std::optional<MeasuredMinute> minute;
+  std::uint32_t widthPixels = 0;
+  std::uint32_t heightPixels = 0;
   std::string adapterName;
   Neuron::GraphicsDevice::VideoMemory videoMemory;
   // The meshes that stand still, which are drawn with shared corners (ADR-068): what they take on the GPU,
@@ -362,6 +391,30 @@ constexpr std::string_view BUILD_PLATFORM = "x64";
 #endif
 constexpr double BYTES_PER_MEGABYTE = 1024.0 * 1024.0;
 
+// One line of the report. A quantile is rounded up to a tenth of a millisecond.
+void WriteTimes(std::ostream& _out, std::string_view _what, const Game::StepRecord& _record)
+{
+  _out << _what << ": mean " << _record.MeanMilliseconds() << ", half within " << _record.QuantileMilliseconds(0.5) << ", 99% within "
+       << _record.QuantileMilliseconds(0.99) << ", longest " << _record.LongestMilliseconds() << '\n';
+}
+
+void WriteFrameTimes(std::ostream& _out, const FrameTimes& _times)
+{
+  WriteTimes(_out, "  the shadows", _times.shadows);
+  WriteTimes(_out, "  the picture", _times.picture);
+  WriteTimes(_out, "  the halo and the HUD", _times.screen);
+  WriteTimes(_out, "  all of the GPU's work", _times.wholeGpu);
+  // What the player has of it. With the screen waited for, a frame cannot be shorter than the screen's own.
+  WriteTimes(_out, "frames, milliseconds from one to the next", _times.frameInterval);
+  WriteTimes(_out, "of that, the CPU at work before the frame was handed over", _times.cpuWork);
+}
+
+void WritePose(std::ostream& _out, std::string_view _when, const CameraPose& _pose)
+{
+  _out << _when << " at (" << _pose.feet.x << ", " << _pose.feet.y << ", " << _pose.feet.z << "), turned " << _pose.yawRadians
+       << " and pitched " << _pose.pitchRadians << " radians\n";
+}
+
 // What a run leaves behind for tuning: how the server kept its pace, how often the prediction was put
 // right, and how far the fight got (ADR-023). Written where the system keeps temporary files, because a
 // packaged application may not write beside itself. A report that cannot be written is not worth a fault.
@@ -400,22 +453,24 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "how late a step started, milliseconds: mean " << _pace.lateness.MeanMilliseconds() << ", 99% within "
       << _pace.lateness.QuantileMilliseconds(0.99) << ", longest " << _pace.lateness.LongestMilliseconds() << "\n\n";
   // What a frame costs the GPU, of the 16.7 milliseconds that 60 frames a second leave it (ADR-048).
-  out << "graphics, milliseconds of the GPU for each of " << _gpu.picture.Steps() << " frames at " << _gpu.widthPixels << " by "
-      << _gpu.heightPixels << ":\n";
-  out << "  the shadows, those of what stands still in " << _gpu.stillShadowDraws << " of the frames: mean "
-      << _gpu.shadows.MeanMilliseconds() << ", 99% within " << _gpu.shadows.QuantileMilliseconds(0.99) << ", longest "
-      << _gpu.shadows.LongestMilliseconds() << '\n';
-  out << "  the picture, with " << Neuron::GraphicsDevice::PICTURE_SAMPLING.Count << " samples to a pixel: mean "
-      << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << '\n';
-  out << "  the halo and the HUD: mean " << _gpu.screen.MeanMilliseconds() << ", 99% within " << _gpu.screen.QuantileMilliseconds(0.99)
-      << '\n';
-  // What the player has of it. With the screen waited for, a frame cannot be shorter than the screen's own.
-  out << "frames, milliseconds from one to the next: mean " << _gpu.frameInterval.MeanMilliseconds() << ", 99% within "
-      << _gpu.frameInterval.QuantileMilliseconds(0.99) << ", longest " << _gpu.frameInterval.LongestMilliseconds() << '\n';
-  out << "of that, the CPU at work before the frame was handed over: mean " << _gpu.cpuWork.MeanMilliseconds() << ", 99% within "
-      << _gpu.cpuWork.QuantileMilliseconds(0.99) << ", longest " << _gpu.cpuWork.LongestMilliseconds() << '\n';
+  out << "graphics, milliseconds of the GPU for each of " << _gpu.session.picture.Steps() << " frames at " << _gpu.widthPixels << " by "
+      << _gpu.heightPixels << ", with " << Neuron::GraphicsDevice::PICTURE_SAMPLING.Count
+      << " samples to a pixel, and the shadows of what stands still drawn in " << _gpu.stillShadowDraws << " of them:\n";
+  WriteFrameTimes(out, _gpu.session);
   out << "video memory at the end, megabytes: " << static_cast<double>(_gpu.videoMemory.usedBytes) / BYTES_PER_MEGABYTE << " in use of "
       << static_cast<double>(_gpu.videoMemory.budgetBytes) / BYTES_PER_MEGABYTE << " granted\n\n";
+  if (_gpu.minute.has_value())
+  {
+    const MeasuredMinute& minute = *_gpu.minute;
+    out << "the measured minute (F8), " << (minute.isOver ? "whole" : "cut short") << ", " << minute.times.frameInterval.Steps()
+        << " frames, milliseconds of the GPU:\n";
+    WriteFrameTimes(out, minute.times);
+    out << "video memory in that minute, megabytes: " << static_cast<double>(minute.mostVideoMemoryBytes) / BYTES_PER_MEGABYTE
+        << " at the most, looked at once a second\n";
+    WritePose(out, "it began", minute.from);
+    WritePose(out, "it ended", minute.to);
+    out << '\n';
+  }
   if (const GpuRecord::StillMeshes& still = _gpu.stillMeshes; still.meshes > 0)
   {
     out << "still meshes, drawn with shared corners: " << still.meshes << " of " << still.triangles << " triangles, "
@@ -683,6 +738,9 @@ enum class RunEnd : std::uint8_t
   // F9 reads the ground from its files again and starts the session over, for sculpting: export, press, walk.
   // It ends this session, and its run report is written first.
   PressedKey reloadKey(VK_F9);
+  // F8 starts the measured minute of the run report (ADR-023), and starts it over. Windows' own sound says that it has
+  // begun and that it is over. The picture is the same with it and without.
+  PressedKey measureKey(VK_F8);
   RunEnd end = RunEnd::Quit;
   // E opens the terminal's panel from within reach of it, and closes it. While it is open the mouse moves
   // its pointer, a click takes the offer under it, and the soldier stands still: the fight does not pause.
@@ -908,6 +966,27 @@ enum class RunEnd : std::uint8_t
     const float stepFraction = secondsSinceTick / Game::TICK_SECONDS;
     XMFLOAT3 ownFeet;
     XMStoreFloat3(&ownFeet, client.OwnFeet(stepFraction));
+    const CameraPose pose{.feet = ownFeet, .yawRadians = controls.yawRadians, .pitchRadians = controls.pitchRadians};
+    if (measureKey.WasPressed(window) && client.IsPlaying())
+    {
+      gpu.minute.emplace(MeasuredMinute{.from = pose, .to = pose, .start = now, .nextMemoryLook = now});
+      MessageBeep(MB_OK);
+    }
+    else if (gpu.minute.has_value() && !gpu.minute->isOver)
+    {
+      gpu.minute->to = pose;
+      if (now - gpu.minute->start >= MEASURED_DURATION)
+      {
+        gpu.minute->isOver = true;
+        MessageBeep(MB_OK);
+      }
+    }
+    MeasuredMinute* const minute = gpu.minute.has_value() && !gpu.minute->isOver ? &*gpu.minute : nullptr;
+    if (minute != nullptr && now >= minute->nextMemoryLook)
+    {
+      minute->mostVideoMemoryBytes = std::max(minute->mostVideoMemoryBytes, graphics.VideoMemoryNow().usedBytes);
+      minute->nextMemoryLook = now + std::chrono::seconds(1);
+    }
     const Game::ChaseView view = Game::PlaceChaseCamera(arena, XMLoadFloat3(&ownFeet), controls.yawRadians, controls.pitchRadians, chase);
     Neuron::Camera camera;
     // A shot of the player's kicks what is drawn. What the crosshair is on is worked out from the camera at rest.
@@ -1099,17 +1178,29 @@ enum class RunEnd : std::uint8_t
     menu.Build(graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     overlay.Draw(commandList, graphics.FrameIndex(), graphics.WidthPixels(), graphics.HeightPixels(), hudVertices);
     // Only frames that were drawn are counted, and the first has no frame before it.
-    if (std::exchange(hasDrawn, true))
-    {
-      gpu.frameInterval.Add(sinceLastFrame);
-    }
-    gpu.cpuWork.Add(std::chrono::steady_clock::now() - now);
+    const bool hasFrameBefore = std::exchange(hasDrawn, true);
+    const std::chrono::nanoseconds cpuWork = std::chrono::steady_clock::now() - now;
     graphics.EndFrame();
-    if (const std::optional<Neuron::GraphicsDevice::GpuTime> time = graphics.TakeGpuTime())
+    const std::optional<Neuron::GraphicsDevice::GpuTime> time = graphics.TakeGpuTime();
+    for (FrameTimes* times : {&gpu.session, minute != nullptr ? &minute->times : nullptr})
     {
-      gpu.shadows.Add(time->beforePicture);
-      gpu.picture.Add(time->picture);
-      gpu.screen.Add(time->afterPicture);
+      if (times == nullptr)
+      {
+        continue;
+      }
+      // The frame that starts the minute ends an interval from before it.
+      if (hasFrameBefore && (minute == nullptr || times != &minute->times || now != minute->start))
+      {
+        times->frameInterval.Add(sinceLastFrame);
+      }
+      times->cpuWork.Add(cpuWork);
+      if (time.has_value())
+      {
+        times->shadows.Add(time->beforePicture);
+        times->picture.Add(time->picture);
+        times->screen.Add(time->afterPicture);
+        times->wholeGpu.Add(time->beforePicture + time->picture + time->afterPicture);
+      }
     }
   }
   gpu.widthPixels = graphics.WidthPixels();
