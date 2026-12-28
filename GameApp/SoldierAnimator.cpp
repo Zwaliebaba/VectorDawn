@@ -266,6 +266,12 @@ void XM_CALLCONV SoldierAnimator::Kill(FXMVECTOR _shotDirection)
   Evaluate();
 }
 
+void SoldierAnimator::FellLongAgo()
+{
+  Kill(XMVectorZero());
+  m_sinceDeathSeconds = BODY_BREAKS_AFTER_SECONDS + BODY_BREAKS_FOR_SECONDS;
+}
+
 void SoldierAnimator::Revive()
 {
   m_velocity = {};

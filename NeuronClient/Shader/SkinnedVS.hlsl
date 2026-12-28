@@ -37,6 +37,7 @@ struct VertexOutput
   float4 clipPosition : SV_Position;
   float3 worldPosition : WORLDPOSITION;
   float3 worldNormal : NORMAL;
+  float3 light : LIGHT;
 };
 
 VertexOutput main(VertexInput _input)
@@ -49,5 +50,6 @@ VertexOutput main(VertexInput _input)
   result.clipPosition = mul(worldPosition, g_viewProjection);
   result.worldPosition = worldPosition.xyz;
   result.worldNormal = mul(_input.normal, (float3x3)toWorld);
+  result.light = float3(0.0f, 0.0f, 0.0f); // only a body that comes apart has one of its own (BreakVS)
   return result;
 }

@@ -2,6 +2,7 @@
 
 #include <DirectXMath.h>
 
+#include "BodyBreak.h"
 #include "BodyJolt.h"
 #include "BonePose.h"
 #include "RunnerRig.h"
@@ -45,12 +46,19 @@ public:
   void XM_CALLCONV Jolt(DirectX::FXMVECTOR _point, DirectX::FXMVECTOR _direction, const JoltSize& _size) noexcept;
   /// Fall apart, from the pose the body is in.
   void Kill();
+  /// It fell before anybody here saw it: there is nothing left of it to see.
+  void FellLongAgo();
   /// Stand again, as new.
   void Revive();
 
   [[nodiscard]] bool IsDead() const noexcept
   {
     return m_dead;
+  }
+  /// How far the fallen body has come apart, from 0, whole, to 1, gone.
+  [[nodiscard]] float Broken() const noexcept
+  {
+    return m_dead ? BreakAmount(m_sinceDeathSeconds) : 0.0f;
   }
   /// Where in the Strike clip the body is, or 0 when it is not striking.
   [[nodiscard]] float StrikeSeconds() const noexcept

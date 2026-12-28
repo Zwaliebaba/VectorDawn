@@ -16,7 +16,10 @@ SkinnedMesh::SkinnedMesh(GraphicsDevice& _graphics, const SkinnedMeshData& _data
   const std::span<const SkinnedVertex> vertices(_data.vertices);
   const std::span<const std::uint16_t> indices(_data.indices);
   m_vertexBuffer = _graphics.CreateStaticBuffer(std::as_bytes(vertices));
-  m_indexBuffer = _graphics.CreateStaticBuffer(std::as_bytes(indices));
+  // A shader that reads the indices itself reads two at a time, so there is an even number of them.
+  std::vector<std::uint16_t> paired(indices.begin(), indices.end());
+  paired.resize(paired.size() + paired.size() % 2);
+  m_indexBuffer = _graphics.CreateStaticBuffer(std::as_bytes(std::span<const std::uint16_t>(paired)));
   m_vertexView = {.BufferLocation = m_vertexBuffer->GetGPUVirtualAddress(),
                   .SizeInBytes = static_cast<UINT>(vertices.size_bytes()),
                   .StrideInBytes = sizeof(SkinnedVertex)};

@@ -37,6 +37,10 @@ void SoldierRenderer::DrawShadows(ID3D12GraphicsCommandList* _commandList, Neuro
 {
   for (const SoldierCast::Member& member : _cast.Members())
   {
+    if (member.animator.Broken() > BREAKING_CASTS_BELOW)
+    {
+      continue;
+    }
     const DirectX::XMMATRIX modelToWorld = DirectX::XMLoadFloat4x4(&member.modelToWorld);
     member.animator.SoldierPalette(modelToWorld, m_palette);
     // A body the frame has no draw left for goes without a shadow.
@@ -54,24 +58,35 @@ std::uint32_t SoldierRenderer::Draw(ID3D12GraphicsCommandList* _commandList, std
   std::uint32_t leftOut = 0;
   for (const SoldierCast::Member& member : _cast.Members())
   {
+    const float broken = member.animator.Broken();
+    if (broken >= 1.0f)
+    {
+      continue;
+    }
     const DirectX::XMMATRIX modelToWorld = DirectX::XMLoadFloat4x4(&member.modelToWorld);
     // No materials at all draws a mesh with its own.
     std::span<const Neuron::SkinnedMaterial> soldierMaterials;
     std::span<const Neuron::SkinnedMaterial> rifleMaterials;
+    const bool own = !_own.has_value() || member.id == *_own;
     if (_own.has_value())
     {
-      const bool own = member.id == *_own;
       soldierMaterials = own ? m_ownSoldier : m_hostileSoldier;
       rifleMaterials = own ? m_ownRifle : m_hostileRifle;
     }
     member.animator.SoldierPalette(modelToWorld, m_palette);
-    if (!m_pipeline.Draw(_commandList, m_soldier, m_palette, soldierMaterials))
+    const Neuron::SkinnedBreak facets{.light = BreakLightOf(own ? SoldierSide::Own : SoldierSide::Hostile), .amount = broken};
+    const auto draw = [&](const Neuron::SkinnedMesh& _mesh, std::span<const Neuron::SkinnedMaterial> _materials)
+    {
+      return broken > 0.0f ? m_pipeline.DrawBreaking(_commandList, _mesh, m_palette, facets, _materials)
+                           : m_pipeline.Draw(_commandList, _mesh, m_palette, _materials);
+    };
+    if (!draw(m_soldier, soldierMaterials))
     {
       ++leftOut;
       continue;
     }
     member.animator.RiflePalette(modelToWorld, m_palette);
-    (void)m_pipeline.Draw(_commandList, m_rifle, m_palette, rifleMaterials);
+    (void)draw(m_rifle, rifleMaterials);
   }
   return leftOut;
 }

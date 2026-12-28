@@ -206,6 +206,9 @@
     <FXCompile Include="Shader\SkinnedPS.hlsl">
       <ShaderType>Pixel</ShaderType>
     </FXCompile>
+    <FXCompile Include="Shader\BreakVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+    </FXCompile>
     <FXCompile Include="Shader\SkinnedVS.hlsl">
       <ShaderType>Vertex</ShaderType>
     </FXCompile>

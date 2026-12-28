@@ -18,6 +18,10 @@ namespace Game
 /// its own rhythm, and rising to full as a blow is wound up, which is how a blow is seen coming.
 [[nodiscard]] float RunnerGlow(SoldierId _id, float _seconds, float _windUp) noexcept;
 
+/// What a runner glows in as it comes apart (ADR-099), in linear light, and how thick the slices are.
+inline constexpr DirectX::XMFLOAT3 RUNNER_BREAK_LIGHT{0.90f, 0.95f, 1.0f};
+inline constexpr float RUNNER_SLICE_METERS = 0.09f;
+
 /// Materials with their own light turned down to `_glow` of what it was, and everything else as it is.
 void DimGlow(std::span<const Neuron::SkinnedMaterial> _materials, float _glow, std::vector<Neuron::SkinnedMaterial>& _outMaterials);
 

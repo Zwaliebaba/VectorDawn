@@ -2,6 +2,7 @@
 
 #include <DirectXMath.h>
 
+#include "BodyBreak.h"
 #include "BodyJolt.h"
 #include "BonePose.h"
 #include "SoldierRig.h"
@@ -104,12 +105,19 @@ public:
   void Reload() noexcept;
   /// The soldier died of a shot travelling in a world direction. It falls the way the shot was going, once.
   void XM_CALLCONV Kill(DirectX::FXMVECTOR _shotDirection);
+  /// The soldier fell before anybody here saw it: there is nothing left of it to see.
+  void FellLongAgo();
   /// The soldier is alive again, standing, wherever the next update puts it.
   void Revive();
 
   [[nodiscard]] bool IsDead() const noexcept
   {
     return m_dead;
+  }
+  /// How far the fallen body has come apart, from 0, whole, to 1, gone.
+  [[nodiscard]] float Broken() const noexcept
+  {
+    return m_dead ? BreakAmount(m_sinceDeathSeconds) : 0.0f;
   }
   [[nodiscard]] SoldierGait Gait() const noexcept
   {

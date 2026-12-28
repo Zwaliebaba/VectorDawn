@@ -13,8 +13,9 @@
 namespace Game
 {
 
-// A soldier that died and is no longer in the server's picture lies where it fell for this long.
+// A soldier that died and is no longer in the server's picture is kept for this long, which is long enough to see it come apart.
 inline constexpr float CORPSE_SECONDS = 4.0f;
+static_assert(CORPSE_SECONDS > BODY_BREAKS_AFTER_SECONDS + BODY_BREAKS_FOR_SECONDS);
 
 /// Every soldier on screen and what its body is doing (ADR-020). It is fed what the client already has:
 /// the server's events once a step, and the soldiers to draw once a frame. It keeps one animator for

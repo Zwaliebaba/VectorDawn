@@ -142,6 +142,12 @@ void RunnerAnimator::Kill()
   Evaluate();
 }
 
+void RunnerAnimator::FellLongAgo()
+{
+  Kill();
+  m_sinceDeathSeconds = BODY_BREAKS_AFTER_SECONDS + BODY_BREAKS_FOR_SECONDS;
+}
+
 void RunnerAnimator::Revive()
 {
   m_jolt.Rest();
