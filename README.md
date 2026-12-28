@@ -5,6 +5,8 @@ Vector Dawn: a new world, a new order
 
 Design documents live in [`Design/`](Design/). Start with the [design foundation](Design/00-foundation.md).
 
+The [multi-agent implementation plan](Design/07-multi-agent-implementation-plan.md) includes the execution prompt, task dependencies and verification criteria.
+
 ## Engineering rules
 
 How code is written here is in [`AGENTS.md`](AGENTS.md).
