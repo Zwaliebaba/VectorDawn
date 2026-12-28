@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <ranges>
 
 using namespace DirectX;
 
@@ -690,6 +691,62 @@ void XM_CALLCONV CombatEffects::Build(std::vector<Neuron::EffectVertex>& _outVer
   XMFLOAT3 eyeMeters{};
   XMStoreFloat3(&eyeMeters, _eyeMeters);
   AppendLights(_outVertices, &eyeMeters);
+}
+
+std::size_t XM_CALLCONV CombatEffects::Lights(std::span<Neuron::PointLight> _outLights, FXMVECTOR _eyeMeters) const
+{
+  struct Candidate
+  {
+    float metersFromEye = 0.0f;
+    Neuron::PointLight light;
+  };
+  std::vector<Candidate> candidates;
+  candidates.reserve(m_bolts.size() + m_impacts.size() + m_flashes.size());
+  const auto add = [&](const XMFLOAT3& _place, const XMVECTORF32& _color, float _strength, float _reachMeters)
+  {
+    const float metersFromEye = XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&_place), _eyeMeters)));
+    if (metersFromEye > FIGHT_LIGHT_SEEN_METERS || !(_strength > 0.0f))
+    {
+      return;
+    }
+    Neuron::PointLight light{.placeMeters = _place, .reachMeters = _reachMeters};
+    XMStoreFloat3(&light.color, XMVectorScale(_color.v, _strength));
+    candidates.push_back({.metersFromEye = metersFromEye, .light = light});
+  };
+  for (const Bolt& bolt : m_bolts)
+  {
+    if (!bolt.spent && bolt.drawnMeters > 0.0f)
+    {
+      XMFLOAT3 head{};
+      XMStoreFloat3(&head, BoltHead(bolt));
+      add(head, bolt.hostile ? HOSTILE_LIGHT : OWN_LIGHT, BOLT_LIGHT_STRENGTH, BOLT_LIGHT_REACH_METERS);
+    }
+  }
+  for (const Flash& flash : m_flashes)
+  {
+    const float left = 1.0f - std::clamp(flash.ageSeconds / FLASH_SECONDS, 0.0f, 1.0f);
+    const XMVECTORF32& color = flash.weapon == WeaponKind::PulseRifle ? (flash.hostile ? HOSTILE_LIGHT : OWN_LIGHT) : SLUG_LIGHT;
+    add(flash.position, color, FLASH_LIGHT_STRENGTH * left, FLASH_LIGHT_REACH_METERS);
+  }
+  for (const Impact& impact : m_impacts)
+  {
+    const float left = 1.0f - std::clamp(impact.ageSeconds / SecondsOf(impact.kind), 0.0f, 1.0f);
+    const bool breaks = impact.kind == ImpactKind::ShieldBreak;
+    const bool onShield = breaks || impact.kind == ImpactKind::Shield;
+    // A little off what was hit, on the side the shot came from, or the light would lie within the surface.
+    XMFLOAT3 place{};
+    XMStoreFloat3(&place, XMVectorSubtract(XMLoadFloat3(&impact.position), XMVectorScale(XMLoadFloat3(&impact.direction), 0.3f)));
+    const XMVECTORF32& color = onShield                             ? SHIELD_LIGHT
+                               : impact.kind == ImpactKind::Plating ? PLATING_LIGHT
+                               : impact.hostile                     ? HOSTILE_LIGHT
+                                                                    : OWN_LIGHT;
+    add(place, color, (breaks ? SHIELD_BREAK_LIGHT_STRENGTH : IMPACT_LIGHT_STRENGTH) * left,
+        breaks ? SHIELD_BREAK_LIGHT_REACH_METERS : IMPACT_LIGHT_REACH_METERS);
+  }
+  const std::size_t count = std::min(candidates.size(), _outLights.size());
+  std::ranges::partial_sort(candidates, candidates.begin() + static_cast<std::ptrdiff_t>(count), {}, &Candidate::metersFromEye);
+  std::ranges::transform(candidates | std::views::take(count), _outLights.begin(), &Candidate::light);
+  return count;
 }
 
 void CombatEffects::AppendLights(std::vector<Neuron::EffectVertex>& _outVertices, const XMFLOAT3* _eyeMeters) const
