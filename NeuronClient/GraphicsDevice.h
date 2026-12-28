@@ -31,6 +31,9 @@ public:
   /// render target view encodes sRGB on write.
   static constexpr DXGI_FORMAT RENDER_TARGET_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
   static constexpr DXGI_FORMAT DEPTH_FORMAT = DXGI_FORMAT_D32_FLOAT;
+  /// How the picture of the world and its depth are sampled (ADR-101): four times a pixel, which every device
+  /// of our feature level can do in these formats. What draws into the picture names it too. The screen has one sample.
+  static constexpr DXGI_SAMPLE_DESC PICTURE_SAMPLING{.Count = 4, .Quality = 0};
 
   GraphicsDevice(HWND _window, std::uint32_t _widthPixels, std::uint32_t _heightPixels);
   ~GraphicsDevice();
@@ -71,10 +74,10 @@ public:
   /// draws in tiles pays for every change of target.
   void BeginPicture();
 
-  /// End the picture. From here to EndFrame a pixel stage may read it.
+  /// End the picture, and make one sample of its four. From here to EndFrame a pixel stage may read it.
   void EndPicture();
 
-  /// The picture, for a view of it. It is another one after a Resize.
+  /// The picture with one sample to a pixel, for a view of it. It is another one after a Resize.
   [[nodiscard]] ID3D12Resource* Picture() const noexcept
   {
     return m_picture.Get();
@@ -147,9 +150,9 @@ private:
   void MarkTime(std::uint32_t _mark) noexcept;
   void ReadTimestamps();
   [[nodiscard]] bool TryWaitForGpu() noexcept;
-  // The views of the back buffers, and after them the picture's.
+  // The views of the back buffers, and after them that of the samples of the picture.
   [[nodiscard]] D3D12_CPU_DESCRIPTOR_HANDLE RenderTargetView(std::uint32_t _index) const noexcept;
-  void Cover(const D3D12_CPU_DESCRIPTOR_HANDLE& _target);
+  void Cover(const D3D12_CPU_DESCRIPTOR_HANDLE& _target, const D3D12_CPU_DESCRIPTOR_HANDLE* _depth);
 
   Microsoft::WRL::ComPtr<IDXGIFactory6> m_factory;
   Microsoft::WRL::ComPtr<IDXGIAdapter1> m_adapter;
@@ -159,7 +162,8 @@ private:
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_renderTargetHeap;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_depthHeap;
   std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, FRAME_COUNT> m_backBuffers;
-  Microsoft::WRL::ComPtr<ID3D12Resource> m_picture;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_pictureSamples; // what is drawn into, with every sample
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_picture;        // and what comes of it
   Microsoft::WRL::ComPtr<ID3D12Resource> m_depthBuffer;
   std::array<Microsoft::WRL::ComPtr<ID3D12CommandAllocator>, FRAME_COUNT> m_allocators;
   Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> m_commandList;

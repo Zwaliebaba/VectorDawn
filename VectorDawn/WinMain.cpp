@@ -403,7 +403,8 @@ void WriteRunReport(const Game::ServerHost::Pace& _pace, const Game::GameClient&
   out << "  the shadows, those of what stands still in " << _gpu.stillShadowDraws << " of the frames: mean "
       << _gpu.shadows.MeanMilliseconds() << ", 99% within " << _gpu.shadows.QuantileMilliseconds(0.99) << ", longest "
       << _gpu.shadows.LongestMilliseconds() << '\n';
-  out << "  the picture: mean " << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << '\n';
+  out << "  the picture, with " << Neuron::GraphicsDevice::PICTURE_SAMPLING.Count << " samples to a pixel: mean "
+      << _gpu.picture.MeanMilliseconds() << ", 99% within " << _gpu.picture.QuantileMilliseconds(0.99) << '\n';
   out << "  the halo and the HUD: mean " << _gpu.screen.MeanMilliseconds() << ", 99% within " << _gpu.screen.QuantileMilliseconds(0.99)
       << '\n';
   // What the player has of it. With the screen waited for, a frame cannot be shorter than the screen's own.

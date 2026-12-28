@@ -123,8 +123,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 
 [[nodiscard]] ComPtr<ID3D12PipelineState> CreatePipelineState(ID3D12Device* _device, ID3D12RootSignature* _rootSignature,
                                                               std::span<const BYTE> _pixelShader,
-                                                              const D3D12_RENDER_TARGET_BLEND_DESC& _blend, DXGI_FORMAT _target,
-                                                              DXGI_FORMAT _depth)
+                                                              const D3D12_RENDER_TARGET_BLEND_DESC& _blend, DXGI_FORMAT _target)
 {
   // Every state is spelled out. Several of these enumerations have no zero value, so a field left to
   // default would hold a value that names nothing.
@@ -160,7 +159,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
     .RTVFormats = {_target},
-    .DSVFormat = _depth,
+    .DSVFormat = DXGI_FORMAT_UNKNOWN,
     .SampleDesc = {.Count = 1, .Quality = 0},
   };
 
@@ -174,12 +173,10 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
 
 HaloPipeline::HaloPipeline(GraphicsDevice& _graphics)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
-    m_shrinkState(
-      CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_HaloShrinkPS, OPAQUE_TARGET, HALO_FORMAT, DXGI_FORMAT_UNKNOWN)),
-    m_spreadState(
-      CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_HaloSpreadPS, ADDED_TARGET, HALO_FORMAT, DXGI_FORMAT_UNKNOWN)),
-    m_composeState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_HaloComposePS, OPAQUE_TARGET,
-                                       GraphicsDevice::RENDER_TARGET_FORMAT, GraphicsDevice::DEPTH_FORMAT))
+    m_shrinkState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_HaloShrinkPS, OPAQUE_TARGET, HALO_FORMAT)),
+    m_spreadState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_HaloSpreadPS, ADDED_TARGET, HALO_FORMAT)),
+    m_composeState(
+      CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_HaloComposePS, OPAQUE_TARGET, GraphicsDevice::RENDER_TARGET_FORMAT))
 {
   ID3D12Device* const device = _graphics.Device();
   const D3D12_DESCRIPTOR_HEAP_DESC targetHeapDesc{

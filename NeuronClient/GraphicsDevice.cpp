@@ -268,23 +268,28 @@ void GraphicsDevice::CreateTargets()
   }
 
   const D3D12_HEAP_PROPERTIES heap = HeapOf(D3D12_HEAP_TYPE_DEFAULT);
-  const D3D12_RESOURCE_DESC pictureDesc{.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
-                                        .Alignment = 0,
-                                        .Width = m_widthPixels,
-                                        .Height = m_heightPixels,
-                                        .DepthOrArraySize = 1,
-                                        .MipLevels = 1,
-                                        .Format = RENDER_TARGET_FORMAT,
-                                        .SampleDesc = {.Count = 1, .Quality = 0},
-                                        .Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN,
-                                        .Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET};
+  D3D12_RESOURCE_DESC pictureDesc{.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                                  .Alignment = 0,
+                                  .Width = m_widthPixels,
+                                  .Height = m_heightPixels,
+                                  .DepthOrArraySize = 1,
+                                  .MipLevels = 1,
+                                  .Format = RENDER_TARGET_FORMAT,
+                                  .SampleDesc = PICTURE_SAMPLING,
+                                  .Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN,
+                                  .Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET};
   D3D12_CLEAR_VALUE pictureClear{};
   pictureClear.Format = RENDER_TARGET_FORMAT;
   std::ranges::copy(EMPTY_PICTURE, pictureClear.Color);
+  RequireSuccess(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &pictureDesc, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                                                   &pictureClear, IID_PPV_ARGS(&m_pictureSamples)),
+                 "The samples of the picture could not be created.");
+  renderTargetViewDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMS;
+  m_device->CreateRenderTargetView(m_pictureSamples.Get(), &renderTargetViewDesc, RenderTargetView(PICTURE_VIEW));
+  pictureDesc.SampleDesc = {.Count = 1, .Quality = 0};
   RequireSuccess(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &pictureDesc, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                                    &pictureClear, IID_PPV_ARGS(&m_picture)),
                  "The picture could not be created.");
-  m_device->CreateRenderTargetView(m_picture.Get(), &renderTargetViewDesc, RenderTargetView(PICTURE_VIEW));
 
   const D3D12_RESOURCE_DESC depthDesc{.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D,
                                       .Alignment = 0,
@@ -293,7 +298,7 @@ void GraphicsDevice::CreateTargets()
                                       .DepthOrArraySize = 1,
                                       .MipLevels = 1,
                                       .Format = DEPTH_FORMAT,
-                                      .SampleDesc = {.Count = 1, .Quality = 0},
+                                      .SampleDesc = PICTURE_SAMPLING,
                                       .Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN,
                                       .Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL};
   D3D12_CLEAR_VALUE depthClear{};
@@ -318,6 +323,7 @@ void GraphicsDevice::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPix
   {
     backBuffer.Reset();
   }
+  m_pictureSamples.Reset();
   m_picture.Reset();
   m_depthBuffer.Reset();
   m_fenceValues.fill(m_fenceValues[m_frameIndex]);
@@ -342,20 +348,26 @@ ID3D12GraphicsCommandList* GraphicsDevice::BeginFrame()
 void GraphicsDevice::BeginPicture()
 {
   MarkTime(PICTURE_BEGAN);
-  const D3D12_RESOURCE_BARRIER toRenderTarget =
-    TransitionOf(m_picture.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
-  m_commandList->ResourceBarrier(1, &toRenderTarget);
   const D3D12_CPU_DESCRIPTOR_HANDLE pictureView = RenderTargetView(PICTURE_VIEW);
-  Cover(pictureView);
+  const D3D12_CPU_DESCRIPTOR_HANDLE depthView = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
+  Cover(pictureView, &depthView);
   m_commandList->ClearRenderTargetView(pictureView, EMPTY_PICTURE, 0, nullptr);
-  m_commandList->ClearDepthStencilView(m_depthHeap->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH, FAR_DEPTH, 0, 0, nullptr);
+  m_commandList->ClearDepthStencilView(depthView, D3D12_CLEAR_FLAG_DEPTH, FAR_DEPTH, 0, 0, nullptr);
 }
 
 void GraphicsDevice::EndPicture()
 {
-  const D3D12_RESOURCE_BARRIER toRead =
-    TransitionOf(m_picture.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-  m_commandList->ResourceBarrier(1, &toRead);
+  // This frame's depth has done its work. A GPU that draws in tiles need not write it out.
+  m_commandList->DiscardResource(m_depthBuffer.Get(), nullptr);
+  const std::array toResolve{TransitionOf(m_pictureSamples.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RESOLVE_SOURCE),
+                             TransitionOf(m_picture.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RESOLVE_DEST)};
+  m_commandList->ResourceBarrier(static_cast<UINT>(toResolve.size()), toResolve.data());
+  // The mean of the samples is taken in linear light, because the format says that they are sRGB.
+  m_commandList->ResolveSubresource(m_picture.Get(), 0, m_pictureSamples.Get(), 0, RENDER_TARGET_FORMAT);
+  const std::array toRead{TransitionOf(m_pictureSamples.Get(), D3D12_RESOURCE_STATE_RESOLVE_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET),
+                          TransitionOf(m_picture.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)};
+  m_commandList->ResourceBarrier(static_cast<UINT>(toRead.size()), toRead.data());
+  m_commandList->DiscardResource(m_pictureSamples.Get(), nullptr);
   MarkTime(PICTURE_ENDED);
 }
 
@@ -364,17 +376,14 @@ void GraphicsDevice::BeginScreen()
   const D3D12_RESOURCE_BARRIER toRenderTarget =
     TransitionOf(m_backBuffers[m_frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
   m_commandList->ResourceBarrier(1, &toRenderTarget);
-  Cover(RenderTargetView(m_frameIndex));
-  // Neither what an earlier frame left on the screen nor this one's depth is needed again.
+  Cover(RenderTargetView(m_frameIndex), nullptr);
+  // What an earlier frame left on the screen is not needed again.
   m_commandList->DiscardResource(m_backBuffers[m_frameIndex].Get(), nullptr);
-  m_commandList->DiscardResource(m_depthBuffer.Get(), nullptr);
 }
 
-void GraphicsDevice::Cover(const D3D12_CPU_DESCRIPTOR_HANDLE& _target)
+void GraphicsDevice::Cover(const D3D12_CPU_DESCRIPTOR_HANDLE& _target, const D3D12_CPU_DESCRIPTOR_HANDLE* _depth)
 {
-  // The depth buffer stays bound with the screen, because the pipeline of the HUD names it.
-  const D3D12_CPU_DESCRIPTOR_HANDLE depthView = m_depthHeap->GetCPUDescriptorHandleForHeapStart();
-  m_commandList->OMSetRenderTargets(1, &_target, FALSE, &depthView);
+  m_commandList->OMSetRenderTargets(1, &_target, FALSE, _depth);
   const D3D12_VIEWPORT viewport{.TopLeftX = 0.0f,
                                 .TopLeftY = 0.0f,
                                 .Width = static_cast<float>(m_widthPixels),

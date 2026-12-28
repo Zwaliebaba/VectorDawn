@@ -143,8 +143,7 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
     .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
     .NumRenderTargets = 1,
     .RTVFormats = {GraphicsDevice::RENDER_TARGET_FORMAT},
-    // The frame's depth buffer stays bound while the overlay is drawn, so the pipeline names its format.
-    .DSVFormat = GraphicsDevice::DEPTH_FORMAT,
+    .DSVFormat = DXGI_FORMAT_UNKNOWN, // the screen has no depth buffer
     .SampleDesc = {.Count = 1, .Quality = 0},
   };
 
