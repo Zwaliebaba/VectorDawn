@@ -39,6 +39,12 @@
     <ClInclude Include="FlatPipeline.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="Cascade.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="CascadePipeline.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="SkyPipeline.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -46,6 +52,9 @@
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="FlatPipeline.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="CascadePipeline.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="SkyPipeline.cpp">
@@ -73,6 +82,18 @@
       <Filter>Rendering</Filter>
     </ClInclude>
     <FXCompile Include="Shader\FlatPS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\CascadePS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\CascadeVS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\MistPS.hlsl">
+      <Filter>Shader</Filter>
+    </FXCompile>
+    <FXCompile Include="Shader\MistVS.hlsl">
       <Filter>Shader</Filter>
     </FXCompile>
     <FXCompile Include="Shader\SkyPS.hlsl">
