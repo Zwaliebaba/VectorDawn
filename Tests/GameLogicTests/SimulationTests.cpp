@@ -2,8 +2,11 @@
 
 #include "Simulation.h"
 
+#include <algorithm>
 #include <cmath>
+#include <format>
 #include <initializer_list>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -66,6 +69,150 @@ int CountEvents(const Game::Simulation& _simulation, Game::CombatEventKind _kind
   return count;
 }
 
+// The rifle switch (Design/Evidence/G0/VD-02-rifle-switch.md): a target that stands still this far in front of the shooter, feet to feet.
+constexpr float SWITCH_TARGET_METERS = 25.0f;
+// Long enough for any of the kills, with room for tuning.
+constexpr int SWITCH_LIMIT_TICKS = 600;
+
+// The most bolts a script fires before it turns to slugs, for one that never does.
+constexpr int NEVER_SWITCHES = SWITCH_LIMIT_TICKS;
+
+// What became of one script. A tick here is counted from the step that fired the first shot, which is tick 0,
+// and one that never came is -1.
+struct RifleKill
+{
+  int boltsFired = 0;
+  int slugsFired = 0;
+  int boltHits = 0;
+  int slugHits = 0;
+  int lastBoltTick = -1;
+  int firstSlugTick = -1;
+  int breakTick = -1;
+  int killTick = -1;
+};
+
+// How many hits to the body a full light frame takes: until its shield is gone, and after that.
+struct HitsNeeded
+{
+  int onShield = 0;
+  int onPlating = 0;
+};
+
+// Worked out from the constants and not by the simulation. What is left of the shot that breaks the shield goes on to the plating.
+HitsNeeded HitsNeededBy(const Game::WeaponSpec& _onShield, const Game::WeaponSpec& _onPlating)
+{
+  // A shot that comes out even is one shot and not two for the sake of a rounding error.
+  constexpr float ROUNDING_SHOTS = 1.0e-4f;
+  const auto shieldScale = [](const Game::WeaponSpec& _spec)
+  { return _spec.type == Game::DamageType::Energy ? Game::FAVORED_LAYER_SCALE : Game::OTHER_LAYER_SCALE; };
+  const auto platingScale = [](const Game::WeaponSpec& _spec)
+  { return _spec.type == Game::DamageType::Kinetic ? Game::FAVORED_LAYER_SCALE : Game::OTHER_LAYER_SCALE; };
+
+  const float shotsOnShield = Game::LIGHT_SHIELD_POINTS / (_onShield.damagePoints * shieldScale(_onShield));
+  const float wholeShots = std::ceil(shotsOnShield - ROUNDING_SHOTS);
+  const float carriedPoints = std::max(wholeShots - shotsOnShield, 0.0f) * _onShield.damagePoints * platingScale(_onShield);
+  const float platingLeft = std::max(Game::LIGHT_PLATING_POINTS - carriedPoints, 0.0f);
+  const float shotsOnPlating = platingLeft / (_onPlating.damagePoints * platingScale(_onPlating));
+  return {.onShield = static_cast<int>(wholeShots), .onPlating = static_cast<int>(std::ceil(shotsOnPlating - ROUNDING_SHOTS))};
+}
+
+// How many ticks after it is fired a shot reaches the near side of the target. A bolt first moves in the tick after it is fired.
+int FlightTicks(const Game::WeaponSpec& _spec)
+{
+  if (_spec.boltMetersPerSecond <= 0.0f)
+  {
+    return 0;
+  }
+  const float metersPerTick = _spec.boltMetersPerSecond * Game::TICK_SECONDS;
+  return static_cast<int>(std::ceil((SWITCH_TARGET_METERS - Game::CHARACTER_RADIUS_METERS) / metersPerTick));
+}
+
+// The tick at which one weapon alone kills, by the constants.
+int KillTickBy(const Game::WeaponSpec& _spec)
+{
+  const HitsNeeded needed = HitsNeededBy(_spec, _spec);
+  return (needed.onShield + needed.onPlating - 1) * _spec.ticksBetweenShots + FlightTicks(_spec);
+}
+
+// Hold the trigger on a light frame that stands still, with the pulse rifle for so many shots and the autorifle from the tick after the
+// last of them. The command changes there, and the simulation says when the first slug leaves. Whatever would make the result
+// something else than two default soldiers and hits to the body fails here.
+RifleKill KillWithRifles(int _boltsBeforeSwitch)
+{
+  Game::Simulation simulation(LevelArena());
+  const Game::SoldierId shooter = simulation.Spawn(100.0f, 100.0f, 0.0f);
+  const Game::SoldierId target = simulation.Spawn(100.0f, 100.0f + SWITCH_TARGET_METERS, 0.0f);
+  for (const Game::Soldier& soldier : simulation.Soldiers())
+  {
+    Assert::IsTrue(soldier.kind == Game::BodyKind::Soldier && soldier.motion.modules == 0 && !soldier.motion.carries);
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, soldier.vitals.shieldPoints);
+    Assert::AreEqual(Game::LIGHT_SHIELD_POINTS, soldier.vitals.fullShieldPoints);
+    Assert::AreEqual(Game::LIGHT_PLATING_POINTS, soldier.vitals.platingPoints);
+  }
+
+  RifleKill kill;
+  float shieldBefore = Game::LIGHT_SHIELD_POINTS;
+  float platingBefore = Game::LIGHT_PLATING_POINTS;
+  for (int tick = 0; tick < SWITCH_LIMIT_TICKS && kill.killTick < 0; ++tick)
+  {
+    const bool bolts = kill.boltsFired < _boltsBeforeSwitch;
+    simulation.Command(shooter, Firing(bolts ? Game::WeaponKind::PulseRifle : Game::WeaponKind::Autorifle));
+    simulation.Step();
+    for (const Game::CombatEvent& event : simulation.Events())
+    {
+      const bool isBolt = event.weapon == Game::WeaponKind::PulseRifle;
+      Assert::IsTrue(event.source == shooter);
+      switch (event.kind)
+      {
+      case Game::CombatEventKind::Fired:
+        ++(isBolt ? kill.boltsFired : kill.slugsFired);
+        if (isBolt)
+        {
+          kill.lastBoltTick = tick;
+        }
+        else if (kill.firstSlugTick < 0)
+        {
+          kill.firstSlugTick = tick;
+        }
+        break;
+      case Game::CombatEventKind::Hit:
+        ++(isBolt ? kill.boltHits : kill.slugHits);
+        Assert::IsTrue(event.target == target && !event.toHead);
+        break;
+      case Game::CombatEventKind::ShieldBroke:
+        kill.breakTick = tick;
+        break;
+      case Game::CombatEventKind::Killed:
+        kill.killTick = tick;
+        break;
+      }
+    }
+    Assert::IsTrue(kill.boltsFired + kill.slugsFired > 0, L"the first step fires the first shot");
+
+    // Nothing comes back, nobody moves and no ability is used.
+    const Game::Soldier* standing = simulation.Find(target);
+    const Game::Soldier* firing = simulation.Find(shooter);
+    Assert::IsTrue(standing->vitals.shieldPoints <= shieldBefore && standing->vitals.platingPoints <= platingBefore);
+    Assert::IsTrue(kill.boltHits + kill.slugHits == 0 || standing->vitals.ticksSinceHit < Game::SHIELD_REFILL_DELAY_TICKS);
+    Assert::IsTrue(standing->vitals.overchargeTicksLeft == 0 && firing->vitals.overchargeTicksLeft == 0);
+    Assert::AreEqual(SWITCH_TARGET_METERS, ApartMeters(simulation, shooter, target));
+    shieldBefore = standing->vitals.shieldPoints;
+    platingBefore = standing->vitals.platingPoints;
+  }
+  Assert::IsTrue(kill.killTick >= 0 && kill.breakTick >= 0, L"the target falls");
+  return kill;
+}
+
+void Report(const char* _name, const RifleKill& _kill)
+{
+  Logger::WriteMessage(
+    std::format("{}: {} bolts and {} slugs fired, {} and {} hit; last bolt at tick {}, first slug at {}, shield broke at {}, "
+                "killed at {} ({:.2f} s after the first shot)\n",
+                _name, _kill.boltsFired, _kill.slugsFired, _kill.boltHits, _kill.slugHits, _kill.lastBoltTick, _kill.firstSlugTick,
+                _kill.breakTick, _kill.killTick, static_cast<float>(_kill.killTick) * Game::TICK_SECONDS)
+      .c_str());
+}
+
 } // namespace
 
 TEST_CLASS(SimulationTests)
@@ -83,6 +230,48 @@ public:
     Assert::AreEqual(3.5f, kineticOnly, 0.35f);
     // The right weapon on each layer is the fastest way, before the half second a real switch costs.
     Assert::IsTrue(energyThenKinetic < energyOnly && energyThenKinetic < kineticOnly);
+  }
+
+  TEST_METHOD(SwitchingRiflesAtTheShieldIsTheFastestOfThreeKills)
+  {
+    // The ticks are reported and not asserted: they are a measurement of today's tuning, and tuning is meant to change.
+    const HitsNeeded bolts = HitsNeededBy(Game::PULSE_RIFLE, Game::PULSE_RIFLE);
+    const HitsNeeded slugs = HitsNeededBy(Game::AUTORIFLE, Game::AUTORIFLE);
+    const HitsNeeded both = HitsNeededBy(Game::PULSE_RIFLE, Game::AUTORIFLE);
+    const RifleKill pulse = KillWithRifles(NEVER_SWITCHES);
+    const RifleKill autorifle = KillWithRifles(0);
+    const RifleKill switched = KillWithRifles(both.onShield);
+    Report("Pulse rifle only", pulse);
+    Report("Autorifle only", autorifle);
+    Report("Pulse rifle, then autorifle", switched);
+
+    // The right weapon on each layer is the fastest way. Which weapon alone is the slower one is up to the constants.
+    Assert::IsTrue(switched.killTick < autorifle.killTick && switched.killTick < pulse.killTick);
+    Assert::AreEqual(KillTickBy(Game::AUTORIFLE) < KillTickBy(Game::PULSE_RIFLE), autorifle.killTick < pulse.killTick);
+    Assert::AreEqual(bolts.onShield + bolts.onPlating, pulse.boltHits);
+    Assert::AreEqual(0, pulse.slugsFired);
+    Assert::AreEqual(slugs.onShield + slugs.onPlating, autorifle.slugHits);
+    Assert::AreEqual(0, autorifle.boltsFired);
+    Assert::AreEqual(both.onShield, switched.boltsFired);
+    // Only while the last bolt lands before the first slug does each weapon meet its own layer and no other.
+    if (switched.lastBoltTick + FlightTicks(Game::PULSE_RIFLE) <= switched.firstSlugTick)
+    {
+      Assert::AreEqual(both.onShield, switched.boltHits);
+      Assert::AreEqual(both.onPlating, switched.slugHits);
+    }
+  }
+
+  TEST_METHOD(EveryMomentToSwitchRiflesIsReported)
+  {
+    // Whether it pays to change over before the shield breaks, or costs much to be late, is read from the report.
+    const int boltsAlone = KillWithRifles(NEVER_SWITCHES).boltHits;
+    for (int boltsFirst = 0; boltsFirst < boltsAlone; ++boltsFirst)
+    {
+      const RifleKill kill = KillWithRifles(boltsFirst);
+      Report(std::format("Switched after {} bolts", boltsFirst).c_str(), kill);
+      Assert::AreEqual(boltsFirst, kill.boltsFired);
+      Assert::IsTrue(kill.slugHits > 0);
+    }
   }
 
   TEST_METHOD(AHitSaysWhetherItMetTheShield)
