@@ -119,6 +119,7 @@
     <ClCompile Include="BodyShadeTests.cpp" />
     <ClCompile Include="EffectShapeTests.cpp" />
     <ClCompile Include="EffectTextureTests.cpp" />
+    <ClCompile Include="SurfaceTileTests.cpp" />
     <ClCompile Include="HudIconTests.cpp" />
     <ClCompile Include="MinimapTests.cpp" />
     <ClCompile Include="GroundReliefTests.cpp" />

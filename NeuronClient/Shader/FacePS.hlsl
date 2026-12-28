@@ -53,6 +53,7 @@ struct PixelInput
   float4 clipPosition : SV_Position;
   float3 worldPosition : WORLDPOSITION;
   nointerpolation float2 turn : TURN; // the cosine and sine of a copy's turn around +Y; (1, 0) without one
+  float3 tilePlace : TILEPLACE;
   uint triangleNumber : SV_PrimitiveID; // within this draw
 };
 
@@ -185,6 +186,77 @@ float3 ShineOf(Shine _shine, float3 _normal, float3 _towardCamera, float _lit)
   return g_sunColor * highlight + SkyToward(reflect(-_towardCamera, _normal)) * shown;
 }
 
+// What printing leaves on a surface close by (ADR-104): two layers for each surface that has a tile, as
+// Game::SurfaceTexture has them. The first holds a tone against the face's own color and a roughness, the second which way
+// the surface leans. A byte of 128 is the middle of each, and changes nothing.
+Texture2DArray<float2> g_tiles : register(t4);
+SamplerState g_tileSampler : register(s1);
+
+static const uint NO_TILE = 255u;
+struct Tile
+{
+  uint surface; // its place among the tiles
+  float meters; // that one covers
+};
+static const Tile TILE[SURFACES] = {
+  {NO_TILE, 1.0f}, // Plain
+  {2u, 8.0f},      // Rock
+  {1u, 4.0f},      // Plate
+  {0u, 4.0f},      // Paving
+  {NO_TILE, 1.0f}, // Glass
+  {NO_TILE, 1.0f}, // Water
+};
+static const float TONE_RANGE = 0.5f; // as Design/Art/Surface/tools/build.py has them
+static const float LEAN_RANGE = 0.5f;
+// Past the last of these a tile is not looked at. Its mean is the middle, so a face keeps its color there.
+static const float TILE_FADES_FROM_METERS = 45.0f;
+static const float TILE_ENDS_METERS = 75.0f;
+
+struct Print
+{
+  float tone;  // times the color
+  float rough; // from -1, smoother than the surface is, to 1
+  float3 normal;
+};
+
+// The tile lies on a face from the side the face is turned to most, by where it is on the mesh, so that one face runs on
+// into the next. The normal comes and goes in the mesh's own directions. `_across` and `_down` are how the place changes from pixel to pixel.
+Print PrintAt(Tile _tile, float3 _place, float3 _across, float3 _down, float3 _normal, float _distanceMeters)
+{
+  Print print = {1.0f, 0.0f, _normal};
+  float shown = 1.0f - smoothstep(TILE_FADES_FROM_METERS, TILE_ENDS_METERS, _distanceMeters);
+  [branch] if (_tile.surface == NO_TILE || shown <= 0.0f)
+  {
+    return print;
+  }
+  float3 turned = abs(_normal);
+  // The two directions of the mesh that the tile's own run along. On a wall the second is up, and layers lie level.
+  float3 along = turned.x > max(turned.y, turned.z) ? float3(0.0f, 0.0f, 1.0f) : float3(1.0f, 0.0f, 0.0f);
+  float3 up = turned.y >= max(turned.x, turned.z) ? float3(0.0f, 0.0f, 1.0f) : float3(0.0f, 1.0f, 0.0f);
+  float2x3 onto = float2x3(along, up) / _tile.meters;
+  float2 spot = mul(onto, _place);
+  float2 spotAcross = mul(onto, _across);
+  float2 spotDown = mul(onto, _down);
+  float2 toned = g_tiles.SampleGrad(g_tileSampler, float3(spot, _tile.surface * 2u), spotAcross, spotDown) * 255.0f;
+  float2 leaned = g_tiles.SampleGrad(g_tileSampler, float3(spot, _tile.surface * 2u + 1u), spotAcross, spotDown) * 255.0f;
+  toned = (toned - 128.0f) / 127.0f * shown;
+  leaned = (leaned - 128.0f) / 127.0f * (LEAN_RANGE * shown);
+  print.tone = 1.0f + toned.x * TONE_RANGE;
+  print.rough = toned.y;
+  print.normal = normalize(_normal + along * leaned.x + up * leaned.y);
+  return print;
+}
+
+// A rougher place spreads the sun wider and weaker, and shows less of the sky.
+Shine Roughened(Shine _shine, float _rough)
+{
+  float smoother = exp2(-_rough);
+  _shine.sun *= smoother;
+  _shine.power *= smoother;
+  _shine.sky *= lerp(1.0f, smoother, 0.5f);
+  return _shine;
+}
+
 // How much light reaches a face past the feet and bodies that stand close to it, as balls: all of it is one.
 float OpenAt(float3 _place, float3 _normal)
 {
@@ -223,6 +295,14 @@ float3 LightOfFight(float3 _place, float3 _normal)
   return light;
 }
 
+// A direction of the mesh as it is in the world. A copy of a mesh is turned around +Y (ADR-078), and its faces with it, as
+// Neuron::TurnedInCopy does it.
+float3 InWorld(float3 _made, float2 _turn)
+{
+  float3 turned = float3(_made.x * _turn.x + _made.z * _turn.y, _made.y, _made.z * _turn.x - _made.x * _turn.y);
+  return mul(turned, (float3x3)g_world);
+}
+
 float4 main(PixelInput _input) : SV_Target
 {
   Face face = g_faces[_input.triangleNumber];
@@ -241,23 +321,28 @@ float4 main(PixelInput _input) : SV_Target
     square = (1.0f - abs(square.yx)) * side;
   }
   float3 made = normalize(float3(square.x, height, square.y));
-  // A copy of a mesh is turned around +Y (ADR-078), and its faces with it, as Neuron::TurnedInCopy does it.
-  float3 turned = float3(made.x * _input.turn.x + made.z * _input.turn.y, made.y, made.z * _input.turn.x - made.x * _input.turn.y);
-  float3 normal = mul(turned, (float3x3)g_world);
+  float3 normal = InWorld(made, _input.turn);
 
   // Colors are authored as sRGB and lit in linear light. The render target encodes on write.
   float3 albedo = pow(abs(color), 2.2f);
 
   float3 toCamera = g_cameraPosition - _input.worldPosition;
   float distanceMeters = length(toCamera);
-  float facing = saturate(dot(normal, g_towardSun));
-  float reached = LitBySun(_input.worldPosition, normal, facing);
+  Print print = PrintAt(TILE[min(255u - kind, SURFACES - 1u)], _input.tilePlace, ddx(_input.tilePlace), ddy(_input.tilePlace), made,
+                        distanceMeters);
+  float3 relief = InWorld(print.normal, _input.turn);
+  albedo *= print.tone;
+  shine = Roughened(shine, print.rough);
+
+  // Shadows and lamps go by the face, and what falls on it by the relief.
+  float reached = LitBySun(_input.worldPosition, normal, saturate(dot(normal, g_towardSun)));
+  float facing = saturate(dot(relief, g_towardSun));
   float open = OpenAt(_input.worldPosition, normal);
-  float3 ambient = lerp(g_groundColor, g_skyColor, normal.y * 0.5f + 0.5f) * open;
+  float3 ambient = lerp(g_groundColor, g_skyColor, relief.y * 0.5f + 0.5f) * open;
   // What stands close takes some of the sun's light as well, or a foot in the sun would seem to float.
   float3 light = ambient + g_sunColor * (facing * reached * lerp(1.0f, open, 0.4f)) + LampLight(_input.worldPosition, normal) +
-                 LightOfFight(_input.worldPosition, normal);
-  float3 lit = albedo * light + ShineOf(shine, normal, toCamera / max(distanceMeters, 0.0001f), facing > 0.0f ? reached : 0.0f) * open;
+                 LightOfFight(_input.worldPosition, relief);
+  float3 lit = albedo * light + ShineOf(shine, relief, toCamera / max(distanceMeters, 0.0001f), reached) * open;
   lit = lerp(albedo, lit, scene);
 
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter * lerp(LIGHT_FOG_SHARE, 1.0f, scene));

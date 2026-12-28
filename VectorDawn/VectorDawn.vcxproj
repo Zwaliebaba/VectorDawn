@@ -136,6 +136,12 @@
     <Image Include="Assets\Hud\portrait_visor.dds" />
     <Image Include="Assets\Hud\pulse_rifle.dds" />
     <Image Include="Assets\Hud\shield.dds" />
+    <Image Include="Assets\Surfaces\paving_relief.dds" />
+    <Image Include="Assets\Surfaces\paving_tone.dds" />
+    <Image Include="Assets\Surfaces\plate_relief.dds" />
+    <Image Include="Assets\Surfaces\plate_tone.dds" />
+    <Image Include="Assets\Surfaces\rock_relief.dds" />
+    <Image Include="Assets\Surfaces\rock_tone.dds" />
     <Image Include="Assets\LockScreenLogo.scale-200.png" />
     <Image Include="Assets\SplashScreen.scale-200.png" />
     <Image Include="Assets\Square150x150Logo.scale-200.png" />

@@ -117,6 +117,7 @@
     <ClInclude Include="BodyShade.h" />
     <ClInclude Include="EffectShape.h" />
     <ClInclude Include="EffectTexture.h" />
+    <ClInclude Include="SurfaceTile.h" />
     <ClInclude Include="HudIcon.h" />
     <ClInclude Include="GroundRelief.h" />
     <ClInclude Include="Minimap.h" />
@@ -162,6 +163,7 @@
     <ClCompile Include="BodyShade.cpp" />
     <ClCompile Include="EffectShape.cpp" />
     <ClCompile Include="EffectTexture.cpp" />
+    <ClCompile Include="SurfaceTile.cpp" />
     <ClCompile Include="HudIcon.cpp" />
     <ClCompile Include="GroundRelief.cpp" />
     <ClCompile Include="Minimap.cpp" />

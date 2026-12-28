@@ -123,7 +123,7 @@ In simulated deuteranopia the difference between green and amber falls from 81 t
 
 ## 6. Materials and daylight
 
-There are no surface textures today. They come later as a small shared palette of tiling surfaces (plate, rock, paving) laid over the facets and tinted by the colors below. *Decided on 2026-12-23;* see [the open world](../../06-open-world.md), decision 15. No model gets a texture of its own, and principle 1 holds: a shape that needs a texture to read is redesigned. Each surface has a color, a normal and a roughness map (*Decided on 2026-12-23*). The relief is gentle: the facets stay the first thing seen, and the maps only add what printing leaves, such as layers, seams and clean cuts. Paving stays rough enough not to look wet. How each surface looks beyond that is *Open*. The model materials are in the game; reuse one before adding one.
+Since 2026-12-28 there is a small shared palette of tiling surfaces (plate, rock, paving) laid over the facets close by and tinted by the colors below ([ADR-104](../../ADR/ADR-104-what-printing-leaves-on-a-surface.md), [how they are made](../Surface/README.md)). Nobody has judged them in the game yet. *Decided on 2026-12-23;* see [the open world](../../06-open-world.md), decision 15. No model gets a texture of its own, and principle 1 holds: a shape that needs a texture to read is redesigned. Each surface has a color, a normal and a roughness map (*Decided on 2026-12-23*). The relief is gentle: the facets stay the first thing seen, and the maps only add what printing leaves, such as layers, seams and clean cuts. Paving stays rough enough not to look wet. How each surface looks beyond that is *Open*. The model materials are in the game; reuse one before adding one.
 
 | Material | Diffuse | Specular power | Use |
 |---|---|---|---|
@@ -258,7 +258,7 @@ The [effect textures](../Effect/README.md) set the style: shards, spindles, ring
 | Scribble inside the hologram | Not a language | A clean wireframe |
 | Cyan engine trails | Cyan is the Archive and shields | Pale white |
 | Glowing green liquid | Looks toxic or usable | Light the rim only |
-| Brush texture on faces | There are no textures | One tone, or a very soft shift |
+| Brush texture on faces | The shared tiles are all the texture there is | One tone, or a very soft shift |
 | Mirror-wet paving | The game has no reflections | Judge on matte ground |
 
 ## 12. Specification and checklist

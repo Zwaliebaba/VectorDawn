@@ -3,6 +3,7 @@
 #include "FacePipeline.h"
 
 #include "GraphicsFault.h"
+#include "TextureLayers.h"
 
 #include "CompiledShader/FaceCopiesVS.h"
 #include "CompiledShader/FacePS.h"
@@ -27,13 +28,51 @@ namespace
 
 constexpr UINT FRAME_PARAMETER = 0;
 constexpr UINT WORLD_PARAMETER = 1;
-constexpr UINT SHADOW_MAPS_PARAMETER = 2;
+constexpr UINT TEXTURES_PARAMETER = 2;
 constexpr UINT GROUND_LIGHT_PARAMETER = 3;
 constexpr UINT FACES_PARAMETER = 4;
 constexpr UINT WORLD_MATRIX_VALUES = 16;
 static_assert(sizeof(XMFLOAT4X4) == WORLD_MATRIX_VALUES * sizeof(float));
 
 constexpr UINT CORNERS_PER_TRIANGLE = 3;
+
+// What the pixel stage samples: the shadow maps in the registers they always have, and the tiles behind them in one table.
+constexpr UINT SHADOW_MAP_COUNT = ShadowMaps::MAPS_RANGE.NumDescriptors;
+constexpr D3D12_DESCRIPTOR_RANGE TEXTURE_RANGES[] = {ShadowMaps::MAPS_RANGE,
+                                                     {.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
+                                                      .NumDescriptors = 1,
+                                                      .BaseShaderRegister = 4,
+                                                      .RegisterSpace = 0,
+                                                      .OffsetInDescriptorsFromTableStart = SHADOW_MAP_COUNT}};
+// Ground is mostly looked at from low above it, where a tile without this would go soft a few meters away.
+constexpr D3D12_STATIC_SAMPLER_DESC TILE_SAMPLER{.Filter = D3D12_FILTER_ANISOTROPIC,
+                                                 .AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+                                                 .AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+                                                 .AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP,
+                                                 .MipLODBias = 0.0f,
+                                                 .MaxAnisotropy = 8,
+                                                 .ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER,
+                                                 .BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK,
+                                                 .MinLOD = 0.0f,
+                                                 .MaxLOD = D3D12_FLOAT32_MAX,
+                                                 .ShaderRegister = 1,
+                                                 .RegisterSpace = 0,
+                                                 .ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL};
+
+// One block whose every texel is the middle of both channels, which FacePS.hlsl reads as no change. Whatever layer the
+// shader asks for, a texture of one layer gives this one.
+[[nodiscard]] DdsImage PlainTile()
+{
+  constexpr std::byte MIDDLE{128};
+  DdsImage image{.widthTexels = BLOCK_SIDE_TEXELS, .heightTexels = BLOCK_SIDE_TEXELS, .mipCount = 1, .format = TextureFormat::Bc5Unorm};
+  image.blocks.assign(BlockBytesOf(image.format), std::byte{0});
+  // Each channel is eight bytes, and the first two of them are its two ends.
+  const std::size_t channelBytes = image.blocks.size() / 2;
+  image.blocks[0] = image.blocks[1] = MIDDLE;
+  image.blocks[channelBytes] = image.blocks[channelBytes + 1] = MIDDLE;
+  return image;
+}
+
 // With more places than this an index needs four bytes.
 constexpr std::size_t MOST_PLACES_IN_TWO_BYTES = 65536;
 
@@ -66,10 +105,10 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   parameters[WORLD_PARAMETER].Constants.ShaderRegister = 1;
   parameters[WORLD_PARAMETER].Constants.Num32BitValues = WORLD_MATRIX_VALUES;
   parameters[WORLD_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-  parameters[SHADOW_MAPS_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-  parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.NumDescriptorRanges = 1;
-  parameters[SHADOW_MAPS_PARAMETER].DescriptorTable.pDescriptorRanges = &ShadowMaps::MAPS_RANGE;
-  parameters[SHADOW_MAPS_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+  parameters[TEXTURES_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[TEXTURES_PARAMETER].DescriptorTable.NumDescriptorRanges = static_cast<UINT>(std::size(TEXTURE_RANGES));
+  parameters[TEXTURES_PARAMETER].DescriptorTable.pDescriptorRanges = TEXTURE_RANGES;
+  parameters[TEXTURES_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
   parameters[GROUND_LIGHT_PARAMETER].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
   parameters[GROUND_LIGHT_PARAMETER].Descriptor.ShaderRegister = 2;
   parameters[GROUND_LIGHT_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
@@ -77,10 +116,11 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
   parameters[FACES_PARAMETER].Descriptor.ShaderRegister = 3;
   parameters[FACES_PARAMETER].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
+  const D3D12_STATIC_SAMPLER_DESC samplers[] = {ShadowMaps::SAMPLER, TILE_SAMPLER};
   const D3D12_ROOT_SIGNATURE_DESC signatureDesc{.NumParameters = static_cast<UINT>(std::size(parameters)),
                                                 .pParameters = parameters,
-                                                .NumStaticSamplers = 1,
-                                                .pStaticSamplers = &ShadowMaps::SAMPLER,
+                                                .NumStaticSamplers = static_cast<UINT>(std::size(samplers)),
+                                                .pStaticSamplers = samplers,
                                                 .Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
   ComPtr<ID3DBlob> serialized;
   ComPtr<ID3DBlob> errors;
@@ -268,20 +308,36 @@ void MovingCopies::Set(std::uint32_t _frameIndex, std::span<const MeshCopy> _cop
             .StrideInBytes = sizeof(MeshCopy)};
 }
 
-FacePipeline::FacePipeline(GraphicsDevice& _graphics)
+FacePipeline::FacePipeline(GraphicsDevice& _graphics, const ShadowMaps& _shadows, std::span<const DdsImage> _tiles)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
     m_pipelineState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_FaceVS, MESH_ELEMENTS)),
     m_copiesState(CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), g_FaceCopiesVS, COPIES_ELEMENTS))
 {
+  const DdsImage plain = PlainTile();
+  const std::span<const DdsImage> tiles = _tiles.empty() ? std::span<const DdsImage>(&plain, 1) : _tiles;
+  m_tiles = _graphics.CreateStaticTextureArray(tiles);
+
+  ID3D12Device* const device = _graphics.Device();
+  const D3D12_DESCRIPTOR_HEAP_DESC heapDesc{.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+                                            .NumDescriptors = SHADOW_MAP_COUNT + 1,
+                                            .Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
+                                            .NodeMask = 0};
+  RequireSuccess(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_heap)),
+                 "The face pipeline's descriptor heap could not be created.");
+  D3D12_CPU_DESCRIPTOR_HANDLE view = m_heap->GetCPUDescriptorHandleForHeapStart();
+  _shadows.Show(device, view);
+  view.ptr += static_cast<SIZE_T>(SHADOW_MAP_COUNT) * device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+  ShowLayers(device, m_tiles.Get(), tiles, view);
 }
 
-void FacePipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline& _light,
-                         const ShadowMaps& _shadows) const
+void FacePipeline::Begin(ID3D12GraphicsCommandList* _commandList, std::uint32_t _frameIndex, const FlatPipeline& _light) const
 {
   _commandList->SetPipelineState(m_pipelineState.Get());
   _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   _commandList->SetGraphicsRootConstantBufferView(FRAME_PARAMETER, _light.FrameConstantsOnGpu(_frameIndex));
-  _shadows.Bind(_commandList, SHADOW_MAPS_PARAMETER);
+  ID3D12DescriptorHeap* const heaps[] = {m_heap.Get()};
+  _commandList->SetDescriptorHeaps(1, heaps);
+  _commandList->SetGraphicsRootDescriptorTable(TEXTURES_PARAMETER, m_heap->GetGPUDescriptorHandleForHeapStart());
   _commandList->SetGraphicsRootShaderResourceView(GROUND_LIGHT_PARAMETER, _light.GroundLightSamples());
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }

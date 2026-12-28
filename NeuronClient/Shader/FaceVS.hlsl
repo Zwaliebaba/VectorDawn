@@ -35,6 +35,7 @@ struct VertexOutput
   float3 worldPosition : WORLDPOSITION;
   // The cosine and sine of a copy's turn (FaceCopiesVS.hlsl). One mesh that stands as it was made has no turn.
   nointerpolation float2 turn : TURN;
+  float3 tilePlace : TILEPLACE; // where a tile lies: on the mesh as it was made, so that it goes along with a copy that moves
 };
 
 VertexOutput main(VertexInput _input)
@@ -44,5 +45,6 @@ VertexOutput main(VertexInput _input)
   result.clipPosition = mul(worldPosition, g_viewProjection);
   result.worldPosition = worldPosition.xyz;
   result.turn = float2(1.0f, 0.0f);
+  result.tilePlace = _input.position;
   return result;
 }

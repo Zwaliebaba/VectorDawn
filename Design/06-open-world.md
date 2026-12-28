@@ -144,6 +144,8 @@ What holds for all three, and is therefore built in from phase 2 on whatever the
 
 So the palette is resident, about 180 MB on top of the geometry, and the low tier may hold it at half size. Had unwrapped or unique textures been chosen, three statements elsewhere in this document would have stopped holding: that only detail streams, the resident memory figure, and that virtual texturing and DirectStorage are left out. *Open:* how many surfaces and at what size.
 
+*Built on 2026-12-28* ([ADR-104](ADR/ADR-104-what-printing-leaves-on-a-surface.md)): paving, plate and rock at 1024², 8.4 MB together. They hold a tone, a roughness and a relief, and no color, because the faces have it. The time they take on a GPU is not measured.
+
 **A surface carries color, normal and roughness.** *Decided on 2026-12-23,* from a mock-up of the plaza and a rock face, by day and with the sun 9 degrees up. It was drawn on the CPU with the game's daylight and is not a game frame. What it showed, and what follows:
 
 - **The moving sun is the reason.** By day the plaza gains little from the two extra maps. At a low sun the relief follows the light, which relief painted into a color map cannot do.

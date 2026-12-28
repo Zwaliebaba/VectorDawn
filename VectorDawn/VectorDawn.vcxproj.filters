@@ -91,6 +91,24 @@
     <Image Include="Assets\Hud\shield.dds">
       <Filter>Assets\Hud</Filter>
     </Image>
+    <Image Include="Assets\Surfaces\paving_relief.dds">
+      <Filter>Assets\Surfaces</Filter>
+    </Image>
+    <Image Include="Assets\Surfaces\paving_tone.dds">
+      <Filter>Assets\Surfaces</Filter>
+    </Image>
+    <Image Include="Assets\Surfaces\plate_relief.dds">
+      <Filter>Assets\Surfaces</Filter>
+    </Image>
+    <Image Include="Assets\Surfaces\plate_tone.dds">
+      <Filter>Assets\Surfaces</Filter>
+    </Image>
+    <Image Include="Assets\Surfaces\rock_relief.dds">
+      <Filter>Assets\Surfaces</Filter>
+    </Image>
+    <Image Include="Assets\Surfaces\rock_tone.dds">
+      <Filter>Assets\Surfaces</Filter>
+    </Image>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Assets">
@@ -101,6 +119,9 @@
     </Filter>
     <Filter Include="Assets\Effects">
       <UniqueIdentifier>{4b0c1a27-3fff-4901-9b13-e895329f8ee8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Surfaces">
+      <UniqueIdentifier>{5c0f4c0e-7a53-4d0b-9b6c-2f4e8d1a7b36}</UniqueIdentifier>
     </Filter>
     <Filter Include="Assets\Hud">
       <UniqueIdentifier>{e1b68425-ec35-4705-ae84-df27e20d6220}</UniqueIdentifier>
