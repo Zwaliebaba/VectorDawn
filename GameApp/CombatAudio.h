@@ -6,6 +6,7 @@
 #include "CombatEffects.h"
 #include "CombatEvent.h"
 #include "CombatSound.h"
+#include "DangerSound.h"
 #include "SoundCue.h"
 #include "SoundDevice.h"
 #include "SoundSpace.h"
@@ -57,6 +58,10 @@ public:
   /// land, a dash to start and a runner to draw back for its blow (ADR-039).
   void FollowBodies(std::span<const SoldierView> _bodies, SoldierId _own);
 
+  /// Once for each step of the client, with `GameClient::Board()`: the case locking onto the harness and coming
+  /// off it, and a generator that is being shut off (ADR-109). `_isAlive` says whether the player's soldier stands.
+  void FollowDanger(const OrderBoard& _board, SoldierId _own, bool _isAlive, float _secondsPassed);
+
 private:
   // A bolt that hums, and the sound that is its hum.
   struct Hum
@@ -80,6 +85,7 @@ private:
   [[nodiscard]] float SpreadPitchOf(SoundUse _use, float _pitch) noexcept;
 
   Neuron::SoundDevice* m_device;
+  const Arena* m_arena;
   SoundTable m_table;
   std::array<Clips, SOUND_USE_COUNT> m_clips;
   std::vector<std::string> m_problems;
@@ -89,6 +95,7 @@ private:
   std::vector<SoundCue> m_cues;
   BoltSounds m_boltSounds;
   BodySounds m_bodySounds;
+  DangerSounds m_dangerSounds;
   std::vector<BoltSoundChange> m_boltChanges;
   std::vector<Hum> m_hums;
   bool m_followedBolts = false; // since the last `Update`

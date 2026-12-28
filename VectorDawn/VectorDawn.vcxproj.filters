@@ -190,6 +190,18 @@
     <None Include="Assets\Sounds\RunnerWindUp.wav">
       <Filter>Assets\Sounds</Filter>
     </None>
+    <None Include="Assets\Sounds\CaseLatched.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\CaseReleased.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\GeneratorAttacked.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
+    <None Include="Assets\Sounds\PrinterActivation.wav">
+      <Filter>Assets\Sounds</Filter>
+    </None>
     <None Include="Assets\Sounds\sounds.json">
       <Filter>Assets\Sounds</Filter>
     </None>

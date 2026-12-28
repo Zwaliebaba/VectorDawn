@@ -110,6 +110,7 @@
     <ClInclude Include="BoltSound.h" />
     <ClInclude Include="SoundTable.h" />
     <ClInclude Include="BodySound.h" />
+    <ClInclude Include="DangerSound.h" />
     <ClInclude Include="SoundOcclusion.h" />
     <ClInclude Include="CombatEffects.h" />
     <ClInclude Include="KickSpring.h" />
@@ -142,6 +143,7 @@
     <ClCompile Include="BoltSound.cpp" />
     <ClCompile Include="SoundTable.cpp" />
     <ClCompile Include="BodySound.cpp" />
+    <ClCompile Include="DangerSound.cpp" />
     <ClCompile Include="SoundOcclusion.cpp" />
     <ClCompile Include="ArenaMesh.cpp" />
     <ClCompile Include="LightSpill.cpp" />

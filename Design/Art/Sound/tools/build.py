@@ -197,6 +197,58 @@ def runner_strike():
   return finish(out, 0.85, drive=1.3, bright=0.8)
 
 
+def latch(base, starts, weights):
+  """Two strokes of a lock on its frame, at `starts` seconds: the light one of the hook and the heavy one of the bolt."""
+  t = time(0.24)
+  out = np.zeros(len(t))
+  for start, (pitch, gain, thud), seed in zip(starts, weights, (190, 191)):
+    s = time(0.12)
+    stroke = modes(s, base * pitch, PLATE, (55, 70, 90, 120, 160), (1, 0.7, 0.45, 0.25, 0.12))
+    stroke += 0.8 * band(hiss(len(s), seed), 1200, 5000) * np.exp(-s * 260)
+    stroke += thud * sweep(s, 0.3 * base, 0.12 * base, 45) * np.exp(-s * 40)
+    at(out, start, stroke, gain)
+  return finish(out, 0.8, drive=1.3, bright=0.6)
+
+
+HOOK = (1.45, 0.65, 0.1)
+BOLT = (1.0, 1.0, 0.5)
+
+
+def case_latched():
+  """The case locking onto the harness: the hook, then the bolt home."""
+  return latch(720, (0.0, 0.09), (HOOK, BOLT))
+
+
+def case_released():
+  """The same lock the other way round and lower: the bolt out, then the hook."""
+  return latch(504, (0.0, 0.09), (BOLT, HOOK))
+
+
+def printer_activation():
+  """A fabricator waking up far off: a relay drops, and two long passes of the head follow, the second a fifth higher.
+  Low and slow, so that it carries through a hill and is nothing like the fast, bright rasp of a runner."""
+  t = time(1.5)
+  out = 1.0 * sweep(t, 190, 62, 22) * np.exp(-t * 11) + 0.5 * band(hiss(len(t), 192), 250, 1600) * np.exp(-t * 45)
+  for start, hertz, seconds in ((0.16, 146.83, 0.52), (0.74, 220.0, 0.74)):
+    p = time(seconds)
+    tone = sum(np.sin(2 * np.pi * hertz * n * p) / n**0.35 for n in range(1, 9))
+    steps = 0.7 + 0.3 * np.sin(2 * np.pi * 18 * p)  # the head going to and fro
+    shape = np.clip(p / 0.05, 0, 1) * np.clip((seconds - p) / (0.45 * seconds), 0, 1)
+    at(out, start, tone * steps * shape, 0.42)
+  return finish(out, 0.9, drive=1.3, fade_out=0.1)
+
+
+def generator_attacked():
+  """A generator being shut off: two notes that do not agree, twice over, each sagging as the power goes."""
+  out = np.zeros(int(0.66 * RATE))
+  for index, hertz in enumerate((880.0, 622.25, 880.0, 622.25)):
+    t = time(0.12)  # short enough to leave a gap after each, for what else has to be heard
+    sag = 2 * np.pi * np.cumsum(hertz * (1 - 0.35 * t)) / RATE
+    tone = np.sin(sag) + 0.35 * np.sin(2 * sag) + 0.15 * np.sin(3 * sag)
+    at(out, 0.17 * index, tone * np.clip(t / 0.006, 0, 1) * np.clip((0.12 - t) / 0.04, 0, 1), 1.0 if index % 2 == 0 else 0.85)
+  return finish(out, 0.85, fade_out=0.04)
+
+
 def bolt_strike(variant):
   """A bolt ending on ground or cover: a spit, a tone that drops, and a chip of the slab."""
   t = time(0.24)
@@ -373,6 +425,10 @@ SINGLE = {
   "BoltHum": bolt_hum,
   "RunnerWindUp": runner_wind_up,
   "RunnerStrike": runner_strike,
+  "CaseLatched": case_latched,
+  "CaseReleased": case_released,
+  "PrinterActivation": printer_activation,
+  "GeneratorAttacked": generator_attacked,
 }
 
 

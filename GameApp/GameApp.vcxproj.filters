@@ -87,6 +87,12 @@
     <ClCompile Include="BodySound.cpp">
       <Filter>Audio</Filter>
     </ClCompile>
+    <ClInclude Include="DangerSound.h">
+      <Filter>Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="DangerSound.cpp">
+      <Filter>Audio</Filter>
+    </ClCompile>
     <ClInclude Include="SoundTable.h">
       <Filter>Audio</Filter>
     </ClInclude>
