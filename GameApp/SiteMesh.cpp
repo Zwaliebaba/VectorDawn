@@ -32,6 +32,7 @@ constexpr std::wstring_view MODEL_DIRECTORY = L"Assets/Sites";
 constexpr std::wstring_view MODEL_EXTENSION = L".cmo";
 constexpr std::wstring_view FAR_LAND_FILE = L"FarLand.cmo";
 constexpr std::wstring_view RIVER_FILE = L"River.cmo";
+constexpr std::wstring_view FALL_ROCK_FILE = L"FallRock.cmo";
 
 [[nodiscard]] std::filesystem::path FileOf(SitePieceKind _kind)
 {
@@ -58,11 +59,11 @@ struct NamedSurface
   std::wstring_view material;
   Neuron::Surface surface;
 };
-constexpr std::array NAMED_SURFACES{
-  NamedSurface{L"Rock", Neuron::Surface::Rock},       NamedSurface{L"Slab", Neuron::Surface::Plate},
-  NamedSurface{L"SlabDeep", Neuron::Surface::Plate},  NamedSurface{L"SlabLight", Neuron::Surface::Plate},
-  NamedSurface{L"Pavement", Neuron::Surface::Paving}, NamedSurface{L"Screen", Neuron::Surface::Glass},
-  NamedSurface{L"River", Neuron::Surface::Water},     NamedSurface{L"RiverLight", Neuron::Surface::Water}};
+constexpr std::array NAMED_SURFACES{NamedSurface{L"Rock", Neuron::Surface::Rock},       NamedSurface{L"Slab", Neuron::Surface::Plate},
+                                    NamedSurface{L"SlabDeep", Neuron::Surface::Plate},  NamedSurface{L"SlabLight", Neuron::Surface::Plate},
+                                    NamedSurface{L"Pavement", Neuron::Surface::Paving}, NamedSurface{L"Screen", Neuron::Surface::Glass},
+                                    NamedSurface{L"River", Neuron::Surface::Water},     NamedSurface{L"RiverLight", Neuron::Surface::Water},
+                                    NamedSurface{L"WetRock", Neuron::Surface::Rock},    NamedSurface{L"DarkRock", Neuron::Surface::Rock}};
 
 [[nodiscard]] Neuron::Surface SurfaceOf(std::wstring_view _material) noexcept
 {
@@ -325,6 +326,11 @@ std::vector<MeshVertex> MakeFarLandVertices(const std::filesystem::path& _direct
 std::vector<MeshVertex> MakeRiverVertices(const std::filesystem::path& _directory)
 {
   return MakeStandingVertices(_directory, RIVER_FILE);
+}
+
+std::vector<MeshVertex> MakeFallRockVertices(const std::filesystem::path& _directory)
+{
+  return MakeStandingVertices(_directory, FALL_ROCK_FILE);
 }
 
 std::vector<MeshVertex> MakePlantVertices(const std::filesystem::path& _directory, PlantKind _kind)

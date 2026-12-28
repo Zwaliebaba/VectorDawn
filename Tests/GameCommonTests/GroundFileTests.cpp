@@ -371,6 +371,17 @@ public:
     Assert::AreEqual(3.0f, faceted->GroundMeters(-9.0f, 40.5f), 1.0e-4f);
     Assert::AreEqual(3.0f, faceted->Ground().SampleMeters(0, 0), 1.0e-4f);
     Assert::IsTrue(faceted->Hash() != hash);
+    // Its turned boxes stand on the land and stop a shot (ADR-105), and are part of what both sides must have the same.
+    const Game::TurnedBox rock{.centerMeters = {-8.0f, 4.0f, 41.0f}, .halfMeters = {0.5f, 2.0f, 0.5f}};
+    parts.turnedBoxes = std::span(&rock, 1);
+    write("Landscape.pack", Game::WritePack(parts));
+    const std::optional<Game::Arena> rocky = Game::LoadLandscapeArena(directory);
+    Assert::IsTrue(rocky.has_value() && rocky->TurnedCover().size() == 1 && rocky->Hash() != faceted->Hash());
+    if (rocky.has_value())
+    {
+      const DirectX::XMVECTOR above = DirectX::XMVectorSet(-8.0f, 10.0f, 41.0f, 0.0f);
+      Assert::AreEqual(4.0f, rocky->RayMeters(above, DirectX::XMVectorSet(0.0f, -1.0f, 0.0f, 0.0f), 20.0f).value_or(0.0f), 1.0e-3f);
+    }
     // A pack that is refused is no land, and one without facets leaves the land its grid.
     const std::string_view noPack = "VDPX";
     write("Landscape.pack", std::as_bytes(std::span(noPack)));

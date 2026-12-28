@@ -2,11 +2,8 @@
 
 #include "FallWater.h"
 
-#include "Tuning.h"
-
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <utility>
 
 using namespace DirectX;
@@ -19,30 +16,20 @@ namespace
 
 using Neuron::MeshVertex;
 
-// White water and its shade (the materials WhiteWater and WhiteWaterShade, and in CascadePS.hlsl).
+// White water and its shade (the materials WhiteWater and WhiteWaterShade).
 constexpr std::uint32_t WHITE_COLOR = Neuron::PackColor(221, 231, 234);
 constexpr std::uint32_t SHADE_COLOR = Neuron::PackColor(169, 192, 203);
 
-constexpr float SHARD_REACH_METERS = 0.5f;
-constexpr float SHARD_TALL_METERS = 0.75f;
-constexpr std::uint32_t SHARD_SIDES = 5;
-
-// The near fall is this wide to either side, and its pieces have a size of one.
-constexpr float HALF_WIDTH_OF_SCALE_ONE_METERS = 6.0f;
+// A fall of 4.6 m to either side has pieces of a size of one, and the far one, with 17, almost the largest.
+constexpr float SCALE_OF_NO_WIDTH = 0.35f;
+constexpr float SCALE_PER_HALF_WIDTH_METER = 0.14f;
 constexpr float SMALLEST_SCALE = 0.7f;
 constexpr float LARGEST_SCALE = 3.0f;
-// A fall has a pool where a river starts this near its landing, across the ground and up.
+// A fall has a pool where it lands this near the pool a river starts with, across the ground and up.
 constexpr float POOL_WITHIN_METERS = 8.0f;
 constexpr float POOL_WITHIN_HEIGHT_METERS = 1.5f;
 // Anything smaller than this share of itself is not drawn.
 constexpr float LEAST_SHARE_DRAWN = 0.03f;
-
-// The spray: many small shards that leap where the water lands, most of them low and a few high.
-constexpr float SHARDS_PER_METER = 35.0f;
-constexpr float LOWEST_LEAP_METERS_PER_SECOND = 1.5f;
-constexpr float HIGHEST_LEAP_METERS_PER_SECOND = 6.0f;
-constexpr float SMALLEST_SHARD = 0.10f;
-constexpr float LARGEST_SHARD = 0.38f;
 
 // The streaks of the river: flat, thin, and half under the water.
 constexpr float STREAK_WIDE_METERS = 0.36f;
@@ -50,6 +37,8 @@ constexpr float STREAK_THICK_METERS = 0.12f;
 constexpr float STREAKS_PER_METER = 1.2f;
 // They keep off the banks by staying within this share of the river's half width, and are slower toward them.
 constexpr float STREAKS_ACROSS = 0.7f;
+// In the pool, which is far wider than the river, they keep to the current through its middle. Foam drifts on the rest.
+constexpr float WIDEST_CURRENT_METERS = 12.0f;
 constexpr float SLOWER_AT_THE_BANKS = 0.55f;
 constexpr float SLOWEST_STREAK_METERS_PER_SECOND = 1.6f;
 constexpr float FASTEST_STREAK_METERS_PER_SECOND = 2.8f;
@@ -110,28 +99,6 @@ void XM_CALLCONV AddOutward(std::vector<MeshVertex>& _vertices, FXMVECTOR _first
   }
 }
 
-[[nodiscard]] std::vector<MeshVertex> MakeShard()
-{
-  // A point over five corners, and those closed to a point below.
-  const XMVECTOR tip = XMVectorSet(0.1f, SHARD_TALL_METERS, -0.08f, 0.0f);
-  // The corners stand a little over the origin and the closing point at it, so that the shard is a solid with an inside.
-  const XMVECTOR under = XMVectorZero();
-  const XMVECTOR inside = XMVectorSet(0.0f, SHARD_TALL_METERS * 0.3f, 0.0f, 0.0f);
-  const auto around = [](std::uint32_t _side)
-  {
-    const float turn = static_cast<float>(_side % SHARD_SIDES) * 2.0f * std::numbers::pi_v<float> / static_cast<float>(SHARD_SIDES);
-    return XMVectorSet(SHARD_REACH_METERS * std::sin(turn), SHARD_TALL_METERS * 0.2f, SHARD_REACH_METERS * std::cos(turn), 0.0f);
-  };
-  std::vector<MeshVertex> vertices;
-  vertices.reserve(std::size_t{SHARD_SIDES} * 6);
-  for (std::uint32_t side = 0; side < SHARD_SIDES; ++side)
-  {
-    AddOutward(vertices, around(side), tip, around(side + 1), inside, WHITE_COLOR);
-    AddOutward(vertices, around(side + 1), under, around(side), inside, WHITE_COLOR);
-  }
-  return vertices;
-}
-
 [[nodiscard]] std::vector<MeshVertex> MakeStreak(std::uint32_t _colorSrgb)
 {
   // Six corners around at the height of the water, long along X, closed to a point a little above and one below.
@@ -168,8 +135,6 @@ std::vector<MeshVertex> MakeFallPieceVertices(FallPieceKind _kind)
 {
   switch (_kind)
   {
-  case FallPieceKind::Shard:
-    return MakeShard();
   case FallPieceKind::StreakWhite:
     return MakeStreak(WHITE_COLOR);
   case FallPieceKind::StreakShade:
@@ -180,7 +145,7 @@ std::vector<MeshVertex> MakeFallPieceVertices(FallPieceKind _kind)
 
 float FallScaleOf(const Fall& _fall) noexcept
 {
-  return std::clamp(_fall.halfWidthMeters / HALF_WIDTH_OF_SCALE_ONE_METERS, SMALLEST_SCALE, LARGEST_SCALE);
+  return std::clamp(SCALE_OF_NO_WIDTH + SCALE_PER_HALF_WIDTH_METER * _fall.halfWidthMeters, SMALLEST_SCALE, LARGEST_SCALE);
 }
 
 std::vector<Neuron::Cascade> CascadesOf(std::span<const Fall> _falls, std::span<const RiverPoint> _river)
@@ -208,7 +173,8 @@ std::vector<Neuron::Cascade> CascadesOf(std::span<const Fall> _falls, std::span<
     const RiverPoint& start = _river.front();
     const float apartMeters = std::hypot(fall.lipMeters.x + fall.outward.x * fall.runMeters - start.xMeters,
                                          fall.lipMeters.z + fall.outward.y * fall.runMeters - start.zMeters);
-    if (apartMeters <= POOL_WITHIN_METERS && std::abs(start.waterMeters - fall.footMeters) <= POOL_WITHIN_HEIGHT_METERS)
+    if (apartMeters <= start.halfWidthMeters + POOL_WITHIN_METERS &&
+        std::abs(start.waterMeters - fall.footMeters) <= POOL_WITHIN_HEIGHT_METERS)
     {
       cascade.poolMeters = start.waterMeters;
       cascade.hasPool = 1.0f;
@@ -217,7 +183,7 @@ std::vector<Neuron::Cascade> CascadesOf(std::span<const Fall> _falls, std::span<
   return cascades;
 }
 
-FallWater::FallWater(std::span<const Fall> _falls, std::span<const RiverPoint> _river)
+FallWater::FallWater(std::span<const RiverPoint> _river)
 {
   if (_river.size() >= 2)
   {
@@ -246,52 +212,10 @@ FallWater::FallWater(std::span<const Fall> _falls, std::span<const RiverPoint> _
                            .kind = dice.Unit() < 0.6f ? FallPieceKind::StreakWhite : FallPieceKind::StreakShade});
     }
   }
-
-  std::uint32_t number = 0;
-  for (const Fall& fall : _falls)
-  {
-    Dice dice(++number);
-    if (!ComesDown(fall))
-    {
-      continue;
-    }
-    // They leap where the water lands, outward and up, and fall back. Larger and further apart where the fall is wide.
-    const float scale = FallScaleOf(fall);
-    const auto shards = static_cast<std::uint32_t>(std::round(SHARDS_PER_METER * 2.0f * fall.halfWidthMeters / scale));
-    m_shards.reserve(m_shards.size() + shards);
-    for (std::uint32_t shard = 0; shard < shards; ++shard)
-    {
-      const float across = dice.Between(-1.02f, 1.02f) * fall.halfWidthMeters;
-      const float forward = dice.Unit();
-      const float high = dice.Unit();
-      const float large = dice.Unit();
-      // What leaps from a larger fall leaps as much higher as it is larger, and takes the longer for it.
-      const float faster = std::sqrt(scale);
-      const float out = fall.runMeters + (0.2f + 1.3f * forward) * scale;
-      const float outSpeed = (0.5f + 2.6f * forward) * faster;
-      const float sideSpeed = dice.Between(-1.1f, 1.1f) * faster;
-      const float upSpeed = std::lerp(LOWEST_LEAP_METERS_PER_SECOND, HIGHEST_LEAP_METERS_PER_SECOND, high * high) * faster;
-      const float life = 2.0f * upSpeed / GRAVITY_METERS_PER_SECOND_SQUARED;
-      const float period = life + dice.Between(0.0f, 0.15f);
-      m_shards.push_back({.fromMeters = {fall.lipMeters.x + fall.along.x * across + fall.outward.x * out, fall.footMeters,
-                                         fall.lipMeters.z + fall.along.y * across + fall.outward.y * out},
-                          .metersPerSecond = {fall.outward.x * outSpeed + fall.along.x * sideSpeed, upSpeed,
-                                              fall.outward.y * outSpeed + fall.along.y * sideSpeed},
-                          .lifeSeconds = life,
-                          .periodSeconds = period,
-                          .startSeconds = dice.Unit() * period,
-                          .size = std::lerp(SMALLEST_SHARD, LARGEST_SHARD, large * large) * scale,
-                          .turnsPerSecond = dice.Between(-0.8f, 0.8f)});
-    }
-  }
 }
 
 std::size_t FallWater::MostCopies(FallPieceKind _kind) const noexcept
 {
-  if (_kind == FallPieceKind::Shard)
-  {
-    return m_shards.size();
-  }
   return static_cast<std::size_t>(std::ranges::count(m_streaks, _kind, &Streak::kind));
 }
 
@@ -327,7 +251,7 @@ void FallWater::At(double _seconds, FallCopies& _outCopies) const
       const float part = (gone - m_riverMeters[next - 1]) / piece;
       const float wayX = (to.xMeters - from.xMeters) / piece;
       const float wayZ = (to.zMeters - from.zMeters) / piece;
-      const float side = streak.across * std::lerp(from.halfWidthMeters, to.halfWidthMeters, part);
+      const float side = streak.across * std::min(std::lerp(from.halfWidthMeters, to.halfWidthMeters, part), WIDEST_CURRENT_METERS);
       // To the side is across the way, and the streak's length, which was +X, lies along it.
       _outCopies.at(std::to_underlying(streak.kind))
         .push_back(
@@ -336,22 +260,6 @@ void FallWater::At(double _seconds, FallCopies& _outCopies) const
            .scale = streak.size * share,
            .turnRadians = std::atan2(-wayZ, wayX)});
     }
-  }
-  std::vector<Neuron::MeshCopy>& shards = _outCopies.at(std::to_underlying(FallPieceKind::Shard));
-  for (const Shard& shard : m_shards)
-  {
-    const auto since =
-      static_cast<float>(std::fmod(_seconds + static_cast<double>(shard.startSeconds), static_cast<double>(shard.periodSeconds)));
-    if (since >= shard.lifeSeconds)
-    {
-      continue; // it has landed, and waits for its next leap
-    }
-    const float fallen = 0.5f * GRAVITY_METERS_PER_SECOND_SQUARED * since * since;
-    shards.push_back(
-      {.placeMeters = {shard.fromMeters.x + shard.metersPerSecond.x * since, shard.fromMeters.y + shard.metersPerSecond.y * since - fallen,
-                       shard.fromMeters.z + shard.metersPerSecond.z * since},
-       .scale = shard.size * (1.0f - 0.4f * since / shard.lifeSeconds),
-       .turnRadians = shard.turnsPerSecond * 2.0f * std::numbers::pi_v<float> * since});
   }
 }
 

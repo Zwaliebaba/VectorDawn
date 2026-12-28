@@ -139,6 +139,7 @@
     <ClCompile Include="FacePipeline.cpp" />
     <ClCompile Include="FlatPipeline.cpp" />
     <ClCompile Include="SkyPipeline.cpp" />
+    <ClCompile Include="Cascade.cpp" />
     <ClCompile Include="CascadePipeline.cpp" />
     <ClCompile Include="ShadowMaps.cpp" />
     <ClCompile Include="ShadowView.cpp" />

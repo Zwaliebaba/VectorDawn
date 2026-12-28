@@ -24,18 +24,21 @@ struct CascadeConstants
 {
   Cascade cascade;
   float seconds;
+  std::uint32_t columns;
+  std::uint32_t part;
 };
 
 constexpr UINT FRAME_PARAMETER = 0;
 constexpr UINT CASCADE_PARAMETER = 1;
-constexpr UINT CASCADE_VALUES = 14;
+constexpr UINT CASCADE_VALUES = 16;
 static_assert(sizeof(CascadeConstants) == CASCADE_VALUES * sizeof(float));
 
-// The shaders' sheets of falling water, with the pool's foam as one more, and the rows of two triangles in each.
-constexpr UINT SHEETS = 5;
-constexpr UINT ROWS = 24;
-constexpr UINT MIST_SHEETS = 14;
-constexpr UINT CORNERS = 6;
+// What a draw is of, as CascadeVS.hlsl numbers it.
+constexpr std::uint32_t PART_SHEETS = 0;
+constexpr std::uint32_t PART_LUMPS = 1;
+constexpr std::uint32_t PART_DROPS = 2;
+constexpr std::uint32_t PART_FLAKES = 3;
+constexpr UINT CORNERS = 3;
 
 // The clock starts over after this long, while a float still counts it finely. The water jumps once when it does.
 constexpr double CLOCK_SECONDS = 4096.0;
@@ -51,10 +54,11 @@ constexpr D3D12_RENDER_TARGET_BLEND_DESC OPAQUE_TARGET{.BlendEnable = FALSE,
                                                        .LogicOp = D3D12_LOGIC_OP_NOOP,
                                                        .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL};
 
-// The mist lies over what is behind it, and covers as much of a light's own glow (ADR-049).
+// The mist lies over what is behind it, and covers as much of a light's own glow (ADR-049). Its color is multiplied
+// by its cover already, because the rainbow in it adds light without covering anything.
 constexpr D3D12_RENDER_TARGET_BLEND_DESC MIST_TARGET{.BlendEnable = TRUE,
                                                      .LogicOpEnable = FALSE,
-                                                     .SrcBlend = D3D12_BLEND_SRC_ALPHA,
+                                                     .SrcBlend = D3D12_BLEND_ONE,
                                                      .DestBlend = D3D12_BLEND_INV_SRC_ALPHA,
                                                      .BlendOp = D3D12_BLEND_OP_ADD,
                                                      .SrcBlendAlpha = D3D12_BLEND_ZERO,
@@ -162,34 +166,61 @@ CascadePipeline::CascadePipeline(GraphicsDevice& _graphics)
 void CascadePipeline::DrawWater(ID3D12GraphicsCommandList* _commandList, D3D12_GPU_VIRTUAL_ADDRESS _frameConstants,
                                 std::span<const Cascade> _cascades, double _seconds) const
 {
-  DrawEach(_commandList, m_waterState.Get(), _frameConstants, _cascades, _seconds, ROWS * CORNERS, SHEETS);
+  if (_cascades.empty())
+  {
+    return;
+  }
+  Begin(_commandList, m_waterState.Get(), _frameConstants);
+  const auto seconds = static_cast<float>(std::fmod(_seconds, CLOCK_SECONDS));
+  for (const Cascade& cascade : _cascades)
+  {
+    const CascadePieces pieces = PiecesOf(cascade);
+    const auto draw = [&](std::uint32_t _part, std::uint32_t _triangles, std::uint32_t _instances)
+    {
+      if (_triangles == 0 || _instances == 0)
+      {
+        return;
+      }
+      const CascadeConstants constants{.cascade = cascade, .seconds = seconds, .columns = pieces.columns, .part = _part};
+      _commandList->SetGraphicsRoot32BitConstants(CASCADE_PARAMETER, CASCADE_VALUES, &constants, 0);
+      _commandList->DrawInstanced(_triangles * CORNERS, _instances, 0, 0);
+    };
+    draw(PART_SHEETS, pieces.columns * pieces.rows * 2, CASCADE_SHEETS);
+    draw(PART_LUMPS, CASCADE_LUMP_TRIANGLES, pieces.lumps);
+    draw(PART_DROPS, CASCADE_DROP_TRIANGLES, pieces.drops);
+    draw(PART_FLAKES, CASCADE_FLAKE_TRIANGLES, pieces.flakes);
+  }
 }
 
 void CascadePipeline::DrawMist(ID3D12GraphicsCommandList* _commandList, D3D12_GPU_VIRTUAL_ADDRESS _frameConstants,
                                std::span<const Cascade> _cascades, double _seconds) const
 {
-  DrawEach(_commandList, m_mistState.Get(), _frameConstants, _cascades, _seconds, CORNERS, MIST_SHEETS);
-}
-
-void CascadePipeline::DrawEach(ID3D12GraphicsCommandList* _commandList, ID3D12PipelineState* _state,
-                               D3D12_GPU_VIRTUAL_ADDRESS _frameConstants, std::span<const Cascade> _cascades, double _seconds,
-                               std::uint32_t _vertices, std::uint32_t _instances) const
-{
   if (_cascades.empty())
   {
     return;
   }
+  Begin(_commandList, m_mistState.Get(), _frameConstants);
+  const auto seconds = static_cast<float>(std::fmod(_seconds, CLOCK_SECONDS));
+  for (const Cascade& cascade : _cascades)
+  {
+    const CascadePieces pieces = PiecesOf(cascade);
+    if (pieces.veils == 0)
+    {
+      continue;
+    }
+    const CascadeConstants constants{.cascade = cascade, .seconds = seconds, .columns = pieces.columns, .part = 0};
+    _commandList->SetGraphicsRoot32BitConstants(CASCADE_PARAMETER, CASCADE_VALUES, &constants, 0);
+    _commandList->DrawInstanced(CASCADE_VEIL_TRIANGLES * CORNERS, pieces.veils, 0, 0);
+  }
+}
+
+void CascadePipeline::Begin(ID3D12GraphicsCommandList* _commandList, ID3D12PipelineState* _state,
+                            D3D12_GPU_VIRTUAL_ADDRESS _frameConstants) const
+{
   _commandList->SetPipelineState(_state);
   _commandList->SetGraphicsRootSignature(m_rootSignature.Get());
   _commandList->SetGraphicsRootConstantBufferView(FRAME_PARAMETER, _frameConstants);
   _commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-  const auto seconds = static_cast<float>(std::fmod(_seconds, CLOCK_SECONDS));
-  for (const Cascade& cascade : _cascades)
-  {
-    const CascadeConstants constants{.cascade = cascade, .seconds = seconds};
-    _commandList->SetGraphicsRoot32BitConstants(CASCADE_PARAMETER, CASCADE_VALUES, &constants, 0);
-    _commandList->DrawInstanced(_vertices, _instances, 0, 0);
-  }
 }
 
 } // namespace Neuron

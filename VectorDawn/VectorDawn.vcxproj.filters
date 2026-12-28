@@ -271,6 +271,9 @@
     <None Include="Assets\Sites\Fabricator.cmo">
       <Filter>Assets\Sites</Filter>
     </None>
+    <None Include="Assets\Sites\FallRock.cmo">
+      <Filter>Assets\Sites</Filter>
+    </None>
     <None Include="Assets\Sites\FarLand.cmo">
       <Filter>Assets\Sites</Filter>
     </None>

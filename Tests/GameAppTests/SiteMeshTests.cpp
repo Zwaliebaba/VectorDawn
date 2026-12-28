@@ -337,6 +337,32 @@ public:
     Assert::IsTrue(wet >= 100);
   }
 
+  TEST_METHOD(TheRockAtTheFallStopsShotsWhereItIsSeen)
+  {
+    // The rock is drawn from a model and stopped at by the pack's boxes, and the two are made in one go (ADR-105).
+    const std::optional<Game::Arena> land = Game::LoadLandscapeArena(Game::FindLandscapeDirectory(FindGameAssetRoot()));
+    const std::vector<Neuron::MeshVertex> vertices = Game::MakeFallRockVertices(Game::FindSiteModelDirectory(FindGameAssetRoot()));
+    if (!land.has_value() || vertices.empty())
+    {
+      Assert::Fail(L"The landscape or its rock is not deployed.");
+      return;
+    }
+    Assert::IsTrue(land->TurnedCover().size() > 100);
+    for (const Game::TurnedBox& box : land->TurnedCover())
+    {
+      // Some corner of the model stands over the box's middle, no farther off than a column is wide, and at its top.
+      const bool isSeen =
+        std::ranges::any_of(vertices,
+                            [&box](const Neuron::MeshVertex& _vertex)
+                            {
+                              return std::hypot(_vertex.position.x - box.centerMeters.x, _vertex.position.z - box.centerMeters.z) < 0.05f &&
+                                     std::abs(_vertex.position.y - box.centerMeters.y - box.halfMeters.y) < 0.05f;
+                            });
+      Assert::IsTrue(isSeen);
+    }
+    Assert::IsTrue(Game::MakeFallRockVertices({}).empty());
+  }
+
   TEST_METHOD(WithoutItsFileThereIsNoRiver)
   {
     Assert::IsTrue(Game::MakeRiverVertices({}).empty());

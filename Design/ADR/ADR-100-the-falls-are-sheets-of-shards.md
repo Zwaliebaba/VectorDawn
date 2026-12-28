@@ -1,6 +1,6 @@
 # ADR-100: The falls are sheets of shards, with thin mist
 
-Status: accepted, 2026-12-28. The third of the seven steps toward a better looking fight. It replaces how [ADR-084](ADR-084-the-water-of-the-falls-moves.md) draws falling water, and allows mist where water lands, which the decision of 2026-12-23 ruled out.
+Status: accepted, 2026-12-28, and replaced the same day by [ADR-105](ADR-105-the-falls-are-triangles-that-fall.md), except that mist is allowed where water lands. The third of the seven steps toward a better looking fight. It replaces how [ADR-084](ADR-084-the-water-of-the-falls-moves.md) draws falling water, and allows mist where water lands, which the decision of 2026-12-23 ruled out.
 
 ## Context
 

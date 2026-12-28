@@ -79,6 +79,10 @@ inline constexpr float CASE_HELD_UP_METERS = 0.95f;
 /// far land is. It stops nothing. Empty when the file is not there or is refused.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakeRiverVertices(const std::filesystem::path& _directory);
 
+/// The rock that the near fall comes down between (ADR-105): `FallRock.cmo` of `_directory`, read and placed as the far
+/// land is. What of it stops people and shots is in the pack. Empty when the file is not there or is refused.
+[[nodiscard]] std::vector<Neuron::MeshVertex> MakeFallRockVertices(const std::filesystem::path& _directory);
+
 /// One plant's model (ADR-080) in its own space, as the same kind of triangles: its foot at the origin and
 /// +Y up. Empty when its file is not in `_directory` or is refused.
 [[nodiscard]] std::vector<Neuron::MeshVertex> MakePlantVertices(const std::filesystem::path& _directory, PlantKind _kind);
