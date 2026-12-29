@@ -105,7 +105,8 @@ struct Client
   std::vector<Game::SoundCue> Hold(const Game::OrderBoard& _board, float _seconds)
   {
     std::vector<Game::SoundCue> all;
-    for (int tick = 0; tick < static_cast<int>(_seconds / Game::TICK_SECONDS + 0.5f); ++tick)
+    const long ticks = std::lround(_seconds / Game::TICK_SECONDS);
+    for (long tick = 0; tick < ticks; ++tick)
     {
       const std::vector<Game::SoundCue> cues = Step(_board);
       all.insert(all.end(), cues.begin(), cues.end());
