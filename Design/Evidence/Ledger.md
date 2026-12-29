@@ -21,8 +21,8 @@ No gate has passed.
 | VD-02 | The rifle switch | Accepted | [Notes](G0/VD-02-rifle-switch.md), two tests in `SimulationTests.cpp` | None. Its finding goes to VD-16 |
 | VD-03 | The crowd baseline | Needs evidence | [Notes](G0/VD-03-crowd-baseline.md), harness and four tests in `GameLogicTests`; Linux figures only | Run the matrix in a Windows Release build, unattended |
 | VD-11 | Ground the Print Hall | Needs decision |  | G0, and how static occlusion is stored |
-| VD-12 | Attach the case to the carrier | Needs decision | Built and reviewed ahead of G0, on a branch ([ADR-108](../ADR/ADR-108-the-case-on-the-back.md)). Not seen in the game | G0, the owner's yes to the look of the harness, and a run on Windows |
-| VD-13 | Make danger audible | Needs decision | Built and reviewed ahead of G0, on the same branch, with protocol 17 ([ADR-109](../ADR/ADR-109-cues-that-say-danger.md)). Nobody has heard it | G0, the owner's yes to what each cue means, and a run on Windows |
+| VD-12 | Attach the case to the carrier | Needs evidence | Built and reviewed ahead of G0, on a branch ([ADR-108](../ADR/ADR-108-the-case-on-the-back.md)). Not seen in the game | G0, and a run on Windows. The owner approved the look on 2026-12-29 |
+| VD-13 | Make danger audible | Needs evidence | Built and reviewed ahead of G0, on the same branch, with protocol 17 ([ADR-109](../ADR/ADR-109-cues-that-say-danger.md)). Nobody has heard it | G0, and a run on Windows. The owner approved the meanings on 2026-12-29 |
 | VD-14 | Highlight roll-off | Remaining |  | VD-11, and approval of the render target experiment |
 | VD-15 | Stage the way home | Remaining |  | VD-12, and approval of the staging |
 | VD-16 | Decisions under pressure | Remaining |  | VD-13, and approval of the temporary switch cost |
@@ -76,4 +76,4 @@ The plan gives each an owner card. None has been judged, because each is judged 
 
 The three cards were built by three agents in worktrees of their own, from the same commit, and reviewed by the lead, who wrote none of them. The lead then changed VD-01: the report of the unchanged build could not give a median or a minute of its own, so the run report got both, and the script no longer looks for a tool that would have filled the gap. That change is the lead's own and has had no second reader.
 
-**To take the work up again:** put the archive of VD-01 and the CSV files of VD-03 beside their notes, fill in both tables, judge the frame against 8.33 ms, and close G0. VD-12 and VD-13 are then merged, once the owner has approved them, and VD-11 is next.
+**To take the work up again:** put the archive of VD-01 and the CSV files of VD-03 beside their notes, fill in both tables, judge the frame against 8.33 ms, and close G0. VD-12 and VD-13 are then merged, and VD-11 is next.

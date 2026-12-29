@@ -124,7 +124,7 @@ public:
   [[nodiscard]] bool PressOn(const OrderOffer& _seen, Simulation& _simulation);
 
   /// The player asks to lift the case of the Recover order that is out, or to put it down (ADR-097). It is lifted when
-  /// the player is alive and within reach of it, and put down where the player stands. The first lift releases the pack.
+  /// the player is alive and within reach of it, and put down right behind the player. The first lift releases the pack.
   [[nodiscard]] bool HandleCase(bool _lifts, Simulation& _simulation);
 
   /// What the player has, as it was kept from an earlier run. An order that is brought home adds its reward.

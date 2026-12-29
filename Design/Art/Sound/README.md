@@ -42,7 +42,7 @@ Effects are one channel, music is two. All are 48 kHz and 16-bit PCM. Effects ar
 | `GeneratorAttacked` | 0.66 s | A generator being shut off: two notes that do not agree, twice over, each sagging | `GeneratorAttacked` |
 | `MusicCalm` | 85.3 s, loop | Hub and walk out | `Music` (while nobody is being fought) |
 
-The last four before the music are *Proposed* and wait for the owner's approval ([ADR-109](../../ADR/ADR-109-cues-that-say-danger.md)).
+The last four before the music say danger, and the owner approved their meanings on 2026-12-29 ([ADR-109](../../ADR/ADR-109-cues-that-say-danger.md)).
 
 **Numbered files are versions of one sound.** Play a random one, never the same twice running. The autorifle fires ten times a second, and one
 clip repeated at that rate sounds like a machine and not like shots.

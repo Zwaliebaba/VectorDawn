@@ -129,6 +129,8 @@ inline constexpr std::uint8_t WORK_QUARTERS = 4;
 
 /// A player this close to the middle of the case can lift it (ADR-097): within arm's length of it.
 inline constexpr float CASE_REACH_METERS = 2.5f;
+/// How far behind the player's feet the middle of a case that is put down lies (ADR-108): clear of the legs.
+inline constexpr float CASE_BEHIND_METERS = 0.5f;
 
 /// A player this close to the middle of the terminal can use it. The terminal is 1.2 meters wide, so
 /// this is about two meters from its face.

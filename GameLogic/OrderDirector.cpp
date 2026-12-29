@@ -49,6 +49,8 @@ constexpr std::uint32_t LIES_TICKS = 3 * TICKS_PER_SECOND;
 constexpr std::uint32_t MOST_MONEY = 0xFFFFFFFFU;
 // The pack of a Recover order (ADR-097) comes out around its fabricator, this far from its middle.
 constexpr float PACK_RING_METERS = 7.0f;
+// A place that is pushed less than this was clear.
+constexpr float SAME_PLACE_METERS = 1.0e-3f;
 constexpr std::array<std::uint32_t, STRONGEST_ORDER_STRENGTH> PACKS = {4, 6, 9, 12, 16};
 
 constexpr std::array<GarrisonDesc, STRONGEST_ORDER_STRENGTH> GARRISONS = {
@@ -408,8 +410,13 @@ bool OrderDirector::HandleCase(bool _lifts, Simulation& _simulation)
       return false;
     }
     m_board.caseState = CaseState::Down;
-    m_board.caseXMeters = player->motion.feet.x;
-    m_board.caseZMeters = player->motion.feet.z;
+    // Behind the player, clear of its legs, as it comes off its back (ADR-108). With a wall there it lies at the feet.
+    const XMVECTOR feet = XMLoadFloat3(&player->motion.feet);
+    const XMVECTOR behind = XMVectorSubtract(feet, XMVectorScale(FacingOf(player->command.move.yawRadians), CASE_BEHIND_METERS));
+    const bool isClear = XMVectorGetX(XMVector3Length(XMVectorSubtract(_simulation.World().KeepClear(behind), behind))) < SAME_PLACE_METERS;
+    const XMVECTOR place = isClear ? behind : feet;
+    m_board.caseXMeters = XMVectorGetX(place);
+    m_board.caseZMeters = XMVectorGetZ(place);
     _simulation.SetCarries(m_player, false);
   }
   ++m_revision;

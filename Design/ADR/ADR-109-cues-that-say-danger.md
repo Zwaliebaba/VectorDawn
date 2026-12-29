@@ -1,6 +1,6 @@
 # ADR-109: The case, the pack and a generator under attack are heard
 
-Status: **proposed, 2026-12-28. It waits for the owner's approval of what each cue means, and for gate G0.** Built ahead on a branch for [VD-13](../07-multi-agent-implementation-plan.md); nothing of it is merged. It builds on [ADR-038](ADR-038-sound-files-and-their-table.md) and [ADR-039](ADR-039-the-sounds-of-bodies.md).
+Status: **the owner approved what each of the four cues means on 2026-12-29. It waits for gate G0.** Built ahead on a branch for [VD-13](../07-multi-agent-implementation-plan.md); nothing of it is merged. It builds on [ADR-038](ADR-038-sound-files-and-their-table.md) and [ADR-039](ADR-039-the-sounds-of-bodies.md).
 
 ## Context
 

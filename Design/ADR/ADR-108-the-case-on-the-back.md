@@ -1,6 +1,6 @@
 # ADR-108: The case rides on the back, on a latch
 
-Status: **waiting for the owner's approval of the look**, 2026-12-28. Built ahead of gate G0 as card VD-12 of the [plan](../07-multi-agent-implementation-plan.md), on a branch. It changes one part of [ADR-097](ADR-097-recover-orders.md): how a case that is carried is drawn.
+Status: **approved by the owner from the pictures on 2026-12-29**, with a case that is put down behind the player. It waits for gate G0. Built ahead of gate G0 as card VD-12 of the [plan](../07-multi-agent-implementation-plan.md), on a branch. It changes one part of [ADR-097](ADR-097-recover-orders.md): how a case that is carried is drawn.
 
 ## Context
 
@@ -13,6 +13,7 @@ A carried case floated 0.55 m before the carrier and turned with the view. Measu
 - **Its lines are lit while it holds,** in the green of the Canon, and out while it does not. Ownership is a line, as the style guide has it. The amber of the case's lamp stays.
 - **The latch runs up the rail, by up to 0.35 m, as the body leans back** to aim steeply up. Without that the legs of a runner go into the case somewhere between 40 and 60 degrees.
 - **The case travels between the ground and the latch:** 0.45 s up, around the carrier and not through it, and 0.30 s down. The claws open for that and are folded otherwise. This is drawn only, by `CaseHarness`, from the state on the order board. The server's decision holds from the moment it arrives, and nobody waits for the picture.
+- **A case that is put down lies half a meter behind the player** (`CASE_BEHIND_METERS`), where it comes off the back, and not between the feet. The server says so. Where a wall or a crate leaves no room behind, it lies at the feet, so it never lies in or beyond a wall.
 - **Only a change that is seen moves it.** A board that is there on joining, that comes again or that belongs to another order shows the case where it is. So does a lift from more than 6 m away, which no player can make.
 - **It is drawn with the skinned pipeline,** as a rifle is: one matrix takes a mesh anywhere. No shader, no pipeline and no `MeshCopy` changed. The order's case is drawn this way wherever it is, so that nothing changes look at the lift; the others stay copies.
 - **It throws a shadow,** and so does the harness, because what goes through the skinned pipeline can go into the map of what moves. That is two draws more in each of the two passes, of 128 that a frame has.
@@ -40,7 +41,6 @@ From the chase camera, over the right shoulder, the case adds nothing to the dis
 
 ## What it leaves open
 
-- **A case that is put down lies between the feet** of who put it down, until they step away: the server says that place, and the picture does not contradict it. Laying it half a meter behind would be a change to the server.
 - **The cases at other sites throw no shadow.** They stand still, so the map of what stands still could hold them as copies that are drawn once.
 - **Other players see neither,** as in ADR-097.
 - **The harness comes and goes with the order.** Putting it on is not shown.

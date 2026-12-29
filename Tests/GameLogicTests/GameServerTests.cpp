@@ -726,7 +726,11 @@ public:
     table.server.Step();
     table.Take();
     Assert::IsTrue(table.board.board.caseState == Game::CaseState::Down && !table.snapshot.ownMotion.carries);
-    Assert::AreEqual(table.snapshot.ownMotion.feet.x, table.board.board.caseXMeters, 0.5f);
+    // Behind the player, who takes one more step in this tick.
+    Assert::AreEqual(Game::CASE_BEHIND_METERS,
+                     std::hypot(table.snapshot.ownMotion.feet.x - table.board.board.caseXMeters,
+                                table.snapshot.ownMotion.feet.z - table.board.board.caseZMeters),
+                     0.25f);
   }
 
   TEST_METHOD(WithoutASaveThePlayerStartsWithNothing)

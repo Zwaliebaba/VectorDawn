@@ -369,6 +369,22 @@ public:
     Assert::IsTrue(ApartMeters(XMLoadFloat4x4(&midway), XMLoadFloat4x4(&carrier.harness.CaseToWorld())) < 0.2f);
   }
 
+  TEST_METHOD(ACaseThatIsLaidBehindIsClearOfTheLegs)
+  {
+    Carrier carrier;
+    carrier.board = RecoverBoard(Game::CaseState::Carried, 0.0f, 0.0f);
+    carrier.Run(1.0f);
+    // Where the server lays it for a player who faces +Z.
+    carrier.board = RecoverBoard(Game::CaseState::Down, 200.0f, 200.0f - Game::CASE_BEHIND_METERS);
+    Room room;
+    for (int frame = 0; frame < 60; ++frame)
+    {
+      carrier.Frame();
+      Measure(carrier, room);
+    }
+    Assert::IsTrue(room.legsMeters > 0.02f && room.rifleMeters > 0.15f && room.headMeters > 0.08f);
+  }
+
   TEST_METHOD(ABoardThatIsThereFromTheStartPlaysNothing)
   {
     Carrier carrier;
