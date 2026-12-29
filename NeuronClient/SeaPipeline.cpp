@@ -48,16 +48,18 @@ static_assert(sizeof(SeaConstants) == SEA_VALUES * sizeof(float));
 // The clock starts over after this long, while a float still counts it finely. The water jumps once when it does.
 constexpr double CLOCK_SECONDS = 4096.0;
 
-constexpr D3D12_RENDER_TARGET_BLEND_DESC OPAQUE_TARGET{.BlendEnable = FALSE,
-                                                       .LogicOpEnable = FALSE,
-                                                       .SrcBlend = D3D12_BLEND_ONE,
-                                                       .DestBlend = D3D12_BLEND_ZERO,
-                                                       .BlendOp = D3D12_BLEND_OP_ADD,
-                                                       .SrcBlendAlpha = D3D12_BLEND_ONE,
-                                                       .DestBlendAlpha = D3D12_BLEND_ZERO,
-                                                       .BlendOpAlpha = D3D12_BLEND_OP_ADD,
-                                                       .LogicOp = D3D12_LOGIC_OP_NOOP,
-                                                       .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL};
+// What lies behind the water comes through it by as much of each color as the pixel stage's second output says (ADR-110), and
+// a light's own glow (ADR-049) by the mean of them.
+constexpr D3D12_RENDER_TARGET_BLEND_DESC CLEAR_TARGET{.BlendEnable = TRUE,
+                                                      .LogicOpEnable = FALSE,
+                                                      .SrcBlend = D3D12_BLEND_ONE,
+                                                      .DestBlend = D3D12_BLEND_SRC1_COLOR,
+                                                      .BlendOp = D3D12_BLEND_OP_ADD,
+                                                      .SrcBlendAlpha = D3D12_BLEND_ZERO,
+                                                      .DestBlendAlpha = D3D12_BLEND_SRC1_ALPHA,
+                                                      .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+                                                      .LogicOp = D3D12_LOGIC_OP_NOOP,
+                                                      .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL};
 
 constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_OP_KEEP,
                                                 .StencilDepthFailOp = D3D12_STENCIL_OP_KEEP,
@@ -110,8 +112,8 @@ constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_O
     .PS = {.pShaderBytecode = g_SeaPS, .BytecodeLength = sizeof(g_SeaPS)},
     .BlendState = {.AlphaToCoverageEnable = FALSE,
                    .IndependentBlendEnable = FALSE,
-                   .RenderTarget = {OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET, OPAQUE_TARGET,
-                                    OPAQUE_TARGET}},
+                   .RenderTarget = {CLEAR_TARGET, CLEAR_TARGET, CLEAR_TARGET, CLEAR_TARGET, CLEAR_TARGET, CLEAR_TARGET, CLEAR_TARGET,
+                                    CLEAR_TARGET}},
     .SampleMask = 0xFFFFFFFFU, // every sample
     .RasterizerState = {.FillMode = D3D12_FILL_MODE_SOLID,
                         .CullMode = D3D12_CULL_MODE_NONE, // nobody is under it, and a crest may lean over

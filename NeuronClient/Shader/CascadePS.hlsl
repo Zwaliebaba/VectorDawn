@@ -21,7 +21,7 @@ struct PixelInput
 {
   float4 clipPosition : SV_Position;
   float3 worldPosition : WORLDPOSITION;
-  nointerpolation float3 color : COLOR;
+  nointerpolation float4 color : COLOR; // and how much of what lies behind it hides
 };
 
 float4 main(PixelInput _input) : SV_Target
@@ -29,5 +29,6 @@ float4 main(PixelInput _input) : SV_Target
   float distanceMeters = length(_input.worldPosition - g_cameraPosition);
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
   float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
-  return float4(lerp(_input.color, g_fogColor, lerp(fog, 1.0f, closing)), 0.0f); // none of it is a light of its own (ADR-049)
+  // Blended over what lies behind it, by the last number. The mean of the two is no light of its own (ADR-049).
+  return float4(lerp(_input.color.rgb, g_fogColor, lerp(fog, 1.0f, closing)) * _input.color.a, _input.color.a);
 }

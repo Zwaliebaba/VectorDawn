@@ -43,29 +43,18 @@ constexpr UINT CORNERS = 3;
 // The clock starts over after this long, while a float still counts it finely. The water jumps once when it does.
 constexpr double CLOCK_SECONDS = 4096.0;
 
-constexpr D3D12_RENDER_TARGET_BLEND_DESC OPAQUE_TARGET{.BlendEnable = FALSE,
-                                                       .LogicOpEnable = FALSE,
-                                                       .SrcBlend = D3D12_BLEND_ONE,
-                                                       .DestBlend = D3D12_BLEND_ZERO,
-                                                       .BlendOp = D3D12_BLEND_OP_ADD,
-                                                       .SrcBlendAlpha = D3D12_BLEND_ONE,
-                                                       .DestBlendAlpha = D3D12_BLEND_ZERO,
-                                                       .BlendOpAlpha = D3D12_BLEND_OP_ADD,
-                                                       .LogicOp = D3D12_LOGIC_OP_NOOP,
-                                                       .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL};
-
-// The mist lies over what is behind it, and covers as much of a light's own glow (ADR-049). Its color is multiplied
-// by its cover already, because the rainbow in it adds light without covering anything.
-constexpr D3D12_RENDER_TARGET_BLEND_DESC MIST_TARGET{.BlendEnable = TRUE,
-                                                     .LogicOpEnable = FALSE,
-                                                     .SrcBlend = D3D12_BLEND_ONE,
-                                                     .DestBlend = D3D12_BLEND_INV_SRC_ALPHA,
-                                                     .BlendOp = D3D12_BLEND_OP_ADD,
-                                                     .SrcBlendAlpha = D3D12_BLEND_ZERO,
-                                                     .DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA,
-                                                     .BlendOpAlpha = D3D12_BLEND_OP_ADD,
-                                                     .LogicOp = D3D12_LOGIC_OP_NOOP,
-                                                     .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL};
+// Water and mist lie over what is behind them, and cover as much of a light's own glow (ADR-049). Their color is multiplied
+// by their cover already, because the rainbow in the mist adds light without covering anything.
+constexpr D3D12_RENDER_TARGET_BLEND_DESC COVERING_TARGET{.BlendEnable = TRUE,
+                                                         .LogicOpEnable = FALSE,
+                                                         .SrcBlend = D3D12_BLEND_ONE,
+                                                         .DestBlend = D3D12_BLEND_INV_SRC_ALPHA,
+                                                         .BlendOp = D3D12_BLEND_OP_ADD,
+                                                         .SrcBlendAlpha = D3D12_BLEND_ZERO,
+                                                         .DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA,
+                                                         .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+                                                         .LogicOp = D3D12_LOGIC_OP_NOOP,
+                                                         .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL};
 
 constexpr D3D12_DEPTH_STENCILOP_DESC NO_STENCIL{.StencilFailOp = D3D12_STENCIL_OP_KEEP,
                                                 .StencilDepthFailOp = D3D12_STENCIL_OP_KEEP,
@@ -156,10 +145,10 @@ CascadePipeline::CascadePipeline(GraphicsDevice& _graphics)
   : m_rootSignature(CreateRootSignature(_graphics.Device())),
     m_waterState(CreatePipelineState(
       _graphics.Device(), m_rootSignature.Get(), {.pShaderBytecode = g_CascadeVS, .BytecodeLength = sizeof(g_CascadeVS)},
-      {.pShaderBytecode = g_CascadePS, .BytecodeLength = sizeof(g_CascadePS)}, OPAQUE_TARGET, D3D12_DEPTH_WRITE_MASK_ALL)),
+      {.pShaderBytecode = g_CascadePS, .BytecodeLength = sizeof(g_CascadePS)}, COVERING_TARGET, D3D12_DEPTH_WRITE_MASK_ALL)),
     m_mistState(
       CreatePipelineState(_graphics.Device(), m_rootSignature.Get(), {.pShaderBytecode = g_MistVS, .BytecodeLength = sizeof(g_MistVS)},
-                          {.pShaderBytecode = g_MistPS, .BytecodeLength = sizeof(g_MistPS)}, MIST_TARGET, D3D12_DEPTH_WRITE_MASK_ZERO))
+                          {.pShaderBytecode = g_MistPS, .BytecodeLength = sizeof(g_MistPS)}, COVERING_TARGET, D3D12_DEPTH_WRITE_MASK_ZERO))
 {
 }
 
@@ -185,6 +174,7 @@ void CascadePipeline::DrawWater(ID3D12GraphicsCommandList* _commandList, D3D12_G
       _commandList->SetGraphicsRoot32BitConstants(CASCADE_PARAMETER, CASCADE_VALUES, &constants, 0);
       _commandList->DrawInstanced(_triangles * CORNERS, _instances, 0, 0);
     };
+    // The sheets come from the rock outward, so each is blended over those behind it (ADR-110).
     draw(PART_SHEETS, pieces.columns * pieces.rows * 2, CASCADE_SHEETS);
     draw(PART_LUMPS, CASCADE_LUMP_TRIANGLES, pieces.lumps);
     draw(PART_DROPS, CASCADE_DROP_TRIANGLES, pieces.drops);
