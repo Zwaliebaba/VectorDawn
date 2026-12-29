@@ -88,6 +88,9 @@ static const float3 SHALLOW = float3(0.10f, 0.25f, 0.25f);
 static const float3 DEEP = float3(0.010f, 0.115f, 0.155f);
 static const float3 MIRRORED_ROCK = float3(0.07f, 0.0665f, 0.0665f);
 static const float3 MIRRORED_FALL = float3(0.80f, 0.92f, 1.0f);
+// How much of each color a meter of water takes away. Red goes first, which is why water is green over a pale bed.
+static const float3 TAKEN_PER_METER = float3(1.5f, 0.42f, 0.36f);
+static const float WATER_BENDS = 1.33f;
 static const float CLIFF_HALF_WIDTH_METERS = 40.0f;
 static const float SUN_GLINT_POWER = 260.0f;
 static const float SUN_GLINT = 5.0f;
@@ -223,7 +226,14 @@ float3 Mirrored(float3 _place, float3 _ray)
   return shown;
 }
 
-float4 main(PixelInput _input) : SV_Target
+// What is drawn, and how much of each color of what lies behind it still comes through.
+struct PixelOutput
+{
+  float4 color : SV_Target0;
+  float4 through : SV_Target1;
+};
+
+PixelOutput main(PixelInput _input)
 {
   float3 toCamera = g_cameraPosition - _input.worldPosition;
   float distanceMeters = length(toCamera);
@@ -256,20 +266,31 @@ float4 main(PixelInput _input) : SV_Target
   float facing = saturate(dot(normal, g_towardSun));
   float reached = LitBySun(_input.worldPosition, normal, facing);
   float3 fight = LightOfFight(_input.worldPosition, normal);
+  float facingCamera = saturate(dot(normal, toCamera));
   float3 body = lerp(SHALLOW, DEEP, smoothstep(0.02f, 0.5f, _input.deep)) * (0.92f + 0.16f * _input.pick);
-  float3 color = body * (g_skyColor * 0.9f + g_sunColor * (facing * reached) + fight);
+  // The look goes down steeper in the water than in the air, so even a flat look goes through only so much of it.
+  float downward = sqrt(1.0f - (1.0f - facingCamera * facingCamera) / (WATER_BENDS * WATER_BENDS));
+  float3 through = exp(-TAKEN_PER_METER * (max(_input.deep, 0.0f) / downward));
+  float3 color = body * (1.0f - through) * (g_skyColor * 0.9f + g_sunColor * (facing * reached) + fight);
 
   float3 ray = reflect(-toCamera, normal);
   ray.y = abs(ray.y);
-  float grazing = 1.0f - saturate(dot(normal, toCamera));
+  float grazing = 1.0f - facingCamera;
   float squared = grazing * grazing;
-  color = lerp(color, Mirrored(_input.worldPosition, ray), 0.04f + 0.80f * squared * squared);
+  float mirrored = 0.04f + 0.80f * squared * squared;
+  color = lerp(color, Mirrored(_input.worldPosition, ray), mirrored);
   color += g_sunColor * (pow(saturate(dot(normal, normalize(toCamera + g_towardSun))), SUN_GLINT_POWER) * SUN_GLINT * reached);
 
   float3 foamLit = pow(abs(FOAM), 2.2f) * (g_skyColor * 0.95f + g_sunColor * (facing * reached * 0.95f) + fight) * (0.86f + 0.28f * _input.pick);
   color = lerp(color, foamLit, white);
+  through *= (1.0f - mirrored) * (1.0f - white);
 
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
   float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
-  return float4(lerp(color, g_fogColor, lerp(fog, 1.0f, closing)), 0.0f); // none of it is a light of its own (ADR-049)
+  float seen = 1.0f - lerp(fog, 1.0f, closing);
+  PixelOutput result;
+  // What lies behind has its own fog already, so the water brings only that of the part it hides.
+  result.color = float4(color * seen + g_fogColor * (1.0f - seen) * (1.0f - through), 0.0f); // none of it is a light of its own (ADR-049)
+  result.through = float4(through, dot(through, float3(1.0f, 1.0f, 1.0f)) / 3.0f);
+  return result;
 }

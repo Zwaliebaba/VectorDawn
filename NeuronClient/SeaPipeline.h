@@ -28,8 +28,8 @@ public:
   /// BeginFrame and EndFrame.
   SeaPipeline(GraphicsDevice& _graphics, const SeaDepthField& _depths, float _seaMeters);
 
-  /// Draw it as it is at a time. It is solid, so it comes with the rest of what is, before the sky, and best after the land,
-  /// which hides most of it.
+  /// Draw it as it is at a time. The bed shows through it near the shore (ADR-110), so it comes after everything that
+  /// is solid and the sky.
   void Draw(ID3D12GraphicsCommandList* _commandList, D3D12_GPU_VIRTUAL_ADDRESS _frameConstants, const ShadowMaps& _shadows,
             double _seconds) const;
 

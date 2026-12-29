@@ -18,11 +18,12 @@ class CascadePipeline
 public:
   explicit CascadePipeline(GraphicsDevice& _graphics);
 
-  /// The water, the drops and the foam. They are solid, so they come with the rest of what is, before the sky.
+  /// The water, the drops and the foam. The rock behind shows through where they are thin (ADR-110), so they come after
+  /// everything that is solid, the sky and the river.
   void DrawWater(ID3D12GraphicsCommandList* _commandList, D3D12_GPU_VIRTUAL_ADDRESS _frameConstants, std::span<const Cascade> _cascades,
                  double _seconds) const;
 
-  /// The mist, which is blended over the picture: after the sky, and before any light that should not be dimmed by it.
+  /// The mist, which is blended over the picture: after the water, and before any light that should not be dimmed by it.
   void DrawMist(ID3D12GraphicsCommandList* _commandList, D3D12_GPU_VIRTUAL_ADDRESS _frameConstants, std::span<const Cascade> _cascades,
                 double _seconds) const;
 

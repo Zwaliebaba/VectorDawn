@@ -1126,11 +1126,6 @@ enum class RunEnd : std::uint8_t
       cases->copies.Set(graphics.FrameIndex(), Game::MakeCaseCopies(arena, client.Board(), ownFeet, controls.yawRadians));
       facePipeline.Draw(commandList, cases->model, cases->copies);
     }
-    // How the sea, the river and the falls move is a matter of the time alone.
-    const double waterSeconds = std::chrono::duration<double>(now - start).count();
-    seaPipeline.Draw(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), shadows, waterSeconds);
-    riverPipeline.Draw(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), shadows, waterSeconds);
-    cascadePipeline.DrawWater(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), cascades, waterSeconds);
     if (client.IsPlaying() && cast.has_value() && soldiers.has_value())
     {
       soldiers->Draw(commandList, graphics.FrameIndex(), frame, shadows, *cast, client.Own());
@@ -1142,6 +1137,12 @@ enum class RunEnd : std::uint8_t
     }
     // Behind everything solid, and under the lights of the fight.
     sky.Draw(commandList, camera, aspect, skyDesc);
+    // Water lets what is behind it through (ADR-110), so all of that is drawn first.
+    // How the sea, the river and the falls move is a matter of the time alone.
+    const double waterSeconds = std::chrono::duration<double>(now - start).count();
+    seaPipeline.Draw(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), shadows, waterSeconds);
+    riverPipeline.Draw(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), shadows, waterSeconds);
+    cascadePipeline.DrawWater(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), cascades, waterSeconds);
     cascadePipeline.DrawMist(commandList, pipeline.FrameConstantsOnGpu(graphics.FrameIndex()), cascades, waterSeconds);
     if (client.IsPlaying())
     {
