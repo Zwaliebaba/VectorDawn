@@ -296,7 +296,6 @@ private:
   std::optional<WayField> m_errandWays;                // and the ways there
   DirectX::XMFLOAT3 m_errandPlace{};
   bool m_nextGoesForFeeds = true;
-  bool m_packIsOut = false; // of a Recover order: the case was lifted once, and its pack released
 };
 
 } // namespace Game

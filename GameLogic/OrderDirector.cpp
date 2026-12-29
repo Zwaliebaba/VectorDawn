@@ -368,7 +368,9 @@ void OrderDirector::LayCase()
   m_board.caseState = CaseState::AtSite;
   m_board.caseXMeters = place.x;
   m_board.caseZMeters = place.y;
-  m_packIsOut = false;
+  m_board.packIsOut = false;
+  m_board.packXMeters = 0.0f;
+  m_board.packZMeters = 0.0f;
   m_riflemenOut = 0;
   m_runnersOut = 0;
   m_standing = 0;
@@ -394,7 +396,7 @@ bool OrderDirector::HandleCase(bool _lifts, Simulation& _simulation)
     m_board.caseState = CaseState::Carried;
     _simulation.SetCarries(m_player, true);
     // Lifting it raises the alarm, once (Design/04-first-outing.md, section 4).
-    if (!m_packIsOut)
+    if (!m_board.packIsOut)
     {
       ReleasePack(_simulation);
     }
@@ -416,10 +418,13 @@ bool OrderDirector::HandleCase(bool _lifts, Simulation& _simulation)
 
 void OrderDirector::ReleasePack(Simulation& _simulation)
 {
-  m_packIsOut = true;
   const std::size_t site = m_board.active.site;
   // A site without a fabricator gets no such order from the desk. Should one be out all the same, the pack comes from the site.
   const XMFLOAT2 from = m_packPlaces[site].value_or(XMFLOAT2{m_sites[site].xMeters, m_sites[site].zMeters});
+  // The client is told, so that it can sound the alarm from there (ADR-109).
+  m_board.packIsOut = true;
+  m_board.packXMeters = from.x;
+  m_board.packZMeters = from.y;
   const std::uint32_t pack = PackOf(m_board.active.strength);
   m_runnersOut = pack;
   m_standing = pack;
@@ -728,7 +733,9 @@ void OrderDirector::End(OrderEnding _ending, Simulation& _simulation)
   m_board.caseState = CaseState::None;
   m_board.caseXMeters = 0.0f;
   m_board.caseZMeters = 0.0f;
-  m_packIsOut = false;
+  m_board.packIsOut = false;
+  m_board.packXMeters = 0.0f;
+  m_board.packZMeters = 0.0f;
   _simulation.SetCarries(m_player, false);
   m_board.feedsDone = 0;
   m_board.feedsAtRisk = 0;

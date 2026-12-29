@@ -34,20 +34,10 @@ inline constexpr float GENERATOR_ATTACKED_VOLUME = 0.32f;
 /// seconds, so it warns twice before it is off. A soldier that steps away and back does not warn sooner.
 inline constexpr float GENERATOR_ATTACKED_EVERY_SECONDS = 1.6f;
 
-/// Where the pack of a Recover order was released from. This is the shape of what the server has to add to the board
-/// (ADR-109). Until it does, nobody fills it in.
-struct PackRelease
-{
-  bool isOut = false; // from the first lift of the case until the order ends
-  float xMeters = 0.0f;
-  float zMeters = 0.0f;
-};
-
 /// What the client knows in one of its steps.
 struct DangerView
 {
   const OrderBoard* board = nullptr;
-  PackRelease pack;
   SoldierId own = 0;
   bool isAlive = false; // the player's soldier, as of the newest snapshot
   float secondsPassed = 0.0f;
@@ -74,7 +64,6 @@ private:
   bool m_hasLast = false;
   SoldierId m_own = 0;
   OrderBoard m_last;
-  bool m_packWasOut = false;
   std::uint8_t m_warnsOf = 0; // the generators whose attack was seen to begin
   std::array<float, MOST_FEEDS> m_secondsUntilWarning{};
 };

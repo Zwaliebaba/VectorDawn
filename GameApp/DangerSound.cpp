@@ -57,9 +57,9 @@ void DangerSounds::Follow(const DangerView& _view, const Arena& _arena, const Ne
   if (_view.isAlive && IsSameOrder(_view))
   {
     FollowCase(board, _table, _outCues);
-    if (board.active.kind == OrderKind::Recover && _view.pack.isOut && !m_packWasOut)
+    if (board.active.kind == OrderKind::Recover && board.packIsOut && !m_last.packIsOut)
     {
-      AddPlaced(SoundUse::PrinterActivation, _view.pack.xMeters, _view.pack.zMeters, PRINTER_ACTIVATION_VOLUME, _arena, _listener, _table,
+      AddPlaced(SoundUse::PrinterActivation, board.packXMeters, board.packZMeters, PRINTER_ACTIVATION_VOLUME, _arena, _listener, _table,
                 _outCues);
     }
     FollowGenerators(board, _arena, _listener, _table, _outCues);
@@ -72,7 +72,6 @@ void DangerSounds::Follow(const DangerView& _view, const Arena& _arena, const Ne
   m_hasLast = true;
   m_own = _view.own;
   m_last = board;
-  m_packWasOut = _view.pack.isOut;
 }
 
 bool DangerSounds::IsSameOrder(const DangerView& _view) const noexcept

@@ -108,6 +108,10 @@ struct OrderBoard
   CaseState caseState = CaseState::None;
   float caseXMeters = 0.0f;
   float caseZMeters = 0.0f;
+  // Its pack was released, and the place it came from (ADR-109). From the first lift of the case until the order ends.
+  bool packIsOut = false;
+  float packXMeters = 0.0f;
+  float packZMeters = 0.0f;
 
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
 };

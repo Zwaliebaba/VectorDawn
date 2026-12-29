@@ -1484,7 +1484,13 @@ public:
   {
     Outing outing({}, RecoverLand());
     const Game::OrderOffer offer = outing.TakeRecover();
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsFalse(board.packIsOut);
     Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    // The client is told where from: the fabricator itself.
+    Assert::IsTrue(board.packIsOut);
+    Assert::AreEqual(180.0f, board.packXMeters, 1.0e-3f);
+    Assert::AreEqual(70.0f, board.packZMeters, 1.0e-3f);
     const std::uint32_t pack = Game::PackOf(offer.strength);
     Assert::IsTrue(outing.director.Standing() == pack && outing.Standing() == pack);
     // Runners only, around the fabricator and out of its walls, and every one of them awake.
@@ -1516,9 +1522,11 @@ public:
       Assert::IsTrue(metersOf(id) < metersBefore[index++] - 4.0f);
     }
 
-    // Putting it down and lifting it again releases nobody else.
+    // Putting it down and lifting it again releases nobody else, and the board says the same of the pack all along.
     Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
+    Assert::IsTrue(board.packIsOut && board.packXMeters == 180.0f && board.packZMeters == 70.0f);
     Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    Assert::IsTrue(board.packIsOut && board.packXMeters == 180.0f && board.packZMeters == 70.0f);
     Assert::IsTrue(outing.Standing() == pack && outing.simulation.Soldiers().size() == pack + 1);
   }
 
@@ -1595,7 +1603,7 @@ public:
     Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Completed);
     Assert::IsTrue(board.money == offer.reward && board.lastPay == offer.reward && board.completed == 1);
     // The case is nobody's any more, the player's hands are free, and the pack is gone.
-    Assert::IsTrue(board.caseState == Game::CaseState::None);
+    Assert::IsTrue(board.caseState == Game::CaseState::None && !board.packIsOut);
     Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
     Assert::IsTrue(outing.Standing() == 0 && outing.director.Standing() == 0);
     // The next order near the hub is a Clear, and stands a garrison as it did before.
@@ -1611,7 +1619,7 @@ public:
     outing.simulation.Restore(outing.player, 0.0f);
     outing.Run(static_cast<int>(Game::OrderTuning{}.playerRespawnTicks) + 5);
     Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Failed);
-    Assert::IsTrue(board.money == 0 && board.caseState == Game::CaseState::None);
+    Assert::IsTrue(board.money == 0 && board.caseState == Game::CaseState::None && !board.packIsOut);
     Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
     Assert::IsTrue(outing.Standing() == 0);
     Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS);

@@ -715,6 +715,7 @@ public:
     table.server.Step();
     table.Take();
     Assert::IsTrue(table.boards == boards + 1 && table.board.board.caseState == Game::CaseState::Carried);
+    Assert::IsTrue(table.board.board.packIsOut && table.board.board.packXMeters == 75.0f && table.board.board.packZMeters == 125.0f);
     // The client's own body says so too, which is what its prediction goes by, and the pack is counted for it.
     Assert::IsTrue(table.snapshot.ownMotion.carries);
     table.server.Step();

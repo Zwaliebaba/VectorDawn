@@ -191,7 +191,6 @@ void CombatAudio::FollowBodies(std::span<const SoldierView> _bodies, SoldierId _
 
 void CombatAudio::FollowDanger(const OrderBoard& _board, SoldierId _own, bool _isAlive, float _secondsPassed)
 {
-  // Where the pack comes from is not on the wire yet (ADR-109), so its alarm is told of nothing and stays silent.
   m_dangerSounds.Follow({.board = &_board, .own = _own, .isAlive = _isAlive, .secondsPassed = _secondsPassed}, *m_arena, m_listener,
                         m_table, m_cues);
   if (!m_device->IsSilent())

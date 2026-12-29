@@ -27,16 +27,14 @@ Status: **proposed, 2026-12-28. It waits for the owner's approval of what each c
 
 - **The case:** `caseState` is on the board. Known.
 - **The generator:** `feedsAtRisk` is on the board, and where the generators stand is in the land. Known, and already shown as a mark.
-- **The pack:** that it is out can be told from the first lift. **Where from is not on the wire.** The server chooses the fabricator with its own numbers, and guessing it from the bodies that turn up would be a guess. So `PrinterActivation` is built and tested against the contract below, and **is not connected**: the game never plays it.
+- **The pack:** the server chooses the fabricator with its own numbers, and guessing it from the bodies that turn up would be a guess. So the board says it.
 
-### The contract it needs
+### What the board says of the pack
 
-1. `OrderBoard` gains `bool packIsOut`, `float packXMeters` and `float packZMeters`: that the pack of this order was released, and from where.
-2. The server sets all three in `OrderDirector::ReleasePack`, from the place it releases the pack at, and clears them in `LayCase` and `End`. They stay for as long as the order is out, so that putting the case down and lifting it again changes nothing.
-3. On the wire, after `caseZMeters`: one byte, 0 or 1, and only after a 1 the two floats. One byte on most boards and nine on those of a pack that is out. The board goes out a few times a minute.
+1. `OrderBoard` has `packIsOut`, `packXMeters` and `packZMeters`: that the pack of this order was released, and from where.
+2. The server sets them in `OrderDirector::ReleasePack` and clears them in `LayCase` and `End`. They stay for as long as the order is out, so putting the case down and lifting it again changes nothing.
+3. On the wire, after `caseZMeters`: one byte, 0 or 1, and only after a 1 the two floats. One byte on most boards and nine on those of a pack that is out.
 4. A decoder refuses a byte over 1, a place that is not a number, and a pack on a board that is not that of a Recover order that is out. `PROTOCOL_VERSION` goes from 16 to 17.
-5. Tests: there and back with and without a pack, each refusal, every shorter message refused; set at the first lift and at the place of `PackPlaceOf`, the same after a second lift, gone after the order ends either way, and only on the board of the player whose order it is.
-6. `CombatAudio::FollowDanger` then passes `.pack = {.isOut = _board.packIsOut, .xMeters = _board.packXMeters, .zMeters = _board.packZMeters}`.
 
 **It tells nothing that was hidden.** On all five sites with a Recover order the fabricator is 69 to 262 m from the case, and a client is told of every body within 300 m ([ADR-061](ADR-061-a-grid-of-bodies-and-who-is-told.md)): the snapshot of the same tick already holds the runners.
 
@@ -63,16 +61,16 @@ The trip of the board to the client is not taken off. Today the first other sign
 
 ## What it costs, and what it forecloses
 
-- One contract to land, and until then no cue for the pack.
+- Protocol 17, so an older client is refused.
 - The player learns of an attack on a generator without looking, which makes that order easier. How much is not measured.
 - A lift and a release between two boards are not heard.
 
 ## Checked, and not
 
-*Checked* with g++ 13 on Linux: 12 tests of the cues in `GameAppTests`, and the whole of that suite: 385 run, 384 passed. The one that fails, `ThePalettesStandTheSoldierInTheWorld`, is known to fail under g++ and to pass under MSVC. The older sounds are byte for byte what they were after `build.py` ran again.
+*Checked* with g++ 13 on Linux, together with ADR-108: 12 tests of the cues in `GameAppTests`, and the whole of that suite: 394 run, 393 passed. The one that fails, `ThePalettesStandTheSoldierInTheWorld`, is known to fail under g++ and to pass under MSVC. `GameCommonTests` and `GameLogicTests`, without what needs Windows, passed with the board's new fields. The older sounds are byte for byte what they were after `build.py` ran again.
 
-*Not checked:* **nobody has heard any of the four, in the game or out of it.** `CombatAudio.cpp` and the call in `WinMain.cpp` were not built, which needs Windows. The head-related effect and the reverb are not in the mix. Nothing says yet that a player understands what a cue means.
+*Not checked:* **nobody has heard any of the four, in the game or out of it.** The head-related effect and the reverb are not in the mix. Nothing says yet that a player understands what a cue means.
 
 ## To undo it
 
-Revert the one commit. Without the call in `WinMain.cpp` none of the cues is heard. After it, a cue is turned off by `"volume": 0` in `sounds.json`.
+Revert the commit of the cues and the one that connects them. Without the call in `WinMain.cpp` none of the cues is heard. After it, a cue is turned off by `"volume": 0` in `sounds.json`.

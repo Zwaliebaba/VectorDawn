@@ -70,6 +70,14 @@ constexpr float FABRICATOR_Z_METERS = 100.0f;
   return _board;
 }
 
+[[nodiscard]] Game::OrderBoard WithPack(Game::OrderBoard _board)
+{
+  _board.packIsOut = true;
+  _board.packXMeters = FABRICATOR_X_METERS;
+  _board.packZMeters = FABRICATOR_Z_METERS;
+  return _board;
+}
+
 [[nodiscard]] Game::OrderBoard WithGenerators(Game::OrderBoard _board, std::uint8_t _running, std::uint8_t _atRisk)
 {
   _board.feedsDone = _running;
@@ -82,15 +90,14 @@ struct Client
 {
   Game::Arena land = DangerLand();
   Game::DangerSounds sounds;
-  Game::PackRelease pack;
   Game::SoldierId own = PLAYER;
   bool isAlive = true;
 
   std::vector<Game::SoundCue> Step(const Game::OrderBoard& _board, const Neuron::SoundListener& _ears = Ears())
   {
     std::vector<Game::SoundCue> cues;
-    sounds.Follow({.board = &_board, .pack = pack, .own = own, .isAlive = isAlive, .secondsPassed = Game::TICK_SECONDS}, land, _ears,
-                  Game::SoundTable{}, cues);
+    sounds.Follow({.board = &_board, .own = own, .isAlive = isAlive, .secondsPassed = Game::TICK_SECONDS}, land, _ears, Game::SoundTable{},
+                  cues);
     return cues;
   }
 
@@ -144,14 +151,13 @@ public:
   TEST_METHOD(WhoeverComesHearsNothingOfWhatIsAlreadySo)
   {
     // Joining or reconnecting: the first board there is, or an empty one before it.
-    const Game::OrderBoard carried = WithCase(OrderOf(Game::OrderKind::Recover), Game::CaseState::Carried);
+    const Game::OrderBoard carried = WithPack(WithCase(OrderOf(Game::OrderKind::Recover), Game::CaseState::Carried));
     const Game::OrderBoard attacked = WithGenerators(OrderOf(Game::OrderKind::Restart), 0b011, 0b001);
     for (const Game::OrderBoard& board : {carried, attacked})
     {
       for (const bool emptyFirst : {false, true})
       {
         Client client;
-        client.pack = {.isOut = true, .xMeters = FABRICATOR_X_METERS, .zMeters = FABRICATOR_Z_METERS};
         if (emptyFirst)
         {
           Assert::IsTrue(client.Step(Game::OrderBoard{}).empty());
@@ -198,9 +204,8 @@ public:
     const Game::OrderBoard lies = OrderOf(Game::OrderKind::Recover);
     (void)carrier.Step(lies);
     carrier.isAlive = false;
-    carrier.pack.isOut = true;
-    Assert::IsTrue(carrier.Step(WithCase(lies, Game::CaseState::Carried)).empty());
-    Assert::IsTrue(carrier.Step(WithCase(lies, Game::CaseState::Down)).empty());
+    Assert::IsTrue(carrier.Step(WithPack(WithCase(lies, Game::CaseState::Carried))).empty());
+    Assert::IsTrue(carrier.Step(WithPack(WithCase(lies, Game::CaseState::Down))).empty());
     // Dying fails the order, and the board that says so is as silent.
     Game::OrderBoard failed;
     failed.failed = 1;
@@ -250,12 +255,10 @@ public:
 
   TEST_METHOD(ThePackIsHeardFromItsFabricatorOnTheFirstLiftOnly)
   {
-    // Against the contract that ADR-109 asks for: nothing fills it in yet.
     Client client;
     const Game::OrderBoard lies = OrderOf(Game::OrderKind::Recover);
-    const Game::OrderBoard carried = WithCase(lies, Game::CaseState::Carried);
+    const Game::OrderBoard carried = WithPack(WithCase(lies, Game::CaseState::Carried));
     (void)client.Step(lies);
-    client.pack = {.isOut = true, .xMeters = FABRICATOR_X_METERS, .zMeters = FABRICATOR_Z_METERS};
     const std::vector<Game::SoundCue> lifted = client.Step(carried);
     Assert::AreEqual(static_cast<std::size_t>(2), lifted.size());
     Assert::IsTrue(lifted[0].sound == Game::SoundUse::CaseLatched && lifted[1].sound == Game::SoundUse::PrinterActivation);
@@ -266,7 +269,7 @@ public:
     Assert::IsTrue(lifted[1].emitter.positionMeters.y > 4.0f);
     // It is out until the order ends, and is not released again.
     Assert::IsTrue(client.Hold(carried, 3.0f).empty());
-    Assert::IsTrue(IsOnly(client.Step(WithCase(lies, Game::CaseState::Down)), Game::SoundUse::CaseReleased));
+    Assert::IsTrue(IsOnly(client.Step(WithPack(WithCase(lies, Game::CaseState::Down))), Game::SoundUse::CaseReleased));
     Assert::IsTrue(IsOnly(client.Step(carried), Game::SoundUse::CaseLatched));
   }
 
@@ -297,8 +300,7 @@ public:
     Client client;
     const Game::OrderBoard lies = OrderOf(Game::OrderKind::Recover);
     (void)client.Step(lies);
-    client.pack = {.isOut = true, .xMeters = FABRICATOR_X_METERS, .zMeters = FABRICATOR_Z_METERS};
-    const std::vector<Game::SoundCue> cues = client.Step(WithCase(lies, Game::CaseState::Carried));
+    const std::vector<Game::SoundCue> cues = client.Step(WithPack(WithCase(lies, Game::CaseState::Carried)));
     Assert::IsTrue(Neuron::PanOf(Ears(), DirectX::XMLoadFloat3(&cues.back().emitter.positionMeters)) < -0.7f);
   }
 
@@ -328,7 +330,7 @@ public:
     Assert::IsTrue(Neuron::ChooseVoice(voices, Game::FALL_PRIORITY, 0.01f) == std::optional<std::size_t>(5));
   }
 
-  TEST_METHOD(TheCaseAndTheGeneratorsAreReadOffTheBoardAsItCrossesTheWire)
+  TEST_METHOD(TheCaseThePackAndTheGeneratorsAreReadOffTheBoardAsItCrossesTheWire)
   {
     Client client;
     const auto sent = [](const Game::OrderBoard& _board)
@@ -341,7 +343,8 @@ public:
     };
     const Game::OrderBoard lies = OrderOf(Game::OrderKind::Recover);
     (void)client.Step(sent(lies));
-    Assert::IsTrue(IsOnly(client.Step(sent(WithCase(lies, Game::CaseState::Carried))), Game::SoundUse::CaseLatched));
+    const std::vector<Game::SoundCue> lifted = client.Step(sent(WithPack(WithCase(lies, Game::CaseState::Carried))));
+    Assert::IsTrue(lifted.size() == 2 && lifted[1].sound == Game::SoundUse::PrinterActivation);
     Client station;
     const Game::OrderBoard runs = WithGenerators(OrderOf(Game::OrderKind::Restart), 0b001, 0);
     (void)station.Step(sent(runs));

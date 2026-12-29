@@ -59,7 +59,7 @@ public:
   void FollowBodies(std::span<const SoldierView> _bodies, SoldierId _own);
 
   /// Once for each step of the client, with `GameClient::Board()`: the case locking onto the harness and coming
-  /// off it, and a generator that is being shut off (ADR-109). `_isAlive` says whether the player's soldier stands.
+  /// off it, the pack its lift calls, and a generator that is being shut off (ADR-109). `_isAlive` says whether the player's soldier stands.
   void FollowDanger(const OrderBoard& _board, SoldierId _own, bool _isAlive, float _secondsPassed);
 
 private:
