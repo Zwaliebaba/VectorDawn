@@ -4,6 +4,7 @@
 
 #include "BodySound.h"
 #include "BoltSound.h"
+#include "DangerSound.h"
 #include "Json.h"
 #include "SoundCue.h"
 
@@ -23,8 +24,10 @@ namespace
 
 // In the order of `SoundUse`.
 constexpr std::array<std::string_view, SOUND_USE_COUNT> NAMES{
-  "PulseRifleShot", "AutorifleShot", "HitShield", "HitPlating", "ShieldBreak", "Death",        "BoltStrike",
-  "BoltHum",        "Music",         "Footstep",  "Dash",       "RunnerStep",  "RunnerWindUp", "RunnerStrike"};
+  "PulseRifleShot", "AutorifleShot",     "HitShield",        "HitPlating",   "ShieldBreak",
+  "Death",          "BoltStrike",        "BoltHum",          "Music",        "Footstep",
+  "Dash",           "RunnerStep",        "RunnerWindUp",     "RunnerStrike", "CaseLatched",
+  "CaseReleased",   "PrinterActivation", "GeneratorAttacked"};
 
 constexpr std::size_t LONGEST_TABLE_BYTES = 1U << 20U;
 
@@ -173,6 +176,8 @@ SoundTable::SoundTable()
   Of(SoundUse::RunnerStep).falloff = FOOTSTEP_FALLOFF;
   Of(SoundUse::RunnerWindUp).falloff = RUNNER_WIND_UP_FALLOFF;
   Of(SoundUse::RunnerStrike).falloff = RUNNER_STRIKE_FALLOFF;
+  Of(SoundUse::PrinterActivation).falloff = PRINTER_ACTIVATION_FALLOFF;
+  Of(SoundUse::GeneratorAttacked).falloff = GENERATOR_ATTACKED_FALLOFF;
 }
 
 SoundTable ReadSoundTable(std::string_view _json, std::vector<std::string>& _outProblems)

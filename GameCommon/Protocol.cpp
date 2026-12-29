@@ -435,6 +435,12 @@ void Encode(const BoardMessage& _message, std::vector<std::byte>& _outBytes)
   writer.WriteU8(static_cast<std::uint8_t>(board.caseState));
   writer.WriteFloat(board.caseXMeters);
   writer.WriteFloat(board.caseZMeters);
+  writer.WriteU8(board.packIsOut ? 1 : 0);
+  if (board.packIsOut)
+  {
+    writer.WriteFloat(board.packXMeters);
+    writer.WriteFloat(board.packZMeters);
+  }
 }
 
 bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
@@ -497,6 +503,23 @@ bool Decode(std::span<const std::byte> _bytes, BoardMessage& _outMessage)
       !IsUsable(board.caseXMeters) || !IsUsable(board.caseZMeters))
   {
     return false;
+  }
+  const std::uint8_t packIsOut = reader.ReadU8();
+  board.packIsOut = packIsOut == 1;
+  if (!reader.Ok() || packIsOut > 1)
+  {
+    return false;
+  }
+  if (board.packIsOut)
+  {
+    board.packXMeters = reader.ReadFloat();
+    board.packZMeters = reader.ReadFloat();
+    // Only the case of a Recover order that is out calls a pack.
+    if (board.stage != OrderStage::Out || board.active.kind != OrderKind::Recover || !IsUsable(board.packXMeters) ||
+        !IsUsable(board.packZMeters))
+    {
+      return false;
+    }
   }
   if (ending > static_cast<std::uint8_t>(OrderEnding::Failed) || !reader.OkAndDone())
   {

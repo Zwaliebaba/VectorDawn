@@ -1484,7 +1484,13 @@ public:
   {
     Outing outing({}, RecoverLand());
     const Game::OrderOffer offer = outing.TakeRecover();
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsFalse(board.packIsOut);
     Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    // The client is told where from: the fabricator itself.
+    Assert::IsTrue(board.packIsOut);
+    Assert::AreEqual(180.0f, board.packXMeters, 1.0e-3f);
+    Assert::AreEqual(70.0f, board.packZMeters, 1.0e-3f);
     const std::uint32_t pack = Game::PackOf(offer.strength);
     Assert::IsTrue(outing.director.Standing() == pack && outing.Standing() == pack);
     // Runners only, around the fabricator and out of its walls, and every one of them awake.
@@ -1516,13 +1522,15 @@ public:
       Assert::IsTrue(metersOf(id) < metersBefore[index++] - 4.0f);
     }
 
-    // Putting it down and lifting it again releases nobody else.
+    // Putting it down and lifting it again releases nobody else, and the board says the same of the pack all along.
     Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
+    Assert::IsTrue(board.packIsOut && board.packXMeters == 180.0f && board.packZMeters == 70.0f);
     Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    Assert::IsTrue(board.packIsOut && board.packXMeters == 180.0f && board.packZMeters == 70.0f);
     Assert::IsTrue(outing.Standing() == pack && outing.simulation.Soldiers().size() == pack + 1);
   }
 
-  TEST_METHOD(TheCaseThatIsPutDownLiesWhereThePlayerStoodAndIsLiftedThere)
+  TEST_METHOD(TheCaseThatIsPutDownLiesBehindThePlayerAndIsLiftedThere)
   {
     Outing outing({}, RecoverLand());
     (void)outing.TakeRecover();
@@ -1531,8 +1539,9 @@ public:
     outing.simulation.Place(outing.player, 240.0f, 90.0f);
     Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
     Assert::IsTrue(board.caseState == Game::CaseState::Down);
-    Assert::AreEqual(240.0f, board.caseXMeters, 0.5f);
-    Assert::AreEqual(90.0f, board.caseZMeters, 0.5f);
+    // The player faces +Z.
+    Assert::AreEqual(240.0f, board.caseXMeters, 1.0e-3f);
+    Assert::AreEqual(90.0f - Game::CASE_BEHIND_METERS, board.caseZMeters, 1.0e-3f);
     Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
 
     // Not from where it lay at the site, and not from a few steps off.
@@ -1541,6 +1550,46 @@ public:
     outing.simulation.Place(outing.player, 241.0f, 90.0f);
     Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
     Assert::IsTrue(board.caseState == Game::CaseState::Carried);
+  }
+
+  TEST_METHOD(TheCaseIsLaidBehindWhicheverWayThePlayerFacesAndNeverIntoAWall)
+  {
+    Outing outing({}, RecoverLand());
+    (void)outing.TakeRecover();
+    const Game::OrderBoard& board = outing.director.Board();
+    Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+    const auto layFacing = [&](float _xMeters, float _zMeters, float _yawRadians)
+    {
+      outing.simulation.Place(outing.player, _xMeters, _zMeters);
+      Game::SoldierCommand turn;
+      turn.move = {.yawRadians = _yawRadians};
+      outing.simulation.Command(outing.player, turn);
+      outing.simulation.Step();
+      Assert::IsTrue(outing.director.HandleCase(false, outing.simulation));
+      const XMFLOAT3 feet = outing.simulation.Find(outing.player)->motion.feet;
+      const XMFLOAT2 behind{feet.x - board.caseXMeters, feet.z - board.caseZMeters};
+      Assert::IsTrue(outing.director.HandleCase(true, outing.simulation));
+      return behind; // from the case to the feet
+    };
+    // Facing +X, the case is to the west.
+    const XMFLOAT2 east = layFacing(240.0f, 90.0f, XM_PIDIV2);
+    Assert::AreEqual(Game::CASE_BEHIND_METERS, east.x, 1.0e-3f);
+    Assert::AreEqual(0.0f, east.y, 1.0e-3f);
+
+    // Up against the north wall of the fabricator: from the north, the first place a body is pushed out of.
+    float zMeters = 95.0f;
+    const auto isFree = [&outing](float _zMeters)
+    { return std::abs(XMVectorGetZ(outing.simulation.World().KeepClear(XMVectorSet(180.0f, 0.0f, _zMeters, 0.0f))) - _zMeters) < 1.0e-4f; };
+    while (zMeters > 70.0f && isFree(zMeters - 0.05f))
+    {
+      zMeters -= 0.05f;
+    }
+    Assert::IsTrue(zMeters > 71.0f);
+    // The back to the wall: it lies at the feet. The face to it: there is room behind.
+    const XMFLOAT2 backToWall = layFacing(180.0f, zMeters, 0.0f);
+    Assert::AreEqual(0.0f, std::hypot(backToWall.x, backToWall.y), 1.0e-3f);
+    const XMFLOAT2 faceToWall = layFacing(180.0f, zMeters, XM_PI);
+    Assert::AreEqual(-Game::CASE_BEHIND_METERS, faceToWall.y, 1.0e-3f);
   }
 
   TEST_METHOD(WhoeverCarriesTheCaseDoesNotSprintAndWhoeverPutItDownDoes)
@@ -1595,7 +1644,7 @@ public:
     Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Completed);
     Assert::IsTrue(board.money == offer.reward && board.lastPay == offer.reward && board.completed == 1);
     // The case is nobody's any more, the player's hands are free, and the pack is gone.
-    Assert::IsTrue(board.caseState == Game::CaseState::None);
+    Assert::IsTrue(board.caseState == Game::CaseState::None && !board.packIsOut);
     Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
     Assert::IsTrue(outing.Standing() == 0 && outing.director.Standing() == 0);
     // The next order near the hub is a Clear, and stands a garrison as it did before.
@@ -1611,7 +1660,7 @@ public:
     outing.simulation.Restore(outing.player, 0.0f);
     outing.Run(static_cast<int>(Game::OrderTuning{}.playerRespawnTicks) + 5);
     Assert::IsTrue(board.stage == Game::OrderStage::None && board.lastEnding == Game::OrderEnding::Failed);
-    Assert::IsTrue(board.money == 0 && board.caseState == Game::CaseState::None);
+    Assert::IsTrue(board.money == 0 && board.caseState == Game::CaseState::None && !board.packIsOut);
     Assert::IsFalse(outing.simulation.Find(outing.player)->motion.carries);
     Assert::IsTrue(outing.Standing() == 0);
     Assert::IsTrue(outing.MetersFromHub() < Game::HUB_RADIUS_METERS);

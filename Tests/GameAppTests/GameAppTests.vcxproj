@@ -98,6 +98,7 @@
     <ClCompile Include="BoltSoundTests.cpp" />
     <ClCompile Include="SoundTableTests.cpp" />
     <ClCompile Include="BodySoundTests.cpp" />
+    <ClCompile Include="DangerSoundTests.cpp" />
     <ClCompile Include="SoundOcclusionTests.cpp" />
     <ClCompile Include="ArenaMeshTests.cpp" />
     <ClCompile Include="LightSpillTests.cpp" />
@@ -112,6 +113,7 @@
     <ClCompile Include="RunnerLookTests.cpp" />
     <ClCompile Include="RunnerPackTests.cpp" />
     <ClCompile Include="RunnerRigTests.cpp" />
+    <ClCompile Include="CaseHarnessTests.cpp" />
     <ClCompile Include="SoldierCastTests.cpp" />
     <ClCompile Include="SoldierRigTests.cpp" />
     <ClCompile Include="CombatEffectsTests.cpp" />

@@ -28,12 +28,16 @@ enum class SoundUse : std::uint8_t
   Music,      // when nobody is being fought; it runs round, and has no place
   Footstep,   // a soldier's boot landing
   Dash,
-  RunnerStep,   // a runner's foot landing
-  RunnerWindUp, // a runner drawing back for a blow: the warning
-  RunnerStrike  // the blow itself
+  RunnerStep,        // a runner's foot landing
+  RunnerWindUp,      // a runner drawing back for a blow: the warning
+  RunnerStrike,      // the blow itself
+  CaseLatched,       // the player's case locking onto the harness (ADR-109)
+  CaseReleased,      // the player putting it down
+  PrinterActivation, // a fabricator that has started on the pack that comes for the player
+  GeneratorAttacked  // a soldier shutting off a generator that the player started
 };
 
-inline constexpr std::size_t SOUND_USE_COUNT = 14;
+inline constexpr std::size_t SOUND_USE_COUNT = 18;
 
 /// The name a use goes by in `sounds.json`.
 [[nodiscard]] std::string_view NameOf(SoundUse _use) noexcept;

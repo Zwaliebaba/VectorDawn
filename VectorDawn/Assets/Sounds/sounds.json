@@ -111,6 +111,36 @@
       "pitchSpread": 0.04,
       "fullMeters": 4,
       "silentMeters": 60
+    },
+    "CaseLatched": {
+      "note": "The player's own case, so it has no place and no distances. The four from here on wait for the owner's approval, ADR-109.",
+      "files": ["CaseLatched.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.0
+    },
+    "CaseReleased": {
+      "files": ["CaseReleased.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.0
+    },
+    "PrinterActivation": {
+      "note": "Not heard yet: the server does not say where the pack comes from.",
+      "files": ["PrinterActivation.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.0,
+      "fullMeters": 120,
+      "silentMeters": 700
+    },
+    "GeneratorAttacked": {
+      "files": ["GeneratorAttacked.wav"],
+      "volume": 1.0,
+      "pitch": 1.0,
+      "pitchSpread": 0.0,
+      "fullMeters": 35,
+      "silentMeters": 260
     }
   }
 }

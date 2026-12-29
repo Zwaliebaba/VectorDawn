@@ -108,6 +108,10 @@ struct OrderBoard
   CaseState caseState = CaseState::None;
   float caseXMeters = 0.0f;
   float caseZMeters = 0.0f;
+  // Its pack was released, and the place it came from (ADR-109). From the first lift of the case until the order ends.
+  bool packIsOut = false;
+  float packXMeters = 0.0f;
+  float packZMeters = 0.0f;
 
   [[nodiscard]] friend bool operator==(const OrderBoard&, const OrderBoard&) = default;
 };
@@ -125,6 +129,8 @@ inline constexpr std::uint8_t WORK_QUARTERS = 4;
 
 /// A player this close to the middle of the case can lift it (ADR-097): within arm's length of it.
 inline constexpr float CASE_REACH_METERS = 2.5f;
+/// How far behind the player's feet the middle of a case that is put down lies (ADR-108): clear of the legs.
+inline constexpr float CASE_BEHIND_METERS = 0.5f;
 
 /// A player this close to the middle of the terminal can use it. The terminal is 1.2 meters wide, so
 /// this is about two meters from its face.

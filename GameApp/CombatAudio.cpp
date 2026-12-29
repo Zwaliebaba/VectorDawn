@@ -42,6 +42,10 @@ namespace
   case SoundUse::RunnerStep:
   case SoundUse::RunnerWindUp:
   case SoundUse::RunnerStrike:
+  case SoundUse::CaseLatched:
+  case SoundUse::CaseReleased:
+  case SoundUse::PrinterActivation:
+  case SoundUse::GeneratorAttacked:
     break;
   }
   return {};
@@ -51,6 +55,7 @@ namespace
 
 CombatAudio::CombatAudio(Neuron::SoundDevice& _device, const Arena& _arena, SoundTable _table, const std::filesystem::path& _directory)
   : m_device(&_device),
+    m_arena(&_arena),
     m_table(std::move(_table)),
     m_dice(std::random_device{}())
 {
@@ -178,6 +183,16 @@ void CombatAudio::FollowBodies(std::span<const SoldierView> _bodies, SoldierId _
 {
   // Followed also while the device is silent, so that nothing is heard late when it is not.
   m_bodySounds.Follow(_bodies, _own, m_listener, m_table, m_cues);
+  if (!m_device->IsSilent())
+  {
+    PlayCues();
+  }
+}
+
+void CombatAudio::FollowDanger(const OrderBoard& _board, SoldierId _own, bool _isAlive, float _secondsPassed)
+{
+  m_dangerSounds.Follow({.board = &_board, .own = _own, .isAlive = _isAlive, .secondsPassed = _secondsPassed}, *m_arena, m_listener,
+                        m_table, m_cues);
   if (!m_device->IsSilent())
   {
     PlayCues();

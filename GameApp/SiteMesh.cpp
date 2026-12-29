@@ -299,6 +299,40 @@ std::vector<Neuron::MeshCopy> MakeCaseCopies(const Arena& _arena, const OrderBoa
   return copies;
 }
 
+const SitePlacement* FindOrderCase(const Arena& _arena, const OrderBoard& _board) noexcept
+{
+  if (_board.stage != OrderStage::Out || _board.active.kind != OrderKind::Recover || _board.active.site >= _arena.Sites().size())
+  {
+    return nullptr;
+  }
+  // The case of the order is the one on its pad.
+  const Arena::SiteDesc& site = _arena.Sites()[_board.active.site];
+  for (const SitePlacement& piece : _arena.Pieces())
+  {
+    if (piece.kind == SitePieceKind::Case &&
+        std::hypot(piece.xMeters - site.xMeters, piece.zMeters - site.zMeters) <= SITE_PAD_RADIUS_METERS)
+    {
+      return &piece;
+    }
+  }
+  return nullptr;
+}
+
+std::vector<Neuron::MeshCopy> MakeOtherCaseCopies(const Arena& _arena, const OrderBoard& _board)
+{
+  const SitePlacement* const orders = FindOrderCase(_arena, _board);
+  std::vector<Neuron::MeshCopy> copies;
+  for (const SitePlacement& piece : _arena.Pieces())
+  {
+    if (piece.kind == SitePieceKind::Case && &piece != orders)
+    {
+      copies.push_back({.placeMeters = {piece.xMeters, piece.baseMeters, piece.zMeters},
+                        .turnRadians = static_cast<float>(piece.quarterTurns) * DirectX::XM_PIDIV2});
+    }
+  }
+  return copies;
+}
+
 std::size_t MostCaseCopies(const Arena& _arena) noexcept
 {
   return static_cast<std::size_t>(std::ranges::count(_arena.Pieces(), SitePieceKind::Case, &SitePlacement::kind));

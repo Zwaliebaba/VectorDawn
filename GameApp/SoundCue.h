@@ -36,7 +36,9 @@ inline constexpr Neuron::SoundFalloff HIT_FALLOFF{.fullMeters = 4.0f, .silentMet
 /// Which sound keeps its voice when there are too many. A higher one wins.
 inline constexpr std::uint8_t HIT_PRIORITY = 0;
 inline constexpr std::uint8_t SHOT_PRIORITY = 1;
-inline constexpr std::uint8_t FALL_PRIORITY = 2;
+/// A warning of ADR-109 takes a voice from a shot and never from what falls, or from a runner drawing back.
+inline constexpr std::uint8_t WARNING_PRIORITY = 2;
+inline constexpr std::uint8_t FALL_PRIORITY = 3;
 /// The player's own shots, and the shots of others before distance takes its share.
 inline constexpr float OWN_SHOT_VOLUME = 0.55f;
 inline constexpr float OTHER_SHOT_VOLUME = 0.9f;

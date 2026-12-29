@@ -436,7 +436,7 @@ public:
     Assert::IsTrue(received.board == sent.board);
 
     // A state there is none of, or a place that is no number, is refused.
-    const std::size_t stateAt = bytes.size() - 9;
+    const std::size_t stateAt = bytes.size() - 10;
     Assert::IsTrue(bytes[stateAt] == std::byte{static_cast<unsigned char>(Game::CaseState::Down)});
     bytes[stateAt] = std::byte{static_cast<unsigned char>(Game::LAST_CASE_STATE) + 1};
     Assert::IsFalse(Game::Decode(bytes, received));
@@ -448,6 +448,49 @@ public:
     Game::Encode(sent, bytes);
     Assert::IsTrue(Game::Decode(bytes, received));
     bytes[2] = std::byte{static_cast<unsigned char>(Game::LAST_ORDER_KIND) + 1};
+    Assert::IsFalse(Game::Decode(bytes, received));
+  }
+
+  TEST_METHOD(APackThatIsOutIsReadWithWhereItCameFrom)
+  {
+    Game::BoardMessage sent;
+    sent.board.stage = Game::OrderStage::Out;
+    sent.board.active = {.kind = Game::OrderKind::Recover, .site = 1, .strength = 3, .reward = 300};
+    sent.board.caseState = Game::CaseState::Carried;
+    std::vector<std::byte> without;
+    Game::Encode(sent, without);
+    sent.board.packIsOut = true;
+    sent.board.packXMeters = 180.5f;
+    sent.board.packZMeters = -70.25f;
+    std::vector<std::byte> bytes;
+    Game::Encode(sent, bytes);
+    Assert::AreEqual(without.size() + 8, bytes.size()); // the place is sent only with a pack
+    Game::BoardMessage received;
+    Assert::IsTrue(Game::Decode(bytes, received));
+    Assert::IsTrue(received.board == sent.board);
+    for (std::size_t length = 0; length < bytes.size(); ++length)
+    {
+      Assert::IsFalse(Game::Decode(std::span(bytes).first(length), received));
+    }
+    // Neither yes nor no.
+    without.back() = std::byte{2};
+    Assert::IsFalse(Game::Decode(without, received));
+    // A place that is no number, in either direction.
+    for (float Game::OrderBoard::*const place : {&Game::OrderBoard::packXMeters, &Game::OrderBoard::packZMeters})
+    {
+      Game::BoardMessage broken = sent;
+      broken.board.*place = std::numeric_limits<float>::infinity();
+      Game::Encode(broken, bytes);
+      Assert::IsFalse(Game::Decode(bytes, received));
+    }
+    // A pack without a case that calls it: another kind of order, and one that is no longer out.
+    Game::BoardMessage clear = sent;
+    clear.board.active.kind = Game::OrderKind::Clear;
+    Game::Encode(clear, bytes);
+    Assert::IsFalse(Game::Decode(bytes, received));
+    Game::BoardMessage over = sent;
+    over.board.stage = Game::OrderStage::Homeward;
+    Game::Encode(over, bytes);
     Assert::IsFalse(Game::Decode(bytes, received));
   }
 
