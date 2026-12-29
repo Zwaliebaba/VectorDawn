@@ -7,6 +7,8 @@
 #include "Box.h"
 #include "Camera.h"
 #include "CascadePipeline.h"
+#include "CaseHarness.h"
+#include "CaseHarnessRenderer.h"
 #include "ChaseCamera.h"
 #include "CombatAudio.h"
 #include "CombatEffects.h"
@@ -646,6 +648,15 @@ enum class RunEnd : std::uint8_t
     cast.emplace(rig);
     soldiers.emplace(graphics, rig);
   }
+  // The case of a Recover order and the harness on the carrier's back (ADR-108). They hang from a bone, so they are drawn with
+  // the soldiers' pipeline. Without the soldier the case floats before the carrier, as it did.
+  std::optional<Game::CaseHarness> caseHarness;
+  std::optional<Game::CaseHarnessRenderer> caseHarnessRenderer;
+  if (soldiers.has_value() && cases.has_value())
+  {
+    caseHarness.emplace(rig);
+    caseHarnessRenderer.emplace(graphics, rig, *siteModels.Find(Game::SitePieceKind::Case));
+  }
   // The runner's model lies beside the soldier's and is drawn with the soldiers' pipeline (ADR-036).
   // Without either, a runner is drawn as its box.
   Game::RunnerRig runnerRig;
@@ -926,6 +937,8 @@ enum class RunEnd : std::uint8_t
       {
         // Each event is there for this one step, so it is heard and shown here or never.
         audio.Play(client.Events(), client.Own());
+        // What the order has set going: the case, and a generator that is being shut off (ADR-109).
+        audio.FollowDanger(client.Board(), client.Own(), Game::IsAlive(client.OwnVitals()), Game::TICK_SECONDS);
         tally.Count(client.Events(), client.Own());
         hud.Step(client.OwnVitals(), client.Events(), client.Own(), input.weapon);
         hud.FollowTarget(client.NewestOthers());
@@ -1040,6 +1053,12 @@ enum class RunEnd : std::uint8_t
         // The cast reads the gait from how far the feet moved, so it gets the feet as drawn and the frame's real time.
         cast->Advance(frameSeconds, upright);
       }
+      if (caseHarness.has_value())
+      {
+        const Game::SoldierCast::Member* const own = cast->Find(client.Own());
+        caseHarness->Update(own != nullptr ? XMLoadFloat4x4(&own->modelToWorld) : XMMatrixIdentity(), frameSeconds, client.Board(), arena,
+                            own != nullptr ? &own->animator : nullptr);
+      }
       if (pack.has_value())
       {
         // The pack takes its runners out of everyone shown.
@@ -1090,6 +1109,10 @@ enum class RunEnd : std::uint8_t
       {
         runners->DrawShadows(commandList, shadows, *pack);
       }
+      if (caseHarnessRenderer.has_value())
+      {
+        caseHarnessRenderer->DrawShadows(commandList, shadows, *caseHarness);
+      }
     }
     shadows.End(commandList);
 
@@ -1123,7 +1146,9 @@ enum class RunEnd : std::uint8_t
     }
     if (cases.has_value())
     {
-      cases->copies.Set(graphics.FrameIndex(), Game::MakeCaseCopies(arena, client.Board(), ownFeet, controls.yawRadians));
+      const bool harnessHasIt = caseHarness.has_value() && client.IsPlaying() && caseHarness->IsShown();
+      cases->copies.Set(graphics.FrameIndex(), harnessHasIt ? Game::MakeOtherCaseCopies(arena, client.Board())
+                                                            : Game::MakeCaseCopies(arena, client.Board(), ownFeet, controls.yawRadians));
       facePipeline.Draw(commandList, cases->model, cases->copies);
     }
     // How the sea, the river and the falls move is a matter of the time alone.
@@ -1138,6 +1163,10 @@ enum class RunEnd : std::uint8_t
       {
         // The runners share the soldiers' pipeline, which this frame has begun.
         runners->Draw(commandList, soldiers->Pipeline(), *pack);
+      }
+      if (caseHarnessRenderer.has_value())
+      {
+        caseHarnessRenderer->Draw(commandList, soldiers->Pipeline(), *caseHarness);
       }
     }
     // Behind everything solid, and under the lights of the fight.
