@@ -81,6 +81,10 @@ static const float3 FOAM = float3(0.93f, 0.965f, 0.98f); // as sRGB, and what fo
 static const float3 SHALLOW = float3(0.055f, 0.21f, 0.235f);
 static const float3 DEEP = float3(0.012f, 0.050f, 0.095f);
 static const float3 THROUGH_CREST = float3(0.010f, 0.095f, 0.10f); // what comes through a crest, which is thin
+// How much of each color a meter of water takes away, and from where to where in meters the bed goes out of sight.
+static const float3 TAKEN_PER_METER = float3(0.95f, 0.34f, 0.28f);
+static const float2 BED_GONE_METERS = float2(3.0f, 8.0f);
+static const float WATER_BENDS = 1.33f;
 static const float DEEP_METERS = 9.0f;
 static const float HIGH_CREST_METERS = 2.6f;
 static const float LEAN = 0.10f;           // how far a facet is turned by chance, for waves smaller than it
@@ -185,7 +189,14 @@ float Noise(float2 _at)
               lerp(Chance(corner.x, corner.y + 1), Chance(corner.x + 1, corner.y + 1), within.x), within.y);
 }
 
-float4 main(PixelInput _input) : SV_Target
+// What is drawn, and how much of each color of what lies behind it still comes through.
+struct PixelOutput
+{
+  float4 color : SV_Target0;
+  float4 through : SV_Target1;
+};
+
+PixelOutput main(PixelInput _input)
 {
   float3 toCamera = g_cameraPosition - _input.worldPosition;
   float distanceMeters = length(toCamera);
@@ -199,11 +210,16 @@ float4 main(PixelInput _input) : SV_Target
   float3 fight = LightOfFight(_input.worldPosition, normal);
   float crest = saturate(_input.rise / HIGH_CREST_METERS);
   float3 body = lerp(SHALLOW, DEEP, saturate(depth / DEEP_METERS)) + THROUGH_CREST * (crest * crest);
-  float3 color = body * (g_skyColor * 1.1f + g_sunColor * (facing * reached * 1.1f) + fight) * (0.92f + 0.16f * _input.pick);
+  // The look goes down steeper in the water than in the air, so even a flat look goes through only so much of it.
+  float facingCamera = saturate(dot(normal, toCamera));
+  float downward = sqrt(1.0f - (1.0f - facingCamera * facingCamera) / (WATER_BENDS * WATER_BENDS));
+  float3 through = exp(-TAKEN_PER_METER * (max(depth + _input.rise, 0.0f) / downward)) * (1.0f - smoothstep(BED_GONE_METERS.x, BED_GONE_METERS.y, depth));
+  float3 color = body * (1.0f - through) * (g_skyColor * 1.1f + g_sunColor * (facing * reached * 1.1f) + fight) * (0.92f + 0.16f * _input.pick);
 
   float3 ray = reflect(-toCamera, normal);
   ray.y = abs(ray.y);
-  color = lerp(color, SkyToward(ray), 0.03f + 0.72f * pow(1.0f - saturate(dot(normal, toCamera)), 4.5f));
+  float mirrored = 0.03f + 0.72f * pow(1.0f - facingCamera, 4.5f);
+  color = lerp(color, SkyToward(ray), mirrored);
   // Near by a facet is larger than what glitters on real water, so small ripples break it up. They run with the waves.
   float2 ripples = place * GLITTER_PER_METER + float2(g_seconds * 1.7f, g_seconds * 0.6f);
   float2 lean = float2(Noise(ripples), Noise(ripples.yx + 57.0f)) - 0.5f;
@@ -211,7 +227,7 @@ float4 main(PixelInput _input) : SV_Target
   color += g_sunColor * (pow(saturate(dot(rippled, normalize(toCamera + g_towardSun))), SUN_GLINT_POWER) * SUN_GLINT * reached);
 
   // Far off, where a grain of foam is smaller than a pixel, there is none.
-  float seen = 1.0f - smoothstep(FOAM_SEEN_METERS.x, FOAM_SEEN_METERS.y, distanceMeters);
+  float foamSeen = 1.0f - smoothstep(FOAM_SEEN_METERS.x, FOAM_SEEN_METERS.y, distanceMeters);
   float torn = Noise(place * 0.8f + g_seconds * 0.2f) * 0.6f + Noise(place * 2.3f) * 0.4f;
   float white = smoothstep(0.0f, 0.06f, _input.gathered - BREAKS_AT - 0.45f * torn);
   // Lines of foam run up to the shore, one after another, and the edge of the water is always white.
@@ -220,9 +236,16 @@ float4 main(PixelInput _input) : SV_Target
                 (0.45f + 0.9f * Noise(place * 0.09f + 5.0f));
   white = max(white, smoothstep(0.0f, 0.05f, swash * 1.15f + saturate(0.55f - depth) * 1.3f - torn * 1.25f));
   float3 foamLit = pow(abs(FOAM), 2.2f) * (g_skyColor + g_sunColor * (facing * reached) + fight);
-  color = lerp(color, foamLit, white * seen * 0.92f);
+  white *= foamSeen * 0.92f;
+  color = lerp(color, foamLit, white);
+  through *= (1.0f - mirrored) * (1.0f - white);
 
   float fog = 1.0f - exp(-distanceMeters * g_fogPerMeter);
   float closing = g_fogEndMeters > 0.0f ? smoothstep(g_fogEndMeters * 0.5f, g_fogEndMeters, distanceMeters) : 0.0f;
-  return float4(lerp(color, g_fogColor, lerp(fog, 1.0f, closing)), 0.0f); // none of it is a light of its own (ADR-049)
+  float seen = 1.0f - lerp(fog, 1.0f, closing);
+  PixelOutput result;
+  // What lies behind has its own fog already, so the water brings only that of the part it hides.
+  result.color = float4(color * seen + g_fogColor * (1.0f - seen) * (1.0f - through), 0.0f); // none of it is a light of its own (ADR-049)
+  result.through = float4(through, dot(through, float3(1.0f, 1.0f, 1.0f)) / 3.0f);
+  return result;
 }

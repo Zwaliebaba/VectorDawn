@@ -26,7 +26,8 @@ public:
 
   static constexpr std::size_t MOST_FALLS = 8;
 
-  /// Draw it as it is at a time. It is solid, so it comes with the rest of what is, before the sky.
+  /// Draw it as it is at a time. The bed shows through it (ADR-110), so it comes after everything that is
+  /// solid and the sky, and before the falls.
   void Draw(ID3D12GraphicsCommandList* _commandList, D3D12_GPU_VIRTUAL_ADDRESS _frameConstants, const ShadowMaps& _shadows,
             double _seconds) const;
 

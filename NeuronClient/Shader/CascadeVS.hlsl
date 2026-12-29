@@ -50,6 +50,9 @@ static const uint SHEETS = 4u;            // also in Cascade.h
 static const float SHEET_NEEDS[SHEETS] = {0.22f, 0.38f, 0.49f, 0.57f};
 static const float SHEETS_APART_METERS = 0.42f;
 
+static const float THIN_HIDES = 0.05f; // of what lies behind one sheet, where it is about to tear, and where it is thick
+static const float THICK_HIDES = 0.88f;
+
 static const float FOAM_LIFT_METERS = 0.03f;
 static const float FOAM_REACH_METERS = 9.0f;
 
@@ -62,7 +65,7 @@ struct VertexOutput
 {
   float4 clipPosition : SV_Position;
   float3 worldPosition : WORLDPOSITION;
-  nointerpolation float3 color : COLOR;
+  nointerpolation float4 color : COLOR; // and how much of what lies behind it hides
 };
 
 // A number from 0 to 1 that looks drawn by chance, the same for the same cell.
@@ -97,16 +100,16 @@ VertexOutput Nothing()
   VertexOutput result;
   result.clipPosition = float4(0.0f, 0.0f, -1.0f, 1.0f);
   result.worldPosition = float3(0.0f, 0.0f, 0.0f);
-  result.color = float3(0.0f, 0.0f, 0.0f);
+  result.color = float4(0.0f, 0.0f, 0.0f, 0.0f);
   return result;
 }
 
-VertexOutput Shown(float3 _worldPosition, float3 _color)
+VertexOutput Shown(float3 _worldPosition, float3 _color, float _hides)
 {
   VertexOutput result;
   result.clipPosition = mul(float4(_worldPosition, 1.0f), g_viewProjection);
   result.worldPosition = _worldPosition;
-  result.color = _color;
+  result.color = float4(_color, _hides);
   return result;
 }
 
@@ -142,8 +145,17 @@ float Surge(float _along, float _bornSeconds)
          0.22f * Noise(float2(place * 1.9f, _bornSeconds * 5.0f + 5.0f));
 }
 
+// Where the water comes in strands and where the rock shows between them. It is the same for all the sheets, or each would
+// close the gaps of the others. The strands wander slowly.
+float Strand(float _along, float _bornSeconds)
+{
+  float place = _along / g_scale + g_lip.x;
+  return 0.65f * Noise(float2(place * 1.15f, _bornSeconds * 0.45f)) + 0.35f * Noise(float2(place * 2.9f + 17.0f, _bornSeconds * 1.3f));
+}
+
 struct SheetCorner
 {
+  float along;
   float3 place;
   float thick;
   float age;
@@ -156,6 +168,7 @@ SheetCorner SheetCornerAt(int _column, int _born, int _sheet)
   SheetCorner corner;
   float wide = 2.0f * g_halfWidth / float(g_columns);
   float along = (float(_column) + 0.5f * float(_born & 1) + 0.42f * (Chance(_column + _sheet * 57, _born) - 0.5f)) * wide - g_halfWidth;
+  corner.along = along;
   float bornSeconds = float(_born) * STEP_SECONDS;
   float fallSeconds = FallSeconds();
   corner.age =
@@ -204,8 +217,15 @@ VertexOutput SheetVertex(uint _vertex, uint _sheet)
   float airy = saturate(age * 1.9f - 0.15f + (thick - 0.45f) * 1.2f + float(_sheet) * 0.18f);
   float body = saturate((thick - SHEET_NEEDS[_sheet]) * 2.6f + 0.15f * float(_sheet) + (pick - 0.5f) * 0.32f);
   float3 albedo = lerp(Linear(GLASS), lerp(Linear(SHADE), Linear(WHITE), body), airy);
+  // Thin water lets the rock behind it through, and thick white water does not.
+  float between = 0.0f;
+  for (uint corner = 0u; corner < 3u; ++corner)
+  {
+    between += Strand(corners[corner].along, float(born) * STEP_SECONDS) / 3.0f;
+  }
+  float hides = lerp(THIN_HIDES, THICK_HIDES, smoothstep(0.44f, 0.64f, between + 0.35f * (thick - needs) + 0.10f * (pick - 0.5f))) * lerp(0.6f, 1.0f, airy);
   float open = lerp(0.62f, 1.0f, saturate(0.33f * float(_sheet) + body * 0.5f));
-  return Shown(corners[_vertex % 3u].place, LitWater(albedo, normal, open));
+  return Shown(corners[_vertex % 3u].place, LitWater(albedo, normal, open), hides);
 }
 
 // A lump of water that has left the sheets: a long shard that points the way it falls.
@@ -245,7 +265,7 @@ VertexOutput LumpVertex(uint _vertex, int _lump)
     normal = -normal;
   }
   float3 albedo = lerp(Linear(SHADE), Linear(WHITE), 0.45f + 0.55f * Chance(_lump, turn));
-  return Shown(middle + corners[_vertex % 3u], LitWater(albedo, normal, 1.0f));
+  return Shown(middle + corners[_vertex % 3u], LitWater(albedo, normal, 1.0f), 0.85f);
 }
 
 // What leaps where the water lands: many low, a few high, slowed by the air, and more of it where much comes down.
@@ -292,7 +312,7 @@ VertexOutput DropVertex(uint _vertex, int _drop)
   {
     normal = -normal;
   }
-  return Shown(middle + points[CORNERS[_vertex]], LitWater(Linear(WHITE), normal, 1.05f));
+  return Shown(middle + points[CORNERS[_vertex]], LitWater(Linear(WHITE), normal, 1.05f), 1.0f);
 }
 
 // Foam: flat flakes that are born where the water lands and drift out on the pool, slower and smaller as they go.
@@ -319,7 +339,7 @@ VertexOutput FlakeVertex(uint _vertex, int _flake)
   float3 normal = normalize(float3(Chance(_flake, 12) - 0.5f, 2.2f, Chance(_flake, 13 + int(_vertex / 3u)) - 0.5f));
   float3 albedo = lerp(Linear(WHITE), Linear(SHADE), Chance(_flake, 14) * 0.6f + 0.4f * share);
   return Shown(InFall(along + corner.x * cosine - corner.y * sine, outward + corner.x * sine + corner.y * cosine, height),
-               LitWater(albedo, normal, 1.0f));
+               LitWater(albedo, normal, 1.0f), 0.9f);
 }
 
 VertexOutput main(uint _vertex : SV_VertexID, uint _instance : SV_InstanceID)
